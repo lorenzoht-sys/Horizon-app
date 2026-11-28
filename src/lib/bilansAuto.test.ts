@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import type { Seance } from '../types';
-import { referenceBilan, datesBilansAPrevoir, placerBilans, bilansAutoARetirer } from './bilansAuto';
+import {
+  referenceBilan, datesBilansAPrevoir, bilansAutoARetirer, choisirSeancesATransformer,
+  estSeanceTransformeeEnBilan, majTransformerEnBilan, majRemettreEnSeance,
+} from './bilansAuto';
 
 function seance(p: Partial<Seance>): Seance {
   return {
@@ -49,25 +52,6 @@ describe('datesBilansAPrevoir', () => {
   });
 });
 
-describe('placerBilans', () => {
-  it('utilise l’heure de la référence, ou 09:00 / 60 min par défaut', () => {
-    expect(placerBilans(['2026-12-10'], [], '14:00', 45).aPoser).toEqual([
-      { date: '2026-12-10', heureDebut: '14:00', heureFin: '14:45', dureeMinutes: 45 },
-    ]);
-    expect(placerBilans(['2026-12-10'], [], null, null).aPoser[0]).toMatchObject({ heureDebut: '09:00', heureFin: '10:00' });
-  });
-
-  it('décale par pas de 30 min si le créneau est pris', () => {
-    const occupee = seance({ id: 'x', date: '2026-12-10', heureDebut: '09:00', heureFin: '10:00', type: 'seance', statut: 'planifiee' });
-    expect(placerBilans(['2026-12-10'], [occupee], null, null).aPoser[0]).toMatchObject({ heureDebut: '10:00' });
-  });
-
-  it('signale une date sans créneau libre au lieu de l’ignorer', () => {
-    const journee = seance({ id: 'x', date: '2026-12-10', heureDebut: '08:00', heureFin: '23:00', type: 'seance', statut: 'planifiee' });
-    expect(placerBilans(['2026-12-10'], [journee], null, null)).toEqual({ aPoser: [], nonPlacees: ['2026-12-10'] });
-  });
-});
-
 describe('bilansAutoARetirer', () => {
   it('ne retient que les bilans auto planifiés à venir du bénéficiaire', () => {
     const l = bilansAutoARetirer([
@@ -78,5 +62,67 @@ describe('bilansAutoARetirer', () => {
       seance({ id: '5', bilanAuto: true, statut: 'planifiee', date: '2026-12-10', participantId: 'p2' }),
     ], 'p1', '2026-10-25');
     expect(l.map(s => s.id)).toEqual(['1']);
+  });
+});
+
+// Retour de Pierre (28/11/2026) : le bilan remplace la séance habituelle de la semaine.
+describe('choisirSeancesATransformer', () => {
+  const CAT = 'cat-bilan';
+  // Séance habituelle du jeudi 14:00 (contrat c1), du 03/12/2026 au 25/03/2027.
+  const jeudis = ['2026-12-03', '2026-12-10', '2026-12-17', '2027-03-04', '2027-03-11', '2027-03-18', '2027-03-25'];
+  const habituelles = jeudis.map((date, i) => seance({
+    id: `j${i}`, date, type: 'seance', statut: 'planifiee', contratId: 'c1', heureDebut: '14:00', heureFin: '15:00', categorieId: 'cat-apa',
+  }));
+
+  it('prend la séance du jeudi de la semaine du bilan, sans rien créer ni toucher aux autres', () => {
+    // Bilan prévu le mardi 09/03/2027 : la séance du jeudi 11/03 devient le bilan.
+    const r = choisirSeancesATransformer({ dates: ['2027-03-09'], seances: habituelles, participantId: 'p1', aujourdhui: '2026-12-01', categorieBilanId: CAT });
+    expect(r.aTransformer.map(t => t.seance.id)).toEqual(['j4']);
+    expect(r.sansSeance).toEqual([]);
+    expect(majTransformerEnBilan(CAT)).toEqual({ categorieId: CAT, bilanAuto: true });
+  });
+
+  it('semaine sans séance habituelle : rien n’est créé, la date est signalée', () => {
+    const r = choisirSeancesATransformer({ dates: ['2027-02-10'], seances: habituelles, participantId: 'p1', aujourdhui: '2026-12-01', categorieBilanId: CAT });
+    expect(r).toEqual({ aTransformer: [], sansSeance: ['2027-02-10'] });
+  });
+
+  it('un seul bilan par semaine, même avec deux séances habituelles (lundi + jeudi)', () => {
+    const lundi = seance({ id: 'l', date: '2027-03-08', type: 'seance', statut: 'planifiee', contratId: 'c1' });
+    const r = choisirSeancesATransformer({ dates: ['2027-03-08', '2027-03-11'], seances: [...habituelles, lundi], participantId: 'p1', aujourdhui: '2026-12-01', categorieBilanId: CAT });
+    expect(r.aTransformer.map(t => t.seance.id)).toEqual(['l']);
+  });
+
+  it('idempotent : une semaine qui a déjà son bilan n’en reçoit pas un second', () => {
+    const dejaFait = habituelles.map(s => s.id === 'j4' ? { ...s, ...majTransformerEnBilan(CAT) } : s);
+    const r = choisirSeancesATransformer({ dates: ['2027-03-09'], seances: dejaFait, participantId: 'p1', aujourdhui: '2026-12-01', categorieBilanId: CAT });
+    expect(r).toEqual({ aTransformer: [], sansSeance: [] });
+  });
+
+  it('écarte les séances passées, annulées, réalisées, sans contrat ou d’un autre bénéficiaire', () => {
+    const base = { type: 'seance' as const, date: '2027-03-11' };
+    const r = choisirSeancesATransformer({
+      dates: ['2027-03-11'],
+      seances: [
+        seance({ ...base, id: 'a', statut: 'annulee', contratId: 'c1' }),
+        seance({ ...base, id: 'b', statut: 'realisee', contratId: 'c1' }),
+        seance({ ...base, id: 'c', statut: 'planifiee' }),
+        seance({ ...base, id: 'd', statut: 'planifiee', contratId: 'c2', participantId: 'p2' }),
+      ],
+      participantId: 'p1', aujourdhui: '2026-12-01', categorieBilanId: CAT,
+    });
+    expect(r).toEqual({ aTransformer: [], sansSeance: ['2027-03-11'] });
+  });
+
+  it('remise en séance : reprend la catégorie de la série, reste facturable (type seance)', () => {
+    const transformee = { ...habituelles[4], ...majTransformerEnBilan(CAT) };
+    expect(estSeanceTransformeeEnBilan(transformee, CAT)).toBe(true);
+    expect(transformee.type).toBe('seance');
+    const autres = habituelles.map(s => s.id === transformee.id ? transformee : s);
+    expect(majRemettreEnSeance(transformee, autres, CAT)).toEqual({ categorieId: 'cat-apa', bilanAuto: false });
+  });
+
+  it('un rendez-vous de bilan créé à part n’est pas une séance transformée (il reste supprimable)', () => {
+    expect(estSeanceTransformeeEnBilan(seance({ type: 'bilan', bilanAuto: true, categorieId: CAT }), CAT)).toBe(false);
   });
 });
