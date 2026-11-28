@@ -268,9 +268,35 @@ export function calculerDateFinParFrequence(
 ): string {
   if (nbSeances <= 0 || nbSeancesSemaine <= 0) return dateDebut;
   const nbSemaines = Math.ceil(nbSeances / nbSeancesSemaine);
-  const d = new Date(dateDebut);
-  d.setDate(d.getDate() + nbSemaines * 7 - 1);
-  return d.toISOString().split('T')[0];
+  return ajouterJoursCalendaires(dateDebut, nbSemaines * 7 - 1);
+}
+
+// ── Arithmétique de dates calendaires (AAAA-MM-JJ), indépendante du fuseau ────
+// Incident du 28/11/2026 (retour de Pierre) : des séances du jeudi apparaissaient
+// le mercredi, et celles du lundi le dimanche, à partir de fin mars. Cause :
+// genererDatesSeances lisait la date en minuit UTC (`new Date('2026-12-03')`),
+// puis testait le jour et avançait d'un jour en heure LOCALE. En hiver à Paris,
+// minuit UTC = 01:00 ; au passage à l'heure d'été, ce 01:00 local devient
+// 23:00 UTC la veille : le jour testé (local) restait jeudi, mais la date
+// enregistrée (UTC) était celle du mercredi, jusqu'au retour à l'heure d'hiver.
+// Ces fonctions ne manipulent que des jours en UTC : aucun fuseau, aucune
+// heure d'été ne peut plus décaler une date.
+function versJourUTC(dateStr: string): Date {
+  return new Date(`${dateStr.slice(0, 10)}T00:00:00Z`);
+}
+
+function jourUTCVersChaine(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+export function ajouterJoursCalendaires(dateStr: string, jours: number): string {
+  const d = versJourUTC(dateStr);
+  d.setUTCDate(d.getUTCDate() + jours);
+  return jourUTCVersChaine(d);
+}
+
+export function jourDeSemaineCalendaire(dateStr: string): number {
+  return versJourUTC(dateStr).getUTCDay();
 }
 
 // dateAncrage : semaine de référence pour le cycle de périodicité (2/3
@@ -288,14 +314,12 @@ export function genererDatesSeances(
 ): string[] {
   const joursNums = toJoursNums(joursFixe);
   const dates: string[] = [];
-  const current = new Date(dateDebut);
-  const fin = new Date(dateFin);
-  while (current <= fin) {
-    const dateStr = current.toISOString().split('T')[0];
-    if (joursNums.has(current.getDay()) && estSemaineDue(dateAncrage, dateStr, periodicite)) {
+  // Jour et date lus sur le même repère (UTC) : voir ajouterJoursCalendaires.
+  const fin = dateFin.slice(0, 10);
+  for (let dateStr = dateDebut.slice(0, 10); dateStr <= fin; dateStr = ajouterJoursCalendaires(dateStr, 1)) {
+    if (joursNums.has(jourDeSemaineCalendaire(dateStr)) && estSemaineDue(dateAncrage, dateStr, periodicite)) {
       dates.push(dateStr);
     }
-    current.setDate(current.getDate() + 1);
   }
   return dates;
 }
