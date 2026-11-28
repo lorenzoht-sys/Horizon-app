@@ -13,7 +13,8 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
   info: DropPendant;
   seances: Seance[];
   participantMap: Map<string, Participant>;
-  onConfirm: (heureDebut: string, duree: number) => Promise<void>;
+  // datesExclues : occurrences en conflit que l'enseignant a choisi de ne pas créer.
+  onConfirm: (heureDebut: string, duree: number, datesExclues: string[]) => Promise<void>;
   onCancel: () => void;
 }) {
   const { participant, contrat, date } = info;
@@ -42,11 +43,21 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
     [seances, dates, heureDebut, heureFin],
   );
 
-  async function handleConfirmer() {
-    if (conflits.length > 0 || dates.length === 0) return;
+  // Retour de Pierre (28/11/2026) : un conflit sur une occurrence lointaine
+  // bloquait toute la série, alors que le créneau du jour était libre et le
+  // bénéficiaire en face de lui. Un conflit est désormais un avertissement :
+  // l'enseignant voit les dates touchées et choisit de tout créer ou de
+  // laisser de côté ces dates. Aucune séance existante n'est jamais déplacée
+  // ni supprimée ici.
+  const datesEnConflit = useMemo(() => [...new Set(conflits.map(c => c.creneau.date))], [conflits]);
+  const nbSansConflit = dates.length - datesEnConflit.length;
+
+  async function handleConfirmer(exclureConflits: boolean) {
+    if (dates.length === 0) return;
+    if (exclureConflits && nbSansConflit === 0) return;
     setLoading(true);
     try {
-      await onConfirm(heureDebut, duree);
+      await onConfirm(heureDebut, duree, exclureConflits ? datesEnConflit : []);
     } catch {
       // Déjà signalé par un toast (message humain, voir messageErreurSeance
       // dans useAgenda) — on absorbe juste l'exception pour ne pas la
@@ -120,36 +131,49 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
             </p>
           )}
 
-          {conflits.length > 0 && (() => {
-            const premier = conflits[0];
-            const nomExistant = participantMap.get(premier.existante.participantId);
-            const nomAffiche = nomExistant ? `${nomExistant.prenom} ${nomExistant.nom[0]}.` : 'un autre bénéficiaire';
-            return (
-              <div className="bg-red-light border border-red/20 rounded-xl px-4 py-3">
-                <p className="text-xs font-semibold text-red">
-                  Créneau indisponible — chevauche une séance existante avec {nomAffiche} le {formatDate(premier.creneau.date)} ({premier.existante.heureDebut}–{premier.existante.heureFin}).
-                </p>
-                <p className="text-xs text-red mt-1">Modifiez l'heure ou la durée pour lever le conflit.</p>
-              </div>
-            );
-          })()}
+          {conflits.length > 0 && (
+            <div className="bg-amber-light border border-amber/20 rounded-xl px-4 py-3" data-testid="avertissement-conflits-serie">
+              <p className="text-xs font-semibold text-ink">
+                Attention, {conflits.length > 1 ? `${conflits.length} conflits ont été détectés` : 'un conflit a été détecté'} sur {conflits.length > 1 ? 'des occurrences' : 'une occurrence'} de cette série.
+                Souhaitez-vous tout de même créer vos séances ?
+              </p>
+              <ul className="mt-2 space-y-1 max-h-32 overflow-y-auto">
+                {conflits.map(({ creneau, existante }) => {
+                  const nom = participantMap.get(existante.participantId);
+                  const nomAffiche = nom ? `${nom.prenom} ${nom.nom[0]}.` : 'un autre rendez-vous';
+                  return (
+                    <li key={`${creneau.date}-${existante.id}`} className="text-xs text-dark">
+                      {formatDate(creneau.date)} : {existante.heureDebut}–{existante.heureFin} avec {nomAffiche}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="text-xs text-gray-500 mt-2">Les rendez-vous existants ne seront ni déplacés ni supprimés.</p>
+            </div>
+          )}
         </div>
 
-        <div className="flex gap-3 px-6 py-4 border-t border-gray-100">
+        <div className="flex flex-wrap gap-3 px-6 py-4 border-t border-gray-100">
           <button onClick={onCancel}
             className="flex-1 py-2 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 transition-colors">
             Annuler
           </button>
-          <button onClick={handleConfirmer} disabled={loading || dates.length === 0 || conflits.length > 0}
+          {conflits.length > 0 && nbSansConflit > 0 && (
+            <button onClick={() => void handleConfirmer(true)} disabled={loading}
+              className="flex-1 py-2 border border-primary text-primary rounded-xl text-sm font-semibold hover:bg-primary/5 transition-colors disabled:opacity-50">
+              Sans les dates en conflit ({nbSansConflit})
+            </button>
+          )}
+          <button onClick={() => void handleConfirmer(false)} disabled={loading || dates.length === 0}
             className={`flex-1 py-2 rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-2 ${
-              dates.length === 0 || conflits.length > 0 ? 'bg-red text-white cursor-not-allowed' : 'bg-primary text-white hover:bg-dark'
+              dates.length === 0 ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-primary text-white hover:bg-dark'
             }`}>
             {loading
               ? <><Loader size={14} className="animate-spin" />En cours…</>
-              : conflits.length > 0
-                ? 'Créneau occupé'
-                : dates.length === 0
-                  ? 'Rien à créer'
+              : dates.length === 0
+                ? 'Rien à créer'
+                : conflits.length > 0
+                  ? `Créer quand même (${dates.length})`
                   : `Confirmer (${dates.length})`}
           </button>
         </div>
