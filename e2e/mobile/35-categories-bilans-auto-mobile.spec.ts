@@ -169,14 +169,15 @@ test.describe.serial('Agenda mobile — catégories, objectif, bilans automatiqu
     }).select('id').single();
     if (error || !ref) throw new Error(`Création du bilan de référence échouée : ${error?.message}`);
 
-    // Séances habituelles : une par semaine, le même jour que la date prévue, pendant 5 semaines autour d'elle.
     const debut = jour(dansJours(-1));
     const { data: contrat, error: errContrat } = await admin!.from('contrats').insert({
       participant_id: participantId, praticien_id: praticienId, date_debut: debut,
-      date_fin: jour(addMonths(new Date(), 5)), jours_fixe: ['lun'], tarif_seance: 40, nb_seances_semaine: 1,
+      date_fin: jour(addMonths(new Date(), 5)), jours_fixe: [['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'][datePrevue.getDay()]],
+      tarif_seance: 40, nb_seances_semaine: 1,
     }).select('id').single();
     if (errContrat || !contrat) throw new Error(`Création du contrat (fixture) échouée : ${errContrat?.message}`);
     contratId = contrat.id;
+    // Séances habituelles : une par semaine, le jour de la date prévue, pendant 5 semaines autour d'elle.
     const habituelles = [-14, -7, 0, 7, 14].map(n => { const d = new Date(datePrevue); d.setDate(d.getDate() + n); return jour(d); });
     const { data: inserees, error: errSeances } = await admin!.from('seances').insert(habituelles.map(date => ({
       praticien_id: praticienId, participant_id: participantId, contrat_id: contratId, date,

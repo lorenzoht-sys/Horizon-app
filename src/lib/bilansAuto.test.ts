@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Seance } from '../types';
 import {
   referenceBilan, datesBilansAPrevoir, bilansAutoARetirer, choisirSeancesATransformer,
-  estSeanceTransformeeEnBilan, majTransformerEnBilan, majRemettreEnSeance,
+  estSeanceTransformeeEnBilan, majTransformerEnBilan, majRemettreEnSeance, seancesPourDeplacerLeBilan,
 } from './bilansAuto';
 
 function seance(p: Partial<Seance>): Seance {
@@ -120,6 +120,13 @@ describe('choisirSeancesATransformer', () => {
     expect(transformee.type).toBe('seance');
     const autres = habituelles.map(s => s.id === transformee.id ? transformee : s);
     expect(majRemettreEnSeance(transformee, autres, CAT)).toEqual({ categorieId: 'cat-apa', bilanAuto: false });
+  });
+
+  it('déplacer le bilan : seulement les autres séances habituelles à deux semaines au plus', () => {
+    const transformee = { ...habituelles[4], ...majTransformerEnBilan(CAT) }; // 11/03/2027
+    const autres = habituelles.map(s => s.id === transformee.id ? transformee : s);
+    expect(seancesPourDeplacerLeBilan(autres, transformee, '2026-12-01', CAT).map(s => s.date))
+      .toEqual(['2027-03-04', '2027-03-18', '2027-03-25']);
   });
 
   it('un rendez-vous de bilan créé à part n’est pas une séance transformée (il reste supprimable)', () => {

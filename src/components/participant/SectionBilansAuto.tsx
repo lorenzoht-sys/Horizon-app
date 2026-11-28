@@ -6,9 +6,10 @@ import { useAgenda } from '../../hooks/useAgenda';
 import { useBilansAuto } from '../../hooks/useBilansAuto';
 import { useCategoriesSeance } from '../../hooks/useCategoriesSeance';
 import type { Seance } from '../../types';
+import { jourDeSemaineCalendaire } from '../../utils/horaires';
 import {
   FREQUENCES_BILAN_MOIS, referenceBilan, datesBilansAPrevoir, bilansAutoARetirer,
-  estSeanceDeBilan, estSeanceTransformeeEnBilan, choisirSeancesATransformer, seancesHabituellesCandidates,
+  estSeanceDeBilan, estSeanceTransformeeEnBilan, choisirSeancesATransformer, seancesPourDeplacerLeBilan,
   majTransformerEnBilan, majRemettreEnSeance,
 } from '../../lib/bilansAuto';
 import { formatDate } from '../../lib/agendaCommun';
@@ -25,7 +26,7 @@ import { formatDate } from '../../lib/agendaCommun';
 
 const JOURS_COURTS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
 function libelleSeance(s: Seance): string {
-  return `${JOURS_COURTS[new Date(`${s.date}T12:00:00Z`).getUTCDay()]} ${formatDate(s.date)} à ${s.heureDebut.slice(0, 5)}`;
+  return `${JOURS_COURTS[jourDeSemaineCalendaire(s.date)]} ${formatDate(s.date)} à ${s.heureDebut.slice(0, 5)}`;
 }
 
 export default function SectionBilansAuto({ participant }: { participant: Participant }) {
@@ -152,11 +153,7 @@ export default function SectionBilansAuto({ participant }: { participant: Partic
           <p className="text-xs font-semibold text-gray-500">Bilans prévus</p>
           {bilansPrevus.map(b => {
             const transformee = estSeanceTransformeeEnBilan(b, categorieBilanId);
-            // Autre séance habituelle pour ce bilan : à deux semaines au plus, pour rester sur la bonne période.
-            const autres = transformee
-              ? seancesHabituellesCandidates(seances, participant.id, aujourdhui, categorieBilanId)
-                .filter(s => Math.abs(Date.parse(s.date) - Date.parse(b.date)) <= 14 * 86_400_000)
-              : [];
+            const autres = transformee ? seancesPourDeplacerLeBilan(seances, b, aujourdhui, categorieBilanId) : [];
             return (
               <div key={b.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={transformee ? 'bilan-sur-seance' : 'bilan-a-part'}>
                 <span className="w-3 h-3 rounded-full flex-shrink-0" aria-hidden="true"

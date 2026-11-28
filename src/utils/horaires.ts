@@ -221,9 +221,7 @@ export function regrouperParCreneau(seancesDuJour: Seance[], aujourdHui: string 
 // d'origine (chaque occurrence garde sa propre semaine lors d'un déplacement
 // de série).
 export function dateDansMemeSemaine(dateOrigine: string, dowCible: number): string {
-  const d = new Date(dateOrigine + 'T12:00');
-  d.setDate(d.getDate() + (dowCible - d.getDay()));
-  return d.toISOString().split('T')[0];
+  return ajouterJoursCalendaires(dateOrigine, dowCible - jourDeSemaineCalendaire(dateOrigine));
 }
 
 // Levée par bulkCreerSeances quand des chevauchements sont détectés et non
@@ -280,7 +278,8 @@ export function calculerDateFinParFrequence(
 // 23:00 UTC la veille : le jour testé (local) restait jeudi, mais la date
 // enregistrée (UTC) était celle du mercredi, jusqu'au retour à l'heure d'hiver.
 // Ces fonctions ne manipulent que des jours en UTC : aucun fuseau, aucune
-// heure d'été ne peut plus décaler une date.
+// heure d'été ne peut plus décaler une date. Tous les calculs de jours de ce
+// fichier passent par elles.
 function versJourUTC(dateStr: string): Date {
   return new Date(`${dateStr.slice(0, 10)}T00:00:00Z`);
 }
@@ -337,12 +336,9 @@ export function calculerDebutReprise(aujourdhuiStr: string, dateReprisePrevue?: 
   return aujourdhuiStr;
 }
 
-function lundiDeLaSemaine(dateStr: string): string {
-  const d = new Date(dateStr + 'T12:00');
-  const dow = d.getDay();
-  const back = dow === 0 ? 6 : dow - 1;
-  d.setDate(d.getDate() - back);
-  return d.toISOString().split('T')[0];
+export function lundiDeLaSemaine(dateStr: string): string {
+  const dow = jourDeSemaineCalendaire(dateStr);
+  return ajouterJoursCalendaires(dateStr, dow === 0 ? -6 : 1 - dow);
 }
 
 export const CYCLE_SEMAINES: Record<PeriodiciteContrat, number> = {
@@ -405,9 +401,7 @@ export function calculerStatutSeancesSemaine(
   }
 
   const lundi = lundiDeLaSemaine(dateReference);
-  const dimanche = new Date(lundi + 'T12:00');
-  dimanche.setDate(dimanche.getDate() + 6);
-  const dimancheStr = dimanche.toISOString().split('T')[0];
+  const dimancheStr = ajouterJoursCalendaires(lundi, 6);
 
   const planifie = seances.filter(s =>
     s.participantId === contrat.participantId &&

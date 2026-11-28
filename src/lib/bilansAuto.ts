@@ -1,6 +1,6 @@
 import { addMonths, format } from 'date-fns';
 import type { Seance } from '../types';
-import { ajouterJoursCalendaires, jourDeSemaineCalendaire, trouverSerieRecurrente } from '../utils/horaires';
+import { ajouterJoursCalendaires, lundiDeLaSemaine, trouverSerieRecurrente } from '../utils/horaires';
 
 // Programmation automatique des bilans (chantier 15) : logique pure, sans Supabase ni React, pour
 // que la règle de calcul des dates soit testée à part (bilansAuto.test.ts).
@@ -101,21 +101,22 @@ export function estSeanceTransformeeEnBilan(s: Seance, categorieBilanId?: string
   return s.type === 'seance' && !!s.contratId && !!categorieBilanId && s.categorieId === categorieBilanId;
 }
 
-function lundiDe(date: string): string {
-  const dow = jourDeSemaineCalendaire(date);
-  return ajouterJoursCalendaires(date, dow === 0 ? -6 : 1 - dow);
-}
-
 function ecartJours(a: string, b: string): number {
   return Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
 }
 
 /** Séances habituelles encore à venir qu'on peut transformer en bilan (planifiées, liées à un contrat). */
-export function seancesHabituellesCandidates(seances: Seance[], participantId: string, aujourdhui: string, categorieBilanId?: string): Seance[] {
+function seancesHabituellesCandidates(seances: Seance[], participantId: string, aujourdhui: string, categorieBilanId?: string): Seance[] {
   return seances
     .filter(s => s.participantId === participantId && s.type === 'seance' && s.statut === 'planifiee'
       && !!s.contratId && s.date >= aujourdhui && !estSeanceDeBilan(s, categorieBilanId))
     .sort((a, b) => a.date.localeCompare(b.date) || a.heureDebut.localeCompare(b.heureDebut));
+}
+
+/** Autres séances habituelles sur lesquelles déplacer un bilan : deux semaines au plus de part et d'autre. */
+export function seancesPourDeplacerLeBilan(seances: Seance[], bilan: Seance, aujourdhui: string, categorieBilanId?: string): Seance[] {
+  return seancesHabituellesCandidates(seances, bilan.participantId, aujourdhui, categorieBilanId)
+    .filter(s => ecartJours(s.date, bilan.date) <= 14);
 }
 
 /**
@@ -135,13 +136,13 @@ export function choisirSeancesATransformer(params: {
   const candidates = seancesHabituellesCandidates(seances, participantId, aujourdhui, categorieBilanId);
   const semainesAvecBilan = new Set(seances
     .filter(s => s.participantId === participantId && estVivante(s) && estSeanceDeBilan(s, categorieBilanId))
-    .map(s => lundiDe(s.date)));
+    .map(s => lundiDeLaSemaine(s.date)));
   const prises = new Set<string>();
   const aTransformer: { dateVisee: string; seance: Seance }[] = [];
   const sansSeance: string[] = [];
 
   for (const date of dates) {
-    const lundi = lundiDe(date);
+    const lundi = lundiDeLaSemaine(date);
     if (semainesAvecBilan.has(lundi)) continue;
     const dimanche = ajouterJoursCalendaires(lundi, 6);
     const choix = candidates

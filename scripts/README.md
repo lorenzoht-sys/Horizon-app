@@ -39,6 +39,7 @@ relire.
 | `liens-acces-beneficiaires.ts` | liens d'accès direct sur le domaine canonique |
 | `staging-renseigner-titre-praticien.ts` | titre du praticien de démo (cité par `e2e/helpers.ts`) |
 | `staging-sonde-idor-patient.ts` | épreuve des contrôles anti-IDOR des routes patient |
+| `diagnostic-decalage-heure-ete.sql` | lecture seule : séances enregistrées la veille à cause de l'heure d'été (PR #240) ; à retirer une fois les données corrigées |
 
 Neuf scripts déjà appliqués ont été retirés le 2026-11-17 (nettoyage, lot 3) :
 codes d'accès (attribution, régénération), renouvellement des contrats
