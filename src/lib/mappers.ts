@@ -568,7 +568,15 @@ export function dbToCategorieSeance(row: any): CategorieSeance {
 }
 
 export function dbToBilansAuto(row: any): BilansAuto {
-  return { participantId: row.participant_id, actif: !!row.actif, frequenceMois: row.frequence_mois };
+  // suivi / date_ponctuel : migration 20261130100000 ; absents avant elle, valent « réguliers ».
+  const suivi = row.suivi === 'ponctuel' || row.suivi === 'aucun' ? row.suivi : 'regulier';
+  return {
+    participantId: row.participant_id,
+    actif: !!row.actif,
+    frequenceMois: row.frequence_mois,
+    suivi,
+    datePonctuel: row.date_ponctuel ?? undefined,
+  };
 }
 
 export function dbToEvenementAgenda(row: any): EvenementAgenda {
