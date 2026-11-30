@@ -10,11 +10,31 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#032c28" />
     <!-- Nom sous l'icône sur l'écran d'accueil : iOS lit cette balise (à défaut,
-         le <title>), Android le short_name du manifeste. Les deux disent
-         « Horizon » depuis le 25/11/2026 (l'ancien manifeste disait « MouvAPA »). -->
+         la balise title), Android le short_name du manifeste. Les deux disent
+         « Horizon » depuis le 25/11/2026 (l'ancien manifeste disait « MouvAPA »).
+         Ne jamais écrire de balise HTML en toutes lettres dans un commentaire de
+         la tête : les aperçus de lien (WhatsApp, SMS) lisent le HTML sans
+         l'interpréter et prenaient la suite du commentaire pour le titre
+         (« ), Android le short_name du manifeste… », 30/11/2026). -->
     <meta name="apple-mobile-web-app-title" content="Horizon" />
     <meta name="application-name" content="Horizon" />
     <title>Horizon</title>
+    <meta name="description" content="Espace de connexion Horizon, le suivi des bénéficiaires en activité physique adaptée : praticiens, bénéficiaires et structures." />
+    <!-- Aperçu du lien partagé (WhatsApp, SMS, Messenger, LinkedIn). Les robots
+         d'aperçu n'exécutent pas le JavaScript : ils ne voient que ces balises,
+         les mêmes pour toutes les routes. Image en adresse absolue, exigée par
+         la plupart d'entre eux. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Horizon" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:title" content="Horizon · Connexion" />
+    <meta property="og:description" content="Espace de connexion Horizon : praticiens, bénéficiaires et structures." />
+    <meta property="og:image" content="https://app.horizon-suivi.fr/og-connexion.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Logo Horizon, espace de connexion" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!--
       Manifeste PWA choisi selon la route, pas un lien manifeste statique :
       ce même domaine sert deux publics avec deux points d'entrée
