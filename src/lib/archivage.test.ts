@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { contratsDesBeneficiairesActifs, estArchive, filtrerParNom, separerParArchivage } from './archivage';
+import { contratsDesBeneficiairesActifs, estArchive, filtrerParNom, messageArchivage, separerParArchivage } from './archivage';
 
 const p = (id: string, archive?: boolean, prenom = 'A', nom = 'B') => ({ id, archive, prenom, nom });
 
@@ -88,5 +88,19 @@ describe('contratsDesBeneficiairesActifs (alertes du praticien)', () => {
     const c = [{ id: 'c2', participantId: 'archive' }];
     expect(contratsDesBeneficiairesActifs(c, p)).toHaveLength(0);
     expect(contratsDesBeneficiairesActifs(c, [{ id: 'archive', archive: false }])).toHaveLength(1);
+  });
+});
+
+describe('messageArchivage', () => {
+  it('dit ce qui a été retiré', () => {
+    expect(messageArchivage('Jeanne M.', { rendezVousRetires: 0, nettoyageIncomplet: false }))
+      .toBe('Jeanne M. archivé(e), son dossier est conservé dans « Archivés ».');
+    expect(messageArchivage('Jeanne M.', { rendezVousRetires: 1, nettoyageIncomplet: false }))
+      .toContain('Son rendez-vous à venir est retiré de l’agenda.');
+    expect(messageArchivage('Jeanne M.', { rendezVousRetires: 4, nettoyageIncomplet: false }))
+      .toContain('Ses 4 rendez-vous à venir sont retirés de l’agenda.');
+  });
+  it('prévient quand le ménage est incomplet', () => {
+    expect(messageArchivage('Jeanne M.', { rendezVousRetires: 0, nettoyageIncomplet: true })).toContain('vérifiez son agenda');
   });
 });

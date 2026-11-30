@@ -14,6 +14,7 @@ import PageWrapper from '../components/layout/PageWrapper';
 import { useParticipants } from '../hooks/useParticipants';
 import { contratsDesBeneficiairesActifs, separerParArchivage } from '../lib/archivage';
 import { useAgenda } from '../hooks/useAgenda';
+import { useContextesBilans } from '../hooks/useContextesBilans';
 import { useContrats } from '../hooks/useContrats';
 import { useStatsPro, type StatsPro } from '../hooks/useStatsPro';
 import { useCaDouzeMois } from '../hooks/useChiffreAffaires';
@@ -1055,6 +1056,7 @@ export default function StatsPage() {
   // Bénéficiaires suivis (non archivés) pour l'action et le suivi ; le CA et les résultats des
   // bilans gardent tout l'historique.
   const suivis = separerParArchivage(participants).actifs;
+  const contextesBilans = useContextesBilans(suivis, seances, aujourdhui);
   const idsSuivis = new Set(suivis.map(p => p.id));
   const seancesSuivies = seances.filter(s => idsSuivis.has(s.participantId));
   const parId = new Map(participants.map(p => [p.id, p]));
@@ -1100,7 +1102,7 @@ export default function StatsPage() {
   // ── Bénéficiaires
   const pf = calculerPortefeuille(contrats, aujourdhui);
   const avecContrat = suivis.filter(p => contratActifDeParticipant(p.id));
-  const bilansAJour = avecContrat.filter(p => !bilanAFaire(p.bilans, aujourdhui)).length;
+  const bilansAJour = avecContrat.filter(p => !bilanAFaire(p.bilans, aujourdhui, contextesBilans.get(p.id))).length;
 
   // Le mois en quelques mots : les progrès RÉCENTS (dernier bilan de moins de 90 jours), pour ne pas
   // répéter l'accueil, qui montre les progrès depuis le bilan initial sans condition de date.
@@ -1121,8 +1123,8 @@ export default function StatsPage() {
   const groupesAFaire = [
     {
       cle: 'bilans', titre: 'Bilans à faire', couleur: AMBRE, icone: <ClipboardList size={15} />,
-      lignes: suivis.filter(p => bilanAFaire(p.bilans, aujourdhui))
-        .map(p => ({ id: p.id, nom: `${p.prenom} ${p.nom}`, detail: echeanceBilan(p.bilans, aujourdhui).libelle })),
+      lignes: suivis.filter(p => bilanAFaire(p.bilans, aujourdhui, contextesBilans.get(p.id)))
+        .map(p => ({ id: p.id, nom: `${p.prenom} ${p.nom}`, detail: echeanceBilan(p.bilans, aujourdhui, contextesBilans.get(p.id)).libelle })),
     },
     {
       cle: 'renouveler', titre: 'Contrats à renouveler', couleur: AMBRE, icone: <FileClock size={15} />,
@@ -1333,7 +1335,7 @@ export default function StatsPage() {
           </div>
           <div className="mt-5 pt-4 border-t border-gray-100">
             <div className="flex justify-between text-xs mb-1.5">
-              <span className="text-gray-600">Bilans à jour (moins de 85 jours)</span>
+              <span className="text-gray-600">Bilans à jour (selon la fréquence de chaque fiche)</span>
               <span className="font-semibold text-gray-800">{bilansAJour} sur {avecContrat.length}</span>
             </div>
             <div className="h-2 rounded-full overflow-hidden" style={{ background: GRIS }}>

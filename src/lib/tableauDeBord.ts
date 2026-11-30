@@ -7,8 +7,12 @@ import { resultatTm6 } from './tm6';
  * Logique pure, sans requête : les données viennent des hooks existants.
  */
 
-/** Règle historique du tableau de bord : un bilan est « à faire » 85 jours après le dernier. */
-const JOURS_AVANT_BILAN = 85;
+/**
+ * Fréquence des bilans quand la fiche n'en règle aucune : tous les trois mois. Jusqu'au 30/11/2026, la
+ * règle était « 85 jours » pour tout le monde, quelle que soit la fréquence réglée sur la fiche
+ * (audit du 30/11 : un bénéficiaire suivi tous les 6 mois paraissait en retard au bout de 3).
+ */
+const FREQUENCE_BILAN_PAR_DEFAUT_MOIS = 3;
 
 const JOUR_MS = 86_400_000;
 
@@ -25,30 +29,97 @@ function enSemaines(jours: number): string {
   return `${Math.round(jours / 7)} sem.`;
 }
 
-export type EtatEcheance = 'initial' | 'retard' | 'bientot' | 'a_jour';
+/**
+ * « planifie » : un bilan est déjà posé dans l'agenda, le rappel cède la place à sa date.
+ * « aucun » : rien à rappeler (bénéficiaire archivé).
+ */
+export type EtatEcheance = 'initial' | 'retard' | 'bientot' | 'a_jour' | 'planifie' | 'aucun';
 
 interface EcheanceBilan {
   etat: EtatEcheance;
   libelle: string;
 }
 
+/** Ce que la fiche et l'agenda disent du suivi d'un bénéficiaire. Tout est facultatif. */
+export interface ContexteBilan {
+  /** Bénéficiaire archivé : plus suivi, plus aucun rappel. */
+  archive?: boolean;
+  /** Fréquence réglée sur la fiche (« Bilans automatiques »), 3 mois sinon. */
+  frequenceMois?: number;
+  /** Date (AAAA-MM-JJ) du prochain bilan planifié dans l'agenda, aujourd'hui ou plus tard. */
+  prochainPlanifie?: string | null;
+}
+
+/** Ajoute des mois à un jour civil, en restant au dernier jour du mois si besoin (31/01 + 1 mois = 28/02). */
+function plusMois(iso: string, mois: number): string {
+  const a = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)) - 1 + mois, j = Number(iso.slice(8, 10));
+  const annee = a + Math.floor(m / 12), moisCible = ((m % 12) + 12) % 12;
+  const dernierJour = new Date(Date.UTC(annee, moisCible + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(annee, moisCible, Math.min(j, dernierJour))).toISOString().slice(0, 10);
+}
+
+function jjmm(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
+
 /**
- * Échéance du prochain bilan : 85 jours après le dernier. « bientôt » dans les 14 derniers jours.
- * Même seuil que le chiffre « Bilans à faire », pour que la carte et le chiffre disent la même chose.
+ * Échéance du prochain bilan, LA règle de tout Horizon (accueil, téléphone, statistiques, fiche,
+ * carte) : la fréquence de la fiche (3 mois par défaut) après le dernier bilan saisi ; « bientôt »
+ * dans les 14 derniers jours. Un bilan déjà planifié dans l'agenda remplace le rappel par sa date ;
+ * un bénéficiaire archivé n'a plus d'échéance.
  */
-export function echeanceBilan(bilans: readonly Pick<Bilan, 'date'>[], aujourdhui: string): EcheanceBilan {
+export function echeanceBilan(
+  bilans: readonly Pick<Bilan, 'date'>[],
+  aujourdhui: string,
+  contexte: ContexteBilan = {},
+): EcheanceBilan {
+  if (contexte.archive) return { etat: 'aucun', libelle: 'Plus suivi' };
+  if (contexte.prochainPlanifie && contexte.prochainPlanifie >= aujourdhui) {
+    return { etat: 'planifie', libelle: `Prévu le ${jjmm(contexte.prochainPlanifie)}` };
+  }
   const dernier = [...bilans].map(b => b.date.slice(0, 10)).sort().at(-1);
   if (!dernier) return { etat: 'initial', libelle: 'Bilan initial à faire' };
-  const restant = JOURS_AVANT_BILAN - ecartJours(dernier, aujourdhui);
+  const frequence = contexte.frequenceMois && contexte.frequenceMois > 0 ? contexte.frequenceMois : FREQUENCE_BILAN_PAR_DEFAUT_MOIS;
+  const restant = ecartJours(aujourdhui, plusMois(dernier, frequence));
   if (restant < 0) return { etat: 'retard', libelle: `En retard de ${enSemaines(-restant)}` };
   if (restant === 0) return { etat: 'retard', libelle: 'À faire aujourd’hui' };
   if (restant <= 14) return { etat: 'bientot', libelle: `Dans ${enSemaines(restant)}` };
   return { etat: 'a_jour', libelle: `Dans ${enSemaines(restant)}` };
 }
 
-export function bilanAFaire(bilans: readonly Pick<Bilan, 'date'>[], aujourdhui: string): boolean {
-  const { etat } = echeanceBilan(bilans, aujourdhui);
+/** « Bilan à faire » : initial ou en retard (un bilan planifié ou un archivé n'en est pas un). */
+export function bilanAFaire(bilans: readonly Pick<Bilan, 'date'>[], aujourdhui: string, contexte: ContexteBilan = {}): boolean {
+  const { etat } = echeanceBilan(bilans, aujourdhui, contexte);
   return etat === 'initial' || etat === 'retard';
+}
+
+/** Séance qui compte comme bilan : type bilan, ou séance habituelle passée dans la catégorie « Bilan ». */
+export function estSeanceBilan(s: Pick<Seance, 'type' | 'categorieId'>, categorieBilanId?: string | null): boolean {
+  return s.type === 'bilan' || s.type === 'bilan_initial' || (!!categorieBilanId && s.categorieId === categorieBilanId);
+}
+
+/**
+ * Contexte de chaque bénéficiaire, calculé une fois pour tout un écran : archivage, fréquence réglée
+ * sur la fiche, prochain bilan planifié (non annulé) dans l'agenda.
+ */
+export function contextesBilans(
+  participants: readonly { id: string; archive?: boolean }[],
+  seances: readonly Pick<Seance, 'participantId' | 'type' | 'categorieId' | 'statut' | 'date'>[],
+  frequences: ReadonlyMap<string, number>,
+  aujourdhui: string,
+  categorieBilanId?: string | null,
+): Map<string, ContexteBilan> {
+  const prochain = new Map<string, string>();
+  for (const s of seances) {
+    if (s.statut !== 'planifiee' || s.date < aujourdhui || !estSeanceBilan(s, categorieBilanId)) continue;
+    const deja = prochain.get(s.participantId);
+    if (!deja || s.date < deja) prochain.set(s.participantId, s.date);
+  }
+  return new Map(participants.map(p => [p.id, {
+    archive: p.archive,
+    frequenceMois: frequences.get(p.id),
+    prochainPlanifie: prochain.get(p.id) ?? null,
+  }]));
 }
 
 export type Niveau = 'norme' | 'surveiller' | 'difficulte';
@@ -351,7 +422,7 @@ export function progresDepuisInitial(bilans: readonly Bilan[]): Progres | null {
   return meilleur?.progres ?? null;
 }
 
-const RANG_ECHEANCE: Record<EtatEcheance, number> = { retard: 0, initial: 1, bientot: 2, a_jour: 3 };
+const RANG_ECHEANCE: Record<EtatEcheance, number> = { retard: 0, initial: 1, bientot: 2, planifie: 3, a_jour: 4, aucun: 5 };
 
 export interface BilanAPrevoir {
   participantId: string;
@@ -366,13 +437,15 @@ export function prochainsBilans(
   participants: readonly { id: string; bilans: readonly Pick<Bilan, 'date'>[] }[],
   aujourdhui: string,
   combien = 4,
+  contextes: ReadonlyMap<string, ContexteBilan> = new Map(),
 ): BilanAPrevoir[] {
   return participants
     .map(p => {
-      const e = echeanceBilan(p.bilans, aujourdhui);
+      const e = echeanceBilan(p.bilans, aujourdhui, contextes.get(p.id));
       const rang = p.bilans.length + 1;
       return { participantId: p.id, etat: e.etat, libelle: e.libelle, type: rang === 1 ? 'Bilan initial' : `${rang}e bilan`, dernier: [...p.bilans].map(b => b.date).sort().at(-1) ?? '' };
     })
+    .filter(b => b.etat !== 'aucun')
     .sort((a, b) => RANG_ECHEANCE[a.etat] - RANG_ECHEANCE[b.etat] || a.dernier.localeCompare(b.dernier))
     .slice(0, combien)
     .map(({ participantId, etat, libelle, type }) => ({ participantId, etat, libelle, type }));

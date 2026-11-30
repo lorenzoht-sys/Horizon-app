@@ -3,7 +3,7 @@ import type { Participant } from '../../types';
 import type { BilanAPrevoir, EtatEcheance } from '../../lib/tableauDeBord';
 import { Carte, Pastille, type TonPastille } from '../ui/Carte';
 
-const TON: Record<EtatEcheance, TonPastille> = { retard: 'rouge', initial: 'orange', bientot: 'orange', a_jour: 'neutre' };
+const TON: Record<EtatEcheance, TonPastille> = { retard: 'rouge', initial: 'orange', bientot: 'orange', planifie: 'vert', a_jour: 'neutre', aucun: 'neutre' };
 const AVATAR_COLORS = ['#2BB89A', '#1D9E9E', '#7D3C98', '#E67E22', '#C2187A', '#1A7F5A'];
 
 export function CarteProchainsBilans({ bilans, participants }: { bilans: BilanAPrevoir[]; participants: Participant[] }) {
@@ -11,7 +11,7 @@ export function CarteProchainsBilans({ bilans, participants }: { bilans: BilanAP
     <Carte
       id="titre-bilans"
       titre="Prochains bilans"
-      aide="Un bilan tous les trois mois environ : c’est ce qui montre les progrès à la personne, à sa famille et à son médecin."
+      aide="Selon la fréquence réglée sur chaque fiche (tous les trois mois sinon). Un bilan déjà posé dans l’agenda affiche sa date."
     >
       {bilans.length === 0 ? (
         <p className="m-0 text-sm" style={{ color: '#3D4C5A' }}>Ajoutez un bénéficiaire : son bilan initial apparaîtra ici.</p>

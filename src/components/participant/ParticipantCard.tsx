@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import type { Participant } from '../../types';
 import { Building2, CalendarDays, MoreHorizontal, Archive } from 'lucide-react';
 import { libelleAge } from '../../lib/age';
-import { echeanceBilan, resultatsCles, LIBELLE_NIVEAU, type Niveau, type EtatEcheance } from '../../lib/tableauDeBord';
+import { echeanceBilan, resultatsCles, LIBELLE_NIVEAU, type Niveau, type EtatEcheance, type ContexteBilan } from '../../lib/tableauDeBord';
 
 // Carte d'un bénéficiaire (tableau de bord, archives, fiche structure).
 // Refonte du 23/11/2026 (maquette validée par Lorenzo) : en plus de l'identité, la carte montre
@@ -13,6 +13,8 @@ import { echeanceBilan, resultatsCles, LIBELLE_NIVEAU, type Niveau, type EtatEch
 
 interface Props {
   participant: Participant;
+  /** Fréquence de la fiche et bilan planifié (useContextesBilans) ; sans lui, règle par défaut. */
+  contexteBilan?: ContexteBilan;
   structureNom?: string;
   /** Part des exercices du programme faits sur 7 jours (null : aucun exercice prévu). */
   assiduite?: number | null;
@@ -42,6 +44,8 @@ const PASTILLE_ECHEANCE: Record<EtatEcheance, { fond: string; texte: string }> =
   bientot: { fond: '#FEF5E7', texte: '#8A5300' },
   retard:  { fond: '#FEF0EF', texte: '#B42318' },
   initial: { fond: '#FEF5E7', texte: '#8A5300' },
+  planifie: { fond: '#EAF2FA', texte: '#1A5F9E' },
+  aucun:   { fond: '#F5F9FB', texte: '#5A6B7A' },
 };
 
 function couleursAssiduite(taux: number): { barre: string; texte: string } {
@@ -50,12 +54,13 @@ function couleursAssiduite(taux: number): { barre: string; texte: string } {
   return { barre: '#E8544A', texte: '#C0392B' };
 }
 
-export default function ParticipantCard({ participant, structureNom, assiduite, prochainRendezVous, objectif, onArchiver }: Props) {
+export default function ParticipantCard({ participant, contexteBilan, structureNom, assiduite, prochainRendezVous, objectif, onArchiver }: Props) {
   const [menuOuvert, setMenuOuvert] = useState(false);
   const aujourdhui = new Date().toISOString().slice(0, 10);
   const dernierBilan = [...participant.bilans].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
   const resultats = resultatsCles(dernierBilan);
-  const echeance = echeanceBilan(participant.bilans, aujourdhui);
+  // Un archivé n'a plus d'échéance, même sans contexte fourni (page des archives, structures).
+  const echeance = echeanceBilan(participant.bilans, aujourdhui, { archive: participant.archive, ...contexteBilan });
   const pastille = PASTILLE_ECHEANCE[echeance.etat];
   const nom = `${participant.prenom} ${participant.nom}`;
   const lieu = structureNom ?? participant.adresseVille ?? null;

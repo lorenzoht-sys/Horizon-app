@@ -7,6 +7,7 @@ import { useAgenda } from '../../../hooks/useAgenda';
 import { useContrats } from '../../../hooks/useContrats';
 import { useCoursCollectifs } from '../../../hooks/useCoursCollectifs';
 import { useCategoriesSeance } from '../../../hooks/useCategoriesSeance';
+import { useContextesBilans } from '../../../hooks/useContextesBilans';
 import { useFacturesAValider, useFacturesValidees } from '../../../hooks/useFacturesAValider';
 import ModalPresenceCoursCollectif from '../../../components/agenda/ModalPresenceCoursCollectif';
 import { Pastille, type TonPastille } from '../../../components/ui/Carte';
@@ -19,7 +20,7 @@ import { chargerRetoursParBeneficiaire, ressentisPreoccupants } from '../../../l
 import { dateCivileParis, separerBrouillons } from '../../../lib/facturesAValider';
 import { niveauBienEtre, niveauEffort } from '../../../lib/ressentiCours';
 import {
-  astuceDuJour, contexteBeneficiaire, delaiRendezVous, echeanceBilan, libelleRendezVous, phraseDuJour,
+  astuceDuJour, contexteBeneficiaire, delaiRendezVous, echeanceBilan, estSeanceBilan, libelleRendezVous, phraseDuJour,
   prochainRendezVous, progresDepuisInitial, resumeFactures, type EtatEcheance,
 } from '../../../lib/tableauDeBord';
 import { formatDateCourt, usePraticienSettings } from './communs';
@@ -71,7 +72,7 @@ function Titre({ id, children, droite }: { id: string; children: React.ReactNode
   );
 }
 
-const TON_ECHEANCE: Record<EtatEcheance, TonPastille> = { retard: 'rouge', initial: 'orange', bientot: 'orange', a_jour: 'neutre' };
+const TON_ECHEANCE: Record<EtatEcheance, TonPastille> = { retard: 'rouge', initial: 'orange', bientot: 'orange', planifie: 'vert', a_jour: 'neutre', aucun: 'neutre' };
 
 export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => void; onNaviguerSaisie?: () => void }) {
   // `participants` (tous) sert aux recherches par identifiant ; les listes du quotidien
@@ -109,6 +110,8 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
 
   const maintenant = new Date();
   const today = dateCivileParis(maintenant);
+  const contextesBilans = useContextesBilans(participantsActifs, allSeances, today);
+  const categorieBilanId = categories.find(c => c.estBilan)?.id ?? null;
   const currentTimeStr = `${String(maintenant.getHours()).padStart(2, '0')}:${String(maintenant.getMinutes()).padStart(2, '0')}`;
   const actifs = new Set(participantsActifs.map(p => p.id));
   const seances = seancesDuJour(today);
@@ -132,16 +135,16 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
     .sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
   const coursSelectionne = coursCollectifs.find(c => c.id === coursSelectionneId) ?? null;
 
-  // Bilans : d'abord ceux déjà planifiés (date dans l'agenda), puis ceux à prévoir (85 jours, même
-  // règle que l'ordinateur ; l'accueil comptait jusqu'ici 90 jours).
+  // Bilans : d'abord ceux déjà planifiés (date dans l'agenda, séance violette « Bilan » comprise), puis
+  // ceux à prévoir, selon la même règle que l'ordinateur (fréquence de la fiche, 3 mois sinon).
   const bilansPlanifies = allSeances
-    .filter(sc => sc.type !== 'seance' && sc.statut === 'planifiee' && sc.date > today && actifs.has(sc.participantId))
+    .filter(sc => estSeanceBilan(sc, categorieBilanId) && sc.statut === 'planifiee' && sc.date > today && actifs.has(sc.participantId))
     .sort((a, b) => a.date.localeCompare(b.date) || a.heureDebut.localeCompare(b.heureDebut))
     .slice(0, 3);
   const dejaPlanifies = new Set(bilansPlanifies.map(b => b.participantId));
   const bilansAPrevoir = participantsActifs
     .filter(p => !dejaPlanifies.has(p.id))
-    .map(p => ({ p, e: echeanceBilan(p.bilans, today) }))
+    .map(p => ({ p, e: echeanceBilan(p.bilans, today, contextesBilans.get(p.id)) }))
     .filter(x => x.e.etat === 'retard' || x.e.etat === 'initial')
     .slice(0, 2);
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Bilan, Seance } from '../types';
 import {
-  echeanceBilan, bilanAFaire, resultatsCles, prochaineSeance, libelleRendezVous,
+  echeanceBilan, bilanAFaire, contextesBilans, prochainsBilans, resultatsCles, prochaineSeance, libelleRendezVous,
   seancesNonConfirmees, elementsATraiter, regrouperASurveiller,
 } from './tableauDeBord';
 
@@ -15,19 +15,67 @@ describe('echeanceBilan', () => {
   it('demande un bilan initial quand il n’y en a aucun', () => {
     expect(echeanceBilan([], JOUR)).toEqual({ etat: 'initial', libelle: 'Bilan initial à faire' });
   });
-  it('compte 85 jours après le dernier bilan, comme « Bilans à faire »', () => {
-    expect(echeanceBilan([{ date: '2026-11-01' }], JOUR)).toEqual({ etat: 'a_jour', libelle: 'Dans 9 sem.' });
-    expect(echeanceBilan([{ date: '2026-09-08' }], JOUR)).toEqual({ etat: 'bientot', libelle: 'Dans 9 j' });
-    expect(echeanceBilan([{ date: '2026-08-30' }], JOUR)).toEqual({ etat: 'retard', libelle: 'À faire aujourd’hui' });
-    expect(echeanceBilan([{ date: '2026-08-01' }], JOUR)).toEqual({ etat: 'retard', libelle: 'En retard de 4 sem.' });
+  it('compte 3 mois après le dernier bilan quand la fiche ne règle rien', () => {
+    expect(echeanceBilan([{ date: '2026-11-01' }], JOUR)).toEqual({ etat: 'a_jour', libelle: 'Dans 10 sem.' });
+    expect(echeanceBilan([{ date: '2026-09-02' }], JOUR)).toEqual({ etat: 'bientot', libelle: 'Dans 9 j' });
+    expect(echeanceBilan([{ date: '2026-08-23' }], JOUR)).toEqual({ etat: 'retard', libelle: 'À faire aujourd’hui' });
+    expect(echeanceBilan([{ date: '2026-07-26' }], JOUR)).toEqual({ etat: 'retard', libelle: 'En retard de 4 sem.' });
+  });
+  it('suit la fréquence réglée sur la fiche (audit du 30/11 : 6 mois paraissait en retard à 3)', () => {
+    expect(echeanceBilan([{ date: '2026-07-26' }], JOUR, { frequenceMois: 6 }).etat).toBe('a_jour');
+    expect(echeanceBilan([{ date: '2026-10-23' }], JOUR, { frequenceMois: 1 })).toEqual({ etat: 'retard', libelle: 'À faire aujourd’hui' });
+  });
+  it('reste au dernier jour du mois (31/08 + 3 mois = 30/11)', () => {
+    expect(echeanceBilan([{ date: '2026-08-31' }], JOUR)).toEqual({ etat: 'bientot', libelle: 'Dans 7 j' });
+  });
+  it('un bilan planifié dans l’agenda remplace le rappel par sa date', () => {
+    expect(echeanceBilan([{ date: '2026-07-26' }], JOUR, { prochainPlanifie: '2026-12-04' })).toEqual({ etat: 'planifie', libelle: 'Prévu le 04/12' });
+    expect(echeanceBilan([], JOUR, { prochainPlanifie: JOUR }).etat).toBe('planifie');
+    // Un rendez-vous passé non confirmé ne compte pas comme planifié.
+    expect(echeanceBilan([], JOUR, { prochainPlanifie: '2026-11-20' }).etat).toBe('initial');
+  });
+  it('un bénéficiaire archivé n’a plus d’échéance', () => {
+    expect(echeanceBilan([], JOUR, { archive: true })).toEqual({ etat: 'aucun', libelle: 'Plus suivi' });
+    expect(bilanAFaire([{ date: '2026-01-01' }], JOUR, { archive: true })).toBe(false);
   });
   it('prend le bilan le plus récent quel que soit l’ordre', () => {
     expect(echeanceBilan([{ date: '2026-11-01' }, { date: '2026-01-01' }], JOUR).etat).toBe('a_jour');
   });
   it('bilanAFaire suit la même règle', () => {
     expect(bilanAFaire([], JOUR)).toBe(true);
-    expect(bilanAFaire([{ date: '2026-08-01' }], JOUR)).toBe(true);
+    expect(bilanAFaire([{ date: '2026-07-26' }], JOUR)).toBe(true);
     expect(bilanAFaire([{ date: '2026-11-01' }], JOUR)).toBe(false);
+    expect(bilanAFaire([], JOUR, { prochainPlanifie: '2026-12-01' })).toBe(false);
+  });
+});
+
+describe('contextesBilans et prochainsBilans', () => {
+  const s = (participantId: string, date: string, type: Seance['type'], statut: Seance['statut'] = 'planifiee', categorieId?: string) =>
+    ({ participantId, date, type, statut, categorieId });
+  it('retient le prochain bilan planifié, séance violette « Bilan » comprise, jamais un annulé ni un passé', () => {
+    const ctx = contextesBilans(
+      [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd', archive: true }],
+      [
+        s('a', '2027-01-10', 'bilan'), s('a', '2026-12-15', 'bilan'),
+        s('b', '2026-12-01', 'seance', 'planifiee', 'cat-bilan'), s('b', '2026-11-30', 'seance'),
+        s('c', '2026-12-01', 'bilan', 'annulee'), s('c', '2026-11-01', 'bilan'),
+      ],
+      new Map([['c', 6]]),
+      JOUR,
+      'cat-bilan',
+    );
+    expect(ctx.get('a')).toEqual({ archive: undefined, frequenceMois: undefined, prochainPlanifie: '2026-12-15' });
+    expect(ctx.get('b')?.prochainPlanifie).toBe('2026-12-01');
+    expect(ctx.get('c')).toEqual({ archive: undefined, frequenceMois: 6, prochainPlanifie: null });
+    expect(ctx.get('d')?.archive).toBe(true);
+  });
+  it('prochainsBilans écarte les archivés et place les bilans planifiés après les retards', () => {
+    const liste = prochainsBilans(
+      [{ id: 'retard', bilans: [{ date: '2026-07-01' }] }, { id: 'prevu', bilans: [{ date: '2026-06-01' }] }, { id: 'parti', bilans: [] }],
+      JOUR, 4,
+      new Map([['prevu', { prochainPlanifie: '2026-12-01' }], ['parti', { archive: true }]]),
+    );
+    expect(liste.map(b => [b.participantId, b.etat])).toEqual([['retard', 'retard'], ['prevu', 'planifie']]);
   });
 });
 

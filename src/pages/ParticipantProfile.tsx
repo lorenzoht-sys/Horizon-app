@@ -19,6 +19,9 @@ import { loadExercicesPraticien } from '../lib/bibliothequeExercices';
 import { useContrats } from '../hooks/useContrats';
 import { useStructures } from '../hooks/useStructures';
 import { useAgenda } from '../hooks/useAgenda';
+import { useContextesBilans } from '../hooks/useContextesBilans';
+import ModalArchiverBeneficiaire from '../components/participant/ModalArchiverBeneficiaire';
+import { messageArchivage } from '../lib/archivage';
 import SectionBilansAuto from '../components/participant/SectionBilansAuto';
 import { useCompteRenduSeance } from '../hooks/useCompteRenduSeance';
 import { getBrouillon } from '../hooks/useBrouillonBilan';
@@ -136,6 +139,8 @@ export default function ParticipantProfile() {
   const [menuOuvert, setMenuOuvert]         = useState(false);
   const [plusOuvert, setPlusOuvert]         = useState(false);
   const [confirmDelete, setConfirmDelete]   = useState(false);
+  const [confirmArchivage, setConfirmArchivage] = useState(false);
+  const [archivageEnCours, setArchivageEnCours] = useState(false);
   const [confirmDeleteProg, setConfirmDeleteProg] = useState(false);
   const [pdfProgrammeEnCours, setPdfProgrammeEnCours] = useState(false);
   // « Dicter une séance » depuis le tableau de bord (23/11/2026) : la fiche s'ouvre avec la dictée.
@@ -182,6 +187,10 @@ export default function ParticipantProfile() {
     () => entreesCoursDuParticipant(coursCollectifs, participationsCours, id ?? ''),
     [coursCollectifs, participationsCours, id],
   );
+  // Échéance du prochain bilan : même règle que l'accueil (fréquence de la fiche, bilan planifié,
+  // archivage), calculée avant le retour anticipé (règle des hooks).
+  const seulBeneficiaire = useMemo(() => (participant ? [participant] : []), [participant]);
+  const contextesBilans = useContextesBilans(seulBeneficiaire, seances, new Date().toISOString().slice(0, 10));
 
   // Fiche UNIQUE depuis le 2026-09-13 : servie telle quelle sous 768 px
   // (App.tsx, estRouteInterfaceUnique). ParticipantProfileMobile, montée ici
@@ -290,11 +299,9 @@ export default function ParticipantProfile() {
       case 'export':          handleExport(); break;
       case 'supprimer':       setConfirmDelete(true); break;
       case 'archiver':
-        // Le message de succès n'est affiché qu'une fois l'enregistrement confirmé : il
-        // s'affichait avant, même quand l'écriture échouait juste après.
-        archiverParticipant(participant.id, true)
-          .then(() => toast.success(`${participant.prenom} ${participant.nom} archivé(e). Retrouvez-le dans « Bénéficiaires archivés » ; son dossier est conservé.`))
-          .catch(err => { console.error('Erreur archivage:', err); toast.error('Erreur lors de l\'archivage'); });
+        // Confirmation d'abord (30/11/2026) : l'archivage retire aussi le bilan commencé, les bilans
+        // automatiques et, au choix, les rendez-vous à venir.
+        setConfirmArchivage(true);
         break;
       case 'desarchiver':
         archiverParticipant(participant.id, false)
@@ -634,9 +641,9 @@ export default function ParticipantProfile() {
               </div>
 
               {/* Échéances (refonte du 23/11/2026) : bilan à prévoir et bilan commencé, sur une
-                  ligne et dans les mêmes pastilles. Même règle de 85 jours que le tableau de bord. */}
+                  ligne et dans les mêmes pastilles. Même règle que le tableau de bord (useContextesBilans). */}
               {(() => {
-                const echeance = echeanceBilan(participant.bilans, today);
+                const echeance = echeanceBilan(participant.bilans, today, contextesBilans.get(participant.id));
                 const aPrevoir = echeance.etat === 'retard' || echeance.etat === 'initial' || echeance.etat === 'bientot';
                 if (!aPrevoir && !brouillon && !latestBilan) return null;
                 return (
@@ -653,7 +660,7 @@ export default function ParticipantProfile() {
                     ) : latestBilan && (
                       <span className="inline-flex items-center gap-2 text-[12px] font-semibold px-3 py-1.5 rounded-[10px]" style={{ background: '#F5F9FB', color: 'var(--color-ink-2)' }}>
                         <Clock size={13} aria-hidden="true" />
-                        Dernier bilan : {formatDate(latestBilan.date)} · prochain {echeance.libelle.toLowerCase()}
+                        Dernier bilan : {formatDate(latestBilan.date)}{echeance.etat === 'aucun' ? '' : ` · prochain ${echeance.libelle.toLowerCase()}`}
                       </span>
                     )}
                     {brouillon && (
@@ -1347,6 +1354,28 @@ export default function ParticipantProfile() {
         </div>
       )}
 
+      {confirmArchivage && (
+        <ModalArchiverBeneficiaire
+          participantId={participant.id}
+          nom={`${participant.prenom} ${participant.nom}`}
+          enCours={archivageEnCours}
+          onAnnuler={() => setConfirmArchivage(false)}
+          onConfirmer={async retirerRendezVous => {
+            setArchivageEnCours(true);
+            try {
+              // Le message n'est affiché qu'une fois l'enregistrement confirmé.
+              const r = await archiverParticipant(participant.id, true, { retirerRendezVous });
+              toast.success(messageArchivage(`${participant.prenom} ${participant.nom}`, r));
+              setConfirmArchivage(false);
+            } catch (err) {
+              console.error('Erreur archivage:', err);
+              toast.error('Erreur lors de l\'archivage');
+            } finally {
+              setArchivageEnCours(false);
+            }
+          }}
+        />
+      )}
       {confirmDelete && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[1100] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">

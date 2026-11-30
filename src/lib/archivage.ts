@@ -47,3 +47,12 @@ export function contratsDesBeneficiairesActifs<C extends { participantId: string
   const archives = new Set(participants.filter(estArchive).map(p => p.id));
   return contrats.filter(c => !archives.has(c.participantId));
 }
+
+/** Message après l'archivage : ce qui a été retiré, et un avertissement si le nettoyage est incomplet. */
+export function messageArchivage(nom: string, r: { rendezVousRetires: number; nettoyageIncomplet: boolean }): string {
+  const retires = r.rendezVousRetires === 0 ? ''
+    : r.rendezVousRetires === 1 ? ' Son rendez-vous à venir est retiré de l’agenda.'
+    : ` Ses ${r.rendezVousRetires} rendez-vous à venir sont retirés de l’agenda.`;
+  const incomplet = r.nettoyageIncomplet ? ' Une partie du ménage n’a pas pu se faire : vérifiez son agenda et ses bilans.' : '';
+  return `${nom} archivé(e), son dossier est conservé dans « Archivés ».${retires}${incomplet}`;
+}
