@@ -34,6 +34,19 @@ describe('echeanceBilan', () => {
     // Un rendez-vous passé non confirmé ne compte pas comme planifié.
     expect(echeanceBilan([], JOUR, { prochainPlanifie: '2026-11-20' }).etat).toBe('initial');
   });
+  it('suivi « aucun » : pas de rappel, mais un bilan posé dans l’agenda reste affiché', () => {
+    expect(echeanceBilan([], JOUR, { suivi: 'aucun' })).toEqual({ etat: 'aucun', libelle: 'Pas de bilan prévu' });
+    expect(bilanAFaire([{ date: '2026-01-01' }], JOUR, { suivi: 'aucun' })).toBe(false);
+    expect(echeanceBilan([], JOUR, { suivi: 'aucun', prochainPlanifie: '2026-12-04' }).etat).toBe('planifie');
+  });
+  it('suivi ponctuel : échéance à la date choisie, close dès qu’un bilan est saisi dans le mois qui précède', () => {
+    expect(echeanceBilan([], JOUR, { suivi: 'ponctuel', datePonctuel: '2026-12-01' })).toEqual({ etat: 'bientot', libelle: 'Dans 8 j' });
+    expect(echeanceBilan([{ date: '2026-03-01' }], JOUR, { suivi: 'ponctuel', datePonctuel: '2026-11-02' }))
+      .toEqual({ etat: 'retard', libelle: 'En retard de 3 sem.' });
+    expect(echeanceBilan([{ date: '2026-11-10' }], JOUR, { suivi: 'ponctuel', datePonctuel: '2026-12-01' }))
+      .toEqual({ etat: 'aucun', libelle: 'Bilan ponctuel fait' });
+    expect(echeanceBilan([], JOUR, { suivi: 'ponctuel', datePonctuel: '2027-03-01' }).etat).toBe('a_jour');
+  });
   it('un bénéficiaire archivé n’a plus d’échéance', () => {
     expect(echeanceBilan([], JOUR, { archive: true })).toEqual({ etat: 'aucun', libelle: 'Plus suivi' });
     expect(bilanAFaire([{ date: '2026-01-01' }], JOUR, { archive: true })).toBe(false);
@@ -60,11 +73,11 @@ describe('contextesBilans et prochainsBilans', () => {
         s('b', '2026-12-01', 'seance', 'planifiee', 'cat-bilan'), s('b', '2026-11-30', 'seance'),
         s('c', '2026-12-01', 'bilan', 'annulee'), s('c', '2026-11-01', 'bilan'),
       ],
-      new Map([['c', 6]]),
+      new Map([['c', { frequenceMois: 6 }]]),
       JOUR,
       'cat-bilan',
     );
-    expect(ctx.get('a')).toEqual({ archive: undefined, frequenceMois: undefined, prochainPlanifie: '2026-12-15' });
+    expect(ctx.get('a')).toEqual({ archive: undefined, prochainPlanifie: '2026-12-15' });
     expect(ctx.get('b')?.prochainPlanifie).toBe('2026-12-01');
     expect(ctx.get('c')).toEqual({ archive: undefined, frequenceMois: 6, prochainPlanifie: null });
     expect(ctx.get('d')?.archive).toBe(true);

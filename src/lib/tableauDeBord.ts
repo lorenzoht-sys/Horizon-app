@@ -1,4 +1,4 @@
-import type { Bilan, Seance } from '../types';
+import type { Bilan, Seance, SuiviBilans } from '../types';
 import { calculerNote, NORMES_SCORING } from '../data/norms';
 import { resultatTm6 } from './tm6';
 
@@ -44,8 +44,12 @@ interface EcheanceBilan {
 export interface ContexteBilan {
   /** Bénéficiaire archivé : plus suivi, plus aucun rappel. */
   archive?: boolean;
-  /** Fréquence réglée sur la fiche (« Bilans automatiques »), 3 mois sinon. */
+  /** Suivi réglé sur la fiche : réguliers (défaut), un bilan ponctuel, ou aucun pour l'instant. */
+  suivi?: SuiviBilans;
+  /** Fréquence des bilans réguliers réglée sur la fiche, 3 mois sinon. */
   frequenceMois?: number;
+  /** Date (AAAA-MM-JJ) du bilan ponctuel. */
+  datePonctuel?: string;
   /** Date (AAAA-MM-JJ) du prochain bilan planifié dans l'agenda, aujourd'hui ou plus tard. */
   prochainPlanifie?: string | null;
 }
@@ -64,9 +68,10 @@ function jjmm(iso: string): string {
 
 /**
  * Échéance du prochain bilan, LA règle de tout Horizon (accueil, téléphone, statistiques, fiche,
- * carte) : la fréquence de la fiche (3 mois par défaut) après le dernier bilan saisi ; « bientôt »
- * dans les 14 derniers jours. Un bilan déjà planifié dans l'agenda remplace le rappel par sa date ;
- * un bénéficiaire archivé n'a plus d'échéance.
+ * carte) : en suivi régulier, la fréquence de la fiche (3 mois par défaut) après le dernier bilan
+ * saisi ; en suivi ponctuel, la date choisie ; « bientôt » dans les 14 derniers jours. Un bilan déjà
+ * planifié dans l'agenda remplace le rappel par sa date ; un bénéficiaire archivé ou sans bilan prévu
+ * n'a pas d'échéance.
  */
 export function echeanceBilan(
   bilans: readonly Pick<Bilan, 'date'>[],
@@ -77,10 +82,19 @@ export function echeanceBilan(
   if (contexte.prochainPlanifie && contexte.prochainPlanifie >= aujourdhui) {
     return { etat: 'planifie', libelle: `Prévu le ${jjmm(contexte.prochainPlanifie)}` };
   }
+  if (contexte.suivi === 'aucun') return { etat: 'aucun', libelle: 'Pas de bilan prévu' };
   const dernier = [...bilans].map(b => b.date.slice(0, 10)).sort().at(-1);
-  if (!dernier) return { etat: 'initial', libelle: 'Bilan initial à faire' };
-  const frequence = contexte.frequenceMois && contexte.frequenceMois > 0 ? contexte.frequenceMois : FREQUENCE_BILAN_PAR_DEFAUT_MOIS;
-  const restant = ecartJours(aujourdhui, plusMois(dernier, frequence));
+  let echeance: string;
+  if (contexte.suivi === 'ponctuel' && contexte.datePonctuel) {
+    // Le bilan ponctuel est fait dès qu'un bilan est saisi dans le mois qui précède sa date, ou après.
+    if (dernier && dernier >= plusMois(contexte.datePonctuel, -1)) return { etat: 'aucun', libelle: 'Bilan ponctuel fait' };
+    echeance = contexte.datePonctuel;
+  } else {
+    if (!dernier) return { etat: 'initial', libelle: 'Bilan initial à faire' };
+    const frequence = contexte.frequenceMois && contexte.frequenceMois > 0 ? contexte.frequenceMois : FREQUENCE_BILAN_PAR_DEFAUT_MOIS;
+    echeance = plusMois(dernier, frequence);
+  }
+  const restant = ecartJours(aujourdhui, echeance);
   if (restant < 0) return { etat: 'retard', libelle: `En retard de ${enSemaines(-restant)}` };
   if (restant === 0) return { etat: 'retard', libelle: 'À faire aujourd’hui' };
   if (restant <= 14) return { etat: 'bientot', libelle: `Dans ${enSemaines(restant)}` };
@@ -99,13 +113,13 @@ export function estSeanceBilan(s: Pick<Seance, 'type' | 'categorieId'>, categori
 }
 
 /**
- * Contexte de chaque bénéficiaire, calculé une fois pour tout un écran : archivage, fréquence réglée
- * sur la fiche, prochain bilan planifié (non annulé) dans l'agenda.
+ * Contexte de chaque bénéficiaire, calculé une fois pour tout un écran : archivage, suivi réglé sur
+ * la fiche, prochain bilan planifié (non annulé) dans l'agenda.
  */
 export function contextesBilans(
   participants: readonly { id: string; archive?: boolean }[],
   seances: readonly Pick<Seance, 'participantId' | 'type' | 'categorieId' | 'statut' | 'date'>[],
-  frequences: ReadonlyMap<string, number>,
+  reglages: ReadonlyMap<string, Pick<ContexteBilan, 'suivi' | 'frequenceMois' | 'datePonctuel'>>,
   aujourdhui: string,
   categorieBilanId?: string | null,
 ): Map<string, ContexteBilan> {
@@ -117,7 +131,7 @@ export function contextesBilans(
   }
   return new Map(participants.map(p => [p.id, {
     archive: p.archive,
-    frequenceMois: frequences.get(p.id),
+    ...reglages.get(p.id),
     prochainPlanifie: prochain.get(p.id) ?? null,
   }]));
 }

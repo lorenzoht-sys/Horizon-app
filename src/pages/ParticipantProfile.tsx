@@ -23,6 +23,7 @@ import { useContextesBilans } from '../hooks/useContextesBilans';
 import ModalArchiverBeneficiaire from '../components/participant/ModalArchiverBeneficiaire';
 import { messageArchivage } from '../lib/archivage';
 import SectionBilansAuto from '../components/participant/SectionBilansAuto';
+import SectionSuiviBilans from '../components/participant/SectionSuiviBilans';
 import { useCompteRenduSeance } from '../hooks/useCompteRenduSeance';
 import { getBrouillon } from '../hooks/useBrouillonBilan';
 import PageWrapper from '../components/layout/PageWrapper';
@@ -190,7 +191,8 @@ export default function ParticipantProfile() {
   // Échéance du prochain bilan : même règle que l'accueil (fréquence de la fiche, bilan planifié,
   // archivage), calculée avant le retour anticipé (règle des hooks).
   const seulBeneficiaire = useMemo(() => (participant ? [participant] : []), [participant]);
-  const contextesBilans = useContextesBilans(seulBeneficiaire, seances, new Date().toISOString().slice(0, 10));
+  const [versionSuiviBilans, setVersionSuiviBilans] = useState(0);
+  const contextesBilans = useContextesBilans(seulBeneficiaire, seances, new Date().toISOString().slice(0, 10), versionSuiviBilans);
 
   // Fiche UNIQUE depuis le 2026-09-13 : servie telle quelle sous 768 px
   // (App.tsx, estRouteInterfaceUnique). ParticipantProfileMobile, montée ici
@@ -894,7 +896,12 @@ export default function ParticipantProfile() {
             onSave={data => updateParticipant(id!, data)}
           />
           <CarteStats participant={participant} contratActif={contratActif} prochaineSeance={prochaineSeance} seances={seances} />
-          <SectionBilansAuto participant={participant} />
+          <SectionSuiviBilans participant={participant} onChange={() => setVersionSuiviBilans(v => v + 1)} />
+          {/* Pose automatique dans l'agenda : bilans réguliers seulement. Remontée (key) après un
+              changement de suivi, pour relire la fréquence enregistrée. */}
+          {(contextesBilans.get(participant.id)?.suivi ?? 'regulier') === 'regulier' && (
+            <SectionBilansAuto key={versionSuiviBilans} participant={participant} />
+          )}
         </div>
         {/* Colonne droite */}
         <div className="flex flex-col gap-3">

@@ -644,10 +644,17 @@ export interface CategorieSeance {
 }
 
 /** Programmation automatique des bilans d'un bénéficiaire (absente = désactivée). */
+/** Suivi des bilans d'un bénéficiaire (30/11/2026) : réguliers, un bilan ponctuel, ou aucun pour l'instant. */
+export type SuiviBilans = 'regulier' | 'ponctuel' | 'aucun';
+
 export interface BilansAuto {
   participantId: string;
+  /** Pose automatique des bilans dans l'agenda (suivi régulier seulement). */
   actif: boolean;
   frequenceMois: number;
+  suivi: SuiviBilans;
+  /** AAAA-MM-JJ, en suivi ponctuel. */
+  datePonctuel?: string;
 }
 
 // Événement d'agenda : distinct d'une séance patient. 'indisponibilite' ici
