@@ -10,7 +10,7 @@ import { DialogueToutConfirmer } from '../components/tableau-de-bord/DialogueTou
 import { DialogueMemoSeance } from '../components/tableau-de-bord/DialogueMemoSeance';
 import { useJournalSeance } from '../hooks/useJournalSeance';
 import ParticipantCard from '../components/participant/ParticipantCard';
-import { contratsDesBeneficiairesActifs, filtrerParNom } from '../lib/archivage';
+import { contratsDesBeneficiairesActifs, filtrerParNom, messageArchivage } from '../lib/archivage';
 import PageWrapper from '../components/layout/PageWrapper';
 import { Plus, Search, Users, FileSpreadsheet, Building2, ClipboardList, Mic, CalendarPlus } from 'lucide-react';
 import { getAllBrouillons } from '../hooks/useBrouillonBilan';
@@ -29,6 +29,8 @@ import { CarteProchainRendezVous } from '../components/tableau-de-bord/CarteProc
 import { CarteJournee } from '../components/tableau-de-bord/CarteJournee';
 import { CarteAConfirmer } from '../components/tableau-de-bord/CarteAConfirmer';
 import { CarteProchainsBilans } from '../components/tableau-de-bord/CarteProchainsBilans';
+import ModalArchiverBeneficiaire from '../components/participant/ModalArchiverBeneficiaire';
+import { useContextesBilans } from '../hooks/useContextesBilans';
 import { CarteFactures } from '../components/tableau-de-bord/CarteFactures';
 import { CarteProgres } from '../components/tableau-de-bord/CarteProgres';
 import { CarteAstuce } from '../components/tableau-de-bord/CarteAstuce';
@@ -147,12 +149,12 @@ export default function Dashboard() {
     }
   }, [location.state, navigate]);
 
-  async function confirmerArchivage() {
+  async function confirmerArchivage(retirerRendezVous: boolean) {
     if (!aArchiver || archivageEnCours) return;
     setArchivageEnCours(true);
     try {
-      await archiverParticipant(aArchiver.id, true);
-      toast.success(`${aArchiver.nom} archivé(e). Retrouvez-le dans « Bénéficiaires archivés » ; son dossier est conservé.`);
+      const r = await archiverParticipant(aArchiver.id, true, { retirerRendezVous });
+      toast.success(messageArchivage(aArchiver.nom, r));
       setAArchiver(null);
     } catch (err) {
       console.error('Erreur archivage:', err);
@@ -161,6 +163,7 @@ export default function Dashboard() {
       setArchivageEnCours(false);
     }
   }
+
 
   async function marquerRealisee(s: Seance) {
     setConfirmationEnCours(s.id);
@@ -197,6 +200,7 @@ export default function Dashboard() {
   const aujourdhui = dateCivileParis(maintenant);
   const heure = heureLocale(maintenant);
   const actifs = new Set(participantsActifs.map(p => p.id));
+  const contextesBilans = useContextesBilans(participantsActifs, seances, aujourdhui);
   const aConfirmer = seancesNonConfirmees(seances, aujourdhui, heure).filter(s => actifs.has(s.participantId));
   const toutConfirmer = useToutConfirmer({ seances: aConfirmer, factures, marquer: marquerRealiseesEnGroupe });
 
@@ -213,9 +217,9 @@ export default function Dashboard() {
   const prochain = prochainRendezVous(seances.filter(s => actifs.has(s.participantId)), aujourdhui, heure);
   const participantProchain = prochain ? participants.find(p => p.id === prochain.participantId) ?? null : null;
   const prochainAujourdhui = prochain && prochain.date === aujourdhui ? prochain : null;
-  const nbBilansAujourdhui = journee.filter(s => s.type !== 'seance' && s.statut === 'planifiee' && s.heureDebut.slice(0, 5) > heure).length;
+  const nbBilansAujourdhui = journee.filter(s => actifs.has(s.participantId) && s.type !== 'seance' && s.statut === 'planifiee' && s.heureDebut.slice(0, 5) > heure).length;
 
-  const bilansAPrevoir = prochainsBilans(participantsActifs, aujourdhui);
+  const bilansAPrevoir = prochainsBilans(participantsActifs, aujourdhui, 4, contextesBilans);
   const resume = resumeFactures(separerBrouillons(brouillonsFactures, aujourdhui).validables.length, factures);
   const progres = participantsActifs
     .map(p => ({ participant: p, progres: progresDepuisInitial(p.bilans) }))
@@ -437,6 +441,7 @@ export default function Dashboard() {
                     <ParticipantCard
                       key={p.id}
                       participant={p}
+                      contexteBilan={contextesBilans.get(p.id)}
                       structureNom={p.structureId ? structures.find(s => s.id === p.structureId)?.nom : undefined}
                       objectif={contexteBeneficiaire(p.bilans).objectif}
                       prochainRendezVous={rdv ? libelleRendezVous(rdv, aujourdhui) : null}
@@ -460,25 +465,13 @@ export default function Dashboard() {
       </PageWrapper>
 
       {aArchiver && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true" aria-label="Confirmer l'archivage">
-          <div className="bg-white rounded-[20px] shadow-2xl w-full max-w-sm p-6 space-y-4">
-            <h2 className="font-heading font-extrabold text-lg m-0" style={{ color: 'var(--color-ink)' }}>Archiver {aArchiver.nom} ?</h2>
-            <p className="text-sm m-0" style={{ color: '#3D4C5A' }}>
-              Cette personne quittera la liste des bénéficiaires suivis. Son dossier (bilans, séances, programmes,
-              historique, facturation) est entièrement conservé, et vous pourrez la réactiver depuis « Archivés ».
-            </p>
-            <div className="flex gap-3">
-              <button type="button" onClick={confirmerArchivage} disabled={archivageEnCours}
-                className="flex-1 text-white rounded-[11px] h-[42px] font-bold text-sm hover:opacity-90 disabled:opacity-60" style={{ background: '#1A9A7F' }}>
-                {archivageEnCours ? 'Archivage…' : 'Archiver'}
-              </button>
-              <button type="button" onClick={() => setAArchiver(null)} disabled={archivageEnCours}
-                className="px-5 rounded-[11px] text-sm font-bold hover:bg-gray-50" style={{ border: '1.5px solid #D5E4E6', color: '#3D4C5A' }}>
-                Annuler
-              </button>
-            </div>
-          </div>
-        </div>
+        <ModalArchiverBeneficiaire
+          participantId={aArchiver.id}
+          nom={aArchiver.nom}
+          enCours={archivageEnCours}
+          onConfirmer={confirmerArchivage}
+          onAnnuler={() => setAArchiver(null)}
+        />
       )}
 
       {aValider && (

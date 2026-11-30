@@ -9,6 +9,9 @@ import { utilisateurCourant } from '../lib/session';
 import { dbToParticipant, participantToDb, bilanToDb } from '../lib/mappers';
 import { separerParArchivage } from '../lib/archivage';
 import { messageSuppressionBeneficiaire } from '../lib/suppressionBeneficiaire';
+import { supprimerBrouillon } from './useBrouillonBilan';
+import { dateCivileParis } from '../lib/facturesAValider';
+import { couperBilansAutomatiques, supprimerBrouillonBilanEnLigne, supprimerRendezVousAVenir } from '../lib/acces/archivage';
 
 function hasAddress(p: Pick<Participant, 'adresseRue' | 'adresseVille'>): boolean {
   return Boolean(p.adresseRue?.trim() && p.adresseVille?.trim());
@@ -168,11 +171,34 @@ export function useParticipants() {
   // Participant.archive, types/index.ts). date_archivage posée/vidée avec
   // le flag pour tracer depuis quand — jamais dérivée de l'absence de
   // contrat actif ailleurs dans le code.
-  const archiverParticipant = useCallback(async (id: string, archive: boolean) => {
-    await updateParticipant(id, {
-      archive,
-      dateArchivage: archive ? new Date().toISOString().split('T')[0] : undefined,
-    });
+  /**
+   * Archive (ou désarchive) un bénéficiaire. À l'archivage, retire aussi ce qui appelle encore une
+   * action (demande de Pierre du 30/11/2026) : bilan commencé (sur cet appareil et en ligne), bilans
+   * automatiques, et, si `retirerRendezVous`, les rendez-vous encore planifiés à partir d'aujourd'hui.
+   * Le dossier, les bilans saisis, les séances passées et les factures ne bougent pas. Le
+   * désarchivage ne recrée rien. Un échec du nettoyage n'annule pas l'archivage : il est signalé.
+   */
+  const archiverParticipant = useCallback(async (
+    id: string,
+    archive: boolean,
+    options: { retirerRendezVous?: boolean } = {},
+  ): Promise<{ rendezVousRetires: number; nettoyageIncomplet: boolean }> => {
+    const aujourdhui = dateCivileParis();
+    await updateParticipant(id, { archive, dateArchivage: archive ? aujourdhui : undefined });
+    const resultat = { rendezVousRetires: 0, nettoyageIncomplet: false };
+    if (!archive) return resultat;
+
+    supprimerBrouillon(id);
+    const [brouillon, bilansAuto] = await Promise.all([supprimerBrouillonBilanEnLigne(id), couperBilansAutomatiques(id)]);
+    for (const { error } of [brouillon, bilansAuto]) {
+      if (error) { console.error('Archivage : nettoyage incomplet', error); resultat.nettoyageIncomplet = true; }
+    }
+    if (options.retirerRendezVous) {
+      const { data, error } = await supprimerRendezVousAVenir(id, aujourdhui);
+      if (error) { console.error('Archivage : rendez-vous non retirés', error); resultat.nettoyageIncomplet = true; }
+      else resultat.rendezVousRetires = data?.length ?? 0;
+    }
+    return resultat;
   }, [updateParticipant]);
 
   const exportJSON = useCallback(() => {

@@ -6,6 +6,7 @@ import '../../lib/leafletInit';
 import type { Participant, TagPatient } from '../../types';
 import { TAG_CONFIG, getPriorityTag } from '../../data/profiles';
 import { libelleAge } from '../../lib/age';
+import { bilanAFaire } from '../../lib/tableauDeBord';
 
 // ── Génération du marqueur SVG personnalisé ───────────────────
 
@@ -46,17 +47,15 @@ function createMarkerIcon(participant: Participant): L.DivIcon {
 
 // ── Popup contenu ─────────────────────────────────────────────
 
-function daysSince(date: string): number {
-  return Math.floor((Date.now() - new Date(date).getTime()) / 86400000);
-}
 
 function PatientPopup({ p }: { p: Participant }) {
   const tags: TagPatient[] = p.tags ?? [];
   const priorityTag = getPriorityTag(tags);
   const color = priorityTag ? TAG_CONFIG[priorityTag].color : '#6B7280';
   const initials = `${(p.prenom[0] ?? '').toUpperCase()}${(p.nom[0] ?? '').toUpperCase()}`;
-  const lastBilan = p.bilans.at(-1);
-  const needsBilan = lastBilan ? daysSince(lastBilan.date) > 85 : true;
+  const lastBilan = [...p.bilans].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+  // Même règle que l'accueil (tableauDeBord.ts) ; lisait le « dernier » bilan sans trier les dates.
+  const needsBilan = bilanAFaire(p.bilans, new Date().toISOString().slice(0, 10), { archive: p.archive });
 
   return (
     <div className="min-w-[200px] font-sans">

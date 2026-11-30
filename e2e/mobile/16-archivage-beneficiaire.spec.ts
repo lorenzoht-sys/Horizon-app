@@ -40,7 +40,14 @@ test.describe('Archivage d\'un bénéficiaire (mobile, /archives fusionnée)', (
 
       await page.getByRole('button', { name: '···' }).click();
       await page.getByRole('button', { name: 'Archiver' }).click();
-      await expect(page.getByText(/archivé\(e\)\. Retrouvez-le dans/)).toBeVisible({ timeout: 10000 });
+      // Confirmation (30/11/2026) : l'archivage retire par défaut les rendez-vous à venir. Ce
+      // bénéficiaire est partagé par d'autres tests (05/08/10) : on garde ses rendez-vous.
+      const confirmation = page.getByRole('dialog', { name: 'Confirmer l\'archivage' });
+      const retirer = confirmation.getByRole('checkbox');
+      // La case n'apparaît qu'une fois les rendez-vous comptés, et seulement s'il y en a.
+      if (await retirer.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) await retirer.uncheck();
+      await confirmation.getByRole('button', { name: 'Archiver' }).click();
+      await expect(page.getByText(/archivé\(e\), son dossier est conservé/)).toBeVisible({ timeout: 10000 });
 
       // ── Point d'accès mobile vers /archives (EcranPlus) ──────────────
       await barreNav(page).getByRole('button', { name: 'Plus' }).click();
