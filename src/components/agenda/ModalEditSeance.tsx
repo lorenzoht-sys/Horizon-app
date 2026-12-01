@@ -73,6 +73,10 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
   // périmètre exact que « cette séance et les suivantes » modifierait.
   const futures = useMemo(() => calculerFutures(seances, seance), [seances, seance]);
 
+  // Une séance habituelle transformée en bilan (catégorie « Bilan », 28/11/2026) s'ouvre aussi comme un
+  // bilan : son type reste « seance » pour qu'elle soit facturée comme avant.
+  const estUnBilan = seance.type !== 'seance' || categories.some(c => c.estBilan && c.id === seance.categorieId);
+
   const conflit = useMemo(
     () => trouveChevauchement(seances, { date, heureDebut, heureFin }, seance.id),
     [seances, date, heureDebut, heureFin, seance.id],
@@ -158,7 +162,7 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
             <p className="text-sm font-semibold text-dark">{nomBeneficiaire}</p>
           </div>
 
-          {(onOuvrirFiche || (onOuvrirBilan && seance.type !== 'seance')) && (
+          {(onOuvrirFiche || (onOuvrirBilan && estUnBilan)) && (
             <div className="flex gap-2">
               {onOuvrirFiche && (
                 <button onClick={onOuvrirFiche}
@@ -166,7 +170,7 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
                   <User size={13} /> Ouvrir la fiche
                 </button>
               )}
-              {onOuvrirBilan && seance.type !== 'seance' && (
+              {onOuvrirBilan && estUnBilan && (
                 <button onClick={onOuvrirBilan}
                   className="flex-1 flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold text-white bg-primary hover:bg-dark">
                   <ClipboardList size={13} /> Ouvrir le bilan

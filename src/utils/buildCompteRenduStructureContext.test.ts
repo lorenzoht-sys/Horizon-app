@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildChampsAcroFormPrompt } from './buildCompteRenduStructureContext';
-import type { Participant, Programme, ProgrammeExerciceV2, ProgrammeV2, Structure } from '../types';
+import { analyserDonneesDisponibles, buildChampsAcroFormPrompt } from './buildCompteRenduStructureContext';
+import type { Contrat, Participant, Programme, ProgrammeExerciceV2, ProgrammeV2, Structure } from '../types';
 
 // Correctif : buildProgrammeText (fonction interne) lisait la colonne V1
 // `programme.exercices`, vide pour tout programme créé via useProgrammeV2
@@ -84,5 +84,30 @@ describe('buildChampsAcroFormPrompt — programme en cours', () => {
       programmesV2: [programmeV2({ seances: [] })],
     });
     expect(promptV2SansExercice).not.toContain('Exercices principaux');
+  });
+});
+
+describe('séances du contrat (audit du 2026-12-01 : comptées dans l\'agenda, plus dans le compteur figé)', () => {
+  const contrat: Contrat = {
+    id: 'c1', participantId: 'p1', dateDebut: '2026-09-01', dateFin: '2026-12-31', joursFixe: ['lun'],
+    nbSeancesSemaine: 1, heureDebut: '10:00', dureeMinutes: 45, dureesSeances: [45], statut: 'actif',
+    dateCreation: '2026-09-01', seancesRealiseesHistorique: 0,
+  };
+
+  it('le prompt reprend la progression fournie', () => {
+    const prompt = buildChampsAcroFormPrompt({
+      champs: [], patient: participant(), structure: structure(), contratActif: contrat, programmeActif: null, programmesV2: [],
+      progression: { realisees: 7, aVenir: 3, total: 10 },
+    });
+    expect(prompt).toContain('Séances réalisées : 7 (3 encore planifiées)');
+  });
+
+  it('sans progression lue : « non disponible », jamais un chiffre inventé', () => {
+    const prompt = buildChampsAcroFormPrompt({
+      champs: [], patient: participant(), structure: structure(), contratActif: contrat, programmeActif: null, programmesV2: [],
+    });
+    expect(prompt).toContain('Séances réalisées : non disponible');
+    expect(analyserDonneesDisponibles(participant(), contrat, null).nbSeancesRealisees).toBeNull();
+    expect(analyserDonneesDisponibles(participant(), contrat, null, { realisees: 7, aVenir: 3, total: 10 }).nbSeancesRealisees).toBe(7);
   });
 });

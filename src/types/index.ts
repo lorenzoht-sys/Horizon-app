@@ -498,8 +498,12 @@ export interface Contrat {
   statut: StatutContrat;
   notes?: string;
   dateCreation: string;
-  nombreSeancesTotal: number;
-  nombreSeancesRealisees: number;
+  /**
+   * `contrats.nombre_seances_realisees`, en lecture seule : séances faites hors de l'agenda (contrats
+   * repris d'avant Horizon). Plus jamais écrit ni affiché tel quel : la progression se calcule depuis
+   * l'agenda (src/lib/progressionContrat.ts, audit du 2026-12-01).
+   */
+  seancesRealiseesHistorique: number;
   dureeIndeterminee?: boolean;
   /** Date de reprise prévue — n'a de sens que si statut === 'suspendu'.
    * Purement indicative (calcule le point de départ de la régénération à la

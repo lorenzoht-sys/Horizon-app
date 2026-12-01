@@ -5,6 +5,7 @@ import BadgeSeancesRestantes from '../../components/ui/BadgeSeancesRestantes';
 import { calculerStatutSeancesSemaine } from '../../utils/horaires';
 import type { Participant, Contrat, Seance } from '../../types';
 import { SectionLabel } from './communs';
+import { libelleProgression, progressionContrat, ratioProgression } from '../../lib/progressionContrat';
 
 function formatDateCourt(date: string): string {
   return new Date(date + 'T12:00').toLocaleDateString('fr-FR', {
@@ -40,13 +41,13 @@ export function CarteStats({ participant, contratActif, prochaineSeance, seances
               {/* Anneau de progression (refonte du 23/11/2026) à la place de la fine barre :
                   le nombre de séances faites se lit d'un coup d'œil. */}
               {(() => {
-                const total = Math.max(1, contratActif.nombreSeancesTotal);
-                const ratio = Math.min(1, contratActif.nombreSeancesRealisees / total);
+                const progression = progressionContrat(contratActif, seances);
+                const ratio = ratioProgression(progression);
                 const r = 26, c = 2 * Math.PI * r;
                 return (
                   <div className="flex items-center gap-4 mb-3">
                     <svg width="64" height="64" viewBox="0 0 64 64" role="img"
-                      aria-label={`${contratActif.nombreSeancesRealisees} séances réalisées sur ${contratActif.nombreSeancesTotal}`}>
+                      aria-label={libelleProgression(progression)}>
                       <circle cx="32" cy="32" r={r} fill="none" stroke="#E6EEF0" strokeWidth="7" />
                       <circle cx="32" cy="32" r={r} fill="none" stroke="var(--color-teal)" strokeWidth="7"
                         strokeLinecap="round" strokeDasharray={`${c * ratio} ${c}`} transform="rotate(-90 32 32)" />
@@ -54,9 +55,9 @@ export function CarteStats({ participant, contratActif, prochaineSeance, seances
                     </svg>
                     <div>
                       <div className="text-[20px] font-extrabold text-gray-900 leading-none">
-                        {contratActif.nombreSeancesRealisees}<span className="text-[14px] text-gray-400 font-bold"> / {contratActif.nombreSeancesTotal}</span>
+                        {progression.realisees}<span className="text-[14px] text-gray-400 font-bold"> / {progression.total}</span>
                       </div>
-                      <div className="text-[12px] text-gray-500 mt-1">séances réalisées</div>
+                      <div className="text-[12px] text-gray-500 mt-1">{progression.total > 1 ? 'séances réalisées' : 'séance réalisée'}</div>
                     </div>
                   </div>
                 );
