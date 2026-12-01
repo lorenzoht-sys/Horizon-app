@@ -374,13 +374,14 @@ export default function AgendaV2Page() {
     setBeneficiaireGlisse(null);
   }, [beneficiaireGlisse, contratActifDeParticipant]);
 
-  async function handleConfirmerCreation(heureDebut: string, duree: number) {
+  async function handleConfirmerCreation(heureDebut: string, duree: number, datesExclues: string[]) {
     if (!dropPendant) return;
     const { participant, contrat, date } = dropPendant;
     const jourKey = CLE_JOUR_PAR_DOW[date.getDay()];
     const dateDebutStr = format(date, 'yyyy-MM-dd');
     const datesGenerees = genererDatesSeances(dateDebutStr, contrat.dateFin, jourKey, contrat.periodicite ?? 'semaine', contrat.dateDebut);
-    const dates = datesManquantes(seances, participant.id, contrat.id, datesGenerees);
+    const exclues = new Set(datesExclues);
+    const dates = datesManquantes(seances, participant.id, contrat.id, datesGenerees).filter(d => !exclues.has(d));
     if (!dates.length) { toast.error('Aucune séance à créer (déjà planifiées ou aucune date disponible).'); setDropPendant(null); return; }
 
     const heureFin = addMinutes(heureDebut, duree);
@@ -399,12 +400,13 @@ export default function AgendaV2Page() {
       coordonnees: participant.coordonnees ? { lat: participant.coordonnees.lat, lng: participant.coordonnees.lng } : undefined,
     }));
 
-    // Chevauchement déjà vérifié dans la modale (bloque tant qu'un conflit
-    // existe) — ignorerChevauchements évite un double contrôle redondant,
-    // pas un contournement. bulkCreerSeances traduit déjà toute erreur
+    // Chevauchement déjà présenté dans la modale, qui laisse l'enseignant
+    // créer malgré un conflit ou écarter les dates en conflit (retour de
+    // Pierre, 28/11/2026) : ignorerChevauchements traduit ce choix explicite. bulkCreerSeances traduit déjà toute erreur
     // Postgres brute via messageErreurSeance (useAgenda.ts).
     await bulkCreerSeances(data, { ignorerChevauchements: true });
-    toast.success(`${dates.length} séance${dates.length > 1 ? 's' : ''} planifiée${dates.length > 1 ? 's' : ''} pour ${participant.prenom}`);
+    const ecartees = datesExclues.length > 0 ? ` (${datesExclues.length} date${datesExclues.length > 1 ? 's' : ''} en conflit laissée${datesExclues.length > 1 ? 's' : ''} de côté)` : '';
+    toast.success(`${dates.length} séance${dates.length > 1 ? 's' : ''} planifiée${dates.length > 1 ? 's' : ''} pour ${participant.prenom}${ecartees}`);
     setDropPendant(null);
   }
 
