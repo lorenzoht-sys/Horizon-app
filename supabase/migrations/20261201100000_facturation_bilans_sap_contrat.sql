@@ -12,7 +12,7 @@
 --    mois en cours (trigger praticiens_bilans_brouillons), comme l'ancien trigger SAP.
 --
 -- 2. BÉNÉFICIAIRES SAP : facturés comme les autres (décision de Lorenzo du 2026-12-01, qui remplace la
---    décision 3 du 2026-10-20). Tous les bénéficiaires de Pierre sont SAP sauf deux : avec l'exclusion,
+--    décision 3 du 2026-10-20). Presque tous les bénéficiaires de Pierre sont SAP : avec l'exclusion,
 --    cocher « SAP » vidait sa facturation. La garde est retirée de generer_brouillon_facture, le trigger
 --    participants_sap_brouillons (qui supprimait les brouillons au passage en SAP) aussi. Circuit
 --    inchangé (« classique », montant total au bénéficiaire) : la demande de paiement Urssaf (avance
