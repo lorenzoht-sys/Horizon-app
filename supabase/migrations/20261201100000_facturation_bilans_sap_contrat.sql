@@ -20,21 +20,20 @@
 --    (n° SAP du profil, crédit d'impôt du contrat). Production au 30/11 : 0 bénéficiaire SAP, donc aucun
 --    brouillon ne change au déploiement.
 --
--- 3. CONTRAT PAR DÉFAUT D'UNE SÉANCE : les bilans posés automatiquement (SectionBilansAuto) et d'autres
---    chemins (agenda, renouvellement) inséraient des séances sans contrat_id : hors de toute facture
---    (même cause que le bug du 14/11, PR #200, mais par d'autres écrans). Trigger BEFORE INSERT
---    seances_contrat_par_defaut : si contrat_id est vide, il prend le contrat qui couvre la date
---    (actif d'abord, puis suspendu, puis terminé, le plus récent), sinon le contrat actif du
---    bénéficiaire ; contrats du même praticien seulement. Même règle que contratSuggere
---    (src/lib/contratSeance.ts). Un contrat_id fourni n'est jamais remplacé ; une modification
---    (UPDATE) n'est pas concernée : on peut toujours détacher une séance à la main.
+-- 3. CONTRAT DES BILANS AUTOMATIQUES : les bilans posés par « Bilans automatiques » (SectionBilansAuto,
+--    seances.bilan_auto = true) étaient insérés sans contrat_id, donc hors de toute facture, même réalisés
+--    (cause du bilan non compté de Pierre). Trigger BEFORE INSERT seances_contrat_par_defaut, limité à
+--    bilan_auto = true : si contrat_id est vide, il prend le contrat qui couvre la date (actif d'abord, puis
+--    suspendu, puis terminé, le plus récent), sinon le contrat actif du bénéficiaire ; contrats du même
+--    praticien seulement. Même règle que contratSuggere (src/lib/contratSeance.ts). Une séance ordinaire
+--    n'est PAS concernée : « Nouvelle séance » propose « Aucun contrat (séance non facturée) », ce choix
+--    explicite doit rester vide.
 --
--- 4. REPRISE DES SÉANCES EXISTANTES SANS CONTRAT (écriture de données) : rattachées seulement quand UN
---    SEUL contrat actif, suspendu ou terminé du bénéficiaire (même praticien) couvre leur date. Les cas
---    ambigus (doublons de contrats) restent à rattacher à la main dans « Modifier la séance ». Le
---    trigger de recalcul (20261011100000) met à jour les brouillons concernés ; un mois déjà validé
---    n'est pas touché (séance signalée « mois déjà facturé »). Le nombre de séances rattachées est
---    affiché (NOTICE).
+-- 4. REPRISE (écriture de données) : bilans automatiques existants sans contrat, rattachés seulement quand
+--    UN SEUL contrat actif, suspendu ou terminé du bénéficiaire (même praticien) couvre leur date. Les
+--    autres séances sans contrat restent signalées dans « Contrôle de la facturation » (lien Corriger).
+--    Le trigger de recalcul (20261011100000) met à jour les brouillons concernés ; un mois déjà validé
+--    n'est pas touché. Comptes affichés (NOTICE) et contrôlés.
 --
 -- 5. Suivi des séances (suivi_facturation_seances, dernière définition : 20261027100000, état « creditee »
 --    conservé) : mêmes règles que ci-dessus. Plus de motif
@@ -241,7 +240,7 @@ CREATE TRIGGER praticiens_bilans_brouillons
   FOR EACH ROW WHEN (OLD.facturer_bilans IS DISTINCT FROM NEW.facturer_bilans)
   EXECUTE FUNCTION public.praticiens_bilans_brouillons();
 
--- ---------- 3. contrat par défaut d'une nouvelle séance ----------
+-- ---------- 3. contrat d'un bilan automatique ----------
 CREATE OR REPLACE FUNCTION public.seances_contrat_par_defaut()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -273,17 +272,17 @@ REVOKE ALL ON FUNCTION public.seances_contrat_par_defaut() FROM PUBLIC, anon, au
 DROP TRIGGER IF EXISTS seances_contrat_par_defaut ON public.seances;
 CREATE TRIGGER seances_contrat_par_defaut
   BEFORE INSERT ON public.seances
-  FOR EACH ROW WHEN (NEW.contrat_id IS NULL)
+  FOR EACH ROW WHEN (NEW.contrat_id IS NULL AND NEW.bilan_auto)
   EXECUTE FUNCTION public.seances_contrat_par_defaut();
 
--- ---------- 4. reprise : séances existantes sans contrat, cas non ambigus seulement ----------
+-- ---------- 4. reprise : bilans automatiques sans contrat, cas non ambigus seulement ----------
 DO $reprise$
 DECLARE
   v_avant integer;
   v_rattachees integer;
   v_apres integer;
 BEGIN
-  SELECT count(*) INTO v_avant FROM public.seances WHERE contrat_id IS NULL;
+  SELECT count(*) INTO v_avant FROM public.seances WHERE contrat_id IS NULL AND bilan_auto;
 
   WITH candidats AS (
     SELECT s.id AS seance_id, min(c.id::text)::uuid AS contrat_id
@@ -294,22 +293,22 @@ BEGIN
        AND c.statut IN ('actif', 'suspendu', 'termine')
        AND c.date_debut <= s.date
        AND (c.duree_indeterminee OR c.date_fin IS NULL OR c.date_fin >= s.date)
-     WHERE s.contrat_id IS NULL
+     WHERE s.contrat_id IS NULL AND s.bilan_auto
      GROUP BY s.id
     HAVING count(*) = 1
   )
   UPDATE public.seances s
      SET contrat_id = k.contrat_id
     FROM candidats k
-   WHERE s.id = k.seance_id AND s.contrat_id IS NULL;
+   WHERE s.id = k.seance_id AND s.contrat_id IS NULL AND s.bilan_auto;
   GET DIAGNOSTICS v_rattachees = ROW_COUNT;
 
-  SELECT count(*) INTO v_apres FROM public.seances WHERE contrat_id IS NULL;
+  SELECT count(*) INTO v_apres FROM public.seances WHERE contrat_id IS NULL AND bilan_auto;
   IF v_apres <> v_avant - v_rattachees THEN
-    RAISE EXCEPTION 'Reprise des séances sans contrat : compte incohérent (avant %, rattachées %, après %)',
+    RAISE EXCEPTION 'Reprise des bilans automatiques sans contrat : compte incohérent (avant %, rattachées %, après %)',
       v_avant, v_rattachees, v_apres;
   END IF;
-  RAISE NOTICE 'Séances sans contrat : % avant, % rattachées, % restantes (ambiguës ou sans contrat couvrant)',
+  RAISE NOTICE 'Bilans automatiques sans contrat : % avant, % rattachés, % restants (ambigus ou sans contrat couvrant)',
     v_avant, v_rattachees, v_apres;
 END
 $reprise$;

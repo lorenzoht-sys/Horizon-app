@@ -18,7 +18,7 @@ function addMinutes(heure: string, minutes: number): string {
 
 
 
-// Contrat posé par la base (trigger seances_contrat_par_defaut, 20261201100000) quand la séance arrive
+// Contrat posé par la base (trigger seances_contrat_par_defaut, 20261201100000) quand un bilan automatique arrive
 // sans contrat : relu à l'insertion pour que l'agenda local ne la croie pas « sans contrat ».
 function avecContratPose(seances: Seance[], lues: { id: string; contrat_id: string | null }[] | null): Seance[] {
   const parId = new Map((lues ?? []).map(l => [l.id, l.contrat_id]));

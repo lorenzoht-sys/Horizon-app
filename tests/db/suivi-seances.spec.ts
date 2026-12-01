@@ -79,10 +79,7 @@ decrire('Suivi de la facturation des séances : états et motifs', () => {
     const p = await pro();
     const M = moisDuTest();
     const c = await creerContrat(p, M, { seances: [] });
-    // Inséré sans contrat, la base pose celui qui couvre la date (seances_contrat_par_defaut, 20261201100000) :
-    // on le détache ensuite, comme « Modifier la séance » le permet, pour obtenir une séance sans contrat.
     const sansContrat = await seance(p, c.participantId, null, M.jour(7));
-    await pg(cl => cl.query(`UPDATE public.seances SET contrat_id = NULL WHERE id = $1`, [sansContrat]));
     // Contrat qui commence le mois suivant : ni la facture progressive ni la tâche du 1er ne le facturent.
     // (Une séance antérieure au début d'un contrat qui couvre le mois, elle, EST facturée : règle existante.)
     const suivant = moisDuTest();
@@ -99,13 +96,18 @@ decrire('Suivi de la facturation des séances : états et motifs', () => {
     expect((await lignesDe(c.contratId, M.periode)).factures).toHaveLength(0);
   });
 
-  it('séance insérée sans contrat : la base pose le contrat qui couvre la date (20261201100000)', async () => {
+  it('bilan automatique inséré sans contrat : la base pose le contrat qui couvre la date ; une séance ordinaire reste sans contrat (20261201100000)', async () => {
     const p = await pro();
     const M = moisDuTest();
     const c = await creerContrat(p, M, { seances: [] });
-    const s = await seance(p, c.participantId, null, M.jour(7), 'bilan');
-    const r = await pg(cl => cl.query(`SELECT contrat_id FROM public.seances WHERE id = $1`, [s]));
-    expect(r.rows[0].contrat_id).toBe(c.contratId);
+    const auto = randomUUID();
+    await pg(cl => cl.query(`INSERT INTO public.seances (id, participant_id, praticien_id, contrat_id, date, heure_debut, heure_fin, duree_minutes, type, statut, bilan_auto)
+                             VALUES ($1, $2, $3, NULL, $4, '10:00', '10:45', 45, 'bilan', 'planifiee', true)`, [auto, c.participantId, p.id, M.jour(7)]));
+    const ordinaire = await seance(p, c.participantId, null, M.jour(8));
+    const r = await pg(cl => cl.query(`SELECT id, contrat_id FROM public.seances WHERE id = ANY($1)`, [[auto, ordinaire]]));
+    const contratDe = (id: string) => r.rows.find((x: { id: string }) => x.id === id)?.contrat_id;
+    expect(contratDe(auto)).toBe(c.contratId);
+    expect(contratDe(ordinaire)).toBeNull();
   });
 
   it('non facturables : forfait, bilans quand le praticien ne les facture pas ; un SAP est facturé (20261201100000)', async () => {
