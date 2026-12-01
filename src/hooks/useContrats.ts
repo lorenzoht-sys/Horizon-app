@@ -3,7 +3,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { differenceInDays } from 'date-fns';
 import { toast } from 'sonner';
 import type { Contrat, StatutContrat, PeriodiciteContrat, JourSemaine } from '../types';
-import { calculerNbSeancesEstime, CYCLE_SEMAINES } from '../utils/horaires';
 import { supabase } from '../lib/supabase';
 import { utilisateurCourant } from '../lib/session';
 import { dbToContrat, contratToDb } from '../lib/mappers';
@@ -48,11 +47,6 @@ export function useContrats() {
 
   async function creerContrat(data: CreerContratData): Promise<Contrat> {
     const periodicite = data.periodicite ?? 'semaine';
-    // calculerNbSeancesEstime attend un taux hebdomadaire : pour un cycle de
-    // 2/3 semaines, nbSeancesSemaine (séances par occurrence, toujours 1) est
-    // dilué par la taille du cycle (1 séance toutes les 2 semaines = taux 0.5).
-    const tauxHebdo = data.nbSeancesSemaine / CYCLE_SEMAINES[periodicite];
-    const nbSeances = calculerNbSeancesEstime(data.dateDebut, data.dateFin, tauxHebdo);
     const user = await utilisateurCourant();
     const praticienId = user?.id;
 
@@ -72,8 +66,7 @@ export function useContrats() {
       notes: data.notes,
       dureeIndeterminee: data.dureeIndeterminee,
       dateCreation: new Date().toISOString().split('T')[0],
-      nombreSeancesTotal: nbSeances,
-      nombreSeancesRealisees: 0,
+      seancesRealiseesHistorique: 0,
       exclureTournee: data.exclureTournee ?? false,
     };
 
@@ -153,17 +146,6 @@ export function useContrats() {
     setContrats(prev => prev.filter(c => c.id !== id));
   }
 
-  async function incrementerSeancesRealisees(contratId: string) {
-    const contrat = contrats.find(c => c.id === contratId);
-    if (!contrat) return;
-    const newCount = Math.min(contrat.nombreSeancesRealisees + 1, contrat.nombreSeancesTotal);
-    const { error } = await supabase.from('contrats').update({ nombre_seances_realisees: newCount }).eq('id', contratId);
-    if (error) { console.error('Erreur incrémentation séances:', error); toast.error('Erreur : ' + error.message); return; }
-    setContrats(prev => prev.map(c =>
-      c.id === contratId ? { ...c, nombreSeancesRealisees: newCount } : c
-    ));
-  }
-
   function contratsDeParticipant(participantId: string): Contrat[] {
     return contrats
       .filter(c => c.participantId === participantId)
@@ -204,7 +186,6 @@ export function useContrats() {
     toggleExclureTournee,
     modifierPresentationFacture,
     supprimerContrat,
-    incrementerSeancesRealisees,
     contratsDeParticipant,
     contratActifDeParticipant,
     contratsARenouveler,

@@ -44,8 +44,7 @@ function contratReference(overrides: Partial<Contrat> = {}): Contrat {
     dureesSeances: [45],
     statut: 'suspendu',
     dateCreation: '2026-09-01',
-    nombreSeancesTotal: 14,
-    nombreSeancesRealisees: 6,
+    seancesRealiseesHistorique: 0,
     dateReprisePrevue: REFERENCE_REPRISE_PREVUE,
     ...overrides,
   };
