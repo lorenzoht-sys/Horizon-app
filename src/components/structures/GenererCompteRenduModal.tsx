@@ -11,6 +11,7 @@ import { analyserDonneesDisponibles, buildChampsAcroFormPrompt } from '../../uti
 import { identiteDe, reinsererIdentiteDans } from '../../utils/pseudonymiserIA';
 import { remplirEtTelechargerPdf } from '../../utils/remplirFormulairePdf';
 import { getAuthHeader } from '../../lib/supabase';
+import { useProgressionContrat } from '../../hooks/useProgressionContrat';
 
 interface Props {
   patient: Participant;
@@ -37,6 +38,7 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
     [contrats, patient.id],
   );
   const programmeActif = useMemo(() => programmes.find(p => p.actif) ?? null, [programmes]);
+  const progression = useProgressionContrat(contratActif);
 
   const [step, setStep] = useState<Step>(1);
 
@@ -53,8 +55,8 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
   const [resultatChamps, setResultatChamps] = useState<Record<string, string> | null>(null);
 
   const apercu = useMemo(
-    () => analyserDonneesDisponibles(patient, contratActif, programmeActif),
-    [patient, contratActif, programmeActif],
+    () => analyserDonneesDisponibles(patient, contratActif, programmeActif, progression),
+    [patient, contratActif, programmeActif, progression],
   );
 
   async function handleFileUpload(file: File) {
@@ -99,7 +101,7 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
     setGenerating(true);
     setErreur(null);
     try {
-      const prompt = buildChampsAcroFormPrompt({ champs: templateDetection.champs, patient, structure, contratActif, programmeActif, programmesV2 });
+      const prompt = buildChampsAcroFormPrompt({ champs: templateDetection.champs, patient, structure, contratActif, programmeActif, programmesV2, progression });
       const res = await fetch('/api/claude', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },

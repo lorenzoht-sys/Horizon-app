@@ -5,6 +5,7 @@ import { computeTinettiScores, tinettiRisque } from '../data/tinetti';
 import type { ChampFormulaire } from './detecterTypeTemplate';
 import { MARQUEURS, identiteDe, libelleAgeIA, masquerIdentiteConnue, versParticipantIA, type ParticipantIA } from './pseudonymiserIA';
 import { distanceTm6, resultatTm6 } from '../lib/tm6';
+import type { ProgressionContrat } from '../lib/progressionContrat';
 
 function fmtDate(d: string): string {
   return new Date(d + (d.includes('T') ? '' : 'T12:00')).toLocaleDateString('fr-FR', {
@@ -71,7 +72,6 @@ interface ApercuDonneesPatient {
   dernierBilanDate: string | null;
   aProgression: boolean;
   nbSeancesRealisees: number | null;
-  nbSeancesTotal: number | null;
   aObjectifs: boolean;
   aProgrammeActif: boolean;
   avertissements: string[];
@@ -81,6 +81,7 @@ export function analyserDonneesDisponibles(
   patient: Participant,
   contratActif: Contrat | null,
   programmeActif: Programme | null,
+  progression?: ProgressionContrat,
 ): ApercuDonneesPatient {
   const sortedBilans = [...patient.bilans].sort((a, b) => b.date.localeCompare(a.date));
   const dernierBilan = sortedBilans[0] ?? null;
@@ -97,8 +98,7 @@ export function analyserDonneesDisponibles(
     nbBilans: sortedBilans.length,
     dernierBilanDate: dernierBilan?.date ?? null,
     aProgression: sortedBilans.length >= 2,
-    nbSeancesRealisees: contratActif?.nombreSeancesRealisees ?? null,
-    nbSeancesTotal: contratActif?.nombreSeancesTotal ?? null,
+    nbSeancesRealisees: contratActif && progression ? progression.realisees : null,
     aObjectifs,
     aProgrammeActif: !!programmeActif,
     avertissements,
@@ -110,6 +110,7 @@ function buildDonneesPatientText(
   contratActif: Contrat | null,
   programmeActif: Programme | null,
   programmesV2: ProgrammeV2[],
+  progression?: ProgressionContrat,
 ): string {
   const sortedBilans = [...patient.bilans].sort((a, b) => b.date.localeCompare(a.date));
   const dernierBilan = sortedBilans[0] ?? null;
@@ -133,7 +134,7 @@ ${buildEvolution(bilanInitial, dernierBilan)}` : 'Progression non disponible (un
 
 SÉANCES
 ${contratActif
-  ? `Séances réalisées : ${contratActif.nombreSeancesRealisees} / ${contratActif.dureeIndeterminee ? 'durée indéterminée' : contratActif.nombreSeancesTotal}
+  ? `Séances réalisées : ${progression ? `${progression.realisees} (${progression.aVenir} encore planifiée${progression.aVenir > 1 ? 's' : ''})` : 'non disponible'}
 Période : du ${fmtDate(contratActif.dateDebut)}${contratActif.dureeIndeterminee ? '' : ` au ${fmtDate(contratActif.dateFin)}`}
 Fréquence : ${contratActif.nbSeancesSemaine} séance${contratActif.nbSeancesSemaine > 1 ? 's' : ''}/semaine · ${contratActif.dureeMinutes} minutes par séance`
   : 'Non renseigné — aucun contrat de suivi actif.'}
@@ -168,8 +169,10 @@ export function buildChampsAcroFormPrompt(opts: {
   contratActif: Contrat | null;
   programmeActif: Programme | null;
   programmesV2: ProgrammeV2[];
+  /** Comptée dans l'agenda (src/lib/progressionContrat.ts) ; absente : « non disponible ». */
+  progression?: ProgressionContrat;
 }): string {
-  const { champs, patient, structure, contratActif, programmeActif, programmesV2 } = opts;
+  const { champs, patient, structure, contratActif, programmeActif, programmesV2, progression } = opts;
   const listeChamps = champs.map(c => `- "${c.nom}" (${libelleTypeChamp(c)})`).join('\n');
   // Titres de programmes générés avant la pseudonymisation : ils peuvent
   // porter le prénom (« Programme Équilibre Jeanne »).
@@ -198,5 +201,5 @@ ${listeChamps}
 ═══════════════════════════════════════
 DONNÉES DU PATIENT
 ═══════════════════════════════════════
-${buildDonneesPatientText(versParticipantIA(patient), contratActif, programmeMasque, programmesV2Masques)}`;
+${buildDonneesPatientText(versParticipantIA(patient), contratActif, programmeMasque, programmesV2Masques, progression)}`;
 }

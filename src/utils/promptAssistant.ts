@@ -17,6 +17,7 @@ import {
   CONSIGNE_MARQUEURS, LIBELLE_NEUTRE, MARQUEURS, libelleAgeIA, masquerIdentiteConnue,
   type IdentiteBeneficiaire, type ParticipantIA,
 } from './pseudonymiserIA';
+import type { ProgressionContrat } from '../lib/progressionContrat';
 
 export type ActionType = 'contre_indications' | 'compte_rendu' | 'compte_rendu_famille' | 'programme' | 'interpretation' | 'libre';
 
@@ -37,6 +38,8 @@ export interface ContexteExtrasIA {
   };
   /** Présence aux SÉANCES PLANIFIÉES avec le praticien — distincte de adherence. */
   planningReel?: PlanningReelResume;
+  /** Séances réalisées / prévues du contrat, comptées dans l'agenda (src/lib/progressionContrat.ts). */
+  progressionContrat?: ProgressionContrat;
 }
 
 /** Titre, objectif et message du programme actif : générés par l'IA avant ce
@@ -222,7 +225,7 @@ ${buildBilanText(sortedBilans[2])}
 ═══════════════════════════════════════
 CONTRAT DE SUIVI
 ═══════════════════════════════════════
-${formatContratContexte(contrat ?? null)}
+${formatContratContexte(contrat ?? null, extras?.progressionContrat)}
 ${contrat ? '⚠️ Respecter impérativement cette durée et cette fréquence dans TOUS les programmes générés.' : 'Adapter le programme à la situation réelle (pas de contrat renseigné).'}
 
 ═══════════════════════════════════════

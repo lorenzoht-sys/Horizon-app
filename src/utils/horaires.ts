@@ -248,8 +248,8 @@ function toJoursNums(joursFixe: string | string[]): Set<number> {
 }
 
 // Estimation du nombre de séances sur une période, à partir d'une fréquence
-// hebdomadaire (et non plus de jours fixes) — utilisée pour nombreSeancesTotal
-// et le récapitulatif du formulaire de contrat.
+// hebdomadaire (et non plus de jours fixes) — utilisée pour le récapitulatif
+// du formulaire de contrat.
 export function calculerNbSeancesEstime(
   dateDebut: string,
   dateFin: string,

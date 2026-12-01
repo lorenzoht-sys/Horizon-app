@@ -7,7 +7,7 @@ function contrat(partiel: Partial<Contrat> & Pick<Contrat, 'id'>): Contrat {
   return {
     participantId: 'p1', dateDebut: '2026-09-01', dateFin: '2026-12-31', joursFixe: [], nbSeancesSemaine: 1,
     heureDebut: '09:00', dureeMinutes: 45, dureesSeances: [45], statut: 'actif', dateCreation: '2026-09-01',
-    nombreSeancesTotal: 0, nombreSeancesRealisees: 0,
+    seancesRealiseesHistorique: 0,
     ...partiel,
   } as Contrat;
 }
