@@ -10,7 +10,7 @@ export interface ImportError {
 }
 
 interface ImportResult {
-  succes: Omit<Participant, 'id' | 'token' | 'bilans'>[];
+  succes: Omit<Participant, 'id' | 'bilans'>[];
   erreurs: ImportError[];
   ignores: ImportError[];
 }

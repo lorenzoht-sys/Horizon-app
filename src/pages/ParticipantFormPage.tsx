@@ -25,7 +25,7 @@ export default function ParticipantFormPage() {
   const draftKey = id ?? 'nouveau';
   const retourPath = id ? `/participant/${id}` : '/';
 
-  async function handleSave(data: Omit<Participant, 'id' | 'token' | 'bilans'>) {
+  async function handleSave(data: Omit<Participant, 'id' | 'bilans'>) {
     try {
       if (id) {
         await updateParticipant(id, data);

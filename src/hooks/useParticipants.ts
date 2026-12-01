@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { Participant, Bilan } from '../types';
 import { v4 as uuidv4 } from 'uuid';
-import { generateToken } from '../utils/generateToken';
 import { genererCodeAcces } from '../utils/codeAcces';
 import { geocodeAdresse } from '../utils/geocodeAdresse';
 import { supabase } from '../lib/supabase';
@@ -10,7 +9,7 @@ import { dbToParticipant, participantToDb, bilanToDb } from '../lib/mappers';
 import { separerParArchivage } from '../lib/archivage';
 import { messageSuppressionBeneficiaire } from '../lib/suppressionBeneficiaire';
 import { supprimerBrouillon } from './useBrouillonBilan';
-import { dateCivileParis } from '../lib/facturesAValider';
+import { dateCivileParis } from '../lib/tarifsContrats';
 import { couperBilansAutomatiques, supprimerBrouillonBilanEnLigne, supprimerRendezVousAVenir } from '../lib/acces/archivage';
 
 function hasAddress(p: Pick<Participant, 'adresseRue' | 'adresseVille'>): boolean {
@@ -67,8 +66,8 @@ export function useParticipants() {
     });
   }
 
-  const addParticipant = useCallback(async (data: Omit<Participant, 'id' | 'token' | 'bilans'>) => {
-    const newP: Participant = { tags: [], ...data, id: uuidv4(), token: generateToken(), codeAcces: genererCodeAcces(), bilans: [] };
+  const addParticipant = useCallback(async (data: Omit<Participant, 'id' | 'bilans'>) => {
+    const newP: Participant = { tags: [], ...data, id: uuidv4(), codeAcces: genererCodeAcces(), bilans: [] };
     const user = await utilisateurCourant();
     for (let tentative = 0; tentative < MAX_TENTATIVES_CODE_ACCES; tentative++) {
       const dbRow = { ...participantToDb(newP), praticien_id: user?.id ?? null };
@@ -88,7 +87,7 @@ export function useParticipants() {
     return newP;
   }, []);
 
-  const updateParticipant = useCallback(async (id: string, data: Partial<Omit<Participant, 'id' | 'token'>>) => {
+  const updateParticipant = useCallback(async (id: string, data: Partial<Omit<Participant, 'id'>>) => {
     const current = participantsRef.current.find(p => p.id === id);
     if (!current) return;
     const merged = { ...current, ...data };
@@ -163,10 +162,6 @@ export function useParticipants() {
     ));
   }, []);
 
-  const getByToken = useCallback((token: string) => {
-    return participants.find(p => p.token === token) ?? null;
-  }, [participants]);
-
   // Archivage : bascule manuelle, distincte du statut des contrats (voir
   // Participant.archive, types/index.ts). date_archivage posée/vidée avec
   // le flag pour tracer depuis quand — jamais dérivée de l'absence de
@@ -231,7 +226,6 @@ export function useParticipants() {
     addBilan,
     updateBilan,
     deleteBilan,
-    getByToken,
     exportJSON,
   };
 }

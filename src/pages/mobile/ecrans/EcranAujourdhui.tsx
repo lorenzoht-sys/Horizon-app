@@ -17,7 +17,8 @@ import { getContreIndications } from '../../../lib/anamnese';
 import { URLS_MOBILE } from '../../../lib/routesMobile';
 import { contratsDesBeneficiairesActifs } from '../../../lib/archivage';
 import { chargerRetoursParBeneficiaire, ressentisPreoccupants } from '../../../lib/suiviBeneficiaire';
-import { dateCivileParis, separerBrouillons } from '../../../lib/facturesAValider';
+import { separerBrouillons } from '../../../lib/facturesAValider';
+import { dateCivileParis } from '../../../lib/tarifsContrats';
 import { niveauBienEtre, niveauEffort } from '../../../lib/ressentiCours';
 import {
   astuceDuJour, contexteBeneficiaire, delaiRendezVous, echeanceBilan, estSeanceBilan, libelleRendezVous, phraseDuJour,

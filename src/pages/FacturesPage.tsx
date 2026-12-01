@@ -6,7 +6,8 @@ import PageWrapper from '../components/layout/PageWrapper';
 import ModalCreerAvoir from '../components/factures/ModalCreerAvoir';
 import { telechargerPdfFacture, useFacturesValidees } from '../hooks/useFacturesAValider';
 import { aRembourser, type Choix } from '../lib/avoirs';
-import { MOYENS_PAIEMENT, avoirsDe, dateCivileParis, emailPlausible, formaterDate, formaterEuro, libellePeriode, peutCreerAvoir, peutEnvoyer, peutMarquerPayee, type FactureValidee } from '../lib/facturesAValider';
+import { MOYENS_PAIEMENT, avoirsDe, emailPlausible, formaterDate, formaterEuro, libellePeriode, peutCreerAvoir, peutEnvoyer, peutMarquerPayee, type FactureValidee } from '../lib/facturesAValider';
+import { dateCivileParis } from '../lib/tarifsContrats';
 
 // Factures validées (numérotées, verrouillées) : liste volontairement minimale (facturation,
 // étape 3). Elle sert de destination à « Les retrouver » après une validation. Étape 5 : le PDF se

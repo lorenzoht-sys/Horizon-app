@@ -341,12 +341,12 @@ BEGIN
   INSERT INTO contrats (
     id, participant_id, praticien_id, date_debut, date_fin,
     jours_fixe, heure_debut, duree_minutes, statut,
-    nombre_seances_total, nombre_seances_realisees, tarif_seance
+    nombre_seances_realisees, tarif_seance
   ) VALUES (
     v_contrat_id, v_camille_id, v_praticien_id,
     CURRENT_DATE - INTERVAL '3 months', CURRENT_DATE + INTERVAL '9 months',
     ARRAY['lun','jeu'], '10:00', 45, 'actif',
-    24, 6, 45
+    6, 45
   );
 
   -- ── Programme (table programmes) ──────────────────────────────────────
@@ -588,12 +588,12 @@ BEGIN
   INSERT INTO contrats (
     id, participant_id, praticien_id, date_debut, date_fin,
     jours_fixe, heure_debut, duree_minutes, statut,
-    nombre_seances_total, nombre_seances_realisees, tarif_seance
+    nombre_seances_realisees, tarif_seance
   ) VALUES (
     v_contrat_id, v_nadia_id, v_praticien_id,
     CURRENT_DATE - INTERVAL '2 months', CURRENT_DATE + INTERVAL '10 months',
     ARRAY['mar','ven'], '11:00', 45, 'actif',
-    20, 4, 45
+    4, 45
   );
 
   -- `type` obligatoire pour que le programme soit vu comme V2 — voir le

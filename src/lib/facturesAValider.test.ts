@@ -14,7 +14,6 @@ import {
   peutEnvoyer,
   emailPlausible,
   nomFichierFacture,
-  dateCivileParis,
   dateOuvertureValidation,
   estValidable,
   premierJourMoisSuivant,
@@ -32,6 +31,7 @@ import {
   type LigneBrouillon,
   type ProfilFacturation,
 } from './facturesAValider';
+import { dateCivileParis } from './tarifsContrats';
 
 const profilComplet: ProfilFacturation = {
   nom: 'Dupont', siret: '00000000000018', regimeTva: 'franchise_293B', tauxTva: null,

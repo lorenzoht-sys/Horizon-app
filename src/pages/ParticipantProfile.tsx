@@ -298,7 +298,6 @@ export default function ParticipantProfile() {
     switch (action) {
       case 'modifier':        navigate(`/participants/${id}/modifier`); break;
       case 'evolution':       navigate(`/participant/${id}/comparaison`); break;
-      case 'lien':            copyClientLink(); break;
       case 'export':          handleExport(); break;
       case 'supprimer':       setConfirmDelete(true); break;
       case 'archiver':
@@ -468,11 +467,6 @@ export default function ParticipantProfile() {
     }
   }
 
-  function copyClientLink() {
-    navigator.clipboard.writeText(`${window.location.origin}/client/${participant!.token}`);
-    toast.success('Lien copié !');
-  }
-
   function handleExport() {
     const blob = new Blob([JSON.stringify(participant, null, 2)], { type: 'application/json' });
     const url  = URL.createObjectURL(blob);
@@ -493,15 +487,6 @@ export default function ParticipantProfile() {
   const MENU_ACTIONS = [
     { Icon: Pencil,     label: 'Modifier le bénéficiaire',    action: 'modifier' },
     { Icon: TrendingUp, label: "Rapport d'évolution",    action: 'evolution', disabled: participant.bilans.length < 2 },
-    // "Lien client" (copyClientLink, plus bas) masqué temporairement : la
-    // colonne participants.token n'existe plus en base (confirmé sur
-    // staging, erreur 42703 "column does not exist") — tout lien généré
-    // est donc non fonctionnel pour un patient réel. Le mécanisme d'accès
-    // patient actuel et fonctionnel est code_acces, déjà utilisé par
-    // EspacePatient.tsx. Ne pas réafficher sans avoir réparé/migré ce
-    // mécanisme (voir issue de suivi). copyClientLink() et le handler
-    // 'lien' restent en place, volontairement, pour un retour rapide une
-    // fois le point tranché.
     { Icon: Download,   label: 'Mes données (JSON)',      action: 'export' },
     participant.archive
       ? { Icon: ArchiveRestore, label: 'Désarchiver', action: 'desarchiver' }

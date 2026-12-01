@@ -19,7 +19,7 @@ const STEPS = [
 interface Props {
   initial?: Partial<Participant>;
   draftKey: string;
-  onSave: (data: Omit<Participant, 'id' | 'token' | 'bilans'>) => void | Promise<void>;
+  onSave: (data: Omit<Participant, 'id' | 'bilans'>) => void | Promise<void>;
   onCancel: () => void;
   isEdition?: boolean;
 }
@@ -42,7 +42,7 @@ export default function ParticipantFormStepper({ initial, draftKey, onSave, onCa
     remonterEnHaut(hautRef.current);
   }, [step]);
 
-  async function handleSubmit(data: Omit<Participant, 'id' | 'token' | 'bilans'>) {
+  async function handleSubmit(data: Omit<Participant, 'id' | 'bilans'>) {
     supprimerBrouillonParticipant(draftKey);
     setIsSaving(true);
     try {
