@@ -182,7 +182,7 @@ export interface ChoixSerie {
   // Affiché en évidence au-dessus des boutons quand l'action de portée
   // "série" a un impact jugé plus lourd qu'un simple déplacement (ex :
   // annulation de plusieurs mois de séances d'un coup) — voir l'incident
-  // Pierre Poindessault (14 séances annulées le 07/07 par un seul clic sur
+  // du 07/07/2026 (14 séances d'un bénéficiaire annulées par un seul clic sur
   // "et les suivantes", scope sous-estimé faute d'avertissement explicite).
   // Sans objet depuis que 'serie' est retiré pour l'annulation — conservé
   // pour déplacer/éditer si un usage futur le justifie.
