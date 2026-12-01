@@ -493,7 +493,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
               return (
                 <button key={c.id} type="button" onClick={() => p && onVoirFiche(p.id)} className="min-h-11 flex items-center gap-2 text-left text-[13px]" style={{ color: ENCRE }}>
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: '#F0A429' }} aria-hidden="true" />
-                  Contrat de {nomDe(p)} : se termine le {formatDateCourt(c.dateFin)}
+                  Contrat de {nomDe(p)} : {c.joursRestants < 0 ? `terminé le ${formatDateCourt(c.dateFin)}, pas de contrat en cours` : `se termine le ${formatDateCourt(c.dateFin)}`}
                 </button>
               );
             })}

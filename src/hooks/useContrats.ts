@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { differenceInDays } from 'date-fns';
 import { toast } from 'sonner';
 import type { Contrat, StatutContrat, PeriodiciteContrat, JourSemaine } from '../types';
 import { calculerNbSeancesEstime, CYCLE_SEMAINES } from '../utils/horaires';
 import { supabase } from '../lib/supabase';
 import { utilisateurCourant } from '../lib/session';
 import { dbToContrat, contratToDb } from '../lib/mappers';
+import { contratsARenouveler as calculerContratsARenouveler } from '../lib/contratsARenouveler';
+import { dateCivileParis } from '../lib/tarifsContrats';
 
 interface CreerContratData {
   participantId: string;
@@ -77,19 +78,41 @@ export function useContrats() {
       exclureTournee: data.exclureTournee ?? false,
     };
 
-    const { error } = await supabase.from('contrats').insert(contratToDb(contrat));
+    // Le statut est recalculé par la base d'après les dates (contrats_statut_dates, 20261201120000) :
+    // on garde celui qu'elle a écrit.
+    const { data: ecrit, error } = await supabase.from('contrats').insert(contratToDb(contrat)).select('statut').single();
     if (error) {
       console.error('Erreur création contrat:', error);
       throw new Error(error.message);
     }
-    setContrats(prev => [...prev, contrat]);
-    return contrat;
+    const cree: Contrat = { ...contrat, statut: (ecrit?.statut as StatutContrat | undefined) ?? contrat.statut };
+    setContrats(prev => [...prev, cree]);
+    return cree;
   }
 
-  async function modifierStatut(id: string, statut: StatutContrat) {
-    const { error } = await supabase.from('contrats').update({ statut }).eq('id', id);
-    if (error) { console.error('Erreur modification statut contrat:', error); toast.error('Erreur : ' + error.message); return; }
-    setContrats(prev => prev.map(c => c.id === id ? { ...c, statut } : c));
+  /** Relit statut et date de fin après une écriture : la base fait suivre le statut aux dates (20261201120000). */
+  function appliquerLu(id: string, lu: { statut: StatutContrat; date_fin: string; duree_indeterminee: boolean | null } | null, patch: Partial<Contrat> = {}) {
+    setContrats(prev => prev.map(c => c.id === id
+      ? { ...c, ...patch, ...(lu ? { statut: lu.statut, dateFin: lu.date_fin, dureeIndeterminee: lu.duree_indeterminee ?? false } : {}) }
+      : c));
+  }
+  const COLONNES_LUES = 'statut, date_fin, duree_indeterminee';
+
+  /**
+   * Terminer un contrat, c'est fixer sa fin (audit du 2026-12-01) : la date de fin est ramenée à
+   * aujourd'hui si elle était plus tard, la durée devient déterminée (plus de renouvellement automatique),
+   * et le statut passe « terminé ». Les dates et le statut disent la même chose.
+   */
+  async function terminerContrat(id: string): Promise<boolean> {
+    const contrat = contrats.find(c => c.id === id);
+    if (!contrat) return false;
+    const aujourdhui = dateCivileParis();
+    const patch: Record<string, unknown> = { statut: 'termine', duree_indeterminee: false };
+    if (contrat.dateFin > aujourdhui) patch.date_fin = aujourdhui;
+    const { data, error } = await supabase.from('contrats').update(patch).eq('id', id).select(COLONNES_LUES).single();
+    if (error) { console.error('Erreur fin de contrat:', error); toast.error('Erreur : ' + error.message); return false; }
+    appliquerLu(id, data);
+    return true;
   }
 
   // Mise en pause : statut='suspendu' + date de reprise prévue (nullable —
@@ -97,11 +120,11 @@ export function useContrats() {
   // même update que le statut pour ne jamais laisser un état intermédiaire
   // "suspendu sans date de reprise connue" visible ailleurs.
   async function mettreEnPause(id: string, dateReprisePrevue: string | null): Promise<boolean> {
-    const { error } = await supabase.from('contrats')
+    const { data, error } = await supabase.from('contrats')
       .update({ statut: 'suspendu', date_reprise_prevue: dateReprisePrevue })
-      .eq('id', id);
+      .eq('id', id).select(COLONNES_LUES).single();
     if (error) { console.error('Erreur mise en pause contrat:', error); toast.error('Erreur : ' + error.message); return false; }
-    setContrats(prev => prev.map(c => c.id === id ? { ...c, statut: 'suspendu', dateReprisePrevue: dateReprisePrevue ?? undefined } : c));
+    appliquerLu(id, data, { dateReprisePrevue: dateReprisePrevue ?? undefined });
     return true;
   }
 
@@ -118,18 +141,16 @@ export function useContrats() {
   async function reprendreContrat(id: string, nouvelleDateFin?: string): Promise<boolean> {
     const patch: Record<string, unknown> = { statut: 'actif', date_reprise_prevue: null };
     if (nouvelleDateFin) patch.date_fin = nouvelleDateFin;
-    const { error } = await supabase.from('contrats').update(patch).eq('id', id);
+    const { data, error } = await supabase.from('contrats').update(patch).eq('id', id).select(COLONNES_LUES).single();
     if (error) { console.error('Erreur reprise contrat:', error); toast.error('Erreur : ' + error.message); return false; }
-    setContrats(prev => prev.map(c => c.id === id
-      ? { ...c, statut: 'actif' as const, dateReprisePrevue: undefined, ...(nouvelleDateFin ? { dateFin: nouvelleDateFin } : {}) }
-      : c));
+    appliquerLu(id, data, { dateReprisePrevue: undefined });
     return true;
   }
 
   async function modifierDateFin(id: string, dateFin: string): Promise<boolean> {
-    const { error } = await supabase.from('contrats').update({ date_fin: dateFin }).eq('id', id);
+    const { data, error } = await supabase.from('contrats').update({ date_fin: dateFin }).eq('id', id).select(COLONNES_LUES).single();
     if (error) { console.error('Erreur modification date de fin contrat:', error); toast.error('Erreur : ' + error.message); return false; }
-    setContrats(prev => prev.map(c => c.id === id ? { ...c, dateFin } : c));
+    appliquerLu(id, data);
     return true;
   }
 
@@ -174,15 +195,8 @@ export function useContrats() {
     return contrats.find(c => c.participantId === participantId && c.statut === 'actif');
   }
 
-  // dureeIndeterminee exclu : ces contrats se renouvellent automatiquement et
-  // silencieusement (api/cron/rappels.ts, tâche « renouvellement »), une échéance dans 14
-  // jours n'y signale donc rien qui demande une action de Pierre — même
-  // exclusion que StatsPage.tsx (contratsExpirants).
-  const contratsARenouveler = contrats.filter(c => {
-    if (c.statut !== 'actif' || c.dureeIndeterminee) return false;
-    const joursRestants = differenceInDays(new Date(c.dateFin), new Date());
-    return joursRestants <= 14 && joursRestants >= 0;
-  });
+  // Finissent dans 14 jours ou ont fini depuis 30 jours sans relais (src/lib/contratsARenouveler.ts).
+  const contratsARenouveler = calculerContratsARenouveler(contrats, dateCivileParis());
 
   // Contrats à durée indéterminée actifs sans jours_fixe renseignés : le
   // cron (api/_lib/renouvellementContrats.ts) ne les renouvelle jamais dans
@@ -197,7 +211,7 @@ export function useContrats() {
   return {
     contrats,
     creerContrat,
-    modifierStatut,
+    terminerContrat,
     mettreEnPause,
     reprendreContrat,
     modifierDateFin,

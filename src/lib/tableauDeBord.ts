@@ -1,6 +1,7 @@
 import type { Bilan, Seance, SuiviBilans } from '../types';
 import { calculerNote, NORMES_SCORING } from '../data/norms';
 import { resultatTm6 } from './tm6';
+import { libelleEcheanceContrat } from './contratsARenouveler';
 
 /**
  * Calculs du tableau de bord praticien (refonte du 23/11/2026, maquette validée par Lorenzo).
@@ -248,6 +249,7 @@ export interface ElementATraiter {
 interface EntreesATraiter {
   ressentis: { id: string; nom: string }[];
   brouillons: { participantId: string; nom: string; etape: number }[];
+  /** joursRestants négatif : contrat terminé depuis ce nombre de jours (src/lib/contratsARenouveler.ts). */
   contratsARenouveler: { participantId: string; nom: string; joursRestants: number }[];
   contratsSansJours: { participantId: string; nom: string }[];
 }
@@ -271,8 +273,8 @@ export function elementsATraiter(e: EntreesATraiter): ElementATraiter[] {
   for (const c of e.contratsARenouveler) {
     liste.push({
       cle: `contrat-${c.participantId}`, type: 'contrat', gravite: 'normale',
-      titre: 'Contrat bientôt terminé',
-      detail: `${c.nom} · ${c.joursRestants === 0 ? 'se termine aujourd’hui' : `dans ${c.joursRestants} jour${c.joursRestants > 1 ? 's' : ''}`}`,
+      titre: c.joursRestants < 0 ? 'Plus de contrat en cours' : 'Contrat bientôt terminé',
+      detail: `${c.nom} · ${libelleEcheanceContrat(c.joursRestants)}`,
       action: 'Renouveler', lien: `/participant/${c.participantId}/contrat/nouveau`,
     });
   }

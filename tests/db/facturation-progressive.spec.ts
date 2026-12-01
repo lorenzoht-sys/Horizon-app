@@ -174,7 +174,9 @@ decrire('Facture progressive : le brouillon suit les séances et les tarifs', ()
     const mois = moisDuTest();
     const p = await pro();
     const c = await creerContrat(p, mois, { seances: [] });
-    await pg(cl => cl.query(`UPDATE public.contrats SET statut = 'a_venir' WHERE id = $1`, [c.contratId]));
+    // Statut déduit des dates (20261201120000) : « à venir » = début dans le futur.
+    await pg(cl => cl.query(`UPDATE public.contrats SET date_debut = '2099-01-01', date_fin = '2099-12-31' WHERE id = $1`, [c.contratId]));
+    expect((await pg(cl => cl.query(`SELECT statut FROM public.contrats WHERE id = $1`, [c.contratId]))).rows[0].statut).toBe('a_venir');
     await ajouterSeance(c, p.id, mois.jour(4));
     expect((await brouillons(c.contratId, mois.periode)).factures).toHaveLength(0);
   });
