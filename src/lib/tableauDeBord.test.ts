@@ -63,8 +63,9 @@ describe('echeanceBilan', () => {
 });
 
 describe('contextesBilans et prochainsBilans', () => {
+  let n = 0;
   const s = (participantId: string, date: string, type: Seance['type'], statut: Seance['statut'] = 'planifiee', categorieId?: string) =>
-    ({ participantId, date, type, statut, categorieId });
+    ({ id: `s${++n}`, participantId, date, type, statut, categorieId });
   it('retient le prochain bilan planifié, séance violette « Bilan » comprise, jamais un annulé ni un passé', () => {
     const ctx = contextesBilans(
       [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd', archive: true }],
@@ -77,10 +78,37 @@ describe('contextesBilans et prochainsBilans', () => {
       JOUR,
       'cat-bilan',
     );
-    expect(ctx.get('a')).toEqual({ archive: undefined, prochainPlanifie: '2026-12-15' });
+    expect(ctx.get('a')).toEqual({ archive: undefined, prochainPlanifie: '2026-12-15', aSaisir: null });
     expect(ctx.get('b')?.prochainPlanifie).toBe('2026-12-01');
-    expect(ctx.get('c')).toEqual({ archive: undefined, frequenceMois: 6, prochainPlanifie: null });
+    expect(ctx.get('c')).toEqual({ archive: undefined, frequenceMois: 6, prochainPlanifie: null, aSaisir: null });
     expect(ctx.get('d')?.archive).toBe(true);
+  });
+  it('bilan fait dans l\'agenda sans fiche saisie : « résultats à saisir » (audit du 2026-12-01)', () => {
+    const fait = { id: 'fait', participantId: 'a', date: '2026-11-20', type: 'bilan' as const, statut: 'realisee' as const };
+    const lie = { id: 'lie', participantId: 'b', date: '2026-11-20', type: 'bilan' as const, statut: 'realisee' as const };
+    const ancien = { id: 'ancien', participantId: 'c', date: '2026-09-01', type: 'bilan' as const, statut: 'realisee' as const };
+    const memeJour = { id: 'meme', participantId: 'd', date: '2026-11-20', type: 'bilan' as const, statut: 'realisee' as const };
+    const ctx = contextesBilans(
+      [
+        { id: 'a', bilans: [{ date: '2026-08-01' }] },
+        { id: 'b', bilans: [{ date: '2026-11-20', seanceId: 'lie' }] },
+        { id: 'c', bilans: [{ date: '2026-10-01' }] },
+        { id: 'd', bilans: [{ date: '2026-11-20' }] },
+      ],
+      [fait, lie, ancien, memeJour],
+      new Map(), JOUR,
+    );
+    expect(ctx.get('a')?.aSaisir).toBe('2026-11-20');
+    expect(ctx.get('b')?.aSaisir).toBeNull();          // fiche liée
+    expect(ctx.get('c')?.aSaisir).toBeNull();          // antérieur au dernier bilan saisi
+    expect(ctx.get('d')?.aSaisir).toBeNull();          // saisi le même jour, sans lien (données d'avant le lien)
+    const e = echeanceBilan([{ date: '2026-08-01' }], JOUR, ctx.get('a'));
+    expect(e).toEqual({ etat: 'a_saisir', libelle: 'Résultats du 20/11 à saisir' });
+    expect(bilanAFaire([{ date: '2026-08-01' }], JOUR, ctx.get('a'))).toBe(true);
+  });
+  it('résultats à saisir passent avant un bilan déjà planifié ; un archivé n\'a rien à saisir', () => {
+    expect(echeanceBilan([], JOUR, { aSaisir: '2026-11-20', prochainPlanifie: '2027-01-10' }).etat).toBe('a_saisir');
+    expect(echeanceBilan([], JOUR, { aSaisir: '2026-11-20', archive: true }).etat).toBe('aucun');
   });
   it('prochainsBilans écarte les archivés et place les bilans planifiés après les retards', () => {
     const liste = prochainsBilans(

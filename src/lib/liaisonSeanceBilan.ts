@@ -1,22 +1,26 @@
-import { supabase } from './supabase';
+// Lien agenda → bilan (chantier 15, puis audit du 2026-12-01) : « Ouvrir le bilan » depuis une séance de
+// type bilan ouvre le formulaire de bilan avec ?seance=<id>. Le bilan enregistré garde ce lien
+// (bilans.seance_id) ; la base passe alors la séance en « réalisée » (trigger bilans_realiser_seance,
+// 20261201110000), une seule fois pour l'ordinateur et le téléphone. Avant, chaque écran le faisait
+// lui-même et le lien était perdu : rouvrir la séance proposait un formulaire vierge.
 
-// Lien agenda → bilan (chantier 15) : « Ouvrir le bilan » depuis une séance de type bilan ouvre le
-// formulaire de bilan avec ?seance=<id>. À l'enregistrement du bilan, cette séance passe « réalisée »,
-// pour ne pas avoir un agenda d'un côté et des bilans de l'autre sans connexion.
+import type { Bilan } from '../types';
 
+/** Id de séance lu dans `?seance=`, seulement s'il a la forme d'un uuid (sinon ignoré). */
 export function idSeanceDepuisRecherche(search: string): string | null {
   const id = new URLSearchParams(search).get('seance');
-  return id && /^[0-9a-fA-F-]{36}$/.test(id) ? id : null;
+  return id && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(id) ? id : null;
 }
 
-/** Ne touche qu'une séance encore « planifiée » : un bilan refait ne rouvre ni n'écrase rien. */
-export async function validerSeanceDuBilan(seanceId: string | null, participantId: string): Promise<void> {
-  if (!seanceId) return;
-  const { error } = await supabase
-    .from('seances')
-    .update({ statut: 'realisee' })
-    .eq('id', seanceId)
-    .eq('participant_id', participantId)
-    .eq('statut', 'planifiee');
-  if (error) console.error('Erreur validation de la séance du bilan:', error);
+/** Bilan déjà saisi pour cette séance : « Ouvrir le bilan » le rouvre au lieu d'en créer un second. */
+export function bilanDeLaSeance(bilans: readonly Pick<Bilan, 'id' | 'seanceId'>[], seanceId: string | null): string | null {
+  if (!seanceId) return null;
+  return bilans.find(b => b.seanceId === seanceId)?.id ?? null;
+}
+
+/** Message lisible quand la base refuse le lien (séance d'un autre bénéficiaire, ou déjà liée). */
+export function messageErreurLienBilan(message: string): string | null {
+  if (/bilans_seance_id_unique/.test(message)) return 'Un bilan est déjà enregistré pour cette séance.';
+  if (/Séance du bilan introuvable/.test(message)) return 'Cette séance n\'appartient pas à ce bénéficiaire, ou a été annulée.';
+  return null;
 }

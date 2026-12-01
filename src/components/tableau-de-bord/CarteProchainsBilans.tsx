@@ -3,7 +3,7 @@ import type { Participant } from '../../types';
 import type { BilanAPrevoir, EtatEcheance } from '../../lib/tableauDeBord';
 import { Carte, Pastille, type TonPastille } from '../ui/Carte';
 
-const TON: Record<EtatEcheance, TonPastille> = { retard: 'rouge', initial: 'orange', bientot: 'orange', planifie: 'vert', a_jour: 'neutre', aucun: 'neutre' };
+const TON: Record<EtatEcheance, TonPastille> = { retard: 'rouge', a_saisir: 'orange', initial: 'orange', bientot: 'orange', planifie: 'vert', a_jour: 'neutre', aucun: 'neutre' };
 const AVATAR_COLORS = ['#2BB89A', '#1D9E9E', '#7D3C98', '#E67E22', '#C2187A', '#1A7F5A'];
 
 export function CarteProchainsBilans({ bilans, participants }: { bilans: BilanAPrevoir[]; participants: Participant[] }) {

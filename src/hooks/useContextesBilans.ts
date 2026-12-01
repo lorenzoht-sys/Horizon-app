@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Seance } from '../types';
+import type { Bilan, Seance } from '../types';
 import { supabase } from '../lib/supabase';
 import { contextesBilans, type ContexteBilan } from '../lib/tableauDeBord';
 import { dbToBilansAuto } from '../lib/mappers';
 import { useCategoriesSeance } from './useCategoriesSeance';
 
 // Contexte du rappel de bilan de chaque bénéficiaire (audit du 30/11/2026) : suivi réglé sur la fiche
-// (réguliers, ponctuel, aucun), bilan déjà planifié dans l'agenda, archivage. Une seule source pour
+// (réguliers, ponctuel, aucun), bilan déjà planifié dans l'agenda, archivage ; depuis le 01/12, bilan
+// fait dans l'agenda dont les résultats restent à saisir (fiches de bilan des bénéficiaires passés). Une seule source pour
 // l'accueil, le téléphone, les statistiques et la fiche, qui appliquaient 85 jours à tout le monde.
 
 type Reglage = Pick<ContexteBilan, 'suivi' | 'frequenceMois' | 'datePonctuel'>;
@@ -37,7 +38,7 @@ function useReglagesBilans(version: number): ReadonlyMap<string, Reglage> {
 }
 
 export function useContextesBilans(
-  participants: readonly { id: string; archive?: boolean }[],
+  participants: readonly { id: string; archive?: boolean; bilans?: readonly Pick<Bilan, 'date' | 'seanceId'>[] }[],
   seances: readonly Seance[],
   aujourdhui: string,
   /** À incrémenter après un changement de réglage sur la fiche, pour relire les réglages. */
