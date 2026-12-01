@@ -4,7 +4,7 @@
 
 // Regroupement de la présentation globale : le MÊME module que le PDF (Edge Function), sans dépendance.
 import { lirePresentation, type Presentation } from '../../supabase/functions/facturation-pdf/regroupement.ts';
-export { lignesAffichees, type Presentation } from '../../supabase/functions/facturation-pdf/regroupement.ts';
+export { intituleFacture, lignesAffichees, type Presentation } from '../../supabase/functions/facturation-pdf/regroupement.ts';
 
 export interface LigneBrouillon {
   id: string;

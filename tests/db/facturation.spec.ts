@@ -1313,15 +1313,28 @@ decrire('Bilans : facturés selon le contrat (facturer_bilans)', () => {
     });
   });
 
-  it('vrai : « bilan_initial » reste exclu (la règle ne vise que le type bilan)', async () => {
+  it('vrai : le bilan initial est facturé aussi, libellé « Bilan initial du » (20261201100000)', async () => {
     await transaction(async c => {
       const pro = await creerPraticien(c);
       const ct = await creerContrat(c, pro);
       await avecBilans(c, ct.contratId);
       const bilan = await creerSeance(c, pro, ct, '2026-03-04', 'realisee', '09:00', 'bilan');
-      await creerSeance(c, pro, ct, '2026-03-05', 'realisee', '09:00', 'bilan_initial');
+      const initial = await creerSeance(c, pro, ct, '2026-03-05', 'realisee', '09:00', 'bilan_initial');
       const ls = await lignes(c, (await generer(c, ct.contratId, '2026-03-01'))!);
-      expect(ls.map(l => l.seance_id)).toEqual([bilan]);
+      expect(ls.map(l => l.seance_id)).toEqual([bilan, initial]);
+      expect(ls[1].libelle).toMatch(/^Bilan initial du 05\/03\/2026/);
+    });
+  });
+
+  it('réglage du praticien (20261201100000) : praticiens.facturer_bilans suffit, sans toucher au contrat', async () => {
+    await transaction(async c => {
+      const pro = await creerPraticien(c);
+      const ct = await creerContrat(c, pro);
+      const soin = await creerSeance(c, pro, ct, '2026-03-10');
+      const bilan = await creerSeance(c, pro, ct, '2026-03-04', 'realisee', '09:00', 'bilan');
+      await c.query(`UPDATE public.praticiens SET facturer_bilans = true WHERE id = $1`, [pro]);
+      const ls = await lignes(c, (await generer(c, ct.contratId, '2026-03-01'))!);
+      expect(ls.map(l => l.seance_id)).toEqual([bilan, soin]);
     });
   });
 

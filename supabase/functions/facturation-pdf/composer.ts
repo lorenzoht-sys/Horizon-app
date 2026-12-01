@@ -19,7 +19,7 @@
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import { lignesAffichees, lirePresentation, type Presentation } from './regroupement.ts';
+import { estBilan, intituleFacture, lignesAffichees, lirePresentation, type Presentation } from './regroupement.ts';
 import { PLUS_JAKARTA_SANS_BOLD, PLUS_JAKARTA_SANS_REGULAR } from './polices.ts';
 
 interface AdressePdf {
@@ -94,7 +94,10 @@ export interface FacturePdf {
   logo?: { type: 'png' | 'jpg'; octets: Uint8Array } | null;
   /** Mode figé à la validation (factures.presentation, 20261028100000) ; NULL = « detaillee ». */
   presentation?: Presentation | null;
-  /** Gabarit figé à la validation (factures.gabarit, 20261029100000) : NULL ou 1 = Helvetica gris, 2 = charte Horizon. */
+  /**
+   * Gabarit figé à la validation (factures.gabarit, 20261029100000) : NULL ou 1 = Helvetica gris, 2 = charte
+   * Horizon, 3 = charte Horizon + intitulé au-dessus des lignes en présentation détaillée (20261201100000).
+   */
   gabarit?: number | null;
 }
 
@@ -121,7 +124,7 @@ export function recapitulatif(lignes: LignePdf[]): string[] {
   if (seances.length === 0) return [];
   const groupes = new Map<string, { bilan: boolean; prix: number; nombre: number; montant: number }>();
   for (const l of seances) {
-    const bilan = l.seanceType === 'bilan';
+    const bilan = estBilan(l.seanceType);
     const cle = `${bilan ? 1 : 0}|${l.prixUnitaire.toFixed(2).padStart(12, '0')}`;
     const g = groupes.get(cle) ?? { bilan, prix: l.prixUnitaire, nombre: 0, montant: 0 };
     g.nombre += l.quantite;
@@ -397,9 +400,9 @@ export async function composerFacturePdf(f: FacturePdf): Promise<Uint8Array> {
   doc.setTitle(blocs.titre);
   doc.setAuthor(texte(f.emetteur.societe) || nomComplet(f.emetteur.prenom, f.emetteur.nom) || 'Horizon');
 
-  // Gabarit figé à la validation (20261029100000). Toute valeur autre que 2 = gabarit 1 : les factures
-  // émises avant le point C se recomposent à l'identique.
-  const charte = f.gabarit === 2;
+  // Gabarit figé à la validation (20261029100000). 2 et 3 = charte, toute autre valeur = gabarit 1 : les
+  // factures émises avant le point C se recomposent à l'identique.
+  const charte = f.gabarit === 2 || f.gabarit === 3;
   let normal: PDFFont;
   let gras: PDFFont;
   if (charte) {
@@ -480,6 +483,17 @@ export async function composerFacturePdf(f: FacturePdf): Promise<Uint8Array> {
   // « detaillee » (et pour toute facture antérieure), les lignes sont celles de la base, comme avant :
   // ces PDF se recomposent octet pour octet.
   const globale = lirePresentation(f.presentation) === 'globale';
+  // Gabarit 3 (20261201100000) : en détaillée, l'intitulé du mois au-dessus des lignes (modèle de Pierre).
+  // Seulement en gabarit 3, pour que les PDF des gabarits 1 et 2 se recomposent à l'octet.
+  const intitule = f.gabarit === 3 && !globale && f.type !== 'avoir' ? intituleFacture(f.lignes, f.periode) : null;
+  if (intitule) {
+    const morceaux = decouper(c.gras, intitule, 10, xMontant - MARGE);
+    for (const m of morceaux) {
+      c.page.drawText(m, { x: MARGE, y: c.y - 10, size: 10, font: c.gras, color: c.t.encre });
+      c.y -= 14;
+    }
+    c.y -= 2;
+  }
   for (const l of trierLignes(lignesAffichees(f.lignes, lirePresentation(f.presentation), f.periode))) {
     const morceaux = decouper(c.normal, l.libelle, 10, xQte - MARGE - 50);
     if (c.y - morceaux.length * 14 < MARGE + 30) { nouvellePage(c); enTete(); }

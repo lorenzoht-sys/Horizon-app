@@ -8,7 +8,9 @@ Aucune route `/api`, aucune interface : uniquement la base et ses garanties.
 - Le payeur est le bénéficiaire ou un proche, jamais une structure.
 - Seules les séances au statut `realisee` sont facturées. Annulées, reportées, planifiées :
   jamais. Pas de statut « absent », pas de règle d'annulation.
-- **Les bilans se facturent selon le contrat** (voir « Bilans » plus bas) : par défaut non.
+- **Les bilans se facturent selon le réglage du praticien ou du contrat** (voir « Bilans » plus bas) : par
+  défaut non.
+- **Les bénéficiaires SAP sont facturés comme les autres** (2026-12-01, voir « Bénéficiaires SAP »).
 - Chaque praticien émet en son nom, avec sa propre numérotation.
 - Une facture émise ne se corrige que par un avoir.
 
@@ -36,13 +38,14 @@ erDiagram
         date date_declaration_sap "mention SAP, facultatif"
         text mode_intervention "prestataire | mandataire, facultatif"
         text adresse_intervention "mention SAP, facultatif"
+        bool facturer_bilans "défaut false, voir Bilans"
         int delai_paiement_jours "défaut 30, 0 à 60"
         text penalites_retard
         text iban "normalisé"
     }
     CONTRATS {
         text mode_facturation "seance | forfait"
-        bool facturer_bilans "défaut false"
+        bool facturer_bilans "défaut false, sans écran, voir Bilans"
         bool eligible_credit_impot "défaut false, voir Crédit d'impôt"
         numeric montant_forfait "requis si forfait"
         text payeur_type "beneficiaire | proche"
@@ -142,7 +145,7 @@ erDiagram
 ## Calcul du brouillon
 
 - **Mode séance** : une ligne par séance `realisee` du mois et du contrat (type `seance`, plus
-  `bilan` si `contrats.facturer_bilans`, voir « Bilans »), au tarif
+  `bilan` et `bilan_initial` si les bilans sont facturés, voir « Bilans »), au tarif
   applicable **à la date de la séance**, montant = `tarif_seance + frais_deplacement`.
   Même règle que `trouverTarifApplicable()` / `totalFactureSeance()`
   (`src/lib/tarifsContrats.ts`) ; un test compare les deux. Aucun repli silencieux : une
@@ -273,31 +276,44 @@ d'enregistrement de la déclaration de services à la personne » de l'émetteur
 4. Faut-il aussi bloquer la coche du contrat quand le praticien n'a pas de n° SAP, plutôt que de la
    laisser sans effet ? Le choix actuel évite de forcer l'ordre de saisie.
 
-## Bilans : une règle par contrat
+## Bilans : un réglage du praticien, une exception par contrat
 
-Décision du praticien référent (2026-10-08) : facturer ou non un bilan dépend du praticien. Certains
-le facturent comme une séance normale, d'autres non. La règle se porte donc sur le contrat :
-`contrats.facturer_bilans` (booléen, `false` par défaut, aucun contrat existant ne change).
+Décision du praticien référent (2026-10-08) : facturer ou non un bilan dépend du praticien. Première
+version : `contrats.facturer_bilans` (booléen, `false` par défaut), **sans aucun écran** : les bilans
+n'étaient jamais facturés (vidéos de Pierre du 2026-12-01 : 3 séances dans Horizon, 4 dans sa facture).
 
-| `facturer_bilans` | Séances facturées par `generer_brouillon_facture()` |
+Depuis le 2026-12-01 (migration `20261201100000`) : case « Facturer les bilans au tarif d'une séance »
+dans le profil de facturation (`praticiens.facturer_bilans`). Les bilans d'un contrat sont facturés si le
+praticien **ou** le contrat le demande ; changer la case recalcule les brouillons du mois écoulé et du
+mois en cours.
+
+| Praticien ou contrat | Séances facturées par `generer_brouillon_facture()` |
 |---|---|
-| `false` (défaut) | type `seance` uniquement |
-| `true` | type `seance` **et** type `bilan` |
+| ni l'un ni l'autre (défaut) | type `seance` uniquement |
+| l'un des deux | type `seance`, `bilan` **et** `bilan_initial` |
 
-Quand il est vrai, un bilan réalisé est facturé **au même tarif que les séances** : tarif applicable
-à sa date dans `tarifs_contrats`, sans distinction de durée ni tarif séparé. Sa ligne se libelle
-« Bilan du … » au lieu de « Séance du … » pour que la facture dise ce qu'elle facture ; le montant est
-celui d'une séance.
+Un bilan facturé l'est **au même tarif que les séances** : tarif applicable à sa date dans
+`tarifs_contrats`, sans tarif séparé. Sa ligne se libelle « Bilan du … » ou « Bilan initial du … ».
 
 Dans tous les cas :
 
 - seul le statut `realisee` compte : un bilan annulé, reporté ou planifié n'est jamais facturé ;
-- **`bilan_initial` reste exclu** : la décision ne vise que le type `bilan`. À confirmer avec le
-  praticien référent si le bilan initial doit suivre la même règle ;
+- un bilan posé automatiquement dans l'agenda (`bilan_auto`) reçoit le contrat qui couvre sa date
+  (trigger `seances_contrat_par_defaut`) : sans contrat, il ne pouvait pas être facturé. Un choix
+  explicite « Aucun contrat » n'est jamais écrasé ;
+- un bilan initial sans contrat (prospect) n'est pas facturé et n'est pas une anomalie ;
 - une séance sans tarif applicable fait échouer la génération, bilan compris quand il est facturé ;
-- une facture déjà émise ne change plus, quelle que soit la valeur de `facturer_bilans` ensuite ; un
-  brouillon se recalcule avec la valeur du moment ;
+- une facture déjà émise ne change plus ; un brouillon se recalcule avec le réglage du moment ;
 - un bilan facturé est verrouillé comme une séance facturée.
+
+## Bénéficiaires SAP (2026-12-01)
+
+Décision de Lorenzo du 2026-12-01, qui remplace la décision 3 du 2026-10-20 : un bénéficiaire SAP est
+**facturé comme les autres**. L'exclusion vidait la facturation de Pierre, dont presque tous les
+bénéficiaires sont SAP. La garde de `generer_brouillon_facture` et le trigger `participants_sap_brouillons`
+sont retirés. La demande de paiement Urssaf (avance immédiate) reste faite par le praticien hors Horizon
+(API Tiers de prestation : phase 3). Les mentions SAP du PDF existaient déjà (n° SAP du profil, crédit
+d'impôt du contrat).
 
 ## Décisions de sécurité et d'interface
 
@@ -357,8 +373,9 @@ tests `tests/db/facturation-progressive.spec.ts`.
   brouillons créés par l'exécution, et le 1er du mois (date Paris) pour tous les brouillons du mois écoulé. Les
   autres jours, le recalcul ne renvoie pas le même push. Si le cron saute le 1er, seuls les brouillons créés sont
   notifiés : l'écran reste la source de vérité.
-- **Écran « Factures à valider »** : les brouillons dont le mois est terminé restent validables (une à une ou
-  « Tout valider »). Une section « En cours » montre, en lecture seule, le brouillon du mois courant avec son total
+- **Écran « Factures à valider »** : les brouillons dont le mois est terminé restent validables, une à une ou
+  mois par mois (« Valider les N factures de <mois> » ; le « Tout valider » global, qui mélangeait plusieurs
+  mois, est retiré le 2026-12-01). Une section « En cours » montre, en lecture seule, le brouillon du mois courant avec son total
   « à ce jour » et la date d'ouverture de la validation. Même règle côté interface (`estValidable`,
   `src/lib/facturesAValider.ts`), mais la base reste seule juge.
 

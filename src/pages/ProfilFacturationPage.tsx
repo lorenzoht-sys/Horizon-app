@@ -327,6 +327,14 @@ function Formulaire({ identite, initial, enregistrer }: {
             </div>
           </Section>
 
+          <Section titre="Bilans" aide="Un bilan réalisé (y compris le bilan initial, s'il est rattaché à un contrat) apparaît sur la facture du mois, au tarif d'une séance. Le changement s'applique aux factures en préparation du mois écoulé et du mois en cours ; une facture validée ne change pas.">
+            <label className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
+              <input type="checkbox" data-testid="facturer-bilans" checked={f.facturerBilans}
+                onChange={e => maj('facturerBilans', e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
+              <span>Facturer les bilans au tarif d'une séance</span>
+            </label>
+          </Section>
+
           <Section titre="Factures payées par un proche" aide="Quand un proche règle les séances, c'est lui qui reçoit la facture. Ce réglage indique si le bénéficiaire la voit aussi dans son espace. Il s'applique à toutes vos factures, y compris celles déjà émises.">
             <label className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
               <input type="checkbox" data-testid="factures-proche-visibles" checked={f.facturesProcheVisibles}

@@ -613,7 +613,9 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
           naissance étaient à l'étape 1, le choix SAP et la banque à l'étape 4) */}
       <Carte id="rubrique-sap" titre="Informations relatives au service à la personne"
         aide="Tout ce qu'il faut pour inscrire le bénéficiaire au SAP et établir ses attestations fiscales.">
-        {/* Décision 3 du 2026-10-20 : un bénéficiaire SAP n'a aucune facture générée automatiquement. */}
+        {/* Depuis le 2026-12-01 (20261201100000), un bénéficiaire SAP est facturé comme les autres : la
+            décision 3 du 2026-10-20 (aucune facture) vidait la facturation de Pierre, dont presque tous les
+            bénéficiaires sont SAP. La demande de paiement Urssaf reste faite hors Horizon. */}
         <div>
           <div className={CLS_LABEL}>Facturation</div>
           <div className="flex gap-2" role="radiogroup" aria-label="Facturation Hors SAP ou SAP">
@@ -629,7 +631,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
             ))}
           </div>
           {beneficiaireSap && (
-            <p className="text-xs text-gray-500 mt-1.5">Aucune facture n'est générée automatiquement pour un bénéficiaire SAP (ses brouillons en cours sont retirés).</p>
+            <p className="text-xs text-gray-500 mt-1.5">La facture du mois est préparée comme pour les autres bénéficiaires. La demande de paiement à l'Urssaf (avance immédiate) se fait ensuite depuis votre espace Urssaf.</p>
           )}
         </div>
 

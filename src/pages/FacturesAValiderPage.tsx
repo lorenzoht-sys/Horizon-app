@@ -12,6 +12,7 @@ import {
   dateOuvertureValidation,
   formaterEuro,
   libellePeriode,
+  intituleFacture,
   lignesAffichees,
   libelleTva,
   messageAdresseIncomplete,
@@ -113,6 +114,10 @@ export default function FacturesAValiderPage() {
           </p>
         )}
 
+        {/* Même intitulé que le PDF (gabarit 3, 20261201100000) en présentation détaillée. */}
+        {presentation !== 'globale' && intituleFacture(f.lignes, f.periode) && (
+          <p className="mt-3 text-sm font-semibold text-gray-800" data-testid="intitule-facture">{intituleFacture(f.lignes, f.periode)}</p>
+        )}
         <ul className="mt-3 divide-y divide-gray-50">
           {lignesAffichees(f.lignes, presentation, f.periode).map(l => (
             <li key={'id' in l ? l.id : 'globale'} className="flex items-start justify-between gap-3 py-2 text-sm" data-testid="ligne-facture">
@@ -192,17 +197,6 @@ export default function FacturesAValiderPage() {
           >
             Contrôle du mois <ArrowRight size={14} />
           </Link>
-          {validables.length > 1 && (
-            <button
-              type="button"
-              data-testid="tout-valider"
-              disabled={validationEnCours}
-              onClick={() => demander(validables.map(f => f.id), `Valider les ${validables.length} factures`)}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-white bg-primary hover:opacity-90 disabled:opacity-50 px-3 py-2 rounded-xl"
-            >
-              <Check size={14} /> Tout valider ({validables.length})
-            </button>
-          )}
         </div>
       </div>
 
@@ -240,10 +234,26 @@ export default function FacturesAValiderPage() {
 
       {parMois.map(([periode, factures]) => (
         <section key={periode} className="mb-6">
-          <h2 className="text-sm font-semibold text-gray-700 mb-2 first-letter:uppercase">
-            {libellePeriode(periode)} · {factures.length} facture{factures.length > 1 ? 's' : ''} ·{' '}
-            {formaterEuro(factures.reduce((s, f) => s + f.total, 0))} TTC
-          </h2>
+          {/* Validation groupée PAR MOIS (retour vidéo de Pierre du 2026-12-01) : l'ancien « Tout valider »
+              de l'en-tête prenait les brouillons de TOUS les mois (22 dont 17 de novembre), y compris de
+              vieux mois que Pierre ne voulait pas émettre. */}
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h2 className="text-sm font-semibold text-gray-700 first-letter:uppercase">
+              {libellePeriode(periode)} · {factures.length} facture{factures.length > 1 ? 's' : ''} ·{' '}
+              {formaterEuro(factures.reduce((s, f) => s + f.total, 0))} TTC
+            </h2>
+            {factures.length > 1 && (
+              <button
+                type="button"
+                data-testid="valider-mois"
+                disabled={validationEnCours}
+                onClick={() => demander(factures.map(f => f.id), `Valider les ${factures.length} factures de ${libellePeriode(periode)}`)}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-white bg-primary hover:opacity-90 disabled:opacity-50 px-3 py-2 rounded-xl"
+              >
+                <Check size={14} /> Valider les {factures.length} factures de {libellePeriode(periode)}
+              </button>
+            )}
+          </div>
           {factures.map(f => carte(f, true))}
         </section>
       ))}

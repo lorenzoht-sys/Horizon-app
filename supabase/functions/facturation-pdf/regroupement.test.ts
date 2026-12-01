@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estLigneFrais, lignesAffichees, lirePresentation, type LigneRegroupable } from './regroupement';
+import { estLigneFrais, intituleFacture, lignesAffichees, lirePresentation, type LigneRegroupable } from './regroupement';
 
 // Lignes telles que generer_brouillon_facture les écrit (20261022100000) ; données fictives.
 const seance = (jour: string, prix = 50): LigneRegroupable =>
@@ -70,5 +70,22 @@ describe('lignesAffichees', () => {
     expect(estLigneFrais(frais(2))).toBe(true);
     expect(estLigneFrais({ ...frais(2), seanceDate: '2026-09-03' })).toBe(false);
     expect(estLigneFrais({ libelle: 'Geste commercial' })).toBe(false);
+  });
+});
+
+describe('intituleFacture (gabarit 3, 20261201100000)', () => {
+  it('modèle de Pierre : « Accompagnement … — novembre 2026 : 4 séances »', () => {
+    expect(intituleFacture([seance('05'), seance('13'), seance('20'), seance('27'), frais(4)], '2026-11-01'))
+      .toBe('Accompagnement en activité physique adaptée — novembre 2026 : 4 séances');
+  });
+  it('bilan et bilan initial comptés comme bilans', () => {
+    const initial: LigneRegroupable = { ...bilan('02'), seanceType: 'bilan_initial' };
+    expect(intituleFacture([seance('05'), bilan('13'), initial], '2026-09-01'))
+      .toBe('Accompagnement en activité physique adaptée — septembre 2026 : 1 séance et 2 bilans');
+    expect(lignesAffichees([seance('05'), initial], 'globale', '2026-09-01')[0].libelle)
+      .toBe('Accompagnement en activité physique adaptée — septembre 2026 : 1 séance et 1 bilan');
+  });
+  it('sans ligne de séance (forfait) : pas d\'intitulé', () => {
+    expect(intituleFacture([{ libelle: 'Forfait mensuel — septembre 2026', quantite: 1, prixUnitaire: 200, montant: 200 }], '2026-09-01')).toBeNull();
   });
 });

@@ -42,10 +42,11 @@ export const LIBELLES_ETAT: Record<EtatSeance, string> = {
 
 /** Phrase affichée pour chaque motif, avec l'action quand il y en a une. */
 export const LIBELLES_MOTIF: Record<MotifSeance, string> = {
+  // Plus renvoyé depuis 20261201100000 (les SAP sont facturés) ; gardé pour les lectures anciennes.
   beneficiaire_sap: 'Bénéficiaire SAP : pas de facture automatique',
   forfait: 'Contrat au forfait : facturé au mois',
-  bilan_initial: 'Bilan initial : non facturé',
-  bilan_non_facture: 'Bilan : le contrat ne facture pas les bilans',
+  bilan_initial: 'Bilan initial sans contrat : non facturé',
+  bilan_non_facture: 'Bilan non facturé : cochez « Facturer les bilans » dans le profil de facturation',
   sans_contrat: 'Séance sans contrat : rattachez-la à un contrat',
   contrat_a_venir: 'Contrat « à venir » : pas encore facturable',
   hors_periode_contrat: 'Le contrat ne couvre pas ce mois',

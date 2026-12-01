@@ -17,6 +17,14 @@ function addMinutes(heure: string, minutes: number): string {
 }
 
 
+
+// Contrat posé par la base (trigger seances_contrat_par_defaut, 20261201100000) quand un bilan automatique arrive
+// sans contrat : relu à l'insertion pour que l'agenda local ne la croie pas « sans contrat ».
+function avecContratPose(seances: Seance[], lues: { id: string; contrat_id: string | null }[] | null): Seance[] {
+  const parId = new Map((lues ?? []).map(l => [l.id, l.contrat_id]));
+  return seances.map(s => (s.contratId || !parId.get(s.id) ? s : { ...s, contratId: parId.get(s.id) ?? undefined }));
+}
+
 export function useAgenda() {
   const [seances, setSeances] = useState<Seance[]>([]);
   // Vrai une fois la première lecture terminée (2026-11-11). Sans ce signal,
@@ -42,14 +50,15 @@ export function useAgenda() {
   }, []);
 
   async function creerSeance(data: Omit<Seance, 'id'>): Promise<Seance> {
-    const nouvelle: Seance = { ...data, id: uuidv4() };
-    const { error } = await supabase.from('seances').insert(seanceToDb(nouvelle));
+    const avant: Seance = { ...data, id: uuidv4() };
+    const { data: lues, error } = await supabase.from('seances').insert(seanceToDb(avant)).select('id, contrat_id');
     if (error) {
       console.error('Erreur création séance:', error);
       const message = messageErreurSeance(error);
       toast.error(message);
       throw new Error(message);
     }
+    const [nouvelle] = avecContratPose([avant], lues);
     setSeances(prev => [...prev, nouvelle]);
     return nouvelle;
   }
@@ -62,14 +71,15 @@ export function useAgenda() {
       const conflits = trouveChevauchements(seances, data);
       if (conflits.length > 0) throw new ChevauchementError(conflits);
     }
-    const nouvelles: Seance[] = data.map(d => ({ ...d, id: uuidv4() }));
-    const { error } = await supabase.from('seances').insert(nouvelles.map(s => seanceToDb(s)));
+    const avant: Seance[] = data.map(d => ({ ...d, id: uuidv4() }));
+    const { data: lues, error } = await supabase.from('seances').insert(avant.map(s => seanceToDb(s))).select('id, contrat_id');
     if (error) {
       console.error('Erreur bulk création séances:', error);
       const message = messageErreurSeance(error);
       toast.error(message);
       throw new Error(message);
     }
+    const nouvelles = avecContratPose(avant, lues);
     setSeances(prev => [...prev, ...nouvelles]);
     return nouvelles;
   }
