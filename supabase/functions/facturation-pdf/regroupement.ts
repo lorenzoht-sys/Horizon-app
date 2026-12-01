@@ -52,6 +52,32 @@ function mois(periode: string): string {
   return m ? `${MOIS[Number(m[2]) - 1] ?? m[2]} ${m[1]}` : periode;
 }
 
+/** Un bilan (« bilan » ou « bilan initial », facturables depuis 20261201100000) n'est pas une séance. */
+export function estBilan(seanceType: string | null | undefined): boolean {
+  return seanceType === 'bilan' || seanceType === 'bilan_initial';
+}
+
+/** « 4 séances et 1 bilan » ; vide sans ligne de séance. */
+function compteSeances(seances: LigneRegroupable[]): string {
+  const nbBilans = seances.filter(l => estBilan(l.seanceType)).reduce((s, l) => s + l.quantite, 0);
+  const nbSeances = seances.filter(l => !estBilan(l.seanceType)).reduce((s, l) => s + l.quantite, 0);
+  return [
+    nbSeances > 0 ? nombre(nbSeances, 'séance', 'séances') : '',
+    nbBilans > 0 ? nombre(nbBilans, 'bilan', 'bilans') : '',
+  ].filter(Boolean).join(' et ');
+}
+
+/**
+ * Intitulé imprimé au-dessus des lignes en présentation détaillée (gabarit 3, 20261201100000), sur le
+ * modèle de facture de Pierre (vidéo du 2026-12-01) : « Accompagnement en activité physique adaptée —
+ * novembre 2026 : 4 séances ». NULL quand la facture n'a aucune ligne de séance (forfait, avoir sur frais).
+ */
+export function intituleFacture(lignes: LigneRegroupable[], periode: string): string | null {
+  const seances = lignes.filter(l => l.seanceDate);
+  if (seances.length === 0) return null;
+  return `${LIBELLE_ACCOMPAGNEMENT} — ${mois(periode)} : ${compteSeances(seances)}`;
+}
+
 /**
  * Lignes à afficher pour le mode donné. En « detaillee », les lignes reçues telles quelles (même
  * tableau). En « globale », la ligne d'accompagnement suivie des lignes non regroupables.
@@ -63,12 +89,7 @@ export function lignesAffichees<L extends LigneRegroupable>(lignes: L[], present
   const frais = lignes.filter(estLigneFrais);
   const autres = lignes.filter(l => !l.seanceDate && !estLigneFrais(l));
 
-  const nbBilans = seances.filter(l => l.seanceType === 'bilan').reduce((s, l) => s + l.quantite, 0);
-  const nbSeances = seances.filter(l => l.seanceType !== 'bilan').reduce((s, l) => s + l.quantite, 0);
-  const compte = [
-    nbSeances > 0 ? nombre(nbSeances, 'séance', 'séances') : '',
-    nbBilans > 0 ? nombre(nbBilans, 'bilan', 'bilans') : '',
-  ].filter(Boolean).join(' et ');
+  const compte = compteSeances(seances);
   // Somme au centime, comme les montants de la base (numeric(10,2)).
   const montant = Math.round([...seances, ...frais].reduce((s, l) => s + l.montant * 100, 0)) / 100;
 

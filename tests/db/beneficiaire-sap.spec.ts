@@ -40,7 +40,9 @@ decrire('Bénéficiaire SAP : exclu de la génération automatique des factures'
     expect(r.rows[0].beneficiaire_sap).toBe(false);
   });
 
-  it('facture progressive : une séance réalisée d\'un bénéficiaire SAP ne crée aucun brouillon', async () => {
+  // Depuis 20261201100000 (décision du 2026-12-01), un bénéficiaire SAP est facturé comme les autres : la
+  // décision 3 du 2026-10-20 (aucune facture) vidait la facturation de Pierre.
+  it('facture progressive : une séance réalisée d\'un bénéficiaire SAP crée son brouillon', async () => {
     const p = await pro();
     const M = moisCourant();
     const c = await creerContrat(p, M, { seances: [] });
@@ -48,10 +50,10 @@ decrire('Bénéficiaire SAP : exclu de la génération automatique des factures'
     await pg(cl => cl.query(
       `INSERT INTO public.seances (participant_id, praticien_id, contrat_id, date, heure_debut, heure_fin, duree_minutes, type, statut)
        VALUES ($1, $2, $3, $4, '10:00', '10:45', 45, 'seance', 'realisee')`, [c.participantId, p.id, c.contratId, M.jour(1)]));
-    expect((await lignesDe(c.contratId, M.periode)).factures).toHaveLength(0);
+    expect((await lignesDe(c.contratId, M.periode)).factures).toHaveLength(1);
   });
 
-  it('tâche du mois écoulé : aucun brouillon pour un bénéficiaire SAP, sans erreur ; le Hors SAP voisin est facturé', async () => {
+  it('tâche du mois écoulé : SAP et Hors SAP ont chacun leur brouillon, sans erreur', async () => {
     const p = await pro();
     const M = moisDuTest();
     const sap = await creerContrat(p, M, { seances: [{ jour: 3 }] });
@@ -59,53 +61,21 @@ decrire('Bénéficiaire SAP : exclu de la génération automatique des factures'
     await pg(cl => cl.query(`UPDATE public.participants SET beneficiaire_sap = true WHERE id = $1`, [sap.participantId]));
     const bilan = await genererBrouillonsDuMois(serviceClient, M.periode, { envoyerAlerte: sansAlerte });
     expect(bilan.erreurs.filter(e => [sap.contratId, horsSap.contratId].includes(e.contratId))).toEqual([]);
-    expect((await lignesDe(sap.contratId, M.periode)).factures).toHaveLength(0);
+    expect((await lignesDe(sap.contratId, M.periode)).factures).toHaveLength(1);
     expect((await lignesDe(horsSap.contratId, M.periode)).factures).toHaveLength(1);
   });
 
-  it('passage en SAP : le brouillon existant est retiré, la séance redevient libre', async () => {
+  it('passage en SAP : le brouillon existant reste (plus de trigger participants_sap_brouillons)', async () => {
     const p = await pro();
     const M = moisDuTest();
     const c = await creerContrat(p, M, { seances: [{ jour: 5 }] });
     await genererBrouillonsDuMois(serviceClient, M.periode, { envoyerAlerte: sansAlerte });
-    expect((await lignesDe(c.contratId, M.periode)).factures[0].statut).toBe('brouillon');
+    const avant = (await lignesDe(c.contratId, M.periode)).factures;
+    expect(avant[0].statut).toBe('brouillon');
     const r = await basculer(p, c.participantId, true);
     expect(r.error).toBeNull();
     expect(r.data).toEqual([{ beneficiaire_sap: true }]);
-    expect((await lignesDe(c.contratId, M.periode)).factures).toHaveLength(0);
-    const lignes = await pg(cl => cl.query(`SELECT count(*)::int AS n FROM public.lignes_facture WHERE seance_id = ANY($1)`, [c.seanceIds]));
-    expect(lignes.rows[0].n).toBe(0);
-  });
-
-  it('passage en SAP : une facture déjà validée n\'est jamais touchée, et n\'est pas recalculée ensuite', async () => {
-    const p = await pro();
-    const M = moisDuTest();
-    const c = await creerContrat(p, M, { seances: [{ jour: 6 }] });
-    await genererBrouillonsDuMois(serviceClient, M.periode, { envoyerAlerte: sansAlerte });
-    const f = (await lignesDe(c.contratId, M.periode)).factures[0];
-    expect((await p.client.rpc('valider_facture', { p_facture_id: f.id })).error).toBeNull();
-    expect((await basculer(p, c.participantId, true)).error).toBeNull();
-    const apres = (await lignesDe(c.contratId, M.periode)).factures;
-    expect(apres).toHaveLength(1);
-    expect(apres[0]).toMatchObject({ id: f.id, statut: 'validee' });
-    // Appel direct de l'entonnoir : renvoie la facture émise telle quelle (elle passe avant la règle SAP).
-    const g = await serviceClient.rpc('generer_brouillon_facture', { p_contrat_id: c.contratId, p_periode: M.periode });
-    expect(g.error).toBeNull();
-    expect(g.data).toBe(f.id);
-  });
-
-  it('retour en Hors SAP : le brouillon du mois en cours est recréé tout de suite', async () => {
-    const p = await pro();
-    const M = moisCourant();
-    const c = await creerContrat(p, M, { seances: [{ jour: 1 }] });
-    expect((await lignesDe(c.contratId, M.periode)).factures).toHaveLength(1);   // facture progressive
-    await basculer(p, c.participantId, true);
-    expect((await lignesDe(c.contratId, M.periode)).factures).toHaveLength(0);
-    const r = await basculer(p, c.participantId, false);
-    expect(r.error).toBeNull();
-    const f = (await lignesDe(c.contratId, M.periode)).factures;
-    expect(f).toHaveLength(1);
-    expect(f[0].statut).toBe('brouillon');
+    expect((await lignesDe(c.contratId, M.periode)).factures).toEqual(avant);
   });
 
   it('un autre praticien ne peut pas basculer le bénéficiaire (0 ligne)', async () => {

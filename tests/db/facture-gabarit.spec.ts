@@ -35,7 +35,7 @@ decrire('Gabarit du PDF figé sur la facture à sa validation', () => {
     const id = await brouillon(p);
     expect(await gabarit(id)).toBeNull();
     expect((await p.client.rpc('valider_facture', { p_facture_id: id })).error).toBeNull();
-    expect(await gabarit(id)).toBe(2);
+    expect(await gabarit(id)).toBe(3);
     await expect(pg(c => c.query(`UPDATE public.factures SET gabarit = 1 WHERE id = $1`, [id])))
       .rejects.toThrow(/seuls statut et pdf_path peuvent changer/);
   });
@@ -50,7 +50,7 @@ decrire('Gabarit du PDF figé sur la facture à sa validation', () => {
       p_geste: null, p_motif: 'Séance annulée', p_total_attendu: 90,
     });
     expect(r.error).toBeNull();
-    expect(await gabarit(r.data.avoir_id)).toBe(2);
+    expect(await gabarit(r.data.avoir_id)).toBe(3);
   });
 
   it('seules les valeurs 1 et 2 sont admises (contrainte), même sur un brouillon', async () => {

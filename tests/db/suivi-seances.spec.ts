@@ -96,7 +96,7 @@ decrire('Suivi de la facturation des séances : états et motifs', () => {
     expect((await lignesDe(c.contratId, M.periode)).factures).toHaveLength(0);
   });
 
-  it('non facturables : bénéficiaire SAP, forfait, bilan initial, bilan d\'un contrat qui ne facture pas les bilans', async () => {
+  it('non facturables : forfait, bilans quand le praticien ne les facture pas ; un SAP est facturé (20261201100000)', async () => {
     const p = await pro();
     const M = moisDuTest();
     const sap = await creerContrat(p, M, { seances: [] });
@@ -109,12 +109,12 @@ decrire('Suivi de la facturation des séances : états et motifs', () => {
     const sInitial = await seance(p, b.participantId, b.contratId, M.jour(12), 'bilan_initial');
     const sBilan = await seance(p, b.participantId, b.contratId, M.jour(13), 'bilan');
     const l = await suivi(p, M.periode);
-    expect(de(l, sSap)).toMatchObject({ etat: 'non_facturable', motif: 'beneficiaire_sap' });
+    expect(de(l, sSap)).toMatchObject({ etat: 'en_preparation' });
     expect(de(l, sForfait)).toMatchObject({ etat: 'non_facturable', motif: 'forfait' });
-    expect(de(l, sInitial)).toMatchObject({ etat: 'non_facturable', motif: 'bilan_initial' });
+    expect(de(l, sInitial)).toMatchObject({ etat: 'non_facturable', motif: 'bilan_non_facture' });
     expect(de(l, sBilan)).toMatchObject({ etat: 'non_facturable', motif: 'bilan_non_facture' });
-    // Concordance : aucun brouillon à la séance pour ces deux contrats.
-    expect(await generer(sap.contratId, M.periode)).toBeNull();
+    // Concordance : le SAP a son brouillon, le contrat aux seuls bilans n'en a pas.
+    expect(await generer(sap.contratId, M.periode)).not.toBeNull();
     expect(await generer(b.contratId, M.periode)).toBeNull();
   });
 

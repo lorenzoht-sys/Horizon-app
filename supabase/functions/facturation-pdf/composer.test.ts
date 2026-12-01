@@ -289,7 +289,7 @@ describe('composerFacturePdf', () => {
 
   it('gabarit absent, NULL ou 1 : mêmes octets (factures émises avant le point C inchangées)', async () => {
     const reference = Buffer.from(await composerFacturePdf(facture()));
-    for (const gabarit of [null, 1, 3]) {
+    for (const gabarit of [null, 1, 4]) {
       expect(Buffer.from(await composerFacturePdf(facture({ gabarit }))).equals(reference), String(gabarit)).toBe(true);
     }
   });
@@ -319,6 +319,22 @@ describe('composerFacturePdf', () => {
     expect((await PDFDocument.load(globale)).getPageCount()).toBe(1);
     const avoir = await composerFacturePdf(facture({ type: 'avoir', numero: '2026-0008', numeroOrigine: '2026-0007', motif: 'Séance annulée', gabarit: 2, emetteur: { ...facture().emetteur, regime_tva: 'franchise_293B' } }));
     expect((await PDFDocument.load(avoir)).getTitle()).toBe('Avoir n° 2026-0008');
+  });
+
+  it('gabarit 3 : intitulé du mois au-dessus des lignes en détaillée seulement (20261201100000)', async () => {
+    const lignes = ['05', '13', '20', '27'].map(j => ({
+      libelle: `Séance du ${j}/11/2026 à 10:00 (45 min)`, quantite: 1, prixUnitaire: 50, montant: 50,
+      seanceDate: `2026-11-${j}`, seanceHeure: '10:00', seanceType: 'seance',
+    }));
+    const base = { lignes, periode: '2026-11-01', totalHt: 200, montantTva: 0, total: 200 };
+    const g2 = Buffer.from(await composerFacturePdf(facture({ ...base, gabarit: 2 })));
+    const g3 = Buffer.from(await composerFacturePdf(facture({ ...base, gabarit: 3 })));
+    expect(g3.equals(g2)).toBe(false);
+    expect(g3.equals(Buffer.from(await composerFacturePdf(facture({ ...base, gabarit: 3 }))))).toBe(true);
+    // Globale : la ligne unique porte déjà l'intitulé, rien n'est ajouté (mêmes octets que le gabarit 2).
+    const glob2 = Buffer.from(await composerFacturePdf(facture({ ...base, gabarit: 2, presentation: 'globale' })));
+    const glob3 = Buffer.from(await composerFacturePdf(facture({ ...base, gabarit: 3, presentation: 'globale' })));
+    expect(glob3.equals(glob2)).toBe(true);
   });
 
   it('mention du pied de page accordée au type de document', () => {
