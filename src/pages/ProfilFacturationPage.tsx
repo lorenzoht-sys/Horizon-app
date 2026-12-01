@@ -14,6 +14,7 @@ import {
   type FormulaireFacturation,
   type IdentiteProfil,
 } from '../lib/profilFacturation';
+import { MOYENS_PAIEMENT, lireMoyenPaiement } from '../lib/reglementContrat';
 
 // Profil de facturation du praticien (facturation, étape 4) : les informations sans lesquelles
 // valider_facture refuse une facture (« Profil de facturation incomplet : … »), enfin modifiables
@@ -333,6 +334,28 @@ function Formulaire({ identite, initial, enregistrer }: {
                 onChange={e => maj('facturerBilans', e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
               <span>Facturer les bilans au tarif d'une séance</span>
             </label>
+          </Section>
+
+          <Section titre="Règlement habituel" aide="Comment la plupart de vos contrats sont réglés. Un contrat peut faire autrement (onglet Contrats de la fiche), et une structure qui paie sur relevé s'applique à ses bénéficiaires.">
+            <Champ etiquette="Document">
+              <div role="radiogroup" aria-label="Règlement habituel" className="space-y-1.5 text-sm text-gray-700">
+                {([['facture', 'Une facture chaque mois'], ['cesu_declaratif', 'CESU déclaratif : vos bénéficiaires vous emploient, pas de facture']] as const).map(([valeur, libelle]) => (
+                  <label key={valeur} className="flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="profil-reglementDefaut" checked={f.reglementDefaut === valeur} onChange={() => maj('reglementDefaut', valeur)}
+                      data-testid={`reglement-defaut-${valeur}`} className="h-4 w-4 accent-primary" />
+                    {libelle}
+                  </label>
+                ))}
+              </div>
+            </Champ>
+            {f.reglementDefaut === 'facture' && (
+              <Champ etiquette="Moyen de paiement des factures">
+                <select name="profil-moyenPaiementDefaut" data-testid="moyen-paiement-defaut" value={f.moyenPaiementDefaut}
+                  onChange={e => maj('moyenPaiementDefaut', lireMoyenPaiement(e.target.value) ?? 'direct')} className={classeChamp()}>
+                  {MOYENS_PAIEMENT.map(m => <option key={m.valeur} value={m.valeur}>{m.titre}</option>)}
+                </select>
+              </Champ>
+            )}
           </Section>
 
           <Section titre="Factures payées par un proche" aide="Quand un proche règle les séances, c'est lui qui reçoit la facture. Ce réglage indique si le bénéficiaire la voit aussi dans son espace. Il s'applique à toutes vos factures, y compris celles déjà émises.">

@@ -34,7 +34,7 @@ export default function StructureDetail() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { structures, mettreAJour, supprimerStructure, regenererToken } = useStructures();
+  const { structures, mettreAJour, modifierPaieSurReleve, supprimerStructure, regenererToken } = useStructures();
   const { participants } = useParticipants();
   const { seances } = useAgenda();
   const { factures, creerOuMettreAJourStructure, marquerEnvoyee } = useFactures();
@@ -189,6 +189,26 @@ export default function StructureDetail() {
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Règlement des bénéficiaires (20261201130000) : une structure qui paie sur relevé dispense ses
+              bénéficiaires de facture. Hérité par leurs contrats, sauf exception posée sur un contrat. */}
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5" data-testid="reglement-structure">
+            <div className="text-sm font-bold text-gray-800 mb-1">Règlement des séances</div>
+            <label className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
+              <input type="checkbox" checked={structure.payeSurReleve} data-testid="structure-paie-sur-releve" className="mt-0.5 h-4 w-4 rounded border-gray-300"
+                onChange={async e => {
+                  const valeur = e.target.checked;
+                  if (await modifierPaieSurReleve(structure.id, valeur)) {
+                    toast.success(valeur ? 'Plus de facture pour les bénéficiaires de cette structure' : 'Ses bénéficiaires sont de nouveau facturés selon leur contrat');
+                  } else {
+                    toast.error('Enregistrement impossible, réessayez');
+                  }
+                }} />
+              <span>La structure me paie sur relevé ou pointage : pas de facture pour ses bénéficiaires
+                <span className="block text-xs text-gray-400 mt-0.5">S'applique à tous les bénéficiaires rattachés à cette structure. Un contrat peut faire exception (onglet Contrats de la fiche).</span>
+              </span>
+            </label>
           </div>
 
           {/* Facturation structure — desktop seulement (Phase 4, hors périmètre

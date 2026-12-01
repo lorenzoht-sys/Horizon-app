@@ -33,14 +33,14 @@ describe('lecture de la ligne praticiens', () => {
       regime_tva: 'assujetti', taux_tva: '5.50', agrement_sap: true, date_declaration_sap: '2026-03-04',
       mode_intervention: 'mandataire', adresse_intervention: '2 rue B', facturation_adresse_rue: '3 rue C',
       facturation_code_postal: '00001', facturation_ville: 'Ailleurs', iban: 'FR7630006000011234567890189',
-      delai_paiement_jours: 45, penalites_retard: 'Pénalités légales', presentation_facture: 'globale', factures_proche_visibles: false, facturer_bilans: true,
+      delai_paiement_jours: 45, penalites_retard: 'Pénalités légales', presentation_facture: 'globale', factures_proche_visibles: false, facturer_bilans: true, reglement_defaut: 'facture', moyen_paiement_defaut: 'avance_immediate',
       forme_juridique: 'ei',
     });
     expect(f).toEqual({
       regimeTva: 'assujetti', tauxTva: '5.5', agrementSap: true, dateDeclarationSap: '2026-03-04',
       modeIntervention: 'mandataire', adresseIntervention: '2 rue B', facturationRue: '3 rue C',
       facturationCodePostal: '00001', facturationVille: 'Ailleurs', iban: 'FR7630006000011234567890189',
-      delaiPaiementJours: '45', penalitesRetard: 'Pénalités légales', presentationFacture: 'globale', facturesProcheVisibles: false, facturerBilans: true,
+      delaiPaiementJours: '45', penalitesRetard: 'Pénalités légales', presentationFacture: 'globale', facturesProcheVisibles: false, facturerBilans: true, reglementDefaut: 'facture', moyenPaiementDefaut: 'avance_immediate',
       formeJuridique: 'ei',
     });
     expect(lireFormulaire({ regime_tva: 'assujetti', taux_tva: 10 }).tauxTva).toBe('10');
@@ -170,7 +170,7 @@ describe('formulaireVersMiseAJour : ce qui part vers la base', () => {
     expect(Object.keys(formulaireVersMiseAJour(franchise)).sort()).toEqual([
       'adresse_intervention', 'agrement_sap', 'date_declaration_sap', 'delai_paiement_jours',
       'facturation_adresse_rue', 'facturation_code_postal', 'facturation_ville', 'facturer_bilans', 'factures_proche_visibles', 'forme_juridique', 'iban',
-      'mode_intervention', 'penalites_retard', 'presentation_facture', 'regime_tva', 'taux_tva',
+      'mode_intervention', 'moyen_paiement_defaut', 'penalites_retard', 'presentation_facture', 'regime_tva', 'reglement_defaut', 'taux_tva',
     ]);
   });
   it('franchise : taux NULL même si un taux traînait dans le formulaire', () => {
@@ -196,7 +196,7 @@ describe('formulaireVersMiseAJour : ce qui part vers la base', () => {
       formeJuridique: 'ei', regimeTva: 'assujetti', tauxTva: '5.5', agrementSap: true, dateDeclarationSap: '2026-03-04', modeIntervention: 'prestataire',
       adresseIntervention: '2 rue B', facturationRue: '3 rue C', facturationCodePostal: '00001', facturationVille: 'Ailleurs',
       iban: 'FR7630006000011234567890189', delaiPaiementJours: '45', penalitesRetard: 'Pénalités légales', presentationFacture: 'globale',
-      facturesProcheVisibles: false, facturerBilans: true,
+      facturesProcheVisibles: false, facturerBilans: true, reglementDefaut: 'cesu_declaratif', moyenPaiementDefaut: 'avance_immediate',
     };
     expect(lireFormulaire(formulaireVersMiseAJour(f))).toEqual(f);
   });

@@ -6,7 +6,7 @@ import { TYPE_LABELS } from './CarteStructure';
 
 export default function ModalCreationStructure({ onClose, onCreer }: {
   onClose: () => void;
-  onCreer: (data: Omit<Structure, 'id' | 'praticienId' | 'tokenAcces' | 'actif' | 'createdAt'>) => Promise<void>;
+  onCreer: (data: Omit<Structure, 'id' | 'praticienId' | 'tokenAcces' | 'actif' | 'createdAt' | 'payeSurReleve'>) => Promise<void>;
 }) {
   const [form, setForm] = useState({
     nom: '', type: '' as Structure['type'] | '',

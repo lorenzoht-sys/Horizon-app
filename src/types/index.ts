@@ -815,6 +815,12 @@ export interface Structure {
   frequenceFacturation: FrequenceFacturation;
   actif: boolean;
   createdAt: string;
+  /**
+   * La structure paie les séances de ses bénéficiaires sur relevé ou pointage, sans facture
+   * (structures.reglement_beneficiaires = 'releve_structure', 20261201130000). Hérité par leurs contrats,
+   * sauf exception posée sur un contrat.
+   */
+  payeSurReleve: boolean;
 }
 
 // Template de compte rendu réutilisable, sauvegardé pour une structure
