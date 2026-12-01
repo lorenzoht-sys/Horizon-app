@@ -10,7 +10,7 @@
 // dessus par accident : `APP_URL` doit primer sur tout en-tête quand elle est
 // configurée.
 import { describe, it, expect, afterEach } from 'vitest';
-import { resoudreOrigineApp } from './organisation.js';
+import { resoudreOrigineApp } from './admin.js';
 
 function requete(headers: Record<string, string | string[] | undefined>) {
   return { headers };

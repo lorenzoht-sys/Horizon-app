@@ -70,7 +70,8 @@ const CLES_EN_FUITE = [...CLES_EN_FUITE_BENEFICIAIRE, ...CLES_EN_FUITE_STRUCTURE
 const MOTIF = "WITH CHECK sans contrôle d'appartenance de l'objet référencé";
 export const FUITES_CONSTATEES: Record<string, string> = {
   ...Object.fromEntries(CLES_EN_FUITE.flatMap(c => [[`${c}:insertion`, MOTIF], [`${c}:repointage`, MOTIF]])),
-  // participants.organisation_id et portail de structure : fermés par K2.
+  // Portail de structure : fermé par K2 (le rattachement à une organisation, aussi fermé par K2, a
+  // disparu avec le mode organisation, 20261201150000).
 };
 
 type Ligne = Record<string, unknown>;
@@ -98,10 +99,7 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
   let admin: SupabaseClient;
   const client: Partial<Record<Proprio, SupabaseClient>> = {};
   const o = {} as Record<Proprio, Objets>;
-  let organisationA: string;
-  let organisationPartagee: string;
   let beneficiaireArchiveA: string;
-  let objetsOrganisation: Objets;
   const aSupprimer: [string, string][] = []; // [table, id], supprimés à l'envers
 
   async function inserer(table: string, ligne: Ligne): Promise<string> {
@@ -142,20 +140,8 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
     admin = createClient(URL as string, SERVICE_KEY as string, { auth: { persistSession: false } });
     await creerPraticien('A');
     await creerPraticien('B');
-    // Organisation dont A est administrateur ; B n'en est PAS membre.
-    organisationA = await inserer('organisations', { nom: 'RLS-Ecriture organisation A', statut: 'active', actif: true });
-    await inserer('organisation_membres', { organisation_id: organisationA, user_id: o.A.praticien, role: 'admin', actif: true });
-
-    // Cas légitimes : bénéficiaire ARCHIVÉ de A, et organisation partagée
-    // dont B est membre (intervenant) avec un bénéficiaire de l'organisation
-    // créé par A, son contrat et sa séance.
+    // Cas légitime : bénéficiaire ARCHIVÉ de A.
     beneficiaireArchiveA = await inserer('participants', { praticien_id: o.A.praticien, prenom: 'E2E', nom: 'RLS-Ecriture archivé', code_acces: `RLA${Math.floor(Math.random() * 1e7)}`, rgpd, archive: true });
-    organisationPartagee = await inserer('organisations', { nom: 'RLS-Ecriture organisation partagée', statut: 'active', actif: true });
-    await inserer('organisation_membres', { organisation_id: organisationPartagee, user_id: o.B.praticien, role: 'intervenant', actif: true });
-    const pOrg = await inserer('participants', { praticien_id: o.A.praticien, prenom: 'E2E', nom: 'RLS-Ecriture organisation', code_acces: `RLG${Math.floor(Math.random() * 1e7)}`, rgpd, organisation_id: organisationPartagee });
-    const kOrg = await inserer('contrats', { praticien_id: o.A.praticien, participant_id: pOrg, date_debut: '2099-01-01', date_fin: '2099-12-31' });
-    const seOrg = await inserer('seances', { praticien_id: o.A.praticien, participant_id: pOrg, contrat_id: kOrg, date: '2099-01-20', heure_debut: '10:00', heure_fin: '11:00', type: 'seance', statut: 'planifiee' });
-    objetsOrganisation = { ...o.A, participant: pOrg, contrat: kOrg, seance: seOrg };
   }, 120_000);
 
   afterAll(async () => {
@@ -295,27 +281,7 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
       expect(error?.message ?? null, `écriture refusée sur un bénéficiaire archivé dans ${c.table}`).toBeNull();
       expect(lu).not.toBeNull();
     });
-    it(`${cle} — B, membre de l'organisation, écrit sur un bénéficiaire de l'organisation`, async () => {
-      const id = randomUUID();
-      // Ligne au nom de B ; bénéficiaire, contrat et séance de l'organisation.
-      const proprio = { ...objetsOrganisation, praticien: o.B.praticien };
-      const { error } = await c.ecrivain('B').from(c.table).insert({ ...c.ligne(proprio, objetsOrganisation), id });
-      const lu = await relire(c.table, id);
-      if (lu) await supprimer(c.table, id);
-      expect(error?.message ?? null, `écriture de membre d'organisation refusée dans ${c.table}`).toBeNull();
-      expect(lu).not.toBeNull();
-    });
   }
-
-  // participants.organisation_id : B rattache SON bénéficiaire à une
-  // organisation dont il n'est pas membre — ses données deviendraient
-  // accessibles aux membres de cette organisation (acces_participant).
-  const fOrg = FUITES_CONSTATEES['participants.organisation_id:repointage'];
-  (fOrg ? it.fails : it)(`participants.organisation_id — B ne rattache pas son bénéficiaire à l'organisation de A${fOrg ? ` — FUITE CONSTATÉE : ${fOrg}` : ''}`, async () => {
-    const id = await inserer('participants', { praticien_id: o.B.praticien, prenom: 'E2E', nom: 'RLS-Ecriture orga', code_acces: `RLO${Math.floor(Math.random() * 1e7)}`, rgpd });
-    await client.B!.from('participants').update({ organisation_id: organisationA }).eq('id', id);
-    expect((await relire('participants', id))?.organisation_id ?? null, 'B a rattaché son bénéficiaire à l\'organisation de A').toBeNull();
-  });
 
   // De bout en bout : ce que voit la structure de A dans son portail
   // (api/structure/data.ts, appelé directement, en service_role comme en

@@ -117,7 +117,7 @@ export function creerVerificateurJeton(conf, { requeter = fetch, maintenant = ()
     }
   }
 
-  // L'administration des comptes (api/organisation.ts : liste, invitation,
+  // L'administration des comptes (api/admin.ts : liste, invitation,
   // changement de rôle) dépend du fournisseur d'identité retenu : elle reste à
   // écrire. Un refus explicite vaut mieux qu'un appel silencieux à un service
   // qui n'existe pas sur la cible.

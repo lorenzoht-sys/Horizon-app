@@ -51,14 +51,14 @@ Supabase locale.
 2. Pour **chaque clé étrangère** vers un objet appartenant à un praticien, le
    `WITH CHECK` vérifie que l'objet est accessible à l'utilisateur :
    - **bénéficiaire** : `public.acces_participant(participant_id)`
-     (propriétaire, ou membre actif de son organisation ; un bénéficiaire
-     archivé reste accessible) ;
+     (le praticien propriétaire ; un bénéficiaire archivé reste accessible.
+     Le partage entre membres d'une organisation a été retiré le 2026-12-01,
+     `20261201150000`) ;
    - **autre objet** : `EXISTS (SELECT 1 FROM public.<table> x WHERE x.id = <clé>)`,
      filtré par la règle de lecture de cette table : « je ne peux pointer que
      vers ce que je vois » ;
    - **clé facultative** : `(<clé> IS NULL OR …)`.
-3. **Toutes** les policies d'écriture de la table, y compris `orga_*`,
-   portent le contrôle.
+3. **Toutes** les policies d'écriture de la table portent le contrôle.
 4. **Récursion** : si l'`EXISTS` interrogerait la table protégée elle-même
    (ou une table dont la policy renvoie vers elle), passer par une fonction
    `SECURITY DEFINER`, avec `SET search_path = public`,
@@ -69,7 +69,7 @@ Supabase locale.
 6. Un **test d'écriture croisée** par clé, dans
    `tests/security/rls-ecriture-cles.spec.ts` : insertion et repointage par
    un autre praticien, plus l'écriture légitime du propriétaire (cas archivé
-   et organisation pour les tables de bénéficiaire).
+   pour les tables de bénéficiaire).
 
 ## Modèle de policy d'écriture conforme
 

@@ -108,3 +108,13 @@ recette Clever Cloud ; 4 et 5 après la bascule HDS.
 - 2026-11-17 : lot 2 (#204) : image serveur 545 → 151 Mo.
 - 2026-11-17 : lot 3 : `PLAN-BETA.md` archivé, ses règles durables reprises
   dans `docs/REGLES.md` ; neuf scripts ponctuels retirés.
+- 2026-12-01 : inventaire du schéma (document d'audit, onglet « Inventaire
+  nettoyage ») ; base de données, lot 1 (#251) : lien client mort et trois
+  colonnes inutilisées retirés.
+- 2026-12-01 : base de données, lot 2 : mode organisation retiré (4 tables,
+  `participants.organisation_id`, 24 règles `orga_*`, 2 fonctions ; 62 → 58
+  tables, 135 → 103 règles d'accès). `api/organisation.ts` devient
+  `api/admin.ts` (administration des comptes seule). Conception archivée dans
+  `docs/archive/CONCEPTION_MODE_ORGANISATION.md`, pour une reconstruction
+  après la bascule HDS. `scripts/cartographie.mjs` tient désormais compte des
+  suppressions et des noms de règles avec espaces.

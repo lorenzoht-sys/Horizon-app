@@ -11,7 +11,7 @@
 // ── Pourquoi tout vit dans le même fichier ──────────────────────────────────
 // Ce n'est pas un choix de conception, c'est une contrainte de plan : Vercel Hobby
 // plafonne à 12 fonctions serverless et api/ en compte exactement 12 (voir
-// api/organisation.ts, api/patient/session.ts). Une route dédiée serait la
+// api/admin.ts, api/patient/session.ts). Une route dédiée serait la
 // treizième et casserait le déploiement. À reprendre dans un fichier à part le jour
 // du passage au plan Pro. La logique métier est dans api/_lib/presenceAnnoncee.ts
 // et api/_lib/absenceSignalee.ts.
@@ -278,8 +278,7 @@ export default withSentry(async function handler(req: any, res: any) {
       return res.status(500).json({ error: 'Erreur enregistrement' });
     }
 
-    // Alerte au praticien PROPRIÉTAIRE uniquement (seance.praticien_id —
-    // jamais aux autres membres d'une éventuelle organisation), et
+    // Alerte au praticien PROPRIÉTAIRE uniquement (seance.praticien_id), et
     // uniquement à la SIGNALISATION, jamais à la rétractation (décidé). Ne
     // doit jamais faire échouer l'action elle-même : le patient doit
     // toujours pouvoir signaler, même si l'envoi push échoue — déjà garanti

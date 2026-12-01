@@ -39,7 +39,7 @@ type Compte = {
 
 async function appelerAdmin(body: Record<string, unknown>) {
   const authHeader = await getAuthHeader();
-  const r = await fetch('/api/organisation', {
+  const r = await fetch('/api/admin', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeader },
     body: JSON.stringify(body),

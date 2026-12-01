@@ -124,8 +124,7 @@ export async function envoyerRappel(supabase: SupabaseClient, participantId: str
 
 /**
  * Envoie une alerte push à tous les appareils abonnés du PRATICIEN
- * propriétaire (praticien_id — jamais aux autres membres d'une éventuelle
- * organisation). Supprime automatiquement les abonnements expirés/invalides
+ * propriétaire (praticien_id). Supprime automatiquement les abonnements expirés/invalides
  * (404/410), même logique qu'envoyerPush ci-dessus. Ne lève jamais : un
  * échec d'envoi ne doit jamais faire échouer l'action qui le déclenche (voir
  * api/patient/activite.ts, action 'seance-absence').

@@ -79,7 +79,7 @@ export async function accesViaPraticien(
 
   // userData.user.id : identité retournée par Supabase Auth après vérification
   // du JWT ci-dessus — jamais une valeur lue depuis req.body/req.query. Seul
-  // user_id qui alimente l'appel RPC (voir 20260714_mode_organisation_acces_participant_pour.sql).
+  // user_id qui alimente l'appel RPC (règle : le praticien propriétaire du bénéficiaire, 20261201150000).
   const { data: acces, error } = await supabase
     .rpc('acces_participant_pour', { p_participant_id: participantId, p_user_id: userData.user.id });
 

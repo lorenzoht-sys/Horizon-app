@@ -1,7 +1,7 @@
 // api/_lib/adminAuth.ts
 //
 // Vérification du rôle administrateur pour les actions `admin.*` de
-// api/organisation.ts (étape 4 des rôles).
+// api/admin.ts (étape 4 des rôles ; ex-api/organisation.ts, renommée le 2026-12-01).
 //
 // ── Le rôle est lu en base, JAMAIS dans le jeton ────────────────────────
 // C'est la décision prise à l'étape 3 (voir l'en-tête de
@@ -22,7 +22,7 @@
 // Le plan Vercel Hobby plafonne à 12 fonctions serverless et le projet en
 // compte 12. Tout fichier de `api/` qui n'est pas dans `_lib/` en serait
 // une treizième et casserait le déploiement — d'où le regroupement des
-// actions admin dans api/organisation.ts par dispatch, et ce helper ici.
+// actions admin dans api/admin.ts par dispatch, et ce helper ici.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { extractBearerToken } from './patientAuth.js';

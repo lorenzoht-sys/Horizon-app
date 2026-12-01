@@ -1,28 +1,20 @@
-// POST /api/organisation
+// POST /api/admin
 //
-// Fusionne deux actions distinctes (dispatch par le champ `action` du
-// body), sur le même principe que api/patient/session.ts (login/accès
-// délégué fusionnés) — pour rester sous la limite de fonctions serverless
-// du plan Vercel Hobby (12), voir supabase/migrations/README.md.
+// Administration des comptes praticiens (Authorization: Bearer <JWT> d'un admin) :
+//   { action: 'admin.comptes' }                  lister les comptes et leur statut ;
+//   { action: 'admin.desactiver', praticienId }  désactiver (bannissement réversible) ;
+//   { action: 'admin.reactiver', praticienId }   réactiver ;
+//   { action: 'admin.inviter', email }           créer un compte et envoyer le lien d'invitation.
 //
-//   - { action: 'demande', nom, emailContact, demandeurNom, siret? }
-//     Formulaire public de demande de création d'organisation, non
-//     authentifié. Implémenté ci-dessous.
-//   - { action: 'rejoindre', code }  (Authorization: Bearer <JWT>)
-//     Rejoindre une organisation via un code d'invitation, authentifié.
-//     PAS ENCORE IMPLÉMENTÉ — prochaine pièce du palier 5 (voir
-//     organisation_invitations, 20260714_mode_organisation_invitations.sql).
-//   - { action: 'admin.*', ... }  (Authorization: Bearer <JWT> d'un admin)
-//     Administration des comptes praticiens : lister, inviter, desactiver,
-//     reactiver. Regroupees ici pour la meme raison que le reste — la limite
-//     de 12 fonctions serverless. Voir la section « actions admin.* ».
+// Ex-api/organisation.ts, renommée le 2026-12-01 avec le retrait du mode organisation
+// (20261201150000) : ses actions publiques 'demande' (création d'une organisation, non
+// authentifiée) et 'rejoindre' (jamais écrite) ont disparu ; il ne restait que l'administration.
+// Le nombre de fonctions serverless ne change pas (12, plafond du plan Vercel Hobby).
 
 import { getServiceClient, getClientIp, logAuditEvent } from './_lib/patientAuth.js';
 import { exigerAdmin } from './_lib/adminAuth.js';
 import { withSentry } from './_lib/sentry.js';
 
-const RATE_LIMIT_MAX = 5;
-const RATE_LIMIT_WINDOW_MINUTES = 15;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default withSentry(async function handler(req: any, res: any) {
@@ -32,19 +24,11 @@ export default withSentry(async function handler(req: any, res: any) {
 
   const body = req.body ?? {};
 
-  if (body.action === 'demande') {
-    return handleDemande(req, res, body);
-  }
-
-  if (body.action === 'rejoindre') {
-    return res.status(501).json({ error: 'Pas encore disponible' });
-  }
-
   if (typeof body.action === 'string' && body.action.startsWith('admin.')) {
     return handleAdmin(req, res, body);
   }
 
-  return res.status(400).json({ error: "action requis ('demande', 'rejoindre' ou 'admin.*')" });
+  return res.status(400).json({ error: "action requis ('admin.*')" });
 });
 
 // ── actions admin.* ─────────────────────────────────────────────────────────
@@ -52,14 +36,6 @@ export default withSentry(async function handler(req: any, res: any) {
 // Administration des COMPTES praticiens (étape 4 des rôles) : lister,
 // désactiver, réactiver. Jamais supprimer, jamais consulter de donnée
 // clinique — voir les deux sections ci-dessous.
-//
-// ── Pourquoi ces actions vivent ici ─────────────────────────────────────
-// Ce n'est pas un choix de conception, c'est une contrainte de plan. Vercel
-// Hobby plafonne à 12 fonctions serverless et `api/` en compte exactement 12 :
-// un `api/admin.ts` serait la treizième et casserait le déploiement. Ce
-// fichier fusionnait déjà deux actions pour la même raison (voir l'en-tête),
-// tout comme api/patient/session.ts. À reprendre dans un fichier dédié le
-// jour du passage au plan Pro.
 //
 // ── AUCUNE SUPPRESSION, jamais ──────────────────────────────────────────
 // Il n'existe volontairement aucune action `admin.supprimer`. Ce n'est pas
@@ -87,7 +63,7 @@ async function handleAdmin(req: any, res: any, body: any) {
     supabase = getServiceClient();
   } catch (err) {
     // Le détail (noms des variables manquantes) reste dans les journaux serveur.
-    console.error(`[organisation] client service indisponible : ${String(err)}`);
+    console.error(`[admin] client service indisponible : ${String(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 
@@ -114,7 +90,7 @@ async function handleAdmin(req: any, res: any, body: any) {
 
 // Construit UNE ligne de la liste des comptes.
 //
-// Exportée pour être testée (api/_organisation-admin.test.ts) : c'est le
+// Exportée pour être testée (api/_admin-comptes.test.ts) : c'est le
 // point où une donnée pourrait fuiter sur le fil. La fonction est une
 // LISTE BLANCHE — elle nomme les champs qu'elle produit, elle n'étale
 // jamais l'objet source. Un `...u` ici mettrait tout l'objet auth de
@@ -341,75 +317,4 @@ export function resoudreOrigineApp(req: {
   if (!hote) return null;
   const proto = premier(req.headers['x-forwarded-proto']) ?? 'https';
   return `${proto}://${hote}`;
-}
-
-// ── action: 'demande' ───────────────────────────────────────────────────────
-// L'organisation est créée avec statut = 'en_attente' (défaut de la
-// colonne, voir 20260714_mode_organisation_statut_securite.sql) : elle
-// reste sans aucun accès aux données tant qu'un admin ne l'a pas validée
-// manuellement (palier 5, étape 2 — UPDATE organisations SET statut =
-// 'active' via Supabase Studio, pas d'interface dédiée pour l'instant).
-//
-// Endpoint public : pas de JWT à vérifier, donc rate limiting par IP sur
-// organisation_demande_attempts (table dédiée, volontairement séparée de
-// patient_login_attempts — voir 20260714_mode_organisation_demande_attempts.sql).
-async function handleDemande(req: any, res: any, body: any) {
-  let supabase;
-  try {
-    supabase = getServiceClient();
-  } catch (err) {
-    // Le détail (noms des variables manquantes) reste dans les journaux serveur.
-    console.error(`[organisation] client service indisponible : ${String(err)}`);
-    return res.status(500).json({ error: 'Erreur serveur' });
-  }
-
-  const ip = getClientIp(req);
-
-  // Rate limiting : 5 tentatives / 15 min / IP (même seuil que la connexion
-  // patient). L'enregistrement de la tentative se fait avant la validation
-  // des champs, comme pour connexionParCode — on compte toute soumission,
-  // pas seulement celles qui passeraient la validation.
-  const since = new Date(Date.now() - RATE_LIMIT_WINDOW_MINUTES * 60_000).toISOString();
-  const { count } = await supabase
-    .from('organisation_demande_attempts')
-    .select('id', { count: 'exact', head: true })
-    .eq('ip', ip)
-    .gte('created_at', since);
-
-  if ((count ?? 0) >= RATE_LIMIT_MAX) {
-    return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans 15 minutes.' });
-  }
-
-  await supabase.from('organisation_demande_attempts').insert({ ip });
-
-  const nom = typeof body.nom === 'string' ? body.nom.trim() : '';
-  const emailContact = typeof body.emailContact === 'string' ? body.emailContact.trim() : '';
-  const demandeurNom = typeof body.demandeurNom === 'string' ? body.demandeurNom.trim() : '';
-  const siret = typeof body.siret === 'string' ? body.siret.trim() : '';
-
-  if (!nom) {
-    return res.status(400).json({ error: "Le nom de l'organisation est requis." });
-  }
-  if (!emailContact || !EMAIL_REGEX.test(emailContact)) {
-    return res.status(400).json({ error: 'Email de contact invalide.' });
-  }
-  if (!demandeurNom) {
-    return res.status(400).json({ error: 'Le nom du demandeur est requis.' });
-  }
-
-  const { error: insErr } = await supabase.from('organisations').insert({
-    nom,
-    email_contact: emailContact,
-    demandeur_nom: demandeurNom,
-    siret: siret || null,
-    // statut : défaut 'en_attente' de la colonne, pas besoin de le préciser
-  });
-
-  if (insErr) {
-    console.error('[organisation demande] échec insertion:', insErr.code, insErr.message);
-    return res.status(500).json({ error: 'Erreur lors de l\'enregistrement de la demande' });
-  }
-
-  // Pas d'id renvoyé : formulaire public, aucune info utile à donner au client.
-  return res.status(200).json({ ok: true });
 }

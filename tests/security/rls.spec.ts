@@ -106,7 +106,6 @@ const EXCLUDED_TABLES: Record<string, string> = {
   // Accessible uniquement en service_role (RLS bloque tout le reste par
   // défaut, zéro policy) — pas de session anon/authenticated possible à tester.
   patient_login_attempts: 'service_role only, aucune policy, testé indirectement via rate-limit.spec.ts',
-  organisation_demande_attempts: 'service_role only, aucune policy, testé indirectement via rate-limit.spec.ts',
   // Même patron que patient_login_attempts : RLS activée, zéro policy,
   // accès exclusivement par service_role depuis api/_lib/activiteRateLimit.ts.
   // Créée par 20260928_patient_activite_rate_limit.sql (chantier
@@ -239,10 +238,6 @@ const DETTE_PRIVILEGES_AUTHENTICATED: Record<string, string> = {
   factures_suivi: 'REFERENCES,TRIGGER,TRUNCATE',
   indisponibilites: 'REFERENCES,TRIGGER,TRUNCATE',
   notes_seances: 'REFERENCES,TRIGGER,TRUNCATE',
-  organisation_demande_attempts: 'REFERENCES,TRIGGER,TRUNCATE',
-  organisation_invitations: 'REFERENCES,TRIGGER,TRUNCATE',
-  organisation_membres: 'REFERENCES,TRIGGER,TRUNCATE',
-  organisations: 'REFERENCES,TRIGGER,TRUNCATE',
   participants: 'REFERENCES,TRIGGER,TRUNCATE',
   patient_login_attempts: 'REFERENCES,TRIGGER,TRUNCATE',
   praticiens: 'REFERENCES,TRIGGER,TRUNCATE',
@@ -292,7 +287,7 @@ const TABLES_TESTS_DEDIES = [
   'seances_patient', 'exercices_realises', 'retours_seance', 'tests_etalons_activations',
   'tests_etalons_resultats', 'exercices_libres_activations', 'exercices_libres_validations',
   'documents_partages', 'push_subscriptions', 'rappel_preferences', 'rappels_envoyes',
-  'structure_access_logs', 'organisations', 'organisation_membres', 'organisation_invitations',
+  'structure_access_logs',
   'praticien_push_subscriptions', 'participations_cours_collectifs',
 ] as const;
 
@@ -1200,7 +1195,6 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
     it('chaque table de TABLES_TESTS_DEDIES a bien ses tests de cloisonnement dans ce bloc', () => {
       const couvertes = new Set<string>([
         ...CAS.map(c => c.table),
-        'organisations', 'organisation_membres', 'organisation_invitations',
         'praticien_push_subscriptions', 'participations_cours_collectifs',
       ]);
       expect([...couvertes].sort()).toEqual([...TABLES_TESTS_DEDIES].sort());
@@ -1278,71 +1272,6 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
         expect(data ?? [], `praticien B a attaché une ligne de ${ins.table} au bénéficiaire de A`).toHaveLength(0);
       });
     }
-
-    describe('organisations, organisation_membres, organisation_invitations', () => {
-      let orgId: string;
-      let membreAId: string;
-      let invitationId: string;
-
-      beforeAll(async () => {
-        const { data: org, error } = await admin.from('organisations')
-          .insert({ nom: 'RLS-Spec organisation', statut: 'active', actif: true }).select('id').single();
-        if (error || !org) throw new Error(`Organisation fictive impossible à créer : ${error?.message}`);
-        orgId = org.id;
-        const { data: m, error: mErr } = await admin.from('organisation_membres')
-          .insert({ organisation_id: orgId, user_id: praticienAId, role: 'admin', actif: true }).select('id').single();
-        if (mErr || !m) throw new Error(`Adhésion de A impossible à créer : ${mErr?.message}`);
-        membreAId = m.id;
-        const { data: inv, error: invErr } = await admin.from('organisation_invitations')
-          .insert({ organisation_id: orgId, code: nonce(), role: 'intervenant', cree_par: praticienAId }).select('id').single();
-        if (invErr || !inv) throw new Error(`Invitation fictive impossible à créer : ${invErr?.message}`);
-        invitationId = inv.id;
-      });
-
-      afterAll(async () => {
-        // Membres et invitations partent avec l'organisation (ON DELETE CASCADE).
-        if (orgId) await admin.from('organisations').delete().eq('id', orgId);
-      });
-
-      it('contrôle positif : A (admin) lit son organisation, ses membres et ses invitations', async () => {
-        for (const [table, id] of [['organisations', orgId], ['organisation_membres', membreAId], ['organisation_invitations', invitationId]] as const) {
-          const { data, error } = await clientA.from(table).select('id').eq('id', id);
-          expect(error?.message ?? null, `A doit relire ${table}`).toBeNull();
-          expect(data ?? [], `A doit relire ${table}`).toHaveLength(1);
-        }
-      });
-
-      it('praticien B ne lit ni l\'organisation de A, ni ses membres, ni ses invitations', async () => {
-        for (const [table, id] of [['organisations', orgId], ['organisation_membres', membreAId], ['organisation_invitations', invitationId]] as const) {
-          const { data } = await clientB.from(table).select('*').eq('id', id);
-          expect(data ?? [], `praticien B a lu ${table} de l'organisation de A`).toHaveLength(0);
-        }
-      });
-
-      it('praticien B ne modifie pas l\'organisation de A ni ses membres', async () => {
-        await clientB.from('organisations').update({ nom: 'modifie-par-B' }).eq('id', orgId);
-        expect((await relire('organisations', orgId))?.nom).toBe('RLS-Spec organisation');
-        await clientB.from('organisation_membres').update({ role: 'intervenant' }).eq('id', membreAId);
-        expect((await relire('organisation_membres', membreAId))?.role).toBe('admin');
-        await clientB.from('organisation_membres').delete().eq('id', membreAId);
-        expect(await relire('organisation_membres', membreAId)).not.toBeNull();
-        await clientB.from('organisation_invitations').delete().eq('id', invitationId);
-        expect(await relire('organisation_invitations', invitationId)).not.toBeNull();
-      });
-
-      it('praticien B ne s\'ajoute pas à l\'organisation de A et n\'y crée pas d\'invitation', async () => {
-        await clientB.from('organisation_membres').insert({ organisation_id: orgId, user_id: praticienBId, role: 'admin', actif: true });
-        const { data: m } = await admin.from('organisation_membres').select('id').eq('organisation_id', orgId).eq('user_id', praticienBId);
-        for (const r of m ?? []) await supprimer('organisation_membres', r.id);
-        expect(m ?? [], 'praticien B s\'est ajouté comme membre de l\'organisation de A').toHaveLength(0);
-
-        const code = nonce();
-        await clientB.from('organisation_invitations').insert({ organisation_id: orgId, code, role: 'admin', cree_par: praticienBId });
-        const { data: inv } = await admin.from('organisation_invitations').select('id').eq('code', code);
-        for (const r of inv ?? []) await supprimer('organisation_invitations', r.id);
-        expect(inv ?? [], 'praticien B a créé une invitation dans l\'organisation de A').toHaveLength(0);
-      });
-    });
 
     it('praticien_push_subscriptions : praticien B n\'insère pas d\'abonnement au nom de A', async () => {
       const endpoint = `https://rls-spec-test.example/${nonce()}`;
@@ -1423,53 +1352,6 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
         } finally {
           if (cours?.id) await admin.from('cours_collectifs').delete().eq('id', cours.id);
         }
-      });
-
-      describe('accès d\'organisation (praticien B membre, bénéficiaire détenu par l\'organisation)', () => {
-        let orgId: string;
-        let pOrg: string;
-        beforeAll(async () => {
-          const { data: org, error } = await admin.from('organisations').insert({ nom: 'RLS-Spec org légitime', statut: 'active', actif: true }).select('id').single();
-          if (error || !org) throw new Error(`Organisation fictive impossible à créer : ${error?.message}`);
-          orgId = org.id;
-          await admin.from('organisation_membres').insert({ organisation_id: orgId, user_id: praticienBId, role: 'intervenant', actif: true });
-          const { data: p, error: pErr } = await admin.from('participants')
-            .insert({ praticien_id: praticienAId, prenom: 'E2E', nom: 'RLS-Spec organisation', code_acces: `RLSO${Math.floor(Math.random() * 1e6)}`, rgpd, organisation_id: orgId })
-            .select('id').single();
-          if (pErr || !p) throw new Error(`Bénéficiaire d'organisation fictif impossible à créer : ${pErr?.message}`);
-          pOrg = p.id;
-        });
-        afterAll(async () => {
-          // Le bénéficiaire d'abord : participants.organisation_id est en ON DELETE RESTRICT.
-          if (pOrg) await admin.from('participants').delete().eq('id', pOrg);
-          if (orgId) await admin.from('organisations').delete().eq('id', orgId);
-        });
-
-        it('B active un test étalon pour un bénéficiaire de son organisation', async () => {
-          const testId = nonce();
-          await ecrireEtNettoyer('tests_etalons_activations',
-            () => clientB.from('tests_etalons_activations').insert({ participant_id: pOrg, test_id: testId, praticien_id: praticienBId }),
-            { test_id: testId });
-        });
-
-        it('B règle les rappels d\'un bénéficiaire de son organisation', async () => {
-          await ecrireEtNettoyer('rappel_preferences',
-            () => clientB.from('rappel_preferences').insert({ participant_id: pOrg, rappel_seance_actif: true }),
-            { participant_id: pOrg });
-        });
-
-        it('B n\'inscrit pas un bénéficiaire de son organisation à un cours de A qu\'il ne voit pas', async () => {
-          const { data: cours } = await admin.from('cours_collectifs').insert({
-            praticien_id: praticienAId, titre: 'RLS-SPEC cours invisible pour B', date: '2099-01-04', heure_debut: '10:00', duree_minutes: 45, mode_facturation: 'individuel',
-          }).select('id').single();
-          try {
-            await clientB.from('participations_cours_collectifs').insert({ cours_id: cours!.id, participant_id: pOrg });
-            const { data } = await admin.from('participations_cours_collectifs').select('id').eq('cours_id', cours!.id);
-            expect(data ?? [], 'B a inscrit un bénéficiaire à un cours qu\'il ne voit pas').toHaveLength(0);
-          } finally {
-            if (cours?.id) await admin.from('cours_collectifs').delete().eq('id', cours.id);
-          }
-        });
       });
     });
 

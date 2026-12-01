@@ -4,8 +4,9 @@
 // dernier bénéficiaire actif, qui sert de cible aux boutons « bilan » et
 // « programme ».
 //
-// Filtre explicite par praticien_id en plus de la RLS : un membre d'organisation
-// peut LIRE des bénéficiaires partagés, qui ne doivent pas cocher SES étapes.
+// Filtre explicite par praticien_id en plus de la RLS : défense en profondeur, les
+// étapes de démarrage sont celles du praticien connecté (le partage entre membres
+// d'une organisation a disparu le 2026-12-01, le filtre reste sans coût).
 import { supabase } from '../supabase';
 import { SELECT_PROFIL } from '../facturesAValider';
 
