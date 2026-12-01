@@ -33,6 +33,8 @@ function downloadPDF(...args: Parameters<typeof import('./assistant/exportPdf').
     .catch(() => toast.error('Export PDF indisponible : vérifiez la connexion et réessayez.'));
 }
 import { chargerProgrammeActif } from './assistant/programmeActif';
+import { progressionContrat, versStatutsSeances } from '../lib/progressionContrat';
+import { lireStatutsSeancesContrat } from '../lib/acces/contrats';
 
 type Phase = 'home' | 'chat';
 
@@ -221,7 +223,8 @@ export default function AssistantPage() {
     seuilPlanning.setDate(seuilPlanning.getDate() - fenetrePlanningJours);
     const seuilPlanningISO = seuilPlanning.toISOString().slice(0, 10);
 
-    const [crRes, spRes, notesRes, seancesRes, programmeRes] = await Promise.allSettled([
+    const contrat = contratsDeParticipant(patientId)[0] ?? null;
+    const [crRes, spRes, notesRes, seancesRes, programmeRes, statutsContratRes] = await Promise.allSettled([
       lireComptesRendusRecents(patientId),
       lireSeancesPatientRecentes(patientId),
       lireNotesRecentes(patientId),
@@ -229,6 +232,7 @@ export default function AssistantPage() {
       // au praticien et ne doivent jamais transiter par le prompt IA (cf. assistantContexte.ts).
       lireSeancesPlanifieesDepuis(patientId, seuilPlanningISO),
       chargerProgrammeActif(patientId),
+      contrat ? lireStatutsSeancesContrat(contrat.id) : Promise.resolve(null),
     ]);
     const programme = programmeRes.status === 'fulfilled' ? programmeRes.value : null;
     const crs: DicteeResume[] = crRes.status === 'fulfilled' && crRes.value.data
@@ -273,7 +277,13 @@ export default function AssistantPage() {
       };
     }
 
-    const extras: PatientExtras = { compteRendus: crs, notesManuelles, programme, adherence, planningReel, loading: false };
+    // Progression du contrat : agenda, comme sur la fiche (audit du 2026-12-01). Absente si la lecture échoue.
+    const statutsContrat = statutsContratRes.status === 'fulfilled' ? statutsContratRes.value?.data : null;
+    const progression = contrat && statutsContrat
+      ? progressionContrat(contrat, versStatutsSeances(statutsContrat))
+      : undefined;
+
+    const extras: PatientExtras = { compteRendus: crs, notesManuelles, programme, adherence, planningReel, progressionContrat: progression, loading: false };
     setPatientExtras(extras);
     return extras;
   }

@@ -221,9 +221,7 @@ export function regrouperParCreneau(seancesDuJour: Seance[], aujourdHui: string 
 // d'origine (chaque occurrence garde sa propre semaine lors d'un déplacement
 // de série).
 export function dateDansMemeSemaine(dateOrigine: string, dowCible: number): string {
-  const d = new Date(dateOrigine + 'T12:00');
-  d.setDate(d.getDate() + (dowCible - d.getDay()));
-  return d.toISOString().split('T')[0];
+  return ajouterJoursCalendaires(dateOrigine, dowCible - jourDeSemaineCalendaire(dateOrigine));
 }
 
 // Levée par bulkCreerSeances quand des chevauchements sont détectés et non
@@ -248,8 +246,8 @@ function toJoursNums(joursFixe: string | string[]): Set<number> {
 }
 
 // Estimation du nombre de séances sur une période, à partir d'une fréquence
-// hebdomadaire (et non plus de jours fixes) — utilisée pour nombreSeancesTotal
-// et le récapitulatif du formulaire de contrat.
+// hebdomadaire (et non plus de jours fixes) — utilisée pour le récapitulatif
+// du formulaire de contrat.
 export function calculerNbSeancesEstime(
   dateDebut: string,
   dateFin: string,
@@ -268,9 +266,36 @@ export function calculerDateFinParFrequence(
 ): string {
   if (nbSeances <= 0 || nbSeancesSemaine <= 0) return dateDebut;
   const nbSemaines = Math.ceil(nbSeances / nbSeancesSemaine);
-  const d = new Date(dateDebut);
-  d.setDate(d.getDate() + nbSemaines * 7 - 1);
-  return d.toISOString().split('T')[0];
+  return ajouterJoursCalendaires(dateDebut, nbSemaines * 7 - 1);
+}
+
+// ── Arithmétique de dates calendaires (AAAA-MM-JJ), indépendante du fuseau ────
+// Incident du 28/11/2026 (retour de Pierre) : des séances du jeudi apparaissaient
+// le mercredi, et celles du lundi le dimanche, à partir de fin mars. Cause :
+// genererDatesSeances lisait la date en minuit UTC (`new Date('2026-12-03')`),
+// puis testait le jour et avançait d'un jour en heure LOCALE. En hiver à Paris,
+// minuit UTC = 01:00 ; au passage à l'heure d'été, ce 01:00 local devient
+// 23:00 UTC la veille : le jour testé (local) restait jeudi, mais la date
+// enregistrée (UTC) était celle du mercredi, jusqu'au retour à l'heure d'hiver.
+// Ces fonctions ne manipulent que des jours en UTC : aucun fuseau, aucune
+// heure d'été ne peut plus décaler une date. Tous les calculs de jours de ce
+// fichier passent par elles.
+function versJourUTC(dateStr: string): Date {
+  return new Date(`${dateStr.slice(0, 10)}T00:00:00Z`);
+}
+
+function jourUTCVersChaine(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+export function ajouterJoursCalendaires(dateStr: string, jours: number): string {
+  const d = versJourUTC(dateStr);
+  d.setUTCDate(d.getUTCDate() + jours);
+  return jourUTCVersChaine(d);
+}
+
+export function jourDeSemaineCalendaire(dateStr: string): number {
+  return versJourUTC(dateStr).getUTCDay();
 }
 
 // dateAncrage : semaine de référence pour le cycle de périodicité (2/3
@@ -288,14 +313,12 @@ export function genererDatesSeances(
 ): string[] {
   const joursNums = toJoursNums(joursFixe);
   const dates: string[] = [];
-  const current = new Date(dateDebut);
-  const fin = new Date(dateFin);
-  while (current <= fin) {
-    const dateStr = current.toISOString().split('T')[0];
-    if (joursNums.has(current.getDay()) && estSemaineDue(dateAncrage, dateStr, periodicite)) {
+  // Jour et date lus sur le même repère (UTC) : voir ajouterJoursCalendaires.
+  const fin = dateFin.slice(0, 10);
+  for (let dateStr = dateDebut.slice(0, 10); dateStr <= fin; dateStr = ajouterJoursCalendaires(dateStr, 1)) {
+    if (joursNums.has(jourDeSemaineCalendaire(dateStr)) && estSemaineDue(dateAncrage, dateStr, periodicite)) {
       dates.push(dateStr);
     }
-    current.setDate(current.getDate() + 1);
   }
   return dates;
 }
@@ -313,12 +336,9 @@ export function calculerDebutReprise(aujourdhuiStr: string, dateReprisePrevue?: 
   return aujourdhuiStr;
 }
 
-function lundiDeLaSemaine(dateStr: string): string {
-  const d = new Date(dateStr + 'T12:00');
-  const dow = d.getDay();
-  const back = dow === 0 ? 6 : dow - 1;
-  d.setDate(d.getDate() - back);
-  return d.toISOString().split('T')[0];
+export function lundiDeLaSemaine(dateStr: string): string {
+  const dow = jourDeSemaineCalendaire(dateStr);
+  return ajouterJoursCalendaires(dateStr, dow === 0 ? -6 : 1 - dow);
 }
 
 export const CYCLE_SEMAINES: Record<PeriodiciteContrat, number> = {
@@ -381,9 +401,7 @@ export function calculerStatutSeancesSemaine(
   }
 
   const lundi = lundiDeLaSemaine(dateReference);
-  const dimanche = new Date(lundi + 'T12:00');
-  dimanche.setDate(dimanche.getDate() + 6);
-  const dimancheStr = dimanche.toISOString().split('T')[0];
+  const dimancheStr = ajouterJoursCalendaires(lundi, 6);
 
   const planifie = seances.filter(s =>
     s.participantId === contrat.participantId &&
