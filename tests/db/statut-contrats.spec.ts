@@ -37,15 +37,45 @@ decrire('Statut des contrats déduit des dates', () => {
     expect(await statutDe(c.contratId)).toBe('actif');
   });
 
-  it('« suspendu » reste un choix, sauf si la date de fin est passée ; « terminé » ne se défait pas seul', async () => {
+  it('« suspendu » reste un choix, sauf si la date de fin est passée', async () => {
     const p = await pro();
     const c = await creerContrat(p, moisDuTest(), { seances: [] });
     await majDates(c.contratId, '2001-01-01', '2099-12-31', `, statut = 'suspendu'`);
     expect(await statutDe(c.contratId)).toBe('suspendu');
     await majDates(c.contratId, '2001-01-01', '2001-12-31');
     expect(await statutDe(c.contratId)).toBe('termine');
-    await majDates(c.contratId, '2001-01-01', '2099-12-31');
+  });
+
+  it('« terminé » ne se défait pas seul : ni par l\'actualisation, ni en touchant au début', async () => {
+    const p = await pro();
+    const c = await creerContrat(p, moisDuTest(), { seances: [] });
+    // Fin anticipée avec une date de fin encore future (données d'avant « Terminer » qui avance la fin).
+    await majDates(c.contratId, '2001-01-01', '2099-12-31', `, statut = 'actif'`);
+    await pg(cl => cl.query(`UPDATE public.contrats SET statut = 'termine' WHERE id = $1`, [c.contratId]));
     expect(await statutDe(c.contratId)).toBe('termine');
+    expect((await serviceClient.rpc('actualiser_statuts_contrats')).error).toBeNull();
+    expect(await statutDe(c.contratId)).toBe('termine');
+    await pg(cl => cl.query(`UPDATE public.contrats SET date_debut = '2002-01-01' WHERE id = $1`, [c.contratId]));
+    expect(await statutDe(c.contratId)).toBe('termine');
+  });
+
+  it('repousser la fin d\'un contrat terminé le prolonge : rouvert puis reclassé par ses dates', async () => {
+    const p = await pro();
+    const c = await creerContrat(p, moisDuTest(), { seances: [] });   // échu : terminé
+    expect(await statutDe(c.contratId)).toBe('termine');
+    await majDates(c.contratId, '2001-01-01', '2099-12-31');
+    expect(await statutDe(c.contratId)).toBe('actif');
+    const c2 = await creerContrat(p, moisDuTest(), { seances: [] });
+    await majDates(c2.contratId, '2099-01-01', '2099-12-31');
+    expect(await statutDe(c2.contratId)).toBe('a_venir');
+    // Repousser la fin… dans le passé ne rouvre rien.
+    const c3 = await creerContrat(p, moisDuTest(), { seances: [] });
+    await majDates(c3.contratId, '2001-01-01', '2001-06-30');
+    expect(await statutDe(c3.contratId)).toBe('termine');
+    // Passer en durée indéterminée, c'est aussi prolonger.
+    const c4 = await creerContrat(p, moisDuTest(), { seances: [] });
+    await pg(cl => cl.query(`UPDATE public.contrats SET duree_indeterminee = true WHERE id = $1`, [c4.contratId]));
+    expect(await statutDe(c4.contratId)).toBe('actif');
   });
 
   it('durée indéterminée : jamais terminé par sa date', async () => {

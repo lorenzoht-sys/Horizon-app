@@ -14,6 +14,12 @@
 -- Un contrat à durée indéterminée n'est jamais terminé par sa date : sa date de fin glisse d'un an à chaque
 -- renouvellement automatique (api/_lib/renouvellementContrats.ts).
 --
+-- Exception à la règle 1, à l'écriture seulement : repousser la date de fin d'un contrat terminé (à
+-- aujourd'hui ou plus tard), ou le passer en durée indéterminée, c'est le prolonger : il est rouvert puis
+-- reclassé par les règles 2 à 5. Sans elle, un contrat échu par sa date restait « terminé » après qu'on a
+-- prolongé sa fin (vu par la CI de la PR #248). « Terminer » n'est pas concerné : il fait passer le
+-- statut d'actif à terminé et avance la fin, il ne la repousse pas.
+--
 -- Appliquée :
 --   * à chaque écriture (trigger BEFORE contrats_statut_dates, sur INSERT et sur UPDATE des dates ou du
 --     statut) : un statut écrit à la main est corrigé s'il contredit les dates ;
@@ -48,10 +54,18 @@ GRANT EXECUTE ON FUNCTION public.statut_contrat_attendu(text, date, date, boolea
 CREATE OR REPLACE FUNCTION public.contrats_statut_dates()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_jour date := (now() AT TIME ZONE 'Europe/Paris')::date;
 BEGIN
+  -- Prolongation d'un contrat terminé (voir l'exception en tête de fichier).
+  IF TG_OP = 'UPDATE' AND OLD.statut = 'termine' AND NEW.statut = 'termine'
+     AND (NEW.date_fin IS DISTINCT FROM OLD.date_fin
+          OR NEW.duree_indeterminee IS DISTINCT FROM OLD.duree_indeterminee)
+     AND (coalesce(NEW.duree_indeterminee, false) OR NEW.date_fin >= v_jour) THEN
+    NEW.statut := 'actif';
+  END IF;
   NEW.statut := public.statut_contrat_attendu(
-    NEW.statut, NEW.date_debut, NEW.date_fin, NEW.duree_indeterminee,
-    (now() AT TIME ZONE 'Europe/Paris')::date);
+    NEW.statut, NEW.date_debut, NEW.date_fin, NEW.duree_indeterminee, v_jour);
   RETURN NEW;
 END;
 $$;
