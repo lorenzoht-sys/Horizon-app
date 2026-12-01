@@ -36,7 +36,8 @@
 --    n'est pas touché (séance signalée « mois déjà facturé »). Le nombre de séances rattachées est
 --    affiché (NOTICE).
 --
--- 5. Suivi des séances (suivi_facturation_seances) : mêmes règles que ci-dessus. Plus de motif
+-- 5. Suivi des séances (suivi_facturation_seances, dernière définition : 20261027100000, état « creditee »
+--    conservé) : mêmes règles que ci-dessus. Plus de motif
 --    « bénéficiaire SAP » ; bilan et bilan initial suivent le réglage ; un bilan initial sans contrat
 --    (prospect) reste « non facturable ».
 --
@@ -318,7 +319,8 @@ DROP FUNCTION IF EXISTS public.suivi_facturation_seances(date);
 CREATE FUNCTION public.suivi_facturation_seances(p_mois date)
 RETURNS TABLE (
   seance_id uuid, date date, heure_debut text, type text, participant_id uuid, contrat_id uuid,
-  etat text, motif text, facture_id uuid, numero text, avant_debut_contrat boolean
+  etat text, motif text, facture_id uuid, numero text, avant_debut_contrat boolean,
+  avoir_id uuid, numero_avoir text
 )
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
   WITH bornes AS (
@@ -335,9 +337,19 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
       FROM public.lignes_facture l JOIN public.factures f ON f.id = l.facture_id
      WHERE l.seance_id IN (SELECT id FROM s) AND f.type = 'facture' AND f.statut <> 'annulee'
      ORDER BY l.seance_id, (f.statut = 'brouillon')
+  ),
+  creditee AS (
+    -- Avoir émis qui crédite la ligne de la séance sur sa facture vivante (PR 9).
+    SELECT DISTINCT ON (li.seance_id) li.seance_id, a.id AS avoir_id, a.numero AS numero_avoir
+      FROM liee li
+      JOIN public.lignes_facture lo ON lo.facture_id = li.facture_id AND lo.seance_id = li.seance_id
+      JOIN public.lignes_facture la ON la.ligne_origine_id = lo.id
+      JOIN public.factures a ON a.id = la.facture_id AND a.type = 'avoir' AND a.statut <> 'brouillon'
+     ORDER BY li.seance_id, a.date_emission, a.numero
   )
   SELECT s.id, s.date, s.heure_debut, s.type, s.participant_id, s.contrat_id,
          CASE
+           WHEN cr.avoir_id IS NOT NULL THEN 'creditee'
            WHEN li.statut IS NOT NULL AND li.statut <> 'brouillon' THEN 'facturee'
            WHEN li.statut = 'brouillon' THEN 'en_preparation'
            WHEN c.mode_facturation = 'forfait' OR (s.type = 'bilan_initial' AND c.id IS NULL)
@@ -366,9 +378,11 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
            ELSE 'en_attente'
          END,
          li.facture_id, li.numero,
-         coalesce(s.date < c.date_debut, false)
+         coalesce(s.date < c.date_debut, false),
+         cr.avoir_id, cr.numero_avoir
     FROM s
     LEFT JOIN liee li ON li.seance_id = s.id
+    LEFT JOIN creditee cr ON cr.seance_id = s.id
     LEFT JOIN public.contrats c ON c.id = s.contrat_id
     -- Réglage « Facturer les bilans » du praticien connecté (20261201100000).
     CROSS JOIN (SELECT coalesce((SELECT facturer_bilans FROM public.praticiens WHERE id = auth.uid()), false) AS bilans) pr
@@ -438,8 +452,8 @@ BEGIN
   END IF;
 
   SELECT prosrc INTO v_src FROM pg_proc WHERE oid = 'public.suivi_facturation_seances(date)'::regprocedure;
-  IF position('beneficiaire_sap' IN v_src) > 0 OR position('auth.uid()' IN v_src) = 0 THEN
-    RAISE EXCEPTION 'Suivi des séances : règle SAP encore présente ou filtre auth.uid() absent';
+  IF position('beneficiaire_sap' IN v_src) > 0 OR position('auth.uid()' IN v_src) = 0 OR position('creditee' IN v_src) = 0 THEN
+    RAISE EXCEPTION 'Suivi des séances : règle SAP encore présente, filtre auth.uid() ou état creditee (20261027100000) absent';
   END IF;
   IF (SELECT prosecdef FROM pg_proc WHERE oid = 'public.suivi_facturation_seances(date)'::regprocedure)
      OR has_function_privilege('anon', 'public.suivi_facturation_seances(date)', 'EXECUTE')
