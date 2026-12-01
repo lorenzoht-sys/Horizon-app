@@ -1,20 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { lirePayeurContrat, lireReglementEffectif, majPayeurContrat } from '../../lib/acces/contrats';
+import { lirePayeurContrat, majPayeurContrat } from '../../lib/acces/contrats';
 import {
   lirePayeur, messagePayeurLisible, payeurVersMiseAJour, resumePayeur, validerPayeur,
   type ErreursPayeur, type FormulairePayeur,
 } from '../../lib/payeurContrat';
-import {
-  MOYENS_PAIEMENT, REGLEMENTS, lireMoyenPaiement, lireReglement, sansFacture, titreMoyenPaiement, titreReglement,
-  type MoyenPaiement, type Reglement,
-} from '../../lib/reglementContrat';
+import { REGLEMENTS, sansFacture } from '../../lib/reglementContrat';
 
 /**
- * Règlement d'un contrat (2026-12-01, migration 20261201130000) : facture, relevé de la structure ou CESU
- * déclaratif, « par défaut » = hérité de la structure du bénéficiaire ou du profil de facturation ; pour une
- * facture, le payeur (bénéficiaire ou proche, point E1) et le moyen de paiement. Ce qui s'applique vraiment
- * est demandé à la base (reglement_contrat_effectif), jamais recalculé ici.
+ * Règlement d'un contrat (2026-12-01, migration 20261201130000) : facture (par défaut), payé par une
+ * structure sur relevé, ou CESU déclaratif ; pour une facture, le payeur (bénéficiaire ou proche, point E1).
  *
  * Lecture et écriture ciblées sous la RLS du praticien, jamais par contratToDb (qui réécrirait tout le
  * contrat). Payeur et mentions sont figés dans chaque facture à sa validation : un changement vaut pour les
@@ -22,18 +17,14 @@ import {
  */
 export default function SectionPayeurContrat({ contratId }: { contratId: string }) {
   const [enBase, setEnBase] = useState<FormulairePayeur | null>(null);
-  const [effectif, setEffectif] = useState<{ reglement: Reglement; moyen: MoyenPaiement } | null>(null);
   const [f, setF] = useState<FormulairePayeur | null>(null);
   const [erreurs, setErreurs] = useState<ErreursPayeur>({});
   const [enCours, setEnCours] = useState(false);
 
   const charger = useCallback(async () => {
-    const [{ data, error }, [reglementLu, moyenLu]] = await Promise.all([lirePayeurContrat(contratId), lireReglementEffectif(contratId)]);
+    const { data, error } = await lirePayeurContrat(contratId);
     if (error) { console.error('[SectionPayeurContrat] lecture :', error); return; }
     setEnBase(lirePayeur(data as Record<string, unknown> | null));
-    const reglement = lireReglement(reglementLu.data);
-    const moyen = lireMoyenPaiement(moyenLu.data);
-    setEffectif(reglement && moyen ? { reglement, moyen } : null);
   }, [contratId]);
 
   useEffect(() => { void charger(); }, [charger]);
@@ -56,16 +47,14 @@ export default function SectionPayeurContrat({ contratId }: { contratId: string 
     if (!data || data.length === 0) { toast.error('Contrat introuvable ou non modifiable'); return; }
     setF(null);
     await charger();
-    toast.success(f.reglement && sansFacture(f.reglement)
+    toast.success(sansFacture(f.reglement)
       ? 'Règlement enregistré : plus de facture pour ce contrat'
       : 'Règlement enregistré : il s\'applique aux prochaines factures validées');
   }
 
   const champ = (erreur?: string) =>
     `w-full border rounded-lg px-2 py-1.5 text-sm mt-0.5 focus:outline-none ${erreur ? 'border-red bg-red-light' : 'border-gray-200 focus:border-primary'}`;
-  // En édition, les champs de la facture ne s'affichent que si le choix mène à une facture (explicite, ou
-  // « par défaut » quand le défaut actuel est une facture).
-  const factureEnEdition = f ? (f.reglement ? !sansFacture(f.reglement) : effectif?.reglement !== undefined && !sansFacture(effectif.reglement)) : false;
+  const titre = REGLEMENTS.find(r => r.valeur === enBase.reglement)?.titre;
 
   return (
     <div className="border border-gray-200 rounded-xl p-3 mb-3 bg-white" data-testid="section-payeur">
@@ -73,19 +62,15 @@ export default function SectionPayeurContrat({ contratId }: { contratId: string 
       {!f ? (
         <>
           <div className="text-sm text-dark" data-testid="reglement-resume">
-            {effectif ? titreReglement(effectif.reglement) : '…'}
-            {enBase.reglement === null && <span className="text-gray-400"> (par défaut)</span>}
+            {titre}
           </div>
-          {effectif && !sansFacture(effectif.reglement) && (
+          {!sansFacture(enBase.reglement) && (
             <>
               <div className="text-sm text-dark mt-1" data-testid="payeur-resume">Payeur : {resumePayeur(enBase)}</div>
               {enBase.type === 'proche' && <div className="text-xs text-gray-400 whitespace-pre-line mt-0.5">{enBase.adresse}</div>}
-              <div className="text-xs text-gray-500 mt-1">
-                {titreMoyenPaiement(effectif.moyen)}{enBase.moyen === null && <span className="text-gray-400"> (par défaut)</span>}
-              </div>
             </>
           )}
-          {effectif && sansFacture(effectif.reglement) && (
+          {sansFacture(enBase.reglement) && (
             <div className="text-xs text-gray-500 mt-1">Pas de facture : les séances restent suivies, le contrôle du mois les note « réglées sans facture ».</div>
           )}
           <button
@@ -100,12 +85,6 @@ export default function SectionPayeurContrat({ contratId }: { contratId: string 
           <fieldset>
             <legend className="text-xs text-gray-500 mb-1">Comment ce contrat est-il réglé ?</legend>
             <div className="space-y-1.5 text-sm" role="radiogroup" aria-label="Règlement du contrat">
-              <label className="flex items-start gap-1.5 cursor-pointer">
-                <input type="radio" name={`reglement-${contratId}`} checked={f.reglement === null} onChange={() => maj('reglement', null)} className="accent-primary mt-1" data-testid="reglement-defaut" />
-                <span>Par défaut{effectif && enBase.reglement === null ? ` : ${titreReglement(effectif.reglement)}` : ''}
-                  <span className="block text-xs text-gray-400">Celui de la structure du bénéficiaire, sinon celui de votre profil de facturation.</span>
-                </span>
-              </label>
               {REGLEMENTS.map(r => (
                 <label key={r.valeur} className="flex items-start gap-1.5 cursor-pointer">
                   <input type="radio" name={`reglement-${contratId}`} checked={f.reglement === r.valeur} onChange={() => maj('reglement', r.valeur)} className="accent-primary mt-1" data-testid={`reglement-${r.valeur}`} />
@@ -115,7 +94,7 @@ export default function SectionPayeurContrat({ contratId }: { contratId: string 
             </div>
           </fieldset>
 
-          {factureEnEdition && (
+          {!sansFacture(f.reglement) && (
             <>
               <fieldset>
                 <legend className="text-xs text-gray-500 mb-1">Qui reçoit la facture ?</legend>
@@ -147,13 +126,6 @@ export default function SectionPayeurContrat({ contratId }: { contratId: string 
                   </label>
                 </>
               )}
-              <label className="block">
-                <span className="text-xs text-gray-500">Moyen de paiement</span>
-                <select value={f.moyen ?? ''} onChange={e => maj('moyen', lireMoyenPaiement(e.target.value))} className={champ()} data-testid="moyen-paiement">
-                  <option value="">Par défaut (profil de facturation)</option>
-                  {MOYENS_PAIEMENT.map(m => <option key={m.valeur} value={m.valeur}>{m.titre}</option>)}
-                </select>
-              </label>
             </>
           )}
 

@@ -1,89 +1,34 @@
--- Règlement des contrats : qui paie, avec quel document, par quel moyen (2026-12-01).
+-- Règlement des contrats : y a-t-il une facture Horizon ? (2026-12-01).
 --
--- Point de départ : les retours de Pierre (trois bénéficiaires payés par une structure sur relevé,
--- un en CESU, tous les autres en SAP avance immédiate). Décision de Lorenzo : raisonner pour TOUS les
--- enseignants APA, chacun avec ses propres cas. Le payeur du contrat (bénéficiaire ou proche, 20261006100000)
--- ne disait que QUI reçoit la facture, pas s'il y en a une ; une structure qui paie sur relevé ou un CESU
--- déclaratif recevaient quand même un brouillon chaque mois.
+-- Point de départ : les retours de Pierre (des bénéficiaires payés par une structure sur relevé, un en CESU,
+-- tous les autres en SAP). Décision de Lorenzo : raisonner pour TOUS les enseignants APA. Le payeur du
+-- contrat (bénéficiaire ou proche, 20261006100000) ne disait que QUI reçoit la facture, pas s'il y en a une :
+-- une structure qui paie sur relevé ou un CESU déclaratif recevaient quand même un brouillon chaque mois.
 --
--- Modèle (trois questions, chacune avec une valeur par défaut) :
---   * contrats.reglement : comment le contrat est réglé, NULL = hérité.
---       'facture'          une facture au payeur du contrat (bénéficiaire ou proche) ;
---       'releve_structure' la structure paie sur relevé ou pointage : pas de facture ;
---       'cesu_declaratif'  le bénéficiaire emploie l'enseignant (salaire) : pas de facture.
---     Héritage, du plus précis au plus général : le contrat ; la structure du bénéficiaire
---     (structures.reglement_beneficiaires = 'releve_structure') ; le profil de l'enseignant
---     (praticiens.reglement_defaut : 'facture' ou 'cesu_declaratif') ; sinon 'facture'.
---   * contrats.moyen_paiement : pour une facture, NULL = hérité de praticiens.moyen_paiement_defaut ;
---       'direct', 'avance_immediate' (Urssaf, SAP), 'cesu_prefinance' (titres). Sert à l'affichage et au
---       futur tableau du chiffre d'affaires ; aucun effet sur le calcul.
---   * La facture adressée à une structure (payeur « structure », E2) viendra comme une quatrième valeur de
---     reglement, sans rien changer d'autre.
--- Une seule règle d'héritage, en base : reglement_contrat_effectif / moyen_paiement_effectif (SECURITY
--- INVOKER : la RLS de l'appelant s'applique). L'écran l'appelle pour afficher ce qui s'applique vraiment.
+-- Une seule colonne, réglée contrat par contrat : contrats.reglement
+--   'facture'          (défaut) une facture au payeur du contrat ;
+--   'releve_structure' une structure paie sur relevé ou pointage : pas de facture ;
+--   'cesu_declaratif'  le bénéficiaire emploie l'enseignant (salaire) : pas de facture.
+-- Volontairement sans valeur héritée (structure, profil) ni moyen de paiement : décision de Lorenzo du
+-- 2026-12-01, n'ajouter au schéma que l'essentiel avant la migration HDS (chaque colonne est à reprendre
+-- dans le transfert de la base). La facture adressée à une structure (E2) viendra comme une quatrième valeur.
 --
 -- Effets : un contrat sans facture n'a aucun brouillon (generer_brouillon_facture, corps repris de
 -- 20261201100000, plus ce seul bloc) ; ses séances sont « non facturables », motif reglement_sans_facture
--- (suivi_facturation_seances, repris de 20261201100000). Tout changement de règlement, de défaut ou de
--- rattachement à une structure recalcule les brouillons du mois écoulé et du mois en cours.
+-- (suivi_facturation_seances, repris de 20261201100000). Changer le règlement recalcule les brouillons du
+-- mois écoulé et du mois en cours.
 --
--- Données existantes : aucune n'est réécrite. Toutes les colonnes nouvelles valent NULL ou leur défaut
--- ('facture', 'direct') : la facturation de chaque contrat est identique avant et après.
+-- Données existantes : aucune n'est réécrite ; la colonne vaut 'facture' partout (défaut constant, sans
+-- réécriture de la table) : la facturation de chaque contrat est identique avant et après.
 -- Aucune table créée : pas de privilège de table à poser (règle du 2026-08-29). Idempotent.
 
--- ---------- 1. colonnes ----------
-ALTER TABLE public.praticiens ADD COLUMN IF NOT EXISTS reglement_defaut text NOT NULL DEFAULT 'facture';
-ALTER TABLE public.praticiens DROP CONSTRAINT IF EXISTS praticiens_reglement_defaut_valide;
-ALTER TABLE public.praticiens ADD CONSTRAINT praticiens_reglement_defaut_valide
-  CHECK (reglement_defaut IN ('facture', 'cesu_declaratif'));
-
-ALTER TABLE public.praticiens ADD COLUMN IF NOT EXISTS moyen_paiement_defaut text NOT NULL DEFAULT 'direct';
-ALTER TABLE public.praticiens DROP CONSTRAINT IF EXISTS praticiens_moyen_paiement_defaut_valide;
-ALTER TABLE public.praticiens ADD CONSTRAINT praticiens_moyen_paiement_defaut_valide
-  CHECK (moyen_paiement_defaut IN ('direct', 'avance_immediate', 'cesu_prefinance'));
-
-ALTER TABLE public.structures ADD COLUMN IF NOT EXISTS reglement_beneficiaires text;
-ALTER TABLE public.structures DROP CONSTRAINT IF EXISTS structures_reglement_beneficiaires_valide;
-ALTER TABLE public.structures ADD CONSTRAINT structures_reglement_beneficiaires_valide
-  CHECK (reglement_beneficiaires IS NULL OR reglement_beneficiaires = 'releve_structure');
-
-ALTER TABLE public.contrats ADD COLUMN IF NOT EXISTS reglement text;
+-- ---------- 1. colonne ----------
+ALTER TABLE public.contrats ADD COLUMN IF NOT EXISTS reglement text NOT NULL DEFAULT 'facture';
 ALTER TABLE public.contrats DROP CONSTRAINT IF EXISTS contrats_reglement_valide;
 ALTER TABLE public.contrats ADD CONSTRAINT contrats_reglement_valide
-  CHECK (reglement IS NULL OR reglement IN ('facture', 'releve_structure', 'cesu_declaratif'));
+  CHECK (reglement IN ('facture', 'releve_structure', 'cesu_declaratif'));
 
-ALTER TABLE public.contrats ADD COLUMN IF NOT EXISTS moyen_paiement text;
-ALTER TABLE public.contrats DROP CONSTRAINT IF EXISTS contrats_moyen_paiement_valide;
-ALTER TABLE public.contrats ADD CONSTRAINT contrats_moyen_paiement_valide
-  CHECK (moyen_paiement IS NULL OR moyen_paiement IN ('direct', 'avance_immediate', 'cesu_prefinance'));
-
--- ---------- 2. règle d'héritage, une seule ----------
-CREATE OR REPLACE FUNCTION public.reglement_contrat_effectif(p_contrat_id uuid)
-RETURNS text
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
-  SELECT coalesce(c.reglement, s.reglement_beneficiaires, pr.reglement_defaut, 'facture')
-    FROM public.contrats c
-    JOIN public.participants pa ON pa.id = c.participant_id
-    LEFT JOIN public.structures s ON s.id = pa.structure_id
-    LEFT JOIN public.praticiens pr ON pr.id = coalesce(c.praticien_id, pa.praticien_id)
-   WHERE c.id = p_contrat_id;
-$$;
-REVOKE ALL ON FUNCTION public.reglement_contrat_effectif(uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.reglement_contrat_effectif(uuid) TO authenticated, service_role;
-
-CREATE OR REPLACE FUNCTION public.moyen_paiement_effectif(p_contrat_id uuid)
-RETURNS text
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
-  SELECT coalesce(c.moyen_paiement, pr.moyen_paiement_defaut, 'direct')
-    FROM public.contrats c
-    JOIN public.participants pa ON pa.id = c.participant_id
-    LEFT JOIN public.praticiens pr ON pr.id = coalesce(c.praticien_id, pa.praticien_id)
-   WHERE c.id = p_contrat_id;
-$$;
-REVOKE ALL ON FUNCTION public.moyen_paiement_effectif(uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.moyen_paiement_effectif(uuid) TO authenticated, service_role;
-
--- ---------- 3. entonnoir des brouillons ----------
+-- ---------- 2. entonnoir des brouillons ----------
 CREATE OR REPLACE FUNCTION public.generer_brouillon_facture(p_contrat_id uuid, p_periode date)
 RETURNS uuid
 LANGUAGE plpgsql SET search_path = public AS $$
@@ -132,7 +77,7 @@ BEGIN
 
   -- Règlement sans facture (20261201130000) : relevé de la structure ou CESU déclaratif. Rien à facturer ;
   -- un brouillon existant est retiré (il n'a pas de numéro). Une facture déjà émise a été renvoyée plus haut.
-  IF public.reglement_contrat_effectif(c.id) <> 'facture' THEN
+  IF c.reglement <> 'facture' THEN
     IF v_id IS NOT NULL THEN
       DELETE FROM public.factures WHERE id = v_id;  -- brouillon : lignes supprimées en cascade
     END IF;
@@ -250,7 +195,7 @@ $$;
 REVOKE ALL ON FUNCTION public.generer_brouillon_facture(uuid, date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.generer_brouillon_facture(uuid, date) TO authenticated, service_role;
 
--- ---------- 4. suivi des séances ----------
+-- ---------- 3. suivi des séances ----------
 DROP FUNCTION IF EXISTS public.suivi_facturation_seances(date);
 CREATE FUNCTION public.suivi_facturation_seances(p_mois date)
 RETURNS TABLE (
@@ -288,14 +233,14 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
            WHEN cr.avoir_id IS NOT NULL THEN 'creditee'
            WHEN li.statut IS NOT NULL AND li.statut <> 'brouillon' THEN 'facturee'
            WHEN li.statut = 'brouillon' THEN 'en_preparation'
-           WHEN (c.id IS NOT NULL AND public.reglement_contrat_effectif(c.id) <> 'facture')
+           WHEN c.reglement <> 'facture'
                 OR c.mode_facturation = 'forfait' OR (s.type = 'bilan_initial' AND c.id IS NULL)
                 OR (s.type IN ('bilan', 'bilan_initial') AND NOT (coalesce(c.facturer_bilans, false) OR pr.bilans)) THEN 'non_facturable'
            ELSE 'a_facturer'
          END,
          CASE
            WHEN li.statut IS NOT NULL THEN NULL
-           WHEN c.id IS NOT NULL AND public.reglement_contrat_effectif(c.id) <> 'facture' THEN 'reglement_sans_facture'
+           WHEN c.id IS NOT NULL AND c.reglement <> 'facture' THEN 'reglement_sans_facture'
            WHEN c.mode_facturation = 'forfait' THEN 'forfait'
            -- Bilan initial d'un prospect, avant tout contrat : rien à facturer, pas une anomalie.
            WHEN s.type = 'bilan_initial' AND c.id IS NULL THEN 'bilan_initial'
@@ -330,41 +275,16 @@ $$;
 REVOKE ALL ON FUNCTION public.suivi_facturation_seances(date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.suivi_facturation_seances(date) TO authenticated, service_role;
 
--- ---------- 5. effet immédiat d'un changement ----------
--- Brouillons du mois écoulé et du mois en cours des contrats donnés (recalculer_brouillon_mois avale ses
--- erreurs : un contrat sans tarif n'empêche pas les autres).
-CREATE OR REPLACE FUNCTION public.recalculer_brouillons_recents(p_contrats uuid[])
-RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE
-  v_courant date := date_trunc('month', (now() AT TIME ZONE 'Europe/Paris')::date)::date;
-  v_contrat uuid;
-BEGIN
-  FOREACH v_contrat IN ARRAY coalesce(p_contrats, '{}') LOOP
-    PERFORM public.recalculer_brouillon_mois(v_contrat, (v_courant - interval '1 month')::date);
-    PERFORM public.recalculer_brouillon_mois(v_contrat, v_courant);
-  END LOOP;
-END;
-$$;
-REVOKE ALL ON FUNCTION public.recalculer_brouillons_recents(uuid[]) FROM PUBLIC, anon, authenticated;
-
+-- ---------- 4. effet immédiat d'un changement ----------
+-- Brouillons du mois écoulé et du mois en cours du contrat (recalculer_brouillon_mois avale ses erreurs).
 CREATE OR REPLACE FUNCTION public.reglement_change_brouillons()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_courant date := date_trunc('month', (now() AT TIME ZONE 'Europe/Paris')::date)::date;
 BEGIN
-  IF TG_TABLE_NAME = 'contrats' THEN
-    PERFORM public.recalculer_brouillons_recents(ARRAY[NEW.id]);
-  ELSIF TG_TABLE_NAME = 'participants' THEN
-    PERFORM public.recalculer_brouillons_recents(ARRAY(SELECT id FROM public.contrats WHERE participant_id = NEW.id));
-  ELSIF TG_TABLE_NAME = 'structures' THEN
-    PERFORM public.recalculer_brouillons_recents(ARRAY(
-      SELECT c.id FROM public.contrats c JOIN public.participants pa ON pa.id = c.participant_id
-       WHERE pa.structure_id = NEW.id));
-  ELSIF TG_TABLE_NAME = 'praticiens' THEN
-    PERFORM public.recalculer_brouillons_recents(ARRAY(
-      SELECT c.id FROM public.contrats c JOIN public.participants pa ON pa.id = c.participant_id
-       WHERE coalesce(c.praticien_id, pa.praticien_id) = NEW.id));
-  END IF;
+  PERFORM public.recalculer_brouillon_mois(NEW.id, (v_courant - interval '1 month')::date);
+  PERFORM public.recalculer_brouillon_mois(NEW.id, v_courant);
   RETURN NULL;
 END;
 $$;
@@ -376,38 +296,21 @@ CREATE TRIGGER contrats_reglement_brouillons
   FOR EACH ROW WHEN (OLD.reglement IS DISTINCT FROM NEW.reglement)
   EXECUTE FUNCTION public.reglement_change_brouillons();
 
-DROP TRIGGER IF EXISTS participants_structure_brouillons ON public.participants;
-CREATE TRIGGER participants_structure_brouillons
-  AFTER UPDATE OF structure_id ON public.participants
-  FOR EACH ROW WHEN (OLD.structure_id IS DISTINCT FROM NEW.structure_id)
-  EXECUTE FUNCTION public.reglement_change_brouillons();
-
-DROP TRIGGER IF EXISTS structures_reglement_brouillons ON public.structures;
-CREATE TRIGGER structures_reglement_brouillons
-  AFTER UPDATE OF reglement_beneficiaires ON public.structures
-  FOR EACH ROW WHEN (OLD.reglement_beneficiaires IS DISTINCT FROM NEW.reglement_beneficiaires)
-  EXECUTE FUNCTION public.reglement_change_brouillons();
-
-DROP TRIGGER IF EXISTS praticiens_reglement_brouillons ON public.praticiens;
-CREATE TRIGGER praticiens_reglement_brouillons
-  AFTER UPDATE OF reglement_defaut ON public.praticiens
-  FOR EACH ROW WHEN (OLD.reglement_defaut IS DISTINCT FROM NEW.reglement_defaut)
-  EXECUTE FUNCTION public.reglement_change_brouillons();
-
 -- ---------- contrôle final ----------
 DO $controle$
 DECLARE v_src text;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'contrats'
+                   AND column_name = 'reglement' AND is_nullable = 'NO') THEN
+    RAISE EXCEPTION 'Règlement : colonne contrats.reglement absente ou nullable';
+  END IF;
   -- Données existantes intactes : rien n'est hors facture tant que personne ne l'a choisi.
-  IF EXISTS (SELECT 1 FROM public.contrats WHERE reglement IS NOT NULL OR moyen_paiement IS NOT NULL)
-     OR EXISTS (SELECT 1 FROM public.structures WHERE reglement_beneficiaires IS NOT NULL)
-     OR EXISTS (SELECT 1 FROM public.praticiens WHERE reglement_defaut <> 'facture' OR moyen_paiement_defaut <> 'direct') THEN
-    -- Rejeu après usage : légitime, on ne contrôle alors que la structure.
-    RAISE NOTICE 'Règlement : des valeurs sont déjà choisies (rejeu après usage)';
+  IF EXISTS (SELECT 1 FROM public.contrats WHERE reglement <> 'facture') THEN
+    RAISE NOTICE 'Règlement : des contrats sont déjà sans facture (rejeu après usage)';
   END IF;
 
   SELECT prosrc INTO v_src FROM pg_proc WHERE oid = 'public.generer_brouillon_facture(uuid, date)'::regprocedure;
-  IF position('reglement_contrat_effectif(c.id) <> ''facture''' IN v_src) = 0 THEN
+  IF position('c.reglement <> ''facture''' IN v_src) = 0 THEN
     RAISE EXCEPTION 'Règlement : generer_brouillon_facture ne tient pas compte du règlement';
   END IF;
   IF position('v_bilans AND s.type IN (''bilan'', ''bilan_initial'')' IN v_src) = 0
@@ -420,22 +323,17 @@ BEGIN
   IF position('reglement_sans_facture' IN v_src) = 0 OR position('creditee' IN v_src) = 0 OR position('auth.uid()' IN v_src) = 0 THEN
     RAISE EXCEPTION 'Règlement : suivi_facturation_seances incomplet';
   END IF;
-
-  IF (SELECT prosecdef FROM pg_proc WHERE oid = 'public.reglement_contrat_effectif(uuid)'::regprocedure)
-     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.moyen_paiement_effectif(uuid)'::regprocedure)
-     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.suivi_facturation_seances(date)'::regprocedure) THEN
-    RAISE EXCEPTION 'Règlement : les fonctions de lecture doivent rester SECURITY INVOKER (RLS de l''appelant)';
+  IF (SELECT prosecdef FROM pg_proc WHERE oid = 'public.suivi_facturation_seances(date)'::regprocedure) THEN
+    RAISE EXCEPTION 'Règlement : suivi_facturation_seances doit rester SECURITY INVOKER (RLS de l''appelant)';
   END IF;
-  IF has_function_privilege('anon', 'public.reglement_contrat_effectif(uuid)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.generer_brouillon_facture(uuid, date)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.recalculer_brouillons_recents(uuid[])', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.reglement_change_brouillons()', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'public.reglement_contrat_effectif(uuid)', 'EXECUTE') THEN
+  IF has_function_privilege('anon', 'public.generer_brouillon_facture(uuid, date)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.reglement_change_brouillons()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.reglement_change_brouillons()', 'EXECUTE') THEN
     RAISE EXCEPTION 'Règlement : privilèges des fonctions incorrects';
   END IF;
-  IF (SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgenabled = 'O' AND tgname IN
-        ('contrats_reglement_brouillons', 'participants_structure_brouillons', 'structures_reglement_brouillons', 'praticiens_reglement_brouillons')) <> 4 THEN
-    RAISE EXCEPTION 'Règlement : un trigger de recalcul manque ou est désactivé';
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE NOT tgisinternal AND tgenabled = 'O' AND tgname = 'contrats_reglement_brouillons'
+                   AND tgrelid = 'public.contrats'::regclass) THEN
+    RAISE EXCEPTION 'Règlement : trigger de recalcul absent ou désactivé';
   END IF;
 END
 $controle$;

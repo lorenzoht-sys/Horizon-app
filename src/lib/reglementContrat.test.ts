@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { lireMoyenPaiement, lireReglement, sansFacture, titreMoyenPaiement, titreReglement } from './reglementContrat';
+import { REGLEMENTS, lireReglement, sansFacture } from './reglementContrat';
 
 describe('reglementContrat', () => {
-  it('lit les valeurs de la base sans confiance ; tout le reste vaut « par défaut » (null)', () => {
+  it('lit les valeurs de la base sans confiance ; tout le reste vaut « facture », le défaut de la base', () => {
     expect(lireReglement('releve_structure')).toBe('releve_structure');
-    expect(lireReglement(null)).toBeNull();
-    expect(lireReglement('releve')).toBeNull();
-    expect(lireMoyenPaiement('avance_immediate')).toBe('avance_immediate');
-    expect(lireMoyenPaiement(42)).toBeNull();
+    expect(lireReglement(null)).toBe('facture');
+    expect(lireReglement('releve')).toBe('facture');
   });
 
   it('seule la facture produit une facture', () => {
@@ -16,9 +14,8 @@ describe('reglementContrat', () => {
     expect(sansFacture('cesu_declaratif')).toBe(true);
   });
 
-  it('libellés lisibles', () => {
-    expect(titreReglement('cesu_declaratif')).toBe('CESU déclaratif');
-    expect(titreMoyenPaiement('avance_immediate')).toMatch(/Urssaf/);
+  it('trois choix, la facture en premier (le défaut)', () => {
+    expect(REGLEMENTS.map(r => r.valeur)).toEqual(['facture', 'releve_structure', 'cesu_declaratif']);
   });
 });
 

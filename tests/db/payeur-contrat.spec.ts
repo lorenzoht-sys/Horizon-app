@@ -16,7 +16,7 @@ import { API_URL, clesLocales, creerContrat, creerPraticien, moisDuTest, pg, pil
 const DISPONIBLE = await pileDisponible();
 const decrire = describe.skipIf(!DISPONIBLE);
 
-const PROCHE: FormulairePayeur = { type: 'proche', nom: 'Dominique Test', adresse: '3 rue Fictive\n00000 Villetest', email: 'proche@example.com', reglement: null, moyen: null };
+const PROCHE: FormulairePayeur = { type: 'proche', nom: 'Dominique Test', adresse: '3 rue Fictive\n00000 Villetest', email: 'proche@example.com', reglement: 'facture' };
 
 decrire('Payeur du contrat : écriture par l\'écran et effet sur la facture', () => {
   const { service, anon } = clesLocales() ?? { service: 'absente', anon: 'absente' };
@@ -32,7 +32,7 @@ decrire('Payeur du contrat : écriture par l\'écran et effet sur la facture', (
     expect(r.error).toBeNull();
     expect(lirePayeur(r.data![0] as Record<string, unknown>)).toEqual(PROCHE);
     const b = await ecrire(p, ct.contratId, { ...PROCHE, type: 'beneficiaire' });
-    expect(lirePayeur(b.data![0] as Record<string, unknown>)).toEqual({ type: 'beneficiaire', nom: '', adresse: '', email: '', reglement: null, moyen: null });
+    expect(lirePayeur(b.data![0] as Record<string, unknown>)).toEqual({ type: 'beneficiaire', nom: '', adresse: '', email: '', reglement: 'facture' });
   });
 
   it('la base refuse un proche incomplet ou un e-mail invalide, avec un message traduisible', async () => {

@@ -1,62 +1,53 @@
 // tests/db/reglement-contrats.spec.ts
 //
-// Règlement des contrats (migration 20261201130000) contre une VRAIE pile Supabase locale : héritage
-// contrat → structure → profil, aucun brouillon sans facture, motif du suivi, effet immédiat d'un
-// changement, et lecture de la règle effective sous la RLS du praticien.
+// Règlement des contrats (migration 20261201130000) contre une VRAIE pile Supabase locale : une colonne
+// par contrat (facture par défaut), aucun brouillon sans facture, motif du suivi, écriture par l'écran
+// sous la RLS du praticien.
 //
 // ⚠️ BASE LOCALE UNIQUEMENT (voir fixtures-facturation.ts).
 //   supabase start && supabase db reset && npm run test:db
 
-import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
-import { API_URL, clesLocales, creerContrat, creerPraticien, lignesDe, moisDuTest, pg, pileDisponible, type Praticien } from './fixtures-facturation.js';
+import { SELECT_PAYEUR, lirePayeur, payeurVersMiseAJour } from '../../src/lib/payeurContrat.js';
+import { API_URL, clesLocales, creerContrat, creerPraticien, lignesDe, moisDuTest, pg, pileDisponible } from './fixtures-facturation.js';
 
 const DISPONIBLE = await pileDisponible();
 const decrire = describe.skipIf(!DISPONIBLE);
 
-decrire('Règlement des contrats : facture, relevé de la structure, CESU déclaratif', () => {
+decrire('Règlement des contrats : facture, relevé d\'une structure, CESU déclaratif', () => {
   const { service, anon } = clesLocales() ?? { service: 'absente', anon: 'absente' };
   const serviceClient = createClient(API_URL, service, { auth: { persistSession: false }, realtime: { transport: class {} as unknown as typeof WebSocket } });
   const pro = () => creerPraticien(serviceClient, anon, true);
-  const effectif = async (p: Praticien, contratId: string) => {
-    const r = await p.client.rpc('reglement_contrat_effectif', { p_contrat_id: contratId });
-    expect(r.error).toBeNull();
-    return r.data as string | null;
-  };
   const generer = (contratId: string, periode: string) =>
     pg(c => c.query(`SELECT public.generer_brouillon_facture($1, $2::date) AS id`, [contratId, periode]).then(r => r.rows[0].id as string | null));
-  const structure = async (p: Praticien) => {
-    const id = randomUUID();
-    await pg(c => c.query(`INSERT INTO public.structures (id, praticien_id, nom, type, contact_email, token_acces) VALUES ($1, $2, 'Structure test', 'association', 'structure@example.com', md5(random()::text))`, [id, p.id]));
-    return id;
-  };
+  const reglementDe = (contratId: string) =>
+    pg(c => c.query(`SELECT reglement FROM public.contrats WHERE id = $1`, [contratId]).then(r => r.rows[0].reglement as string));
 
   it('par défaut : facture, comme avant', async () => {
     const p = await pro();
     const M = moisDuTest();
     const c = await creerContrat(p, M, { seances: [{ jour: 3 }] });
-    expect(await effectif(p, c.contratId)).toBe('facture');
+    expect(await reglementDe(c.contratId)).toBe('facture');
     expect(await generer(c.contratId, M.periode)).not.toBeNull();
   });
 
-  it('structure qui paie sur relevé : ses bénéficiaires n\'ont plus de brouillon ; un contrat peut faire exception', async () => {
+  it('payé par une structure sur relevé, choisi à l\'écran : plus de brouillon ; revenir à la facture le rétablit', async () => {
     const p = await pro();
     const M = moisDuTest();
     const c = await creerContrat(p, M, { seances: [{ jour: 4 }] });
     expect(await generer(c.contratId, M.periode)).not.toBeNull();
-    const s = await structure(p);
-    await pg(cl => cl.query(`UPDATE public.participants SET structure_id = $2 WHERE id = $1`, [c.participantId, s]));
-    await pg(cl => cl.query(`UPDATE public.structures SET reglement_beneficiaires = 'releve_structure' WHERE id = $1`, [s]));
-    expect(await effectif(p, c.contratId)).toBe('releve_structure');
+    const avant = lirePayeur(null);
+    const r = await p.client.from('contrats').update(payeurVersMiseAJour({ ...avant, reglement: 'releve_structure' })).eq('id', c.contratId).select(SELECT_PAYEUR);
+    expect(r.error).toBeNull();
+    expect(lirePayeur(r.data![0] as Record<string, unknown>).reglement).toBe('releve_structure');
     expect(await generer(c.contratId, M.periode)).toBeNull();
     expect((await lignesDe(c.contratId, M.periode)).factures).toHaveLength(0);
-    await pg(cl => cl.query(`UPDATE public.contrats SET reglement = 'facture' WHERE id = $1`, [c.contratId]));
-    expect(await effectif(p, c.contratId)).toBe('facture');
+    await p.client.from('contrats').update(payeurVersMiseAJour({ ...avant, reglement: 'facture' })).eq('id', c.contratId);
     expect(await generer(c.contratId, M.periode)).not.toBeNull();
   });
 
-  it('CESU déclaratif sur le contrat : pas de brouillon, séance « réglée sans facture » dans le suivi', async () => {
+  it('CESU déclaratif : pas de brouillon, séance « réglée sans facture » dans le suivi', async () => {
     const p = await pro();
     const M = moisDuTest();
     const c = await creerContrat(p, M, { seances: [{ jour: 5 }] });
@@ -68,25 +59,19 @@ decrire('Règlement des contrats : facture, relevé de la structure, CESU décla
     expect(ligne).toMatchObject({ etat: 'non_facturable', motif: 'reglement_sans_facture' });
   });
 
-  it('profil en CESU déclaratif : hérité par tous les contrats sans choix propre', async () => {
-    const p = await pro();
-    const M = moisDuTest();
-    const c = await creerContrat(p, M, { seances: [{ jour: 6 }] });
-    await pg(cl => cl.query(`UPDATE public.praticiens SET reglement_defaut = 'cesu_declaratif' WHERE id = $1`, [p.id]));
-    expect(await effectif(p, c.contratId)).toBe('cesu_declaratif');
-  });
-
-  it('valeurs refusées par la base', async () => {
+  it('valeur inconnue ou vide refusée par la base', async () => {
     const p = await pro();
     const c = await creerContrat(p, moisDuTest(), { seances: [] });
     await expect(pg(cl => cl.query(`UPDATE public.contrats SET reglement = 'autre' WHERE id = $1`, [c.contratId]))).rejects.toThrow(/contrats_reglement_valide/);
-    await expect(pg(cl => cl.query(`UPDATE public.praticiens SET reglement_defaut = 'releve_structure' WHERE id = $1`, [p.id]))).rejects.toThrow(/praticiens_reglement_defaut_valide/);
+    await expect(pg(cl => cl.query(`UPDATE public.contrats SET reglement = NULL WHERE id = $1`, [c.contratId]))).rejects.toThrow(/null/i);
   });
 
-  it('un autre praticien ne lit pas le règlement d\'un contrat qui n\'est pas le sien', async () => {
+  it('un autre praticien ne modifie pas le règlement d\'un contrat qui n\'est pas le sien (RLS : 0 ligne)', async () => {
     const p = await pro();
     const autre = await pro();
     const c = await creerContrat(p, moisDuTest(), { seances: [] });
-    expect(await effectif(autre, c.contratId)).toBeNull();
+    const r = await autre.client.from('contrats').update({ reglement: 'cesu_declaratif' }).eq('id', c.contratId).select('id');
+    expect(r.data ?? []).toHaveLength(0);
+    expect(await reglementDe(c.contratId)).toBe('facture');
   });
 });

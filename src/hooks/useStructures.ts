@@ -88,24 +88,11 @@ export function useStructures() {
     return s;
   }
 
-  async function mettreAJour(id: string, data: Partial<Omit<Structure, 'id' | 'praticienId' | 'tokenAcces' | 'createdAt' | 'payeSurReleve'>>): Promise<void> {
+  async function mettreAJour(id: string, data: Partial<Omit<Structure, 'id' | 'praticienId' | 'tokenAcces' | 'createdAt'>>): Promise<void> {
     const { error } = await supabase.from('structures').update(structureToDb(data as any)).eq('id', id);
     if (!error) {
       setStructures(prev => prev.map(s => s.id === id ? { ...s, ...data } : s));
     }
-  }
-
-  /**
-   * Règlement des bénéficiaires de la structure (20261201130000) : sur relevé, sans facture, ou chacun
-   * selon son contrat. Écriture de cette seule colonne ; la base recalcule les brouillons concernés.
-   */
-  async function modifierPaieSurReleve(id: string, payeSurReleve: boolean): Promise<boolean> {
-    const { error } = await supabase.from('structures')
-      .update({ reglement_beneficiaires: payeSurReleve ? 'releve_structure' : null })
-      .eq('id', id);
-    if (error) { console.error('Erreur règlement structure:', error); return false; }
-    setStructures(prev => prev.map(s => s.id === id ? { ...s, payeSurReleve } : s));
-    return true;
   }
 
   async function supprimerStructure(id: string): Promise<void> {
@@ -132,7 +119,6 @@ export function useStructures() {
     loading,
     praticienId,
     creerStructure,
-    modifierPaieSurReleve,
     mettreAJour,
     supprimerStructure,
     regenererToken,

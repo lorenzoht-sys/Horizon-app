@@ -715,7 +715,6 @@ export function dbToStructure(row: any): Structure {
     frequenceFacturation: row.frequence_facturation ?? 'mensuelle',
     actif: row.actif ?? true,
     createdAt: row.created_at ?? '',
-    payeSurReleve: row.reglement_beneficiaires === 'releve_structure',
   };
 }
 

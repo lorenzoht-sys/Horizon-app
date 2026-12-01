@@ -21,7 +21,6 @@
 
 import { profilFacturationManquant, type ProfilFacturation } from './facturesAValider';
 import { validerSiret } from './siret';
-import { lireMoyenPaiement, type MoyenPaiement } from './reglementContrat';
 
 export type RegimeTva = '' | 'franchise_293B' | 'assujetti';
 export type ModeIntervention = '' | 'prestataire' | 'mandataire';
@@ -41,7 +40,7 @@ export const SELECT_PROFIL_FACTURATION =
   'nom, siret, numero_sap, numero_tva, adresse_rue, adresse_code_postal, adresse_ville, ' +
   'regime_tva, taux_tva, agrement_sap, date_declaration_sap, mode_intervention, adresse_intervention, ' +
   'facturation_adresse_rue, facturation_code_postal, facturation_ville, iban, delai_paiement_jours, penalites_retard, ' +
-  'logo_praticien, presentation_facture, factures_proche_visibles, facturer_bilans, reglement_defaut, moyen_paiement_defaut, forme_juridique';
+  'logo_praticien, presentation_facture, factures_proche_visibles, facturer_bilans, forme_juridique';
 
 /** Rappel d'identité, édité dans Paramètres. */
 export interface IdentiteProfil {
@@ -84,13 +83,6 @@ export interface FormulaireFacturation {
    * 2026-12-01 : « les bilans, il faut les compter »). Non par défaut : chaque praticien choisit.
    */
   facturerBilans: boolean;
-  /**
-   * Règlement habituel de vos contrats (20261201130000) : facture, ou CESU déclaratif (sans facture). Un
-   * contrat ou la structure du bénéficiaire peuvent faire autrement.
-   */
-  reglementDefaut: 'facture' | 'cesu_declaratif';
-  /** Moyen de paiement habituel d'une facture ; un contrat peut faire autrement. */
-  moyenPaiementDefaut: MoyenPaiement;
 }
 
 export type ChampFormulaire = keyof FormulaireFacturation;
@@ -103,8 +95,6 @@ export const FORMULAIRE_VIDE: FormulaireFacturation = {
   iban: '', delaiPaiementJours: '30', penalitesRetard: '', presentationFacture: 'detaillee',
   facturesProcheVisibles: true,
   facturerBilans: false,
-  reglementDefaut: 'facture',
-  moyenPaiementDefaut: 'direct',
 };
 
 type Brut = Record<string, unknown>;
@@ -149,8 +139,6 @@ export function lireFormulaire(row: Brut | null): FormulaireFacturation {
     presentationFacture: row.presentation_facture === 'globale' ? 'globale' : 'detaillee',
     facturesProcheVisibles: row.factures_proche_visibles !== false,
     facturerBilans: row.facturer_bilans === true,
-    reglementDefaut: row.reglement_defaut === 'cesu_declaratif' ? 'cesu_declaratif' : 'facture',
-    moyenPaiementDefaut: lireMoyenPaiement(row.moyen_paiement_defaut) ?? 'direct',
   };
 }
 
@@ -302,8 +290,6 @@ export function formulaireVersMiseAJour(f: FormulaireFacturation): Record<string
     presentation_facture: f.presentationFacture,
     factures_proche_visibles: f.facturesProcheVisibles,
     facturer_bilans: f.facturerBilans,
-    reglement_defaut: f.reglementDefaut,
-    moyen_paiement_defaut: f.moyenPaiementDefaut,
   };
 }
 
