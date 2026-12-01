@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { compterRendezVousAVenir } from '../../lib/acces/archivage';
-import { dateCivileParis } from '../../lib/facturesAValider';
+import { dateCivileParis } from '../../lib/tarifsContrats';
 
 // Confirmation d'archivage, commune à l'accueil et à la fiche (30/11/2026). Elle dit ce qui part
 // (bilan commencé, bilans automatiques, rendez-vous à venir) et ce qui reste (le dossier). Les

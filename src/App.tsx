@@ -24,7 +24,6 @@ import PageAccesPatient from './pages/PageAccesPatient';
 import EspacePatient from './pages/EspacePatient';
 import ErrorBoundaryPatient from './components/patient/ErrorBoundaryPatient';
 import { BandeauHorsLigne, NotificationMiseAJour } from './components/pwa/PWAComponents';
-import ClientView from './pages/ClientView';
 
 // Lazy load : pages lourdes chargées à la demande
 const AssistantPage      = lazy(() => import('./pages/AssistantPage'));
@@ -495,7 +494,6 @@ export default function App() {
         } />
 
         {/* Vue client : pas de sidebar */}
-        <Route path="/client/:token" element={<ClientView />} />
 
         {/* Espace patient — public, sans auth praticien.
             Chaque écran porte SA PROPRE frontière d'erreur, pas une seule

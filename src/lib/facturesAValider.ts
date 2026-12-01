@@ -106,11 +106,6 @@ export const SELECT_FACTURE_VALIDEE =
   'contrat_id, facture_origine_id, motif, participants(prenom, nom), paiements(date, montant), ' +
   'envois_factures(created_at, destinataire, resultat)';
 
-/** Date civile Paris (AAAA-MM-JJ) : la règle de validation de la base se règle sur Paris, pas sur le poste. */
-export function dateCivileParis(instant: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
-}
-
 /** Premier jour du mois suivant `periode` (AAAA-MM-01) : le jour où une facture de ce mois devient validable. */
 export function premierJourMoisSuivant(periode: string): string {
   const [annee, mois] = periode.split('-').map(Number);

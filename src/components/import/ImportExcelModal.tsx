@@ -20,7 +20,7 @@ interface ProgressState {
 interface Props {
   onClose: () => void;
   participants: Participant[];
-  addParticipant: (data: Omit<Participant, 'id' | 'token' | 'bilans'>) => Promise<Participant>;
+  addParticipant: (data: Omit<Participant, 'id' | 'bilans'>) => Promise<Participant>;
 }
 
 export default function ImportExcelModal({ onClose, participants, addParticipant }: Props) {

@@ -94,7 +94,7 @@ function formatIBAN(raw: string): string {
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface Props {
-  onSubmit: (data: Omit<Participant, 'id' | 'token' | 'bilans'>) => void;
+  onSubmit: (data: Omit<Participant, 'id' | 'bilans'>) => void;
   onCancel: () => void;
   initial?: Partial<Participant>;
   /** Étape affichée (1 à 5). Si non fourni, le formulaire complet est affiché (usage modale). */
@@ -357,7 +357,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
     }));
   }
 
-  function buildPayload(): Omit<Participant, 'id' | 'token' | 'bilans'> {
+  function buildPayload(): Omit<Participant, 'id' | 'bilans'> {
     return {
       ...form,
       taille: form.taille ? Number(form.taille) : undefined,

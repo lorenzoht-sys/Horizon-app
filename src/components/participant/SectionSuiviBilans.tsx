@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import type { Participant, SuiviBilans } from '../../types';
 import { useBilansAuto } from '../../hooks/useBilansAuto';
 import { FREQUENCES_BILAN_MOIS } from '../../lib/bilansAuto';
-import { dateCivileParis } from '../../lib/facturesAValider';
+import { dateCivileParis } from '../../lib/tarifsContrats';
 
 // « Suivi des bilans » sur la fiche (30/11/2026, demande de Pierre : « je ne fais pas forcément des
 // bilans de suivi à chaque personne »). Trois choix : réguliers (tous les N mois, comportement d'avant),

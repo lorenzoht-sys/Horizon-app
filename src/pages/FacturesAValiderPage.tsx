@@ -8,7 +8,6 @@ import { ajouterMois, moisCourantParis } from '../lib/chiffreAffaires';
 import { useFacturesAValider } from '../hooks/useFacturesAValider';
 import {
   adresseBeneficiaireManquante,
-  dateCivileParis,
   dateOuvertureValidation,
   formaterEuro,
   libellePeriode,
@@ -22,6 +21,7 @@ import {
   type BilanValidation,
   type FactureBrouillon,
 } from '../lib/facturesAValider';
+import { dateCivileParis } from '../lib/tarifsContrats';
 
 // Écran « Factures à valider » (facturation, étape 3).
 //

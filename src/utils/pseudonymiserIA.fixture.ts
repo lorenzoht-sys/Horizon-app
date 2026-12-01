@@ -43,7 +43,7 @@ export function beneficiaireFictif(overrides: Partial<Participant> = {}): Partic
     codePostalNaissance: '99999', medecinTraitant: id.medecinTraitant,
     adresseRue: id.adresseRue, adresseCodePostal: '99000', adresseVille: 'Villedomicile',
     codePortail: id.codePortail, personneContact: id.personneContact, codeAcces: id.codeAcces,
-    token: id.token, iban: id.iban, bic: id.bic,
+    iban: id.iban, bic: id.bic,
     pathologie: 'Lombalgie chronique', antecedentsMedicaux: 'HTA', allergies: 'Pénicilline',
     taille: 165, poids: 70,
     bilans: [bilanFictif()],
