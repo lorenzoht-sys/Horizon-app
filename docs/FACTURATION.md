@@ -6,6 +6,7 @@ Aucune route `/api`, aucune interface : uniquement la base et ses garanties.
 ## Décisions de cadrage
 
 - Le payeur est le bénéficiaire ou un proche, jamais une structure.
+- **Un contrat peut être réglé sans facture Horizon** (2026-12-01, voir « Règlement d'un contrat »).
 - Seules les séances au statut `realisee` sont facturées. Annulées, reportées, planifiées :
   jamais. Pas de statut « absent », pas de règle d'annulation.
 - **Les bilans se facturent selon le réglage du praticien ou du contrat** (voir « Bilans » plus bas) : par
@@ -52,6 +53,7 @@ erDiagram
         text payeur_nom "requis si proche"
         text payeur_adresse "requis si proche"
         text payeur_email "requis si proche"
+        text reglement "facture | releve_structure | cesu_declaratif"
     }
     FACTURES {
         uuid id PK
@@ -314,6 +316,26 @@ bénéficiaires sont SAP. La garde de `generer_brouillon_facture` et le trigger 
 sont retirés. La demande de paiement Urssaf (avance immédiate) reste faite par le praticien hors Horizon
 (API Tiers de prestation : phase 3). Les mentions SAP du PDF existaient déjà (n° SAP du profil, crédit
 d'impôt du contrat).
+
+## Règlement d'un contrat (2026-12-01)
+
+Migration `20261201130000`. Retours de Pierre : des bénéficiaires payés par une structure sur relevé, un en
+CESU. Horizon leur préparait quand même une facture chaque mois. Une seule colonne, réglée contrat par
+contrat dans la section « Règlement » de l'onglet Contrats : `contrats.reglement`, NOT NULL.
+
+| Valeur | Sens | Facture Horizon |
+|---|---|---|
+| `facture` (défaut) | une facture au payeur du contrat (bénéficiaire ou proche) | oui |
+| `releve_structure` | une structure paie l'enseignant sur relevé ou pointage | non |
+| `cesu_declaratif` | le bénéficiaire emploie l'enseignant, salaire déclaré au Cesu | non |
+
+- Sans facture : `generer_brouillon_facture` ne crée aucun brouillon et retire un brouillon existant (jamais
+  une facture émise) ; les séances restent au contrôle du mois, « non facturables », motif
+  `reglement_sans_facture`. Le payeur n'est alors pas demandé, et les coordonnées d'un proche sont effacées.
+- Changer le règlement recalcule les brouillons du mois écoulé et du mois en cours (trigger
+  `contrats_reglement_brouillons`).
+- Volontairement minimal (décision de Lorenzo, avant la migration HDS) : pas de valeur héritée d'une structure
+  ni du profil, pas de moyen de paiement. La facture adressée à une structure viendra comme une quatrième valeur.
 
 ## Décisions de sécurité et d'interface
 
