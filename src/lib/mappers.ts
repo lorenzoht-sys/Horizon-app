@@ -247,6 +247,7 @@ export function dbToBilan(row: any): Bilan {
     notesBilan: row.notes_bilan ?? undefined,
     interpretationIA: row.interpretation_ia ?? undefined,
     visibleBeneficiaire: row.visible_beneficiaire ?? {},
+    seanceId: row.seance_id ?? undefined,
   };
 }
 
@@ -320,6 +321,8 @@ export function bilanToDb(participantId: string, b: Omit<Bilan, 'id'> & { id?: s
     sedentarite_reponses: b.bilanInitialData?.formulaireFlat?.data?.sedentariteReponses ?? null,
     fatigue_reponses: b.bilanInitialData?.formulaireFlat?.data?.fatigueReponses ?? null,
     visible_beneficiaire: b.visibleBeneficiaire ?? {},
+    // Jamais remis à NULL par une modification : le lien ne se pose qu'à la création (20261201110000).
+    ...(b.seanceId ? { seance_id: b.seanceId } : {}),
   };
 }
 

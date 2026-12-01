@@ -72,7 +72,7 @@ function Titre({ id, children, droite }: { id: string; children: React.ReactNode
   );
 }
 
-const TON_ECHEANCE: Record<EtatEcheance, TonPastille> = { retard: 'rouge', initial: 'orange', bientot: 'orange', planifie: 'vert', a_jour: 'neutre', aucun: 'neutre' };
+const TON_ECHEANCE: Record<EtatEcheance, TonPastille> = { retard: 'rouge', a_saisir: 'orange', initial: 'orange', bientot: 'orange', planifie: 'vert', a_jour: 'neutre', aucun: 'neutre' };
 
 export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => void; onNaviguerSaisie?: () => void }) {
   // `participants` (tous) sert aux recherches par identifiant ; les listes du quotidien
@@ -145,7 +145,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
   const bilansAPrevoir = participantsActifs
     .filter(p => !dejaPlanifies.has(p.id))
     .map(p => ({ p, e: echeanceBilan(p.bilans, today, contextesBilans.get(p.id)) }))
-    .filter(x => x.e.etat === 'retard' || x.e.etat === 'initial')
+    .filter(x => x.e.etat === 'retard' || x.e.etat === 'initial' || x.e.etat === 'a_saisir')
     .slice(0, 2);
 
   const resume = resumeFactures(separerBrouillons(brouillonsFactures, today).validables.length, factures);

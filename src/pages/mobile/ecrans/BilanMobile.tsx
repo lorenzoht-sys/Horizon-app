@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useParticipants } from '../../../hooks/useParticipants';
 import BilanStepper from '../../../components/bilan/BilanStepper';
 import ModalSelectionTests from '../../../components/bilan/ModalSelectionTests';
 import type { Bilan } from '../../../types';
-import { idSeanceDepuisRecherche, validerSeanceDuBilan } from '../../../lib/liaisonSeanceBilan';
+import { bilanDeLaSeance, idSeanceDepuisRecherche, messageErreurLienBilan } from '../../../lib/liaisonSeanceBilan';
 import ModalRepriseBrouillon from '../../../components/bilan/ModalRepriseBrouillon';
 import { getBrouillon, supprimerBrouillon } from '../../../hooks/useBrouillonBilan';
 import { C, EcranChargement } from './communs';
@@ -62,6 +62,11 @@ export function BilanMobile({ participantId, onTermine }: { participantId: strin
 
   if (!participant) return <EcranChargement loading={loading} texteIntrouvable="Bénéficiaire introuvable" onBack={onTermine} />;
 
+  // « Ouvrir le bilan » sur une séance déjà saisie : on rouvre ce bilan (même règle que NewBilan).
+  const seanceId = idSeanceDepuisRecherche(rechercheBilan);
+  const bilanExistant = bilanDeLaSeance(participant.bilans, seanceId);
+  if (bilanExistant) return <Navigate to={`/participant/${participant.id}/bilan/${bilanExistant}`} replace />;
+
   // Brouillon existant — saisie interrompue, ou retour en portrait après une
   // rotation. Ce bilan repartait d'un formulaire vide, dont la PREMIÈRE frappe
   // écrasait le brouillon sauvegardé. Même choix que le bilan desktop.
@@ -107,8 +112,13 @@ export function BilanMobile({ participantId, onTermine }: { participantId: strin
       <BilanStepper
         participant={participant}
         onSave={async (bilan: Omit<Bilan, 'id'>) => {
-          await addBilan(participant.id, bilan);
-          await validerSeanceDuBilan(idSeanceDepuisRecherche(rechercheBilan), participant.id);
+          try {
+            await addBilan(participant.id, { ...bilan, seanceId: seanceId ?? undefined });
+          } catch (err) {
+            const lisible = messageErreurLienBilan(err instanceof Error ? err.message : '');
+            if (lisible) toast.error(lisible);
+            throw err;
+          }
           toast.success('Bilan enregistré ✅');
           onTermine();
         }}

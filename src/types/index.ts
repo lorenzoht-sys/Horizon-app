@@ -103,6 +103,12 @@ export interface Bilan {
    *  praticien ne coche pas explicitement). Appliqué côté serveur dans
    *  api/patient/me.ts, pas seulement côté affichage. */
   visibleBeneficiaire?: Partial<Record<'equilibre' | 'force' | 'handGrip' | 'mobilite' | 'endurance', boolean>>;
+  /**
+   * Séance de l'agenda d'où vient ce bilan (bilans.seance_id, 20261201110000). À l'enregistrement, la
+   * base passe cette séance en « réalisée » ; « Ouvrir le bilan » sur une séance déjà liée rouvre ce
+   * bilan au lieu d'un formulaire vierge.
+   */
+  seanceId?: string;
 }
 
 export interface NotesBilan {

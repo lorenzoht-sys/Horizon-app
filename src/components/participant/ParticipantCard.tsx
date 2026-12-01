@@ -43,6 +43,7 @@ const PASTILLE_ECHEANCE: Record<EtatEcheance, { fond: string; texte: string }> =
   // Teintes de texte foncées (23/11/2026) : #A8650A sur fond orange clair restait sous 4,5:1.
   bientot: { fond: '#FEF5E7', texte: '#8A5300' },
   retard:  { fond: '#FEF0EF', texte: '#B42318' },
+  a_saisir: { fond: '#FEF5E7', texte: '#8A5300' },
   initial: { fond: '#FEF5E7', texte: '#8A5300' },
   planifie: { fond: '#EAF2FA', texte: '#1A5F9E' },
   aucun:   { fond: '#F5F9FB', texte: '#5A6B7A' },

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link, Navigate } from 'react-router-dom';
 import { useParticipants } from '../hooks/useParticipants';
 import {
   getBrouillon, supprimerBrouillon, sauvegarderBrouillon,
@@ -13,7 +13,7 @@ import { ArrowLeft } from 'lucide-react';
 import type { Bilan, TestKey } from '../types';
 import { toast } from 'sonner';
 import { utilisateurCourant } from '../lib/session';
-import { idSeanceDepuisRecherche, validerSeanceDuBilan } from '../lib/liaisonSeanceBilan';
+import { bilanDeLaSeance, idSeanceDepuisRecherche, messageErreurLienBilan } from '../lib/liaisonSeanceBilan';
 
 export default function NewBilan() {
   const { id } = useParams<{ id: string }>();
@@ -59,6 +59,11 @@ export default function NewBilan() {
     </PageWrapper>
   );
 
+  // « Ouvrir le bilan » sur une séance déjà saisie : on rouvre ce bilan, jamais un second (20261201110000).
+  const seanceId = idSeanceDepuisRecherche(search);
+  const bilanExistant = bilanDeLaSeance(participant.bilans, seanceId);
+  if (bilanExistant) return <Navigate to={`/participant/${participant.id}/bilan/${bilanExistant}`} replace />;
+
   // Premier bilan sans sélection de tests enregistrée → proposer la modale
   const isPremierBilan = participant.bilans.length === 0;
   const testsPasEncoreChoisis = !participant.testsActifs || participant.testsActifs.length === 0;
@@ -72,8 +77,15 @@ export default function NewBilan() {
   );
 
   async function handleSave(bilan: Omit<Bilan, 'id'>) {
-    const saved = await addBilan(participant!.id, bilan);
-    await validerSeanceDuBilan(idSeanceDepuisRecherche(search), participant!.id);
+    // Le lien à la séance part avec le bilan : la base passe la séance en « réalisée ».
+    let saved: Bilan;
+    try {
+      saved = await addBilan(participant!.id, { ...bilan, seanceId: seanceId ?? undefined });
+    } catch (err) {
+      const lisible = messageErreurLienBilan(err instanceof Error ? err.message : '');
+      if (lisible) toast.error(lisible);
+      throw err;  // le formulaire garde le brouillon et affiche son message
+    }
     toast.success('Bilan enregistré !');
     navigate(`/participant/${participant!.id}/bilan/${saved.id}`);
   }
