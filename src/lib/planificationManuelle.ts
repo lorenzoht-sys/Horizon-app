@@ -124,7 +124,7 @@ export function planSupprimerSerie(futures: Seance[]): OperationSeance[] {
 // futures.map(f => f.id) comme sélection — même comportement qu'avant,
 // logique de conflit non dupliquée.
 //
-// Suite à l'incident Pierre Poindessault (14 séances annulées d'un coup via
+// Suite à l'incident du 07/07/2026 (14 séances d'un bénéficiaire annulées d'un coup via
 // "et les suivantes" alors que 2 seulement étaient voulues) : cette option
 // intermédiaire permet de cocher précisément un sous-ensemble non contigu
 // (ex : la 1ère et la 3ème occurrence, pas la 2ème) plutôt que tout ou rien.
@@ -201,7 +201,7 @@ export function planActionSurSelection(
 // Toutes les actions proposent les 3 options (unique / série / sélection),
 // SAUF l'annulation (action 'editer' avec statut cible 'annulee') qui retire
 // 'serie' : "annuler cette séance et toutes les suivantes" a causé
-// l'incident Pierre Poindessault (14 séances annulées d'un coup pour 2
+// l'incident du 07/07/2026 (14 séances d'un bénéficiaire annulées d'un coup pour 2
 // voulues). planEditerSerie reste utilisable pour les autres statuts
 // (édition normale) — seul ce cas précis n'y est plus jamais appelé depuis
 // l'UI (voir AgendaV2Page.tsx, handleEnregistrerSeance).

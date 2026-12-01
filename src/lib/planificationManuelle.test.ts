@@ -346,7 +346,7 @@ describe('Non-régression — annuler une séance planifiée (statut de départ 
 describe('planActionSurSelection — option "Sélectionner les séances concernées" (sélection non contiguë)', () => {
   // S1/S2/S3 : 3 occurrences futures hebdomadaires. On sélectionne S1 et S3
   // (1ère et 3ème), en sautant S2 délibérément — c'est exactement le scénario
-  // de l'incident Pierre Poindessault (vacances sur 2 dates précises, pas
+  // de l'incident du 07/07/2026 (vacances d'un bénéficiaire sur 2 dates précises, pas
   // toute la série) que cette option doit permettre.
   const seances = [S0, S1, S2, S3];
 

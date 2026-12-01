@@ -494,8 +494,8 @@ export default function AgendaV2Page() {
       titre: 'Modifier la séance',
       futures,
       seanceRefId: seance.id,
-      // Annuler "et toutes les suivantes" a causé l'incident Pierre
-      // Poindessault (14 séances annulées d'un coup pour 2 voulues) :
+      // Annuler "et toutes les suivantes" a causé l'incident du 07/07/2026
+      // (14 séances annulées d'un coup pour 2 voulues) :
       // optionsPorteePourAction retire 'serie' pour ce cas précis (voir
       // planificationManuelle.ts) — inchangé pour les autres statuts.
       optionsDisponibles: optionsPorteePourAction({ type: 'editer', dowCible, updates }),
