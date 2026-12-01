@@ -23,8 +23,7 @@ function contrat(overrides: Partial<Contrat> = {}): Contrat {
     dureesSeances: [45, 45],
     statut: 'actif',
     dateCreation: '2026-01-01',
-    nombreSeancesTotal: 24,
-    nombreSeancesRealisees: 10,
+    seancesRealiseesHistorique: 0,
     ...overrides,
   };
 }
@@ -37,12 +36,16 @@ describe('formatContratContexte', () => {
     expect(texte).toContain('Aucun contrat');
   });
 
-  it('contrat actif : inclut statut, dates, progression, sans alerte', () => {
-    const texte = formatContratContexte(contrat());
+  it('contrat actif : inclut statut, dates, progression comptée dans l\'agenda, sans alerte', () => {
+    const texte = formatContratContexte(contrat(), { realisees: 10, aVenir: 14, total: 24 });
     expect(texte).toContain('Statut : Actif');
     expect(texte).toContain('45 min, 2 séances/semaine');
-    expect(texte).toContain('10/24 séances réalisées');
+    expect(texte).toContain('Progression : 10 / 24 séances réalisées');
     expect(texte).not.toContain('⚠️');
+  });
+
+  it('progression inconnue : aucune ligne plutôt qu\'un chiffre faux (audit du 2026-12-01)', () => {
+    expect(formatContratContexte(contrat())).not.toContain('Progression');
   });
 
   it('contrat terminé : mis en évidence avec une alerte explicite', () => {

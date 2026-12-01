@@ -23,6 +23,7 @@ import { distanceTm6 } from '../../lib/tm6';
 import { presenceConstatee, syntheseCoursRealises, libelleSyntheseCours, type EntreeCours } from '../../lib/coursCollectifs';
 import { niveauEffort, niveauBienEtre } from '../../lib/ressentiCours';
 import { cleanTextPdfMultiligne } from '../../utils/pdfText';
+import { libelleProgression, type ProgressionContrat } from '../../lib/progressionContrat';
 
 // ── Palette « Horizon » ────────────────────────────────────────────────────────
 
@@ -82,6 +83,11 @@ export interface DossierPDFData {
    * façon aucun. Le composant refiltre lui-même : voir coursDuDossier.
    */
   coursRealises?: EntreeCours[];
+  /**
+   * Progression du contrat actif, calculée par l'appelant depuis l'agenda (src/lib/progressionContrat.ts,
+   * audit du 2026-12-01 : le compteur stocké du contrat n'était plus tenu). Absente : ligne non imprimée.
+   */
+  progression?: ProgressionContrat;
   settings: DossierPraticienSettings;
 }
 
@@ -310,7 +316,7 @@ function DossierHeader({
 // ── Composant principal ───────────────────────────────────────────────────────
 
 export default function DossierPDF({
-  participant, bilans, contratActif, programmeActif, programmesV2, compteRendus, coursRealises, settings, mode,
+  participant, bilans, contratActif, programmeActif, programmesV2, compteRendus, coursRealises, progression, settings, mode,
 }: DossierPDFProps) {
   const isPraticien = mode === 'praticien';
   const progV2 = programmeV2Actif(programmeActif, programmesV2 ?? []);
@@ -556,8 +562,8 @@ export default function DossierPDF({
                 <Row label="Fréquence" value={`${contratActif.nbSeancesSemaine} séance${contratActif.nbSeancesSemaine > 1 ? 's' : ''}/semaine · ${contratActif.dureeMinutes} min`} />
                 {contratActif.dureeIndeterminee ? (
                   <Row label="Durée" value="Sans date de fin" />
-                ) : (
-                  <Row label="Progression" value={`${contratActif.nombreSeancesRealisees} / ${contratActif.nombreSeancesTotal} séances réalisées`} />
+                ) : progression && (
+                  <Row label="Progression" value={libelleProgression(progression)} />
                 )}
               </>
             )}

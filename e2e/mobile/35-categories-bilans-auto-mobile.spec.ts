@@ -29,6 +29,7 @@ test.describe.serial('Agenda mobile — catégories, objectif, bilans automatiqu
   let admin: SupabaseClient | null = null;
   let praticienId = '';
   let participantId = '';
+  let contratId = '';
   const categoriesACreer: string[] = [];
   let categorieBilanCreeeParLeTest: string | null = null;
   const marqueur = Date.now().toString(36);
@@ -60,6 +61,7 @@ test.describe.serial('Agenda mobile — catégories, objectif, bilans automatiqu
     if (!admin) return;
     if (participantId) {
       await admin.from('seances').delete().eq('participant_id', participantId);
+      if (contratId) await admin.from('contrats').delete().eq('id', contratId);
       await admin.from('bilans_auto').delete().eq('participant_id', participantId);
       await admin.from('participants').delete().eq('id', participantId);
     }
@@ -150,25 +152,46 @@ test.describe.serial('Agenda mobile — catégories, objectif, bilans automatiqu
     expect(apres?.categorie_id).toBeNull();
   });
 
-  test('bilans automatiques : ON pose les bilans à la bonne fréquence, OFF les retire sans toucher au reste', async ({ page }) => {
+  // Retour de Pierre (28/11/2026) : le bilan ne crée plus de rendez-vous, il transforme la séance
+  // habituelle de la semaine visée (catégorie « Bilan »), qui reste une séance facturable.
+  test('bilans automatiques : ON transforme la séance habituelle de la semaine, OFF la remet en séance', async ({ page }) => {
     test.setTimeout(90000);
     // Aucune catégorie « Bilan » avant ? Alors celle que l'activation crée sera retirée à la fin.
     const { data: avant } = await admin!.from('categories_seance').select('id').eq('praticien_id', praticienId).eq('est_bilan', true);
     const existaitAvant = (avant ?? []).length > 0;
 
-    // Bilan de référence : réalisé il y a 10 jours.
+    // Bilan de référence : réalisé il y a 10 jours. Premier bilan prévu : référence + 3 mois.
     const refDate = jour(dansJours(-10));
+    const datePrevue = addMonths(new Date(`${refDate}T12:00:00`), 3);
     const { data: ref, error } = await admin!.from('seances').insert({
       praticien_id: praticienId, participant_id: participantId, date: refDate,
       heure_debut: '09:00', heure_fin: '10:00', duree_minutes: 60, type: 'bilan', statut: 'realisee',
     }).select('id').single();
     if (error || !ref) throw new Error(`Création du bilan de référence échouée : ${error?.message}`);
 
-    const autos = async () => {
-      const { data } = await admin!.from('seances').select('id, date, categorie_id, type, statut')
-        .eq('participant_id', participantId).eq('bilan_auto', true).order('date', { ascending: true });
+    const debut = jour(dansJours(-1));
+    const { data: contrat, error: errContrat } = await admin!.from('contrats').insert({
+      participant_id: participantId, praticien_id: praticienId, date_debut: debut,
+      date_fin: jour(addMonths(new Date(), 5)), jours_fixe: [['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'][datePrevue.getDay()]],
+      tarif_seance: 40, nb_seances_semaine: 1,
+    }).select('id').single();
+    if (errContrat || !contrat) throw new Error(`Création du contrat (fixture) échouée : ${errContrat?.message}`);
+    contratId = contrat.id;
+    // Séances habituelles : une par semaine, le jour de la date prévue, pendant 5 semaines autour d'elle.
+    const habituelles = [-14, -7, 0, 7, 14].map(n => { const d = new Date(datePrevue); d.setDate(d.getDate() + n); return jour(d); });
+    const { data: inserees, error: errSeances } = await admin!.from('seances').insert(habituelles.map(date => ({
+      praticien_id: praticienId, participant_id: participantId, contrat_id: contratId, date,
+      heure_debut: '06:00', heure_fin: '06:45', duree_minutes: 45, type: 'seance', statut: 'planifiee',
+    }))).select('id, date');
+    if (errSeances || !inserees) throw new Error(`Création des séances habituelles échouée : ${errSeances?.message}`);
+    const seanceVisee = inserees.find(s => s.date === jour(datePrevue))!;
+
+    const lireTout = async () => {
+      const { data } = await admin!.from('seances').select('id, date, heure_debut, categorie_id, type, statut, bilan_auto, contrat_id')
+        .eq('participant_id', participantId).order('date', { ascending: true });
       return data ?? [];
     };
+    const nbAvant = (await lireTout()).length;
 
     await loginPraticien(page);
     await page.goto(`/participant/${participantId}`);
@@ -179,45 +202,35 @@ test.describe.serial('Agenda mobile — catégories, objectif, bilans automatiqu
     // ── ON (fréquence par défaut : 3 mois) ──
     await interrupteur.click();
     await expect(interrupteur).toHaveAttribute('aria-checked', 'true', { timeout: 10000 });
-    await expect.poll(async () => (await autos()).length, { timeout: 15000 }).toBeGreaterThanOrEqual(3);
+    await expect.poll(async () => (await lireTout()).find(s => s.id === seanceVisee.id)?.bilan_auto, { timeout: 15000 }).toBe(true);
 
-    const poses = await autos();
-    // Premier bilan prévu = référence + 3 mois ; chaque bilan est un « bilan » planifié, avec une catégorie.
-    expect(poses[0].date).toBe(jour(addMonths(new Date(`${refDate}T12:00:00`), 3)));
-    for (const b of poses) {
-      expect(b.type).toBe('bilan');
-      expect(b.statut).toBe('planifiee');
-      expect(b.categorie_id, 'les bilans automatiques prennent la catégorie Bilan').not.toBeNull();
+    const apresOn = await lireTout();
+    expect(apresOn.length, 'aucun rendez-vous ajouté').toBe(nbAvant);
+    const transformee = apresOn.find(s => s.id === seanceVisee.id)!;
+    expect(transformee).toMatchObject({ type: 'seance', statut: 'planifiee', date: seanceVisee.date, heure_debut: '06:00', contrat_id: contratId });
+    const { data: catBilan } = await admin!.from('categories_seance').select('id, est_bilan').eq('id', transformee.categorie_id as string).single();
+    expect(catBilan?.est_bilan, 'la séance passe dans la catégorie Bilan').toBe(true);
+    if (!existaitAvant) categorieBilanCreeeParLeTest = catBilan!.id;
+    // Les autres occurrences de la série ne bougent pas.
+    for (const s of apresOn.filter(x => x.contrat_id === contratId && x.id !== seanceVisee.id)) {
+      expect(s.bilan_auto).toBe(false);
+      expect(s.categorie_id).toBeNull();
     }
     const { data: reglage } = await admin!.from('bilans_auto').select('actif, frequence_mois').eq('participant_id', participantId).single();
     expect(reglage).toEqual({ actif: true, frequence_mois: 3 });
-    const { data: catBilan } = await admin!.from('categories_seance').select('id, est_bilan').eq('id', poses[0].categorie_id as string).single();
-    expect(catBilan?.est_bilan).toBe(true);
-    if (!existaitAvant) categorieBilanCreeeParLeTest = catBilan!.id;
 
-    // ── « Mettre à jour le planning » à fréquence inchangée : ni doublon, ni retrait (mêmes séances) ──
-    const idsAvant = poses.map(b => b.id).sort();
+    // ── « Mettre à jour le planning » à fréquence inchangée : rien de plus ──
     await page.getByRole('button', { name: 'Mettre à jour le planning' }).click();
     await page.waitForTimeout(4000);
-    expect((await autos()).map(b => b.id).sort(), 'aucune séance retirée ni ajoutée').toEqual(idsAvant);
+    expect((await lireTout()).filter(s => s.bilan_auto).map(s => s.id), 'une seule séance transformée').toEqual([seanceVisee.id]);
 
-    // ── Un bilan déplacé à la main n'est plus automatique (donc jamais retiré) ──
-    const deplace = poses[0];
-    const decale = new Date(`${deplace.date}T12:00:00`);
-    decale.setDate(decale.getDate() + 2);
-    const nouvelleDate = jour(decale);
-    await page.getByLabel(/^Date du bilan du /).first().fill(nouvelleDate);
-    await expect.poll(async () => {
-      const { data } = await admin!.from('seances').select('bilan_auto, date').eq('id', deplace.id).single();
-      return data?.bilan_auto === false && data?.date === nouvelleDate;
-    }, { timeout: 15000 }).toBe(true);
-
-    // ── OFF : les bilans auto à venir disparaissent, la référence et le bilan déplacé restent ──
+    // ── OFF : la séance redevient une séance habituelle, rien n'est supprimé ──
     await interrupteur.click();
     await expect(interrupteur).toHaveAttribute('aria-checked', 'false', { timeout: 10000 });
-    await expect.poll(async () => (await autos()).length, { timeout: 15000 }).toBe(0);
-    const { data: restants } = await admin!.from('seances').select('id').eq('participant_id', participantId).in('id', [ref.id, deplace.id]);
-    expect((restants ?? []).length, 'la référence et le bilan déplacé à la main doivent rester').toBe(2);
+    await expect.poll(async () => (await lireTout()).find(s => s.id === seanceVisee.id)?.bilan_auto, { timeout: 15000 }).toBe(false);
+    const apresOff = await lireTout();
+    expect(apresOff.length, 'aucune séance supprimée').toBe(nbAvant);
+    expect(apresOff.find(s => s.id === seanceVisee.id)?.categorie_id).toBeNull();
     const { data: reglageOff } = await admin!.from('bilans_auto').select('actif').eq('participant_id', participantId).single();
     expect(reglageOff?.actif).toBe(false);
   });

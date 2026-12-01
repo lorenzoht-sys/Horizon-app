@@ -14,6 +14,7 @@ import { evaluerReprise, calculerSeancesReprise } from '../../utils/repriseContr
 import { ChevauchementError } from '../../utils/horaires';
 import { getAuthHeader } from '../../lib/supabase';
 import { PRESENTATIONS_FACTURE } from '../../lib/profilFacturation';
+import { progressionContrat, ratioProgression } from '../../lib/progressionContrat';
 
 const STATUT_BADGE: Record<string, { label: string; class: string }> = {
   actif:    { label: 'Actif',    class: 'bg-green-100 text-green-700' },
@@ -229,10 +230,6 @@ export default function ContratsTab({ participantId }: Props) {
   const participant = participants.find(p => p.id === participantId);
 
   const contrats = contratsDeParticipant(participantId);
-
-  function seancesContrat(contratId: string) {
-    return seances.filter(s => s.contratId === contratId);
-  }
 
   function prochaineSeance(contrat: Contrat): string | null {
     const prochaine = seances
@@ -549,13 +546,9 @@ export default function ContratsTab({ participantId }: Props) {
       </div>
 
       {contrats.map(contrat => {
-        const ss = seancesContrat(contrat.id);
-        // Prend le max entre les séances réalisées dans l'agenda et le compteur du contrat
-        // (le contrat stocke l'historique des séances antérieures à la démo)
-        const realiseesDansAgenda = ss.filter(s => s.statut === 'realisee').length;
-        const realisees = Math.max(realiseesDansAgenda, contrat.nombreSeancesRealisees);
-        const total = contrat.nombreSeancesTotal;
-        const pct = total > 0 ? Math.round((realisees / total) * 100) : 0;
+        const progression = progressionContrat(contrat, seances);
+        const { realisees, total } = progression;
+        const pct = Math.round(ratioProgression(progression) * 100);
         const badge = STATUT_BADGE[contrat.statut] ?? STATUT_BADGE.actif;
         const prochaine = prochaineSeance(contrat);
 

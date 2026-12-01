@@ -42,7 +42,8 @@ function CarteSeanceAgenda({ seance, participant, categorie, avecDate, onOuvrir,
   onBilan: () => void;
 }) {
   const estAnnulee = seance.statut === 'annulee';
-  const estBilan = seance.type !== 'seance';
+  // Séance habituelle transformée en bilan (catégorie « Bilan », 28/11/2026) : même bouton Bilan.
+  const estBilan = seance.type !== 'seance' || !!categorie?.estBilan;
   const couleur = estAnnulee ? '#EF4444' : (categorie?.couleur ?? '#B8C7C7');
   const bouton: React.CSSProperties = { flex: 1, padding: '8px 4px', border: `1px solid ${C.border}`, background: 'white', borderRadius: 8, fontSize: 12, fontWeight: 600, color: C.text, cursor: 'pointer' };
   return (
