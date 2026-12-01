@@ -149,7 +149,10 @@ export function useAgenda() {
   // désactiver l'option à cet instant le supprimait (vu en e2e, test
   // mobile/35). Renvoie true si la séance a bien été retirée.
   async function supprimerBilanAuto(id: string): Promise<boolean> {
-    const { data, error } = await supabase.from('seances').delete().eq('id', id).eq('bilan_auto', true).select('id');
+    // contrat_id IS NULL (28/11/2026) : une séance habituelle transformée en bilan porte aussi
+    // bilan_auto, mais elle appartient au contrat et ne doit jamais être supprimée (seulement remise en
+    // séance, voir majRemettreEnSeance). Seuls les rendez-vous de bilan créés à part le sont.
+    const { data, error } = await supabase.from('seances').delete().eq('id', id).eq('bilan_auto', true).is('contrat_id', null).select('id');
     if (error) { console.error('Erreur suppression séance:', error); toast.error(messageErreurSeance(error)); return false; }
     if (!data || data.length === 0) return false;
     setSeances(prev => prev.filter(s => s.id !== id));

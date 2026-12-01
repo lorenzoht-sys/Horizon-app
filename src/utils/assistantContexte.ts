@@ -5,6 +5,7 @@
 import type {
   Contrat, StatutContrat, RessentiSeance, StatutSeance, TypeStructure,
 } from '../types';
+import { libelleProgression, type ProgressionContrat } from '../lib/progressionContrat';
 
 function formatDateLongue(date: string): string {
   return new Date(date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -17,7 +18,7 @@ const LABEL_STATUT_CONTRAT: Record<StatutContrat, string> = {
 };
 
 /** Toujours un texte informatif, jamais un stub du type "contrat: aucun". */
-export function formatContratContexte(contrat: Contrat | null): string {
+export function formatContratContexte(contrat: Contrat | null, progression?: ProgressionContrat): string {
   if (!contrat) return 'Aucun contrat de suivi enregistré pour ce patient.';
 
   const statutLabel = LABEL_STATUT_CONTRAT[contrat.statut] ?? contrat.statut;
@@ -27,8 +28,8 @@ export function formatContratContexte(contrat: Contrat | null): string {
 
   return `Statut : ${statutLabel}${alerte}
 Fréquence : ${contrat.dureeMinutes} min, ${contrat.nbSeancesSemaine} séance${contrat.nbSeancesSemaine > 1 ? 's' : ''}/semaine
-Période : du ${formatDateLongue(contrat.dateDebut)} au ${formatDateLongue(contrat.dateFin)}
-Progression : ${contrat.nombreSeancesRealisees}/${contrat.nombreSeancesTotal} séances réalisées`;
+Période : du ${formatDateLongue(contrat.dateDebut)} au ${formatDateLongue(contrat.dateFin)}${progression ? `
+Progression : ${libelleProgression(progression)}` : ''}`;
 }
 
 // ── Programme d'exercices actif ─────────────────────────────────────────────

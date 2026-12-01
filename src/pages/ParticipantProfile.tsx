@@ -56,6 +56,7 @@ import { CarteStats } from './fiche-beneficiaire/CarteStats';
 import { SectionRappelsPatient } from './fiche-beneficiaire/SectionRappelsPatient';
 import { TabsSection } from './fiche-beneficiaire/TabsSection';
 import { type TabId } from './fiche-beneficiaire/communs';
+import { progressionContrat } from '../lib/progressionContrat';
 
 const METHODE_LABEL: Record<string, string> = {
   oral_note: 'oral noté', ecrit: 'écrit', numerique: 'numérique', declare_import: "déclaré à l'import",
@@ -444,6 +445,7 @@ export default function ParticipantProfile() {
           compteRendus,
           // Cours RÉALISÉS de ce bénéficiaire, avec présence constatée, effort, bien-être et note.
           coursRealises: entreesCours.filter(e => e.cours.statut === 'realise'),
+          progression: contratActif ? progressionContrat(contratActif, seances) : undefined,
           settings,
         },
         `Dossier_${participant!.nom}_${participant!.prenom}.pdf`
