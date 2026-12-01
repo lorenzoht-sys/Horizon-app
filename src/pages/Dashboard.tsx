@@ -233,7 +233,7 @@ export default function Dashboard() {
     brouillons: brouillonsBilan.map(b => ({ participantId: b.participantId, nom: nomDe(b.participantId), etape: b.etapeActuelle })),
     contratsARenouveler: contratsARenouveler.map(c => ({
       participantId: c.participantId, nom: nomDe(c.participantId),
-      joursRestants: Math.max(0, Math.ceil((new Date(c.dateFin).getTime() - maintenant.getTime()) / 86400000)),
+      joursRestants: c.joursRestants,
     })),
     contratsSansJours: contratsSansJours.map(c => ({ participantId: c.participantId, nom: nomDe(c.participantId) })),
   });

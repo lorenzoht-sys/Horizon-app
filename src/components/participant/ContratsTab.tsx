@@ -209,7 +209,7 @@ interface Props {
 }
 
 export default function ContratsTab({ participantId }: Props) {
-  const { contratsDeParticipant, modifierStatut, mettreEnPause, reprendreContrat, modifierDateFin, toggleExclureTournee, modifierPresentationFacture, supprimerContrat } = useContrats();
+  const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, modifierDateFin, toggleExclureTournee, modifierPresentationFacture, supprimerContrat } = useContrats();
   const { seances, bulkCreerSeances, retirerPlanifieesLocales } = useAgenda();
   const { participants } = useParticipants();
   const [modalPDF, setModalPDF] = useState<Contrat | null>(null);
@@ -413,8 +413,7 @@ export default function ContratsTab({ participantId }: Props) {
       s => s.contratId === contratId && s.statut === 'planifiee' && s.date >= today
     ).length;
     if (nbFutures === 0) {
-      modifierStatut(contratId, 'termine');
-      toast.success('Contrat terminé');
+      void terminerContrat(contratId).then(ok => { if (ok) toast.success('Contrat terminé'); });
       return;
     }
     setConfirmTerminer({ contratId, nbSeances: nbFutures });
@@ -433,7 +432,7 @@ export default function ContratsTab({ participantId }: Props) {
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.error ?? 'Erreur suppression séances');
       retirerPlanifieesLocales([confirmTerminer.contratId], today);
-      await modifierStatut(confirmTerminer.contratId, 'termine');
+      if (!(await terminerContrat(confirmTerminer.contratId))) return;
       if ((body.supprimees ?? -1) === 0) {
         toast.warning('Contrat terminé mais aucune séance n\'a pu être retirée — vérifiez votre agenda manuellement');
       } else {
@@ -450,9 +449,9 @@ export default function ContratsTab({ participantId }: Props) {
 
   function handleTerminerSansSeances() {
     if (!confirmTerminer) return;
-    modifierStatut(confirmTerminer.contratId, 'termine');
-    toast.success('Contrat terminé (séances futures conservées)');
+    const contratId = confirmTerminer.contratId;
     setConfirmTerminer(null);
+    void terminerContrat(contratId).then(ok => { if (ok) toast.success('Contrat terminé (séances futures conservées)'); });
   }
 
   function handleToggleExclureTournee(contratId: string, exclureTournee: boolean) {

@@ -87,7 +87,8 @@ decrire('Suivi de la facturation des séances : états et motifs', () => {
     const avantDebut = await seance(p, c.participantId, c.contratId, M.jour(8));
     const M2 = moisDuTest();
     const c2 = await creerContrat(p, M2, { seances: [] });
-    await pg(cl => cl.query(`UPDATE public.contrats SET statut = 'a_venir' WHERE id = $1`, [c2.contratId]));
+    // Statut déduit des dates (20261201120000) : « à venir » = début dans le futur.
+    await pg(cl => cl.query(`UPDATE public.contrats SET date_debut = '2099-01-01', date_fin = '2099-12-31' WHERE id = $1`, [c2.contratId]));
     const aVenir = await seance(p, c2.participantId, c2.contratId, M2.jour(9));
     const l = await suivi(p, M.periode);
     expect(de(l, sansContrat)).toMatchObject({ etat: 'a_facturer', motif: 'sans_contrat' });

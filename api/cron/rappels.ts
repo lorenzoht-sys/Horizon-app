@@ -4,9 +4,11 @@
 // les heures par un job pg_cron (Supabase, via pg_net).
 //
 // ⚠️ Le nom du fichier ne dit plus tout ce qu'il fait. Cet endpoint porte
-// désormais TROIS traitements sans rapport les uns avec les autres :
+// désormais QUATRE traitements sans rapport les uns avec les autres :
 //
 //   - les rappels patients, à chaque exécution (toutes les heures) ;
+//   - le statut des contrats d'après leurs dates, à chaque exécution
+//     (voir api/_lib/statutsContrats.ts, migration 20261201120000) ;
 //   - le renouvellement des contrats à durée indéterminée, une seule fois
 //     par jour, à HEURE_RENOUVELLEMENT_UTC (voir api/_lib/cronTaches.ts) ;
 //   - la vérification quotidienne de la facturation : à HEURE_FACTURATION_UTC,
@@ -79,6 +81,7 @@ import {
 } from '../_lib/cronTaches.js';
 import { MARGE_RENOUVELLEMENT_JOURS, renouvelerContratsEligibles } from '../_lib/renouvellementContrats.js';
 import { actualiserStatutsFactures, executerFacturationMensuelle } from '../_lib/facturationMensuelle.js';
+import { actualiserStatutsContrats } from '../_lib/statutsContrats.js';
 import { chargerIdsParticipantsArchives, exclureBeneficiairesArchives } from '../_lib/participantsArchives.js';
 import {
   resoudrePrefs,
@@ -162,6 +165,9 @@ function construireTaches(supabase: SupabaseClient, maintenant: Date): Tache[] {
         return { rappelsSeance, rappelsVeilleSeance };
       },
     },
+    // À chaque exécution : une date de début ou de fin qui passe ne déclenche aucune écriture
+    // (statut déduit des dates, 20261201120000). Avant le renouvellement et la facturation.
+    { nom: 'statuts_contrats', executer: () => actualiserStatutsContrats(supabase) },
   ];
 
   if (doitRenouvelerMaintenant(maintenant)) {

@@ -1128,7 +1128,7 @@ export default function StatsPage() {
     },
     {
       cle: 'renouveler', titre: 'Contrats à renouveler', couleur: AMBRE, icone: <FileClock size={15} />,
-      lignes: contratsARenouveler.map(c => ({ id: c.participantId, nom: nomComplet(c.participantId), detail: `Fin le ${dateCourte(c.dateFin)}` })),
+      lignes: contratsARenouveler.map(c => ({ id: c.participantId, nom: nomComplet(c.participantId), detail: c.joursRestants < 0 ? `Terminé le ${dateCourte(c.dateFin)}, pas de contrat en cours` : `Fin le ${dateCourte(c.dateFin)}` })),
     },
     {
       cle: 'sansJours', titre: 'Contrats sans jours de séance', couleur: ROUGE, icone: <CalendarX2 size={15} />,
