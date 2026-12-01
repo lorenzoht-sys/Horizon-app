@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { lirePayeur, messagePayeurLisible, payeurVersMiseAJour, resumePayeur, validerPayeur, type FormulairePayeur } from './payeurContrat';
 
 // Données fictives.
-const proche: FormulairePayeur = { type: 'proche', nom: 'Dominique Test', adresse: '3 rue Fictive\n69000 Lyon-Test', email: 'proche@example.com' };
+const proche: FormulairePayeur = { type: 'proche', nom: 'Dominique Test', adresse: '3 rue Fictive\n69000 Lyon-Test', email: 'proche@example.com', reglement: 'facture' };
 
 describe('lirePayeur', () => {
   it('bénéficiaire par défaut ; proche relu tel quel', () => {
-    expect(lirePayeur(null)).toEqual({ type: 'beneficiaire', nom: '', adresse: '', email: '' });
+    expect(lirePayeur(null)).toEqual({ type: 'beneficiaire', nom: '', adresse: '', email: '', reglement: 'facture' });
     expect(lirePayeur({ payeur_type: 'x' }).type).toBe('beneficiaire');
     expect(lirePayeur({ payeur_type: 'proche', payeur_nom: 'Dominique Test', payeur_adresse: '3 rue Fictive\n69000 Lyon-Test', payeur_email: 'proche@example.com' })).toEqual(proche);
   });
@@ -14,7 +14,7 @@ describe('lirePayeur', () => {
 
 describe('validerPayeur (mêmes règles que les contraintes de la base)', () => {
   it('bénéficiaire : rien à saisir', () => {
-    expect(validerPayeur({ type: 'beneficiaire', nom: '', adresse: '', email: '' })).toEqual({});
+    expect(validerPayeur({ type: 'beneficiaire', nom: '', adresse: '', email: '', reglement: 'facture' })).toEqual({});
   });
   it('proche : nom, adresse et e-mail requis ; e-mail au bon format', () => {
     expect(validerPayeur(proche)).toEqual({});
@@ -26,20 +26,25 @@ describe('validerPayeur (mêmes règles que les contraintes de la base)', () => 
 describe('payeurVersMiseAJour', () => {
   it('proche : valeurs nettoyées, lignes vides de l\'adresse retirées', () => {
     expect(payeurVersMiseAJour({ ...proche, nom: ' Dominique Test ', adresse: ' 3 rue Fictive \n\n 69000 Lyon-Test ', email: ' proche@example.com ' }))
-      .toEqual({ payeur_type: 'proche', payeur_nom: 'Dominique Test', payeur_adresse: '3 rue Fictive\n69000 Lyon-Test', payeur_email: 'proche@example.com' });
+      .toEqual({ payeur_type: 'proche', payeur_nom: 'Dominique Test', payeur_adresse: '3 rue Fictive\n69000 Lyon-Test', payeur_email: 'proche@example.com', reglement: 'facture' });
   });
   it('retour au bénéficiaire : coordonnées du proche effacées', () => {
-    expect(payeurVersMiseAJour({ ...proche, type: 'beneficiaire' })).toEqual({ payeur_type: 'beneficiaire', payeur_nom: null, payeur_adresse: null, payeur_email: null });
+    expect(payeurVersMiseAJour({ ...proche, type: 'beneficiaire' })).toEqual({ payeur_type: 'beneficiaire', payeur_nom: null, payeur_adresse: null, payeur_email: null, reglement: 'facture' });
   });
-  it('n\'écrit que les colonnes du payeur', () => {
-    expect(Object.keys(payeurVersMiseAJour(proche)).sort()).toEqual(['payeur_adresse', 'payeur_email', 'payeur_nom', 'payeur_type']);
+  it('n\'écrit que les colonnes du règlement', () => {
+    expect(Object.keys(payeurVersMiseAJour(proche)).sort()).toEqual(['payeur_adresse', 'payeur_email', 'payeur_nom', 'payeur_type', 'reglement']);
   });
-});
-
-describe('messages et résumé', () => {
+  it('sans facture (relevé de la structure, CESU déclaratif) : proche effacé, rien à valider', () => {
+    for (const reglement of ['releve_structure', 'cesu_declaratif'] as const) {
+      const f = { ...proche, nom: '', email: 'pas-un-email', reglement };
+      expect(validerPayeur(f)).toEqual({});
+      expect(payeurVersMiseAJour(f)).toEqual({ payeur_type: 'beneficiaire', payeur_nom: null, payeur_adresse: null, payeur_email: null, reglement });
+    }
+  });
   it('traduit les contraintes de la base', () => {
     expect(messagePayeurLisible('violates check constraint "contrats_proche_requiert_coordonnees"')).toMatch(/nom, une adresse et un e-mail/);
     expect(messagePayeurLisible('violates check constraint "contrats_payeur_email_format"')).toBe('Adresse e-mail invalide.');
+    expect(messagePayeurLisible('violates check constraint "contrats_reglement_valide"')).toBe('Règlement invalide.');
     expect(messagePayeurLisible('autre')).toBe('autre');
   });
   it('résumé replié', () => {

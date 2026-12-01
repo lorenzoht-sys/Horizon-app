@@ -9,7 +9,7 @@
 export type EtatSeance = 'facturee' | 'creditee' | 'en_preparation' | 'a_facturer' | 'non_facturable';
 
 export type MotifSeance =
-  | 'beneficiaire_sap' | 'forfait' | 'bilan_initial' | 'bilan_non_facture'
+  | 'beneficiaire_sap' | 'forfait' | 'bilan_initial' | 'bilan_non_facture' | 'reglement_sans_facture'
   | 'sans_contrat' | 'contrat_a_venir' | 'hors_periode_contrat' | 'sans_tarif' | 'mois_deja_facture' | 'en_attente';
 
 export interface LigneSuivi {
@@ -45,6 +45,7 @@ export const LIBELLES_MOTIF: Record<MotifSeance, string> = {
   // Plus renvoyé depuis 20261201100000 (les SAP sont facturés) ; gardé pour les lectures anciennes.
   beneficiaire_sap: 'Bénéficiaire SAP : pas de facture automatique',
   forfait: 'Contrat au forfait : facturé au mois',
+  reglement_sans_facture: 'Réglé sans facture (relevé de la structure ou CESU déclaratif)',
   bilan_initial: 'Bilan initial sans contrat : non facturé',
   bilan_non_facture: 'Bilan non facturé : cochez « Facturer les bilans » dans le profil de facturation',
   sans_contrat: 'Séance sans contrat : rattachez-la à un contrat',

@@ -1,5 +1,8 @@
 // Payeur d'un contrat (point E, étape E1) : le bénéficiaire lui-même, ou un proche dont les coordonnées
-// figurent sur la facture et reçoivent l'e-mail d'envoi. Logique pure, testée (payeurContrat.test.ts).
+// figurent sur la facture et reçoivent l'e-mail d'envoi. Depuis le 2026-12-01 (migration 20261201130000),
+// le même formulaire porte le règlement du contrat (facture, relevé d'une structure, CESU déclaratif ;
+// src/lib/reglementContrat.ts).
+// Logique pure, testée (payeurContrat.test.ts).
 //
 // Colonnes et contraintes déjà en base (migration 20261006100000) : payeur_type ∈ {beneficiaire, proche} ;
 // un proche exige nom, adresse et e-mail ; e-mail au format ^[^@\s]+@[^@\s]+\.[^@\s]+$. Ces contrôles
@@ -9,9 +12,11 @@
 // les factures émises ni leur visibilité côté bénéficiaire ; il vaut pour les prochaines validations,
 // brouillon du mois compris.
 
+import { lireReglement, sansFacture, type Reglement } from './reglementContrat';
+
 export type TypePayeur = 'beneficiaire' | 'proche';
 
-export const SELECT_PAYEUR = 'payeur_type, payeur_nom, payeur_adresse, payeur_email';
+export const SELECT_PAYEUR = 'payeur_type, payeur_nom, payeur_adresse, payeur_email, reglement';
 
 export interface FormulairePayeur {
   type: TypePayeur;
@@ -19,6 +24,8 @@ export interface FormulairePayeur {
   /** Adresse postale complète, sur plusieurs lignes (le PDF garde les retours à la ligne). */
   adresse: string;
   email: string;
+  /** « facture » par défaut ; sans facture, le payeur n'a pas d'objet. */
+  reglement: Reglement;
 }
 
 export type ErreursPayeur = Partial<Record<'nom' | 'adresse' | 'email', string>>;
@@ -31,13 +38,14 @@ export function lirePayeur(row: Record<string, unknown> | null): FormulairePayeu
     nom: texte(row?.payeur_nom),
     adresse: texte(row?.payeur_adresse),
     email: texte(row?.payeur_email),
+    reglement: lireReglement(row?.reglement),
   };
 }
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export function validerPayeur(f: FormulairePayeur): ErreursPayeur {
-  if (f.type !== 'proche') return {};
+  if (f.type !== 'proche' || sansFacture(f.reglement)) return {};
   const e: ErreursPayeur = {};
   if (!f.nom.trim()) e.nom = 'Nom du proche requis';
   if (!f.adresse.trim()) e.adresse = 'Adresse du proche requise : elle figure sur la facture';
@@ -47,14 +55,16 @@ export function validerPayeur(f: FormulairePayeur): ErreursPayeur {
 }
 
 /**
- * Colonnes à écrire, et seulement celles du payeur (jamais via contratToDb, qui réécrit tout le contrat).
- * Revenir au bénéficiaire efface les coordonnées du proche : on ne garde pas de données personnelles
- * inutiles, et l'e-mail d'un ancien payeur ne peut plus servir par erreur.
+ * Colonnes à écrire, et seulement celles du règlement (jamais via contratToDb, qui réécrit tout le contrat).
+ * Revenir au bénéficiaire, ou choisir un règlement sans facture, efface les coordonnées du proche : on ne
+ * garde pas de données personnelles inutiles, et l'e-mail d'un ancien payeur ne peut plus servir par erreur.
  */
 export function payeurVersMiseAJour(f: FormulairePayeur): Record<string, string | null> {
-  if (f.type !== 'proche') return { payeur_type: 'beneficiaire', payeur_nom: null, payeur_adresse: null, payeur_email: null };
+  const reglement = { reglement: f.reglement };
+  const beneficiaire = { payeur_type: 'beneficiaire', payeur_nom: null, payeur_adresse: null, payeur_email: null };
+  if (f.type !== 'proche' || sansFacture(f.reglement)) return { ...beneficiaire, ...reglement };
   const adresse = f.adresse.split(/\r?\n/).map(l => l.trim()).filter(Boolean).join('\n');
-  return { payeur_type: 'proche', payeur_nom: f.nom.trim(), payeur_adresse: adresse, payeur_email: f.email.trim() };
+  return { payeur_type: 'proche', payeur_nom: f.nom.trim(), payeur_adresse: adresse, payeur_email: f.email.trim(), ...reglement };
 }
 
 /** Message de la base rendu lisible (noms de contraintes de 20261006100000). */
@@ -62,6 +72,7 @@ export function messagePayeurLisible(message: string): string {
   if (/contrats_proche_requiert_coordonnees/.test(message)) return 'Un proche payeur exige un nom, une adresse et un e-mail.';
   if (/contrats_payeur_email_format/.test(message)) return 'Adresse e-mail invalide.';
   if (/contrats_payeur_type_valide/.test(message)) return 'Type de payeur invalide.';
+  if (/contrats_reglement_valide/.test(message)) return 'Règlement invalide.';
   return message;
 }
 
