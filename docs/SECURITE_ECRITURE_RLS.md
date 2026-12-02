@@ -58,7 +58,9 @@ Supabase locale.
      filtré par la règle de lecture de cette table : « je ne peux pointer que
      vers ce que je vois » ;
    - **clé facultative** : `(<clé> IS NULL OR …)`.
-3. **Toutes** les policies d'écriture de la table portent le contrôle.
+3. **Toutes** les policies d'écriture de la table portent le contrôle, y
+   compris les règles d'accès par le bénéficiaire (`acces_beneficiaire_*`,
+   ex-`orga_*`, renommées le 2026-12-01).
 4. **Récursion** : si l'`EXISTS` interrogerait la table protégée elle-même
    (ou une table dont la policy renvoie vers elle), passer par une fonction
    `SECURITY DEFINER`, avec `SET search_path = public`,

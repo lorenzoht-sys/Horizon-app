@@ -1,6 +1,6 @@
 # Cartographie des données d'Horizon (générée)
 
-Générée par `node scripts/cartographie.mjs` le 2026-12-01.
+Générée par `node scripts/cartographie.mjs` le 2026-12-02.
 Ne pas modifier à la main : relancer le script après chaque chantier.
 
 ## Chiffres clés
@@ -25,60 +25,60 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | Table | Politiques RLS | Triggers | Front | Serveur |
 | --- | --- | --- | --- | --- |
 | `assistant_logs` | 1 | 1 | lib/acces/assistant | — |
-| `audit_logs` | 1 | 1 | — | api/_lib/patientAuth |
-| `bilans` | 4 | 4 | hooks/useParticipants, lib/acces/sauvegarde | api/patient/me |
+| `audit_logs` | 2 | 1 | — | api/_lib/patientAuth |
+| `bilans` | 5 | 4 | hooks/useParticipants, lib/acces/sauvegarde | api/patient/me |
 | `bilans_auto` | 1 | 2 | hooks/useBilansAuto, hooks/useContextesBilans, lib/acces/archivage | — |
 | `bilans_brouillons` | 1 | 0 | hooks/useBrouillonBilan, lib/acces/archivage | — |
 | `ca_externe` | 1 | 1 | hooks/useChiffreAffaires | — |
 | `categories_seance` | 1 | 2 | hooks/useCategoriesSeance | — |
 | `claude_rate_limit` | 0 | 0 | — | api/_lib/rateLimit |
-| `comptes_rendus_seances` | 4 | 2 | hooks/useCompteRenduSeance, lib/acces/assistant | — |
+| `comptes_rendus_seances` | 5 | 2 | hooks/useCompteRenduSeance, lib/acces/assistant | — |
 | `compteurs_facture` | 0 | 0 | — | — |
-| `contrats` | 4 | 4 | hooks/useContrats, hooks/useSuiviSeances, lib/acces/contrats | api/_lib/facturationMensuelle, api/_lib/renouvellementContrats, api/seances/supprimer-planifiees, supabase/functions/facturation-envoi/index |
-| `cours_collectifs` | 1 | 0 | hooks/useCoursCollectifs | api/_lib/planningIcs |
+| `contrats` | 5 | 4 | hooks/useContrats, hooks/useSuiviSeances, lib/acces/contrats | api/_lib/facturationMensuelle, api/_lib/renouvellementContrats, api/seances/supprimer-planifiees, supabase/functions/facturation-envoi/index |
+| `cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/planningIcs |
 | `documents_partages` | 1 | 0 | lib/acces/assistant | api/structure/data |
-| `documents_patient` | 1 | 1 | hooks/useDocumentsBeneficiaire, lib/acces/assistant | api/patient/me |
+| `documents_patient` | 2 | 1 | hooks/useDocumentsBeneficiaire, lib/acces/assistant | api/patient/me |
 | `dossier_exercice_membres` | 1 | 0 | lib/bibliothequeExercices | — |
 | `dossiers_exercices` | 1 | 0 | lib/bibliothequeExercices | — |
 | `envois_factures` | 1 | 1 | — | supabase/functions/facturation-envoi/index |
 | `evenements_agenda` | 4 | 2 | hooks/useEvenementsAgenda | api/_lib/planningIcs |
-| `exercices_libres_activations` | 1 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
-| `exercices_libres_validations` | 1 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
+| `exercices_libres_activations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
+| `exercices_libres_validations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `exercices_personnalises` | 1 | 0 | lib/bibliothequeExercices | — |
-| `exercices_realises` | 3 | 0 | lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/seance |
+| `exercices_realises` | 4 | 0 | lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/seance |
 | `factures` | 2 | 12 | hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index |
 | `factures_suivi` | 1 | 0 | hooks/useFactures | api/structure/data |
 | `indisponibilites` | 4 | 1 | hooks/useIndispos, lib/acces/indisponibilites | — |
 | `lignes_facture` | 2 | 1 | hooks/useFacturesAValider | supabase/functions/facturation-pdf/index |
 | `logos_factures` | 0 | 1 | — | supabase/functions/facturation-pdf/index |
-| `notes_seances` | 4 | 2 | hooks/useJournalSeance, lib/acces/assistant | — |
+| `notes_seances` | 5 | 2 | hooks/useJournalSeance, lib/acces/assistant | — |
 | `paiements` | 3 | 3 | — | — |
-| `participants` | 4 | 4 | hooks/useChiffreAffaires, hooks/useParticipants, hooks/useSuiviSeances, lib/acces/demarrage, lib/acces/sauvegarde | api/_lib/participantsArchives, api/_lib/patientSession, api/_lib/renouvellementContrats, api/patient/activite, api/patient/me, api/patient/retour-seance, api/structure/data, supabase/functions/facturation-envoi/index |
-| `participations_cours_collectifs` | 1 | 0 | hooks/useCoursCollectifs | api/_lib/coursPatient, api/patient/activite |
+| `participants` | 5 | 4 | hooks/useChiffreAffaires, hooks/useParticipants, hooks/useSuiviSeances, lib/acces/demarrage, lib/acces/sauvegarde | api/_lib/participantsArchives, api/_lib/patientSession, api/_lib/renouvellementContrats, api/patient/activite, api/patient/me, api/patient/retour-seance, api/structure/data, supabase/functions/facturation-envoi/index |
+| `participations_cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/coursPatient, api/patient/activite |
 | `patient_activite_rate_limit` | 0 | 0 | — | api/_lib/activiteRateLimit |
 | `patient_login_attempts` | 0 | 0 | — | api/_lib/patientAuth |
 | `praticien_push_subscriptions` | 4 | 0 | lib/praticienPush | api/_lib/notifications |
 | `praticiens` | 4 | 3 | App, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, hooks/useProfilFacturation, lib/acces/demarrage, lib/acces/praticien, lib/settingsPraticien | api/_lib/planningIcs, api/admin, api/patient/me, api/structure/data |
-| `programme_exercices` | 2 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
+| `programme_exercices` | 3 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
 | `programme_modele_exercices` | 1 | 0 | hooks/useProgrammesModeles | — |
 | `programme_modele_planning` | 1 | 0 | hooks/useProgrammesModeles | — |
 | `programme_modele_seances` | 1 | 0 | hooks/useProgrammesModeles | — |
-| `programme_planning` | 2 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me |
-| `programme_seances` | 2 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
-| `programmes` | 4 | 2 | hooks/useProgramme, hooks/useProgrammeV2, lib/acces/assistant, lib/acces/sauvegarde | api/patient/me, api/patient/seance |
+| `programme_planning` | 3 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me |
+| `programme_seances` | 3 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
+| `programmes` | 5 | 2 | hooks/useProgramme, hooks/useProgrammeV2, lib/acces/assistant, lib/acces/sauvegarde | api/patient/me, api/patient/seance |
 | `programmes_modeles` | 1 | 2 | hooks/useProgrammesModeles | — |
-| `push_subscriptions` | 1 | 0 | lib/suiviBeneficiaire | api/_lib/notifications, api/patient/push-subscribe |
+| `push_subscriptions` | 2 | 0 | lib/suiviBeneficiaire | api/_lib/notifications, api/patient/push-subscribe |
 | `rappel_preferences` | 1 | 2 | hooks/useRappelPreferences | api/cron/rappels |
-| `rappels_envoyes` | 1 | 0 | — | api/cron/rappels |
-| `retours_seance` | 1 | 0 | lib/suiviBeneficiaire | api/patient/retour-seance |
-| `seances` | 4 | 8 | hooks/useAgenda, hooks/useSuiviSeances, lib/acces/archivage, lib/acces/assistant, lib/acces/contrats | api/_lib/planningIcs, api/_lib/renouvellementContrats, api/cron/rappels, api/patient/activite, api/patient/me, api/seances/supprimer-planifiees, api/structure/data |
-| `seances_patient` | 3 | 0 | hooks/useProgrammeV2, lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/retour-seance, api/patient/seance |
+| `rappels_envoyes` | 2 | 0 | — | api/cron/rappels |
+| `retours_seance` | 2 | 0 | lib/suiviBeneficiaire | api/patient/retour-seance |
+| `seances` | 5 | 8 | hooks/useAgenda, hooks/useSuiviSeances, lib/acces/archivage, lib/acces/assistant, lib/acces/contrats | api/_lib/planningIcs, api/_lib/renouvellementContrats, api/cron/rappels, api/patient/activite, api/patient/me, api/seances/supprimer-planifiees, api/structure/data |
+| `seances_patient` | 4 | 0 | hooks/useProgrammeV2, lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/retour-seance, api/patient/seance |
 | `structure_access_logs` | 1 | 0 | — | api/_lib/structureAuth |
 | `structures` | 1 | 0 | hooks/useStructures, lib/acces/structures | api/_lib/structureAuth |
-| `tarifs_contrats` | 1 | 4 | hooks/useSuiviSeances, hooks/useTarifsContrat | — |
+| `tarifs_contrats` | 2 | 4 | hooks/useSuiviSeances, hooks/useTarifsContrat | — |
 | `templates_structure` | 1 | 0 | hooks/useTemplatesStructure | — |
-| `tests_etalons_activations` | 1 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
-| `tests_etalons_resultats` | 1 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
+| `tests_etalons_activations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
+| `tests_etalons_resultats` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `tm6_variantes` | 4 | 1 | hooks/useTm6Variantes | — |
 | `user_roles` | 1 | 0 | — | api/_lib/adminAuth, api/admin |
 | `zones_geographiques` | 4 | 2 | hooks/useZones | — |

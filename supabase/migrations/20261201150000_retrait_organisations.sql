@@ -3,31 +3,35 @@
 -- Chantier de juillet 2026 (supabase/migrations_archive/20260714_0*_mode_organisation_*.sql) : un
 -- établissement employeur propriétaire des données de ses bénéficiaires, partagées entre ses praticiens.
 -- Seules les fondations avaient été posées : aucun écran, action « rejoindre » jamais écrite, 0 organisation
--- en production au 2026-12-01. Elles pesaient pourtant : 24 règles d'accès « orga_* », une branche dans la
--- fonction d'accès centrale (acces_participant), le contrôle des factures, deux règles d'écriture de
--- participants, et une action publique non authentifiée qui créait une organisation (api/organisation.ts,
--- retirée par la même PR). Retirée avant la migration HDS : à reconstruire, le jour venu, sur la nouvelle
--- authentification (conception archivée : docs/archive/CONCEPTION_MODE_ORGANISATION.md).
+-- en production au 2026-12-01. Retirées avant la migration HDS : à reconstruire, le jour venu, sur la
+-- nouvelle authentification (conception archivée : docs/archive/CONCEPTION_MODE_ORGANISATION.md).
 --
--- Ce qui ne change pas : chaque règle d'accès restante repose sur la propriété du praticien ; les
--- structures, leur portail et le code d'accès des bénéficiaires ne sont pas concernés ; les clés étrangères
--- praticien_id passées en ON DELETE SET NULL en juillet restent ainsi (supprimer un compte ne supprime pas
--- en cascade des dossiers de santé).
+-- CE QUI EST RETIRÉ : les 4 tables, participants.organisation_id, est_membre_organisation,
+-- est_admin_organisation, la branche organisation de acces_participant, acces_participant_pour et
+-- factures_coherence_beneficiaire, la clause organisation des règles d'écriture de participants, et
+-- (même PR) l'action publique non authentifiée qui créait une organisation (api/organisation.ts).
 --
--- Garde-fous (la migration s'arrête, rien n'est appliqué) :
---   * une organisation, un membre, une invitation ou un bénéficiaire rattaché à une organisation existe ;
---   * une ligne dont le praticien diffère de celui de son bénéficiaire existe dans une des 9 tables dont la
---     règle de lecture restante porte sur la ligne : la règle orga_* (fondée sur le bénéficiaire) était sa
---     seule voie d'accès, la retirer la rendrait invisible à son propriétaire.
+-- CE QUI EST GARDÉ, RENOMMÉ : les 24 règles « orga_* ». Malgré leur préfixe, ce sont les règles d'accès
+-- PAR LE BÉNÉFICIAIRE (acces_participant : « ce bénéficiaire est à moi »), et les plus complètes : elles
+-- portent aussi les contrôles d'écriture croisée. La première version de cette migration les supprimait ;
+-- son garde-fou l'a arrêtée sur staging le 2026-12-02 : des lignes sans praticien_id (écrites sous
+-- service_role, où auth.uid() est vide : fixtures, anciennes données) n'étaient visibles de leur
+-- propriétaire QUE par elles (staging : 50 contrats, 2 bilans, 2 séances…). Elles deviennent
+-- acces_beneficiaire_* / lecture_beneficiaire_*, avec la même expression : aucun accès ne change.
+-- Les dédoublonner avec les règles fondées sur praticien_id suppose d'abord de garantir praticien_id
+-- sur chaque ligne (reprise des données) : chantier séparé.
 --
--- Sans CASCADE : une dépendance oubliée bloque au lieu de partir en silence. Aucune table créée.
--- Idempotente.
+-- Ce qui ne change pas non plus : structures, portail de structure, code d'accès des bénéficiaires ;
+-- clés praticien_id en ON DELETE SET NULL (supprimer un compte ne supprime pas de dossier de santé).
+--
+-- Garde-fou : arrêt (rien n'est appliqué) si une organisation, un membre, une invitation ou un
+-- bénéficiaire rattaché à une organisation existe. Sans CASCADE : une dépendance oubliée bloque au lieu
+-- de partir en silence. Aucune table créée. Idempotente.
 
 -- ---------- 0. garde-fous ----------
 DO $gardes$
 DECLARE
   v_rattache boolean;
-  v_ecarts text;
 BEGIN
   IF to_regclass('public.organisations') IS NOT NULL THEN
     IF EXISTS (SELECT 1 FROM public.organisations) THEN
@@ -52,20 +56,6 @@ BEGIN
     END IF;
   END IF;
 
-  SELECT string_agg(t || ' : ' || n, ', ') INTO v_ecarts FROM (
-    SELECT 'bilans' AS t, count(*) AS n FROM public.bilans x JOIN public.participants p ON p.id = x.participant_id WHERE x.praticien_id IS DISTINCT FROM p.praticien_id
-    UNION ALL SELECT 'comptes_rendus_seances' AS t, count(*) AS n FROM public.comptes_rendus_seances x JOIN public.participants p ON p.id = x.participant_id WHERE x.praticien_id IS DISTINCT FROM p.praticien_id
-    UNION ALL SELECT 'contrats' AS t, count(*) AS n FROM public.contrats x JOIN public.participants p ON p.id = x.participant_id WHERE x.praticien_id IS DISTINCT FROM p.praticien_id
-    UNION ALL SELECT 'exercices_libres_activations' AS t, count(*) AS n FROM public.exercices_libres_activations x JOIN public.participants p ON p.id = x.participant_id WHERE x.praticien_id IS DISTINCT FROM p.praticien_id
-    UNION ALL SELECT 'notes_seances' AS t, count(*) AS n FROM public.notes_seances x JOIN public.participants p ON p.id = x.participant_id WHERE x.praticien_id IS DISTINCT FROM p.praticien_id
-    UNION ALL SELECT 'programmes' AS t, count(*) AS n FROM public.programmes x JOIN public.participants p ON p.id = x.participant_id WHERE x.praticien_id IS DISTINCT FROM p.praticien_id
-    UNION ALL SELECT 'retours_seance' AS t, count(*) AS n FROM public.retours_seance x JOIN public.participants p ON p.id = x.participant_id WHERE x.praticien_id IS DISTINCT FROM p.praticien_id
-    UNION ALL SELECT 'seances' AS t, count(*) AS n FROM public.seances x JOIN public.participants p ON p.id = x.participant_id WHERE x.praticien_id IS DISTINCT FROM p.praticien_id
-    UNION ALL SELECT 'tests_etalons_activations' AS t, count(*) AS n FROM public.tests_etalons_activations x JOIN public.participants p ON p.id = x.participant_id WHERE x.praticien_id IS DISTINCT FROM p.praticien_id
-  ) e WHERE n > 0;
-  IF v_ecarts IS NOT NULL THEN
-    RAISE EXCEPTION 'Retrait des organisations : lignes dont le praticien diffère de celui du bénéficiaire (%), retrait annulé', v_ecarts;
-  END IF;
 END
 $gardes$;
 
@@ -224,31 +214,48 @@ ALTER POLICY "participants_insert" ON public.participants
 ALTER POLICY "participants_update" ON public.participants
   WITH CHECK (praticien_id = auth.uid() AND (structure_id IS NULL OR EXISTS (SELECT 1 FROM public.structures st WHERE st.id = structure_id)));
 
--- ---------- 3. les 24 règles orga_* ----------
-DROP POLICY IF EXISTS "orga_lecture_audit_logs" ON public.audit_logs;
-DROP POLICY IF EXISTS "orga_acces_bilans" ON public.bilans;
-DROP POLICY IF EXISTS "orga_acces_comptes_rendus_seances" ON public.comptes_rendus_seances;
-DROP POLICY IF EXISTS "orga_acces_contrats" ON public.contrats;
-DROP POLICY IF EXISTS "orga_acces_cours_collectifs" ON public.cours_collectifs;
-DROP POLICY IF EXISTS "orga_acces_documents_patient" ON public.documents_patient;
-DROP POLICY IF EXISTS "orga_acces_exercices_libres_activations" ON public.exercices_libres_activations;
-DROP POLICY IF EXISTS "orga_lecture_exercices_libres_validations" ON public.exercices_libres_validations;
-DROP POLICY IF EXISTS "orga_acces_exercices_realises" ON public.exercices_realises;
-DROP POLICY IF EXISTS "orga_acces_notes_seances" ON public.notes_seances;
-DROP POLICY IF EXISTS "orga_acces_participants" ON public.participants;
-DROP POLICY IF EXISTS "orga_acces_participations_cours_collectifs" ON public.participations_cours_collectifs;
-DROP POLICY IF EXISTS "orga_acces_programme_exercices" ON public.programme_exercices;
-DROP POLICY IF EXISTS "orga_acces_programme_planning" ON public.programme_planning;
-DROP POLICY IF EXISTS "orga_acces_programme_seances" ON public.programme_seances;
-DROP POLICY IF EXISTS "orga_acces_programmes" ON public.programmes;
-DROP POLICY IF EXISTS "orga_lecture_push_subscriptions" ON public.push_subscriptions;
-DROP POLICY IF EXISTS "orga_lecture_rappels_envoyes" ON public.rappels_envoyes;
-DROP POLICY IF EXISTS "orga_lecture_retours_seance" ON public.retours_seance;
-DROP POLICY IF EXISTS "orga_acces_seances" ON public.seances;
-DROP POLICY IF EXISTS "orga_acces_seances_patient" ON public.seances_patient;
-DROP POLICY IF EXISTS "orga_acces_tarifs_contrats" ON public.tarifs_contrats;
-DROP POLICY IF EXISTS "orga_acces_tests_etalons_activations" ON public.tests_etalons_activations;
-DROP POLICY IF EXISTS "orga_lecture_tests_etalons_resultats" ON public.tests_etalons_resultats;
+-- ---------- 3. les 24 règles « orga_* » : gardées, renommées (même expression) ----------
+DO $renommage$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES
+    ('audit_logs', 'orga_lecture_audit_logs', 'lecture_beneficiaire_audit_logs'),
+    ('bilans', 'orga_acces_bilans', 'acces_beneficiaire_bilans'),
+    ('comptes_rendus_seances', 'orga_acces_comptes_rendus_seances', 'acces_beneficiaire_comptes_rendus_seances'),
+    ('contrats', 'orga_acces_contrats', 'acces_beneficiaire_contrats'),
+    ('cours_collectifs', 'orga_acces_cours_collectifs', 'acces_beneficiaire_cours_collectifs'),
+    ('documents_patient', 'orga_acces_documents_patient', 'acces_beneficiaire_documents_patient'),
+    ('exercices_libres_activations', 'orga_acces_exercices_libres_activations', 'acces_beneficiaire_exercices_libres_activations'),
+    ('exercices_libres_validations', 'orga_lecture_exercices_libres_validations', 'lecture_beneficiaire_exercices_libres_validations'),
+    ('exercices_realises', 'orga_acces_exercices_realises', 'acces_beneficiaire_exercices_realises'),
+    ('notes_seances', 'orga_acces_notes_seances', 'acces_beneficiaire_notes_seances'),
+    ('participants', 'orga_acces_participants', 'acces_beneficiaire_participants'),
+    ('participations_cours_collectifs', 'orga_acces_participations_cours_collectifs', 'acces_beneficiaire_participations_cours_collectifs'),
+    ('programme_exercices', 'orga_acces_programme_exercices', 'acces_beneficiaire_programme_exercices'),
+    ('programme_planning', 'orga_acces_programme_planning', 'acces_beneficiaire_programme_planning'),
+    ('programme_seances', 'orga_acces_programme_seances', 'acces_beneficiaire_programme_seances'),
+    ('programmes', 'orga_acces_programmes', 'acces_beneficiaire_programmes'),
+    ('push_subscriptions', 'orga_lecture_push_subscriptions', 'lecture_beneficiaire_push_subscriptions'),
+    ('rappels_envoyes', 'orga_lecture_rappels_envoyes', 'lecture_beneficiaire_rappels_envoyes'),
+    ('retours_seance', 'orga_lecture_retours_seance', 'lecture_beneficiaire_retours_seance'),
+    ('seances', 'orga_acces_seances', 'acces_beneficiaire_seances'),
+    ('seances_patient', 'orga_acces_seances_patient', 'acces_beneficiaire_seances_patient'),
+    ('tarifs_contrats', 'orga_acces_tarifs_contrats', 'acces_beneficiaire_tarifs_contrats'),
+    ('tests_etalons_activations', 'orga_acces_tests_etalons_activations', 'acces_beneficiaire_tests_etalons_activations'),
+    ('tests_etalons_resultats', 'orga_lecture_tests_etalons_resultats', 'lecture_beneficiaire_tests_etalons_resultats')
+  ) AS v(table_, ancien, nouveau)
+  LOOP
+    IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = r.table_ AND policyname = r.ancien)
+       AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = r.table_ AND policyname = r.nouveau) THEN
+      EXECUTE format('ALTER POLICY %I ON public.%I RENAME TO %I', r.ancien, r.table_, r.nouveau);
+    END IF;
+  END LOOP;
+END
+$renommage$;
+
+-- La seule de ces règles qui citait les organisations : son contrôle d'écriture, sans la clause.
+ALTER POLICY "acces_beneficiaire_participants" ON public.participants
+  WITH CHECK (acces_participant(id) AND (structure_id IS NULL OR EXISTS (SELECT 1 FROM public.structures st WHERE st.id = structure_id)));
 
 -- ---------- 4. colonne, fonctions, tables ----------
 ALTER TABLE public.participants DROP CONSTRAINT IF EXISTS participants_orga_ou_portail;
@@ -290,6 +297,10 @@ BEGIN
      OR NOT has_function_privilege('service_role', 'public.acces_participant_pour(uuid, uuid)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.factures_coherence_beneficiaire()', 'EXECUTE') THEN
     RAISE EXCEPTION 'Retrait des organisations : droits des fonctions d''accès modifiés';
+  END IF;
+  IF (SELECT count(*) FROM pg_policies WHERE schemaname = 'public'
+        AND policyname IN ('lecture_beneficiaire_audit_logs', 'acces_beneficiaire_bilans', 'acces_beneficiaire_comptes_rendus_seances', 'acces_beneficiaire_contrats', 'acces_beneficiaire_cours_collectifs', 'acces_beneficiaire_documents_patient', 'acces_beneficiaire_exercices_libres_activations', 'lecture_beneficiaire_exercices_libres_validations', 'acces_beneficiaire_exercices_realises', 'acces_beneficiaire_notes_seances', 'acces_beneficiaire_participants', 'acces_beneficiaire_participations_cours_collectifs', 'acces_beneficiaire_programme_exercices', 'acces_beneficiaire_programme_planning', 'acces_beneficiaire_programme_seances', 'acces_beneficiaire_programmes', 'lecture_beneficiaire_push_subscriptions', 'lecture_beneficiaire_rappels_envoyes', 'lecture_beneficiaire_retours_seance', 'acces_beneficiaire_seances', 'acces_beneficiaire_seances_patient', 'acces_beneficiaire_tarifs_contrats', 'acces_beneficiaire_tests_etalons_activations', 'lecture_beneficiaire_tests_etalons_resultats')) <> 24 THEN
+    RAISE EXCEPTION 'Retrait des organisations : les 24 règles d''accès par le bénéficiaire ne sont pas toutes là';
   END IF;
   -- Chaque table qui avait une règle orga_* garde une règle de lecture.
   IF EXISTS (

@@ -112,8 +112,12 @@ recette Clever Cloud ; 4 et 5 après la bascule HDS.
   nettoyage ») ; base de données, lot 1 (#251) : lien client mort et trois
   colonnes inutilisées retirés.
 - 2026-12-01 : base de données, lot 2 : mode organisation retiré (4 tables,
-  `participants.organisation_id`, 24 règles `orga_*`, 2 fonctions ; 62 → 58
-  tables, 135 → 103 règles d'accès). `api/organisation.ts` devient
+  `participants.organisation_id`, 2 fonctions, branche organisation de
+  `acces_participant` ; 62 → 58 tables, 135 → 127 règles d'accès). Les 24
+  règles `orga_*` sont en réalité les règles d'accès par le bénéficiaire :
+  gardées, renommées `acces_beneficiaire_*` / `lecture_beneficiaire_*` (sur
+  staging, des lignes sans `praticien_id` n'étaient visibles que par elles ;
+  le garde-fou de la première version l'a montré le 2026-12-02). `api/organisation.ts` devient
   `api/admin.ts` (administration des comptes seule). Conception archivée dans
   `docs/archive/CONCEPTION_MODE_ORGANISATION.md`, pour une reconstruction
   après la bascule HDS. `scripts/cartographie.mjs` tient désormais compte des
