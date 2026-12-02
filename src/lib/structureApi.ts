@@ -4,11 +4,10 @@
 // serveur (clé service_role, jamais exposée ici).
 
 interface StructureDataResponse {
-  structure: { id: string; nom: string; actif: boolean; tarifSeance: number };
+  structure: { id: string; nom: string; actif: boolean };
   praticien: { prenom: string; nom: string; titre?: string | null; email?: string | null; telephone?: string | null } | null;
   participants: Record<string, unknown>[];
   seances: Record<string, unknown>[];
-  factures: Record<string, unknown>[];
   documents: Record<string, unknown>[];
   // Ajoutés le 02/12/2026 (cours collectifs et suivi des bilans) : facultatifs, pour qu'un front
   // déployé avant la route continue d'afficher ce qu'il affichait.
