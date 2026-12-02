@@ -10,6 +10,7 @@ import { getServiceClient, getClientIp } from '../_lib/patientAuth.js';
 import { validateStructureToken, logStructureAccess, getStructureToken, checkStructureRateLimit } from '../_lib/structureAuth.js';
 import { withSentry } from '../_lib/sentry.js';
 import { COLONNES_SEANCE_EXPOSEE } from '../_lib/colonnesSeancesExposees.js';
+import { COLONNES_BILAN_PROFIL, bilanPourPortail, type BilanBrut } from '../../src/lib/profilPortail.js';
 
 export default withSentry(async function handler(req: any, res: any) {
   if (req.method !== 'GET') {
@@ -70,19 +71,11 @@ export default withSentry(async function handler(req: any, res: any) {
     // `motif_annulation` exclu plus bas, en plus sensible : ce sont des
     // observations cliniques libres sur une personne.
     //
-    // Les sept colonnes retenues sont exactement celles que rend le portail
-    // (audit champ par champ de src/pages/PortailStructure.tsx, 2026-08-27) :
-    // la date et l'identifiant pour la frise, et les cinq mesures qui
-    // alimentent les sous-scores force/endurance/mobilité et l'indicateur de
-    // progression. Tout le reste du bilan — souplesse, mémoire, sédentarité,
-    // fatigue, douleur, Tinetti, Berg, MoCA, ADL/IADL, le détail TM6 — n'est
-    // affiché nulle part et ne sort donc plus.
-    //
-    // À noter, et c'est le choix de l'application, pas le mien : seul le côté
-    // DROIT de l'équilibre et de la force de préhension est utilisé
-    // (PortailStructure.tsx:60-62). Le côté gauche n'est donc pas exposé. Si
-    // le portail vient à l'afficher, il faudra l'ajouter ici ET dans la liste
-    // autorisée du test e2e — c'est précisément ce que ce test impose.
+    // Depuis le 02/12/2026, les mesures du bilan (liste COLONNES_BILAN_PROFIL) ne servent qu'au
+    // calcul d'un niveau par repère, plus bas, et ne sortent pas : la structure reçoit
+    // { id, date, profil }. Tout le reste du bilan (mémoire, sédentarité, fatigue, douleur, Tinetti,
+    // Berg, MoCA, ADL/IADL, détail du test de marche) n'est même pas lu. Toute colonne ajoutée à
+    // COLONNES_BILAN_PROFIL doit servir au profil ; le test e2e 08 vérifie les clés envoyées.
     //
     // Programmes (audit du 23/11/2026) : `programmes(*)` envoyait aussi les exercices, le
     // message de motivation et `suivi_semaines`, le suivi déclaré par le bénéficiaire. Le portail
@@ -96,14 +89,23 @@ export default withSentry(async function handler(req: any, res: any) {
     supabase.from('participants')
       .select(
         'id, prenom, nom, date_naissance, date_creation, structure_id, archive, ' +
-        'bilans(id, date, equilibre_droite, chair_stand_30, hand_grip_droite, tug_3m, tm6_distance_metres), ' +
+        `bilans(${COLONNES_BILAN_PROFIL}), ` +
         'programmes(id, titre, nom, objectif, actif, date_creation)'
       )
       .eq('structure_id', structure.id),
   ]);
 
-  const participants = participantsRes.data ?? [];
-  const ids = participants.map((p: any) => p.id);
+  // Bilans (02/12/2026) : les mesures sont lues ici pour calculer un niveau par repère
+  // (src/lib/profilPortail.ts, mêmes repères que le profil fonctionnel de la fiche), puis RETIRÉES :
+  // seuls l'identifiant, la date et ces niveaux partent vers la structure. Auparavant, cinq mesures
+  // brutes partaient sur le fil pour un « score sur 100 » aux plafonds arbitraires.
+  // Sélection construite (COLONNES_BILAN_PROFIL) : le client Supabase n'en déduit plus le type.
+  type LigneParticipant = { id: string; bilans?: BilanBrut[] | null } & Record<string, unknown>;
+  const participants = ((participantsRes.data ?? []) as unknown as LigneParticipant[]).map(p => ({
+    ...p,
+    bilans: (p.bilans ?? []).map(bilanPourPortail),
+  }));
+  const ids = participants.map(p => p.id);
 
   let seances: any[] = [];
   let documents: any[] = [];
@@ -117,15 +119,15 @@ export default withSentry(async function handler(req: any, res: any) {
     // collectif vit dans `cours_collectifs` et ses présences dans `participations_cours_collectifs`.
     // Une structure suivie en collectif voyait donc « 0 séance réalisée » et une présence fausse.
     // Listes FERMÉES, comme partout ici :
-    //   - cours : la date, l'heure, la durée et le statut. Pas le titre ni le programme commun,
-    //     texte libre du praticien que le portail n'affiche pas.
+    //   - cours : la date, l'heure, la durée, le statut et le titre (« Gym douce », affiché depuis le
+    //     02/12/2026 pour les séances à venir). Pas le programme commun.
     //   - présences : le cours, le bénéficiaire et son statut (présent, absent, excusé). Jamais
     //     `notes` (observations du praticien) ni les ressentis (effort, bien-être), qui sont des
     //     données de suivi individuel.
     // Seuls les cours rattachés à CETTE structure sont lus : un bénéficiaire peut suivre ailleurs
     // un autre cours, qui ne regarde pas cette structure.
     const coursRes = await supabase.from('cours_collectifs')
-      .select('id, date, heure_debut, duree_minutes, statut')
+      .select('id, date, heure_debut, duree_minutes, statut, titre')
       .eq('structure_id', structure.id).order('date', { ascending: false });
     cours = coursRes.data ?? [];
     const coursIds = cours.map(c => c.id);

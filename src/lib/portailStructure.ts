@@ -12,75 +12,25 @@
 // Aucune donnée nouvelle n'est demandée à la structure ni au praticien : tout vient de ce qui est déjà
 // saisi.
 
-import type { Bilan, Seance, SuiviBilans } from '../types';
-import { distanceTm6 } from './tm6';
+import type { Seance, SuiviBilans } from '../types';
 import { echeanceBilan, type ContexteBilan } from './tableauDeBord';
+import { tendanceGenerale, type BilanPortail } from './profilPortail';
 
-// ── Scores des bilans ────────────────────────────────────────────────────────────────────────────
-// Domaines traduits en langage non médical. Le portail n'affiche jamais les scores bruts des tests
-// (TUG, préhension…), seulement un indicateur 0-100 dérivé des cinq mesures qu'il reçoit (liste
-// fermée, api/structure/data.ts). Repris tel quel de PortailStructure.tsx.
-
-export type DomaineKey = 'equilibre' | 'force' | 'endurance' | 'mobilite';
-
-export const DOMAINES_LABELS: Record<DomaineKey, string> = {
-  equilibre: 'Équilibre',
-  force: 'Force',
-  endurance: 'Endurance',
-  mobilite: 'Mobilité',
-};
-
-function sousScore(valeur: number | null | undefined, max: number, lowerBetter = false): number | null {
-  if (valeur == null || max <= 0) return null;
-  const ratio = lowerBetter ? Math.max(0, 1 - valeur / max) : Math.min(1, valeur / max);
-  return Math.round(ratio * 100);
-}
-
-type BilanPortail = Pick<Bilan, 'id' | 'date' | 'equilibre' | 'chairStand30' | 'handGrip' | 'tug3m' | 'tm6'>;
-
-export function scoresParDomaine(b: BilanPortail): Partial<Record<DomaineKey, number>> {
-  const d: Partial<Record<DomaineKey, number>> = {};
-  const eq = sousScore(b.equilibre?.droite, 30);
-  if (eq != null) d.equilibre = eq;
-  const force = [sousScore(b.chairStand30, 20), sousScore(b.handGrip?.droite, 35)].filter((x): x is number => x != null);
-  if (force.length) d.force = Math.round(force.reduce((a, c) => a + c, 0) / force.length);
-  const end = sousScore(distanceTm6(b.tm6), 600);
-  if (end != null) d.endurance = end;
-  const mob = sousScore(b.tug3m, 20, true);
-  if (mob != null) d.mobilite = mob;
-  return d;
-}
-
-export function scoreGlobal(b: BilanPortail): number | null {
-  const valeurs = Object.values(scoresParDomaine(b));
-  if (!valeurs.length) return null;
-  return Math.round(valeurs.reduce((a, c) => a + c, 0) / valeurs.length);
-}
+// ── Bilans ────────────────────────────────────────────────────────────────────────────────────
+// Le portail reçoit, par bilan, un niveau par repère (src/lib/profilPortail.ts), jamais de mesure.
+// Le « score de forme » sur 100 (plafonds arbitraires) est retiré le 02/12/2026.
 
 /** Premier et dernier bilan, du plus ancien au plus récent. `dernier` vaut null s'il n'y en a qu'un. */
-export function bilansReperes<B extends BilanPortail>(bilans: readonly B[]): { initial: B | null; dernier: B | null } {
+export function bilansReperes<B extends Pick<BilanPortail, 'date'>>(bilans: readonly B[]): { initial: B | null; dernier: B | null } {
   const tries = [...bilans].sort((a, b) => a.date.localeCompare(b.date));
   const initial = tries[0] ?? null;
   const dernier = tries.length > 1 ? tries[tries.length - 1] : null;
   return { initial, dernier };
 }
 
-interface Pastille { emoji: string; label: string; color: string }
-
-const VERT = '#22C55E';
-const AMBRE = '#F59E0B';
-const GRIS = '#6B7280';
-
-/** Tendance entre deux bilans : seulement quand il y en a deux, jamais de progression fictive. */
-export function tendanceBilans(initial: BilanPortail, dernier: BilanPortail): Pastille | null {
-  const si = scoreGlobal(initial);
-  const sd = scoreGlobal(dernier);
-  if (si == null || sd == null) return null;
-  const delta = sd - si;
-  if (delta >= 5) return { emoji: '✅', label: 'En progression', color: VERT };
-  if (delta <= -5) return { emoji: '⚠️', label: 'À surveiller', color: AMBRE };
-  return { emoji: '➡️', label: 'Stable', color: GRIS };
-}
+/** Ton d'un statut : la page en tire la couleur et l'icône. */
+export type TonStatut = 'vigilance' | 'positif' | 'neutre';
+interface Statut { ton: TonStatut; label: string }
 
 // ── Rappel de bilan : la règle de tout Horizon ──────────────────────────────────────────────────
 
@@ -102,25 +52,32 @@ export function contexteBilanPortail(
   return { archive, ...reglage, prochainPlanifie: prochain };
 }
 
-/** Statut affiché sur la carte et la fiche d'un bénéficiaire suivi. */
-export function statutBeneficiaire(bilans: readonly BilanPortail[], aujourdhui: string, contexte: ContexteBilan): Pastille {
+/**
+ * Statut d'un bénéficiaire suivi. Un seul bilan : « Bilan initial réalisé », jamais une progression
+ * ni un « stable » sans point de comparaison. Deux bilans ou plus : la tendance des repères.
+ */
+export function statutBeneficiaire(bilans: readonly BilanPortail[], aujourdhui: string, contexte: ContexteBilan): Statut {
   const e = echeanceBilan(bilans, aujourdhui, contexte);
-  if (e.etat === 'initial') return { emoji: '⚠️', label: 'Bilan initial à faire', color: AMBRE };
-  if (e.etat === 'retard') return { emoji: '⚠️', label: 'Bilan à faire', color: AMBRE };
+  if (e.etat === 'initial') return { ton: 'vigilance', label: 'Bilan initial à faire' };
+  if (e.etat === 'retard') return { ton: 'vigilance', label: 'Bilan à faire' };
   const { initial, dernier } = bilansReperes(bilans);
-  if (!initial) return { emoji: '—', label: 'Pas encore de bilan', color: GRIS };
-  if (!dernier) return { emoji: '📋', label: 'Bilan initial réalisé', color: GRIS };
-  return tendanceBilans(initial, dernier) ?? { emoji: '📋', label: 'Bilan de suivi réalisé', color: GRIS };
+  if (!initial) return { ton: 'neutre', label: 'Pas encore de bilan' };
+  if (!dernier) return { ton: 'neutre', label: 'Bilan initial réalisé' };
+  const t = tendanceGenerale(initial.profil, dernier.profil);
+  if (t === 'progression') return { ton: 'positif', label: 'En progression' };
+  if (t === 'vigilance') return { ton: 'vigilance', label: 'À surveiller' };
+  if (t === 'stable') return { ton: 'neutre', label: 'Stable' };
+  return { ton: 'neutre', label: 'Bilan de suivi réalisé' };
 }
 
 /** « À faire » au sens du résumé : bilan initial ou bilan en retard (même règle que l'accueil). */
-export function bilanEstAFaire(bilans: readonly BilanPortail[], aujourdhui: string, contexte: ContexteBilan): boolean {
+export function bilanEstAFaire(bilans: readonly Pick<BilanPortail, 'date'>[], aujourdhui: string, contexte: ContexteBilan): boolean {
   const { etat } = echeanceBilan(bilans, aujourdhui, contexte);
   return etat === 'initial' || etat === 'retard';
 }
 
 /** Une ligne sur le prochain bilan, ou null quand aucun n'est prévu. */
-export function libelleProchainBilan(bilans: readonly BilanPortail[], aujourdhui: string, contexte: ContexteBilan): string | null {
+export function libelleProchainBilan(bilans: readonly Pick<BilanPortail, 'date'>[], aujourdhui: string, contexte: ContexteBilan): string | null {
   const e = echeanceBilan(bilans, aujourdhui, contexte);
   switch (e.etat) {
     case 'planifie':
@@ -138,11 +95,11 @@ export type StatutCours = 'planifie' | 'realise' | 'annule';
 export type StatutPresence = 'present' | 'absent' | 'excuse';
 
 /** Cours collectif de la structure, tel que l'envoie api/structure/data.ts (colonnes fermées). */
-export interface CoursPortail { id: string; date: string; statut: StatutCours }
+export interface CoursPortail { id: string; date: string; statut: StatutCours; titre?: string; heureDebut?: string; dureeMinutes?: number }
 /** Inscription d'un bénéficiaire rattaché à un cours de la structure (ni notes ni ressentis). */
 export interface PresencePortail { coursId: string; participantId: string; statutPresence: StatutPresence }
 
-type SeancePortail = Pick<Seance, 'id' | 'participantId' | 'date' | 'statut' | 'absenceSignaleeLe'>;
+type SeancePortail = Pick<Seance, 'id' | 'participantId' | 'date' | 'statut' | 'absenceSignaleeLe'> & Partial<Pick<Seance, 'heureDebut' | 'dureeMinutes'>>;
 
 export type EtatSuivi = 'present' | 'absent' | 'excuse' | 'prevu' | 'annule';
 interface EntreeSuivi { date: string; nature: 'individuelle' | 'collective'; etat: EtatSuivi }
@@ -189,7 +146,7 @@ export function tauxPresence(entrees: readonly EntreeSuivi[]): number | null {
 
 type LigneSeance =
   | { cle: string; date: string; nature: 'individuelle'; participantId: string }
-  | { cle: string; date: string; nature: 'collective'; presents: number; inscrits: number };
+  | { cle: string; date: string; nature: 'collective'; titre: string; presents: number; inscrits: number };
 
 /**
  * Séances réalisées d'un mois (AAAA-MM, ou '' pour toutes) pour la structure : chaque séance individuelle réalisée d'un
@@ -212,7 +169,7 @@ export function seancesRealiseesDuMois(
     if (c.statut !== 'realise' || !c.date.startsWith(mois)) continue;
     const inscrits = presences.filter(p => p.coursId === c.id);
     lignes.push({
-      cle: `c-${c.id}`, date: c.date, nature: 'collective',
+      cle: `c-${c.id}`, date: c.date, nature: 'collective', titre: c.titre?.trim() || 'Séance collective',
       presents: inscrits.filter(p => p.statutPresence === 'present').length,
       inscrits: inscrits.length,
     });
@@ -239,4 +196,41 @@ export function resumeMois(
 /** Date civile AAAA-MM-JJ d'un objet Date, à l'heure locale (toISOString passe en UTC et recule d'un jour la nuit). */
 export function jourLocal(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+type SeanceAVenir =
+  | { cle: string; date: string; heure: string; dureeMinutes: number | null; nature: 'collective'; titre: string; inscrits: number }
+  | { cle: string; date: string; heure: string; dureeMinutes: number | null; nature: 'individuelle'; participantId: string };
+
+/**
+ * Prochaines séances, de la plus proche à la plus lointaine : cours de la structure encore
+ * planifiés et séances individuelles planifiées des bénéficiaires rattachés, à partir d'aujourd'hui.
+ * `participantId` : celles d'un seul bénéficiaire (ses cours, par ses inscriptions).
+ */
+export function seancesAVenir(
+  aujourdhui: string,
+  seances: readonly SeancePortail[],
+  cours: readonly CoursPortail[],
+  presences: readonly PresencePortail[],
+  participantId?: string,
+): SeanceAVenir[] {
+  const liste: SeanceAVenir[] = [];
+  for (const c of cours) {
+    if (c.statut !== 'planifie' || c.date < aujourdhui) continue;
+    const inscrits = presences.filter(p => p.coursId === c.id);
+    if (participantId && !inscrits.some(p => p.participantId === participantId)) continue;
+    liste.push({
+      cle: `c-${c.id}`, date: c.date, heure: (c.heureDebut ?? '').slice(0, 5), dureeMinutes: c.dureeMinutes ?? null,
+      nature: 'collective', titre: c.titre?.trim() || 'Séance collective', inscrits: inscrits.length,
+    });
+  }
+  for (const s of seances) {
+    if (s.statut !== 'planifiee' || s.date < aujourdhui) continue;
+    if (participantId && s.participantId !== participantId) continue;
+    liste.push({
+      cle: `s-${s.id}`, date: s.date, heure: (s.heureDebut ?? '').slice(0, 5), dureeMinutes: s.dureeMinutes ?? null,
+      nature: 'individuelle', participantId: s.participantId,
+    });
+  }
+  return liste.sort((a, b) => a.date.localeCompare(b.date) || a.heure.localeCompare(b.heure));
 }

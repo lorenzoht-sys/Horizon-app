@@ -11,7 +11,7 @@ interface StructureDataResponse {
   documents: Record<string, unknown>[];
   // Ajoutés le 02/12/2026 (cours collectifs et suivi des bilans) : facultatifs, pour qu'un front
   // déployé avant la route continue d'afficher ce qu'il affichait.
-  cours?: { id: string; date: string; statut: 'planifie' | 'realise' | 'annule' }[];
+  cours?: { id: string; date: string; statut: 'planifie' | 'realise' | 'annule'; heure_debut?: string; duree_minutes?: number; titre?: string | null }[];
   presences?: { cours_id: string; participant_id: string; statut_presence: 'present' | 'absent' | 'excuse' }[];
   suiviBilans?: { participant_id: string; suivi: string | null; frequence_mois: number | null; date_ponctuel: string | null }[];
   bilansPlanifies?: { participant_id: string; date: string }[];

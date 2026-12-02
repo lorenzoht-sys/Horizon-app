@@ -1,26 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import {
-  scoreGlobal, statutBeneficiaire, bilanEstAFaire, libelleProchainBilan, contexteBilanPortail,
-  entreesSuivi, tauxPresence, seancesRealiseesDuMois, resumeMois, jourLocal,
+  statutBeneficiaire, bilanEstAFaire, libelleProchainBilan, contexteBilanPortail,
+  entreesSuivi, tauxPresence, seancesRealiseesDuMois, resumeMois, jourLocal, seancesAVenir,
   type CoursPortail, type PresencePortail,
 } from './portailStructure';
-import type { Bilan, Seance } from '../types';
+import type { BilanPortail, ProfilPortail } from './profilPortail';
+import type { Seance } from '../types';
 
 // Cas réel du 02/12/2026, anonymisé : six bénéficiaires rattachés, suivis uniquement en cours
 // collectifs (deux cours réalisés, tous présents), un bilan initial chacun.
 
 const AUJ = '2026-12-02';
 
-function bilan(id: string, date: string, mesures: Partial<Bilan> = {}): Bilan {
-  return {
-    id, date,
-    equilibre: { droite: 15, gauche: null },
-    chairStand30: 10,
-    handGrip: { droite: 20, gauche: null },
-    tug3m: 10,
-    tm6: { distanceMetres: 300 },
-    ...mesures,
-  } as unknown as Bilan;
+function bilan(id: string, date: string, profil: ProfilPortail = { equilibre: 3, jambes: 3, prehension: 2, endurance: 3, mobilite: 3 }): BilanPortail {
+  return { id, date, profil };
 }
 
 function seance(id: string, participantId: string, date: string, statut: Seance['statut'], absenceSignaleeLe?: string) {
@@ -39,9 +32,13 @@ describe('statut d’un bénéficiaire', () => {
     expect(bilanEstAFaire([], AUJ, {})).toBe(true);
   });
 
-  it('deux bilans : tendance réelle entre le premier et le dernier', () => {
-    const b = [bilan('b1', '2026-06-01'), bilan('b2', '2026-11-01', { chairStand30: 20, tug3m: 6 })];
+  it('deux bilans : tendance réelle entre le premier et le dernier, repère par repère', () => {
+    const b = [bilan('b1', '2026-06-01'), bilan('b2', '2026-11-01', { equilibre: 3, jambes: 4, prehension: 2, endurance: 3, mobilite: 4 })];
     expect(statutBeneficiaire(b, AUJ, {}).label).toBe('En progression');
+    const baisse = [bilan('b1', '2026-06-01'), bilan('b2', '2026-11-01', { equilibre: 2, jambes: 3, prehension: 2, endurance: 3, mobilite: 3 })];
+    expect(statutBeneficiaire(baisse, AUJ, {})).toEqual({ ton: 'vigilance', label: 'À surveiller' });
+    const pareil = [bilan('b1', '2026-06-01'), bilan('b2', '2026-11-01')];
+    expect(statutBeneficiaire(pareil, AUJ, {}).label).toBe('Stable');
   });
 
   it('suit la fréquence réglée sur la fiche (règle de tout Horizon), pas 90 jours', () => {
@@ -67,13 +64,6 @@ describe('statut d’un bénéficiaire', () => {
     expect(libelleProchainBilan([], AUJ, { suivi: 'aucun' })).toBeNull();
   });
 
-  it('score global calculé sur les mesures présentes', () => {
-    expect(scoreGlobal(bilan('b1', AUJ))).not.toBeNull();
-    expect(scoreGlobal(bilan('b1', AUJ, {
-      equilibre: { droite: null, gauche: null }, chairStand30: null, handGrip: { droite: null, gauche: null },
-      tug3m: null, tm6: {},
-    } as Partial<Bilan>))).toBeNull();
-  });
 });
 
 describe('séances et présences', () => {
@@ -88,7 +78,7 @@ describe('séances et présences', () => {
   it('les cours collectifs réalisés comptent comme séances réalisées de la structure (un par cours)', () => {
     const lignes = seancesRealiseesDuMois('2026-11', [], cours, presences);
     expect(lignes).toHaveLength(2);
-    expect(lignes[0]).toMatchObject({ nature: 'collective', date: '2026-11-25', presents: 6, inscrits: 6 });
+    expect(lignes[0]).toMatchObject({ nature: 'collective', date: '2026-11-25', titre: 'Séance collective', presents: 6, inscrits: 6 });
   });
 
   it('taux de présence réel : 12 présences sur 12, et non séances ÷ (bénéficiaires × 4)', () => {
@@ -122,6 +112,33 @@ describe('séances et présences', () => {
   it('séances individuelles et cours se cumulent dans la liste du mois', () => {
     const lignes = seancesRealiseesDuMois('2026-11', [seance('s1', 'p1', '2026-11-20', 'realisee'), seance('s2', 'p1', '2026-11-21', 'planifiee')], cours, presences);
     expect(lignes.map(l => l.nature)).toEqual(['collective', 'individuelle', 'collective']);
+  });
+});
+
+describe('séances à venir', () => {
+  const cours: CoursPortail[] = [
+    { id: 'c1', date: '2026-12-09', statut: 'planifie', titre: 'Gym douce', heureDebut: '10:00:00', dureeMinutes: 60 },
+    { id: 'c0', date: '2026-11-25', statut: 'planifie', titre: 'Oublié' },
+    { id: 'c2', date: '2026-12-16', statut: 'annule', titre: 'Annulé' },
+    { id: 'c3', date: '2026-12-03', statut: 'planifie', titre: '  ' },
+  ];
+  const presences: PresencePortail[] = [
+    { coursId: 'c1', participantId: 'p1', statutPresence: 'present' },
+    { coursId: 'c1', participantId: 'p2', statutPresence: 'present' },
+    { coursId: 'c3', participantId: 'p2', statutPresence: 'present' },
+  ];
+  const seances = [{ ...seance('s1', 'p1', '2026-12-05', 'planifiee'), heureDebut: '14:30', dureeMinutes: 45 }];
+
+  it('cours planifiés à partir d’aujourd’hui et séances individuelles, dans l’ordre', () => {
+    const l = seancesAVenir(AUJ, seances, cours, presences);
+    expect(l.map(x => x.cle)).toEqual(['c-c3', 's-s1', 'c-c1']);
+    expect(l[0]).toMatchObject({ nature: 'collective', titre: 'Séance collective', inscrits: 1 });
+    expect(l[2]).toMatchObject({ titre: 'Gym douce', heure: '10:00', dureeMinutes: 60, inscrits: 2 });
+  });
+
+  it('pour un bénéficiaire : ses cours (par inscription) et ses séances', () => {
+    expect(seancesAVenir(AUJ, seances, cours, presences, 'p1').map(x => x.cle)).toEqual(['s-s1', 'c-c1']);
+    expect(seancesAVenir(AUJ, seances, cours, presences, 'p3')).toEqual([]);
   });
 });
 
