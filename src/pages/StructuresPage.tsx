@@ -8,6 +8,8 @@ import ModalCreationStructure from '../components/structures/ModalCreationStruct
 import { useStructures } from '../hooks/useStructures';
 import { useParticipants } from '../hooks/useParticipants';
 import { useAgenda } from '../hooks/useAgenda';
+import { useCoursCollectifs } from '../hooks/useCoursCollectifs';
+import { derniereSeanceStructure } from '../lib/coursCollectifs';
 
 // Page dédiée aux structures (EHPAD, centres...), sur le modèle
 // d'ArchivesPage.tsx : avant ce chantier, la liste n'existait qu'en tant
@@ -20,6 +22,7 @@ export default function StructuresPage() {
   const { structures, creerStructure } = useStructures();
   const { participants } = useParticipants();
   const { seances } = useAgenda();
+  const { coursCollectifs } = useCoursCollectifs();
   const [showCreate, setShowCreate] = useState(false);
   const navigate = useNavigate();
 
@@ -56,8 +59,8 @@ export default function StructuresPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {structures.map(s => {
             const patientsStr = participants.filter(p => p.structureId === s.id);
-            const seancesStr = seances.filter(se => patientsStr.some(p => p.id === se.participantId) && se.statut === 'realisee');
-            const derniere = seancesStr.sort((a, b) => b.date.localeCompare(a.date))[0]?.date;
+            // Cours collectifs compris (02/12/2026) : une structure suivie en collectif n'avait jamais de « dernière séance ».
+            const derniere = derniereSeanceStructure(s.id, new Set(patientsStr.map(p => p.id)), seances, coursCollectifs ?? []);
             return (
               <CarteStructure
                 key={s.id}

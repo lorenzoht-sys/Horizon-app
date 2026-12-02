@@ -59,7 +59,8 @@ export default function AppMobile({ onLogout }: Props) {
       contenu = <EcranAujourdhui onVoirFiche={voirFiche} />;
       break;
     case 'beneficiaires':
-      contenu = <EcranPatients onVoirFiche={voirFiche} />;
+      contenu = <EcranPatients vue={ecran.vue ?? 'actifs'} onVoirFiche={voirFiche}
+        onChangerVue={vue => navigate(vue === 'archives' ? URLS_MOBILE.beneficiairesArchives : vue === 'structures' ? URLS_MOBILE.beneficiairesStructures : URLS_MOBILE.beneficiaires, { replace: true })} />;
       break;
     case 'saisie':
       contenu = <ChoixSaisie onPatient={() => navigate(URLS_MOBILE.nouveauBeneficiaire)} onBilan={() => navigate(URLS_MOBILE.choixBeneficiaireBilan)}

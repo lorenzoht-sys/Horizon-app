@@ -7,7 +7,7 @@ Ne pas modifier à la main : relancer le script après chaque chantier.
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 365 (69 947 lignes) |
+| Fichiers du front (hors tests) | 365 (70 167 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 3 |
 | Tables (schéma public) | 56 |

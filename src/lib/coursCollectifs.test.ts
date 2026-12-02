@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  derniereSeanceStructure,
   datesCoursCollectifsIndividuelFacturables, coursCollectifsStructureFacturables,
   etatCours, presenceConstatee, entreesCoursDuParticipant,
 } from './coursCollectifs';
@@ -224,5 +225,27 @@ describe("lecture côté fiche : cours d'un bénéficiaire", () => {
 
   it('aucun cours : liste vide', () => {
     expect(entreesCoursDuParticipant([], [], 'u1')).toEqual([]);
+  });
+});
+
+describe('derniereSeanceStructure', () => {
+  const ids = new Set(['p1']);
+  it('compte les cours collectifs de la structure, pas seulement les séances individuelles', () => {
+    const c = [cours({ id: 'c1', structureId: 's1', statut: 'realise', date: '2026-11-25' })];
+    expect(derniereSeanceStructure('s1', ids, [], c)).toBe('2026-11-25');
+  });
+  it('prend la plus récente des deux, et ignore planifié, annulé et autres structures', () => {
+    const c = [
+      cours({ id: 'c1', structureId: 's1', statut: 'realise', date: '2026-11-10' }),
+      cours({ id: 'c2', structureId: 's1', statut: 'planifie', date: '2026-12-09' }),
+      cours({ id: 'c3', structureId: 's2', statut: 'realise', date: '2026-11-30' }),
+    ];
+    const s = [
+      { participantId: 'p1', date: '2026-11-20', statut: 'realisee' },
+      { participantId: 'p2', date: '2026-11-29', statut: 'realisee' },
+      { participantId: 'p1', date: '2026-11-28', statut: 'annulee' },
+    ];
+    expect(derniereSeanceStructure('s1', ids, s, c)).toBe('2026-11-20');
+    expect(derniereSeanceStructure('s1', ids, [], [])).toBeUndefined();
   });
 });

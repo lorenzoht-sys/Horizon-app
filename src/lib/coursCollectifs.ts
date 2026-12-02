@@ -195,3 +195,25 @@ export function libelleSyntheseCours(s: SyntheseCours): string {
   if (s.excuses > 0) parts.push(`${s.excuses} excusé${s.excuses > 1 ? 's' : ''}`);
   return parts.join(' · ');
 }
+
+/**
+ * Date (AAAA-MM-JJ) de la dernière séance réalisée pour une structure : séance individuelle d'un
+ * bénéficiaire rattaché, ou cours collectif de la structure. Audit du 02/12/2026 : la carte d'une
+ * structure ne regardait que les séances individuelles, et une structure suivie en collectif
+ * n'affichait jamais de « dernière séance ». Undefined s'il n'y en a aucune.
+ */
+export function derniereSeanceStructure(
+  structureId: string,
+  participantIds: ReadonlySet<string>,
+  seances: readonly { participantId: string; date: string; statut: string }[],
+  cours: readonly Pick<CoursCollectif, 'structureId' | 'statut' | 'date'>[],
+): string | undefined {
+  let derniere: string | undefined;
+  for (const s of seances) {
+    if (s.statut === 'realisee' && participantIds.has(s.participantId) && (!derniere || s.date > derniere)) derniere = s.date;
+  }
+  for (const c of cours) {
+    if (c.statut === 'realise' && c.structureId === structureId && (!derniere || c.date > derniere)) derniere = c.date;
+  }
+  return derniere;
+}
