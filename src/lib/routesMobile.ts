@@ -13,9 +13,15 @@
 
 export type OngletMobile = 'accueil' | 'beneficiaires' | 'saisie' | 'agenda' | 'carte' | 'assistant' | 'plus';
 
+/**
+ * Vue de l'onglet Bénéficiaires (retour de Pierre du 02/12/2026, « comme sur ordinateur ») : actifs,
+ * archivés et structures partenaires au même endroit. Absente de l'URL = actifs.
+ */
+export type VueBeneficiaires = 'actifs' | 'archives' | 'structures';
+
 type EcranMobile =
   | { ecran: 'accueil' }
-  | { ecran: 'beneficiaires' }
+  | { ecran: 'beneficiaires'; vue?: Exclude<VueBeneficiaires, 'actifs'> }
   | { ecran: 'saisie' }
   | { ecran: 'plus' }
   // `date` (AAAA-MM-JJ) : jour à afficher à l'ouverture, null = aujourd'hui.
@@ -37,6 +43,8 @@ type EcranMobile =
 export const URLS_MOBILE = {
   accueil: '/',
   beneficiaires: '/?onglet=beneficiaires',
+  beneficiairesArchives: '/?onglet=beneficiaires&vue=archives',
+  beneficiairesStructures: '/?onglet=beneficiaires&vue=structures',
   saisie: '/?onglet=saisie',
   plus: '/?onglet=plus',
   // Écran natif mobile (sous-chantier 1, Agenda) — distinct de /agenda-v2
@@ -52,6 +60,8 @@ export const URLS_MOBILE = {
   // « + » › Nouvelle séance : la création de l'agenda, puis retour à l'écran « + ».
   nouvelleSeance: '/agenda?nouvelle=seance&retour=saisie',
   carte: '/map',
+  facturation: '/factures',
+  statistiques: '/stats',
   assistant: '/assistant',
   parametres: '/settings',
   archives: '/archives',
@@ -68,7 +78,9 @@ export const URLS_MOBILE = {
 // Écrans de l'espace pro sans version téléphone (le préfixe suffit).
 // /map en est sorti le 2026-11-24 : la carte des bénéficiaires remplace « Agenda » dans la barre du
 // bas (arbitrage de Pierre) ; sa page est une mise en page simple, servie par l'interface unique.
-const PREFIXES_DESKTOP_SEULEMENT = ['/agenda-v2', '/zones', '/stats', '/admin'];
+// /stats en est sorti le 2026-12-02 (retour de Pierre) : la page est construite en grilles d'une
+// colonne sous 640 px et son tableau défile horizontalement ; elle est servie par l'interface unique.
+const PREFIXES_DESKTOP_SEULEMENT = ['/agenda-v2', '/zones', '/admin'];
 
 /**
  * Routes servies par l'interface UNIQUE (responsive) même sous 768 px.
@@ -113,7 +125,9 @@ export function estRouteInterfaceUnique(pathname: string): boolean {
     // l'écran 'parametres' (SettingsPage sans barre), seule cette sous-page passe ici.
     /^\/settings\/facturation\/?$/.test(pathname) ||
     // Carte des bénéficiaires (2026-11-24) : onglet de la barre du bas.
-    /^\/map\/?$/.test(pathname)
+    /^\/map\/?$/.test(pathname) ||
+    // Statistiques (2026-12-02, retour de Pierre) : atteintes depuis « Plus ».
+    /^\/stats\/?$/.test(pathname)
   );
 }
 
@@ -143,7 +157,10 @@ export function ecranMobileDepuisUrl(pathname: string, search: string): EcranMob
 
   if (chemin === '/') {
     switch (params.get('onglet')) {
-      case 'beneficiaires': return { ecran: 'beneficiaires' };
+      case 'beneficiaires': {
+        const vue = params.get('vue');
+        return vue === 'archives' || vue === 'structures' ? { ecran: 'beneficiaires', vue } : { ecran: 'beneficiaires' };
+      }
       case 'saisie':
         return params.get('mode') === 'bilan' ? { ecran: 'nouveauBilan', participantId: null } : { ecran: 'saisie' };
       case 'plus': return { ecran: 'plus' };
@@ -190,6 +207,9 @@ export function ecranMobileDepuisUrl(pathname: string, search: string): EcranMob
 /** Onglet de la barre du bas à mettre en évidence pour cette URL. */
 export function ongletDepuisUrl(pathname: string, search: string): OngletMobile | null {
   if (/^\/map\/?$/.test(pathname)) return 'carte';
+  // Pages atteintes depuis « Plus » (facturation, statistiques, bibliothèque) : c'est « Plus » qui
+  // s'allume, pas « Bénéficiaires » (2026-12-02).
+  if (/^\/(factures|stats|bibliotheque|settings\/facturation)(\/|$)/.test(pathname)) return 'plus';
   if (estRouteInterfaceUnique(pathname)) return 'beneficiaires';
   const e = ecranMobileDepuisUrl(pathname, search);
   switch (e.ecran) {

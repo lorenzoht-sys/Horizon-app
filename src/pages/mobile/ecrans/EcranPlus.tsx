@@ -2,7 +2,7 @@ import { useParticipants } from '../../../hooks/useParticipants';
 import { initialesPraticien } from '../../../lib/initiales';
 import { URLS_MOBILE } from '../../../lib/routesMobile';
 import { C, usePraticienSettings } from './communs';
-import { IconArchive, IconBuilding, IconCalendar, IconChevronRight, IconDumbbell, IconLogout, IconSettings, type TablerIcon } from '@tabler/icons-react';
+import { IconArchive, IconBuilding, IconCalendar, IconChartBar, IconChevronRight, IconDumbbell, IconLogout, IconReceipt, IconSettings, type TablerIcon } from '@tabler/icons-react';
 
 // ── Composants UI réutilisables ───────────────────────────────────────────────
 
@@ -39,10 +39,10 @@ function ItemMobile({ Icone, label, onClick }: { Icone: TablerIcon; label: strin
 
 export function EcranPlus({ onLogout, onNaviguer }: { onLogout: () => void; onNaviguer: (url: string) => void }) {
   const { settings } = usePraticienSettings();
-  // Seul point d'accès mobile à /archives (route fusionnée, voir
-  // routesMobile.ts) : sans lui, un bénéficiaire archivé restait invisible
-  // et « Désarchiver » n'était atteignable que depuis sa fiche, elle-même
-  // introuvable.
+  // Accès à /archives (route fusionnée, voir routesMobile.ts). Depuis le
+  // 2026-12-02, l'onglet Bénéficiaires montre aussi les archivés et les
+  // structures (vue « Archivés » / « Structures ») ; ces entrées restent
+  // comme raccourcis.
   const { participantsArchives } = useParticipants();
   // Meme regle que la Sidebar : les vraies initiales, ou une silhouette.
   // Ce calcul repliait sur « P » quand le prenom manquait. Voir
@@ -83,8 +83,12 @@ export function EcranPlus({ onLogout, onNaviguer }: { onLogout: () => void; onNa
           barre du bas, qui remplace Tournée.
           2026-11-24 (arbitrage de Pierre) : la Carte prend la place de l'Agenda dans la barre, et
           l'Agenda revient ici. */}
+      {/* 2026-12-02 (retour de Pierre) : Facturation et Statistiques, jusque-là sur ordinateur seulement
+          depuis ce menu. Les pages de facturation étaient déjà construites pour le téléphone. */}
       <SectionMobile titre="Mon activité">
         <ItemMobile Icone={IconCalendar} label="Agenda" onClick={() => onNaviguer(URLS_MOBILE.agenda)} />
+        <ItemMobile Icone={IconReceipt} label="Facturation" onClick={() => onNaviguer(URLS_MOBILE.facturation)} />
+        <ItemMobile Icone={IconChartBar} label="Statistiques" onClick={() => onNaviguer(URLS_MOBILE.statistiques)} />
       </SectionMobile>
 
       {/* Section Bénéficiaires */}

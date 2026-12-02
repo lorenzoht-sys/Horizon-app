@@ -56,6 +56,8 @@ describe('estRouteInterfaceUnique', () => {
 
   it('sert aussi la facturation (à valider + validées), cible de la notification du 1er du mois', () => {
     expect(estRouteInterfaceUnique('/factures')).toBe(true);
+    expect(estRouteInterfaceUnique('/stats')).toBe(true);
+    expect(estRouteInterfaceUnique('/stats/x')).toBe(false);
     expect(estRouteInterfaceUnique('/factures/')).toBe(true);
     expect(estRouteInterfaceUnique('/factures/a-valider')).toBe(true);
     expect(estRouteInterfaceUnique('/factures/a-valider/')).toBe(true);
@@ -82,6 +84,17 @@ describe('estRouteInterfaceUnique', () => {
 });
 
 describe('ecranMobileDepuisUrl', () => {
+  it('onglet Bénéficiaires : actifs, archivés, structures (retour de Pierre du 02/12/2026)', () => {
+    expect(ecran(URLS_MOBILE.beneficiairesArchives)).toEqual({ ecran: 'beneficiaires', vue: 'archives' });
+    expect(ecran(URLS_MOBILE.beneficiairesStructures)).toEqual({ ecran: 'beneficiaires', vue: 'structures' });
+    expect(ecran('/?onglet=beneficiaires&vue=nimporte')).toEqual({ ecran: 'beneficiaires' });
+    expect(ongletDepuisUrl('/', '?onglet=beneficiaires&vue=structures')).toBe('beneficiaires');
+    // Pages ouvertes depuis « Plus » : c'est « Plus » qui s'allume.
+    for (const p of ['/stats', '/factures', '/factures/a-valider', '/bibliotheque', '/settings/facturation']) {
+      expect(ongletDepuisUrl(p, '')).toBe('plus');
+    }
+  });
+
   it('onglets de la barre du bas', () => {
     expect(ecran('/')).toEqual({ ecran: 'accueil' });
     expect(ecran(URLS_MOBILE.beneficiaires)).toEqual({ ecran: 'beneficiaires' });
@@ -127,7 +140,7 @@ describe('ecranMobileDepuisUrl', () => {
   it('écrans desktop seulement : écran « bientôt en version mobile », avec un retour sensé', () => {
     expect(ecran('/participant/p1/programme')).toEqual({ ecran: 'paysage', retour: '/participant/p1' });
     expect(ecran('/participant/p1/bilan/b9/edit')).toEqual({ ecran: 'paysage', retour: '/participant/p1' });
-    for (const p of ['/agenda-v2', '/zones', '/stats', '/admin/comptes']) {
+    for (const p of ['/agenda-v2', '/zones', '/admin/comptes']) {
       expect(ecran(p)).toEqual({ ecran: 'paysage', retour: URLS_MOBILE.plus });
     }
   });
