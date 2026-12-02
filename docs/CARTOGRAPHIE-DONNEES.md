@@ -7,7 +7,7 @@ Ne pas modifier à la main : relancer le script après chaque chantier.
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 368 (70 835 lignes) |
+| Fichiers du front (hors tests) | 368 (70 788 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 3 |
 | Tables (schéma public) | 58 |
@@ -47,7 +47,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `exercices_personnalises` | 1 | 0 | lib/bibliothequeExercices | — |
 | `exercices_realises` | 4 | 0 | lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/seance |
 | `factures` | 2 | 12 | hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index |
-| `factures_suivi` | 1 | 0 | hooks/useFactures | api/structure/data |
+| `factures_suivi` | 1 | 0 | hooks/useFactures | — |
 | `indisponibilites` | 4 | 1 | hooks/useIndispos, lib/acces/indisponibilites | — |
 | `lignes_facture` | 2 | 1 | hooks/useFacturesAValider | supabase/functions/facturation-pdf/index |
 | `logos_factures` | 0 | 1 | — | supabase/functions/facturation-pdf/index |
@@ -132,7 +132,7 @@ Les tables d'une route incluent celles de ses helpers `api/_lib/` importés, com
 | `/api/patient/session` | audit_logs, participants, patient_login_attempts | acces_participant_pour | — |
 | `/api/planning/ics` | audit_logs, cours_collectifs, evenements_agenda, patient_login_attempts, praticiens, seances | — | — |
 | `/api/seances/supprimer-planifiees` | audit_logs, contrats, patient_login_attempts, seances | — | — |
-| `/api/structure/data` | audit_logs, bilans_auto, categories_seance, cours_collectifs, documents_partages, factures_suivi, participants, participations_cours_collectifs, patient_login_attempts, praticiens, seances, structure_access_logs, structures | — | — |
+| `/api/structure/data` | audit_logs, bilans_auto, categories_seance, cours_collectifs, documents_partages, participants, participations_cours_collectifs, patient_login_attempts, praticiens, seances, structure_access_logs, structures | — | — |
 
 ## Edge Functions
 
@@ -167,8 +167,8 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 | `src/types/index.ts` | 1 203 | — |
 | `src/pages/AgendaV2Page.tsx` | 1 049 | — |
 | `src/components/programme/ProgrammeWizard.tsx` | 1 033 | — |
-| `src/pages/PortailStructure.tsx` | 963 | — |
 | `src/data/exercicesMouvApa.ts` | 943 | — |
+| `src/pages/PortailStructure.tsx` | 917 | — |
 | `src/pages/AssistantPage.tsx` | 891 | — |
 | `src/components/participant/ContratsTab.tsx` | 882 | — |
 | `src/components/bilan/FormulaireBilanInitial.tsx` | 813 | — |
