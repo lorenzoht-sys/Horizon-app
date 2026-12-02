@@ -1,4 +1,4 @@
-import type { Participant, Bilan, Programme, Contrat, Seance, NoteSeance, ZoneGeographique, Structure, TemplateStructure, DisponibilitesPatient, JourSemaine, CreneauPreference, EvenementAgenda, VisibiliteBeneficiaire, TarifContrat, CoursCollectif, ParticipationCoursCollectif, CategorieSeance, BilansAuto } from '../types';
+import type { Participant, Bilan, Programme, Contrat, Seance, ZoneGeographique, Structure, DisponibilitesPatient, JourSemaine, CreneauPreference, EvenementAgenda, VisibiliteBeneficiaire, TarifContrat, CoursCollectif, ParticipationCoursCollectif, CategorieSeance, BilansAuto } from '../types';
 import type { CompteRenduSeance } from '../types/seance';
 import { tm6EnPas } from './tm6';
 
@@ -611,36 +611,6 @@ export function evenementAgendaToDb(e: Omit<EvenementAgenda, 'id'> & { id?: stri
   };
 }
 
-export function dbToNoteSeance(row: any): NoteSeance {
-  return {
-    id: row.id,
-    seanceId: row.seance_id,
-    participantId: row.participant_id,
-    date: row.date,
-    heureDebut: row.heure_debut ?? '',
-    ressenti: row.ressenti,
-    note: row.note ?? '',
-    alertes: row.alertes ?? { douleurSignalee: false, fatiguePlusQueHabitude: false, progressionNotable: false, pointARevoir: false },
-    douleurEVA: row.douleur_eva ?? undefined,
-    fcFin: row.fc_fin ?? undefined,
-  };
-}
-
-export function noteSeanceToDb(n: Omit<NoteSeance, 'id'> & { id?: string }): Record<string, unknown> {
-  return {
-    ...(n.id ? { id: n.id } : {}),
-    seance_id: n.seanceId,
-    participant_id: n.participantId,
-    date: n.date,
-    heure_debut: n.heureDebut ?? null,
-    ressenti: n.ressenti ?? null,
-    note: n.note ?? null,
-    alertes: n.alertes ?? null,
-    douleur_eva: n.douleurEVA ?? null,
-    fc_fin: n.fcFin ?? null,
-  };
-}
-
 export function dbToZone(row: any): ZoneGeographique {
   return {
     id: row.id,
@@ -732,17 +702,5 @@ export function structureToDb(s: Partial<Structure> & { nom: string; contactEmai
     tarif_seance: s.tarifSeance ?? 45,
     frequence_facturation: s.frequenceFacturation ?? 'mensuelle',
     actif: s.actif ?? true,
-  };
-}
-
-export function dbToTemplateStructure(row: any): TemplateStructure {
-  return {
-    id: row.id,
-    praticienId: row.praticien_id,
-    structureId: row.structure_id,
-    nom: row.nom,
-    contenuTexte: row.contenu_texte,
-    formatOrigine: row.format_origine ?? null,
-    createdAt: row.created_at ?? '',
   };
 }

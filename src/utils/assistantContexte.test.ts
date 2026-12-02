@@ -6,7 +6,6 @@ import {
   formatStructureContexte,
   calculerPlanningReel, formatPlanningReelContexte,
   formatDicteesContexte,
-  formatNotesManuellesContexte,
   formatHistoriqueConversation, type MessageConversation,
 } from './assistantContexte';
 
@@ -164,34 +163,6 @@ describe('formatDicteesContexte', () => {
   it('sans alerte : pas de suffixe ⚠️', () => {
     const texte = formatDicteesContexte([{ dateSeance: '2026-07-10', observations: 'RAS', progression: null }]);
     expect(texte).not.toContain('⚠️');
-  });
-});
-
-describe('formatNotesManuellesContexte', () => {
-  it('absent : chaîne vide (section optionnelle)', () => {
-    expect(formatNotesManuellesContexte([])).toBe('');
-  });
-
-  it('inclut ressenti, douleur EVA et alertes actives', () => {
-    const texte = formatNotesManuellesContexte([{
-      date: '2026-07-06',
-      ressenti: 'difficile',
-      note: 'Patient fatigué',
-      alertes: { douleurSignalee: false, fatiguePlusQueHabitude: true, progressionNotable: false, pointARevoir: true },
-      douleurEVA: 4,
-    }]);
-    expect(texte).toContain('ressenti : difficile');
-    expect(texte).toContain('douleur EVA 4/10');
-    expect(texte).toContain("alertes : fatigue plus que d'habitude, point à revoir");
-    expect(texte).toContain('Patient fatigué');
-  });
-
-  it('sans alerte active : ne mentionne pas "alertes :"', () => {
-    const texte = formatNotesManuellesContexte([{
-      date: '2026-07-03', ressenti: 'excellent', note: 'RAS',
-      alertes: { douleurSignalee: false, fatiguePlusQueHabitude: false, progressionNotable: false, pointARevoir: false },
-    }]);
-    expect(texte).not.toContain('alertes :');
   });
 });
 

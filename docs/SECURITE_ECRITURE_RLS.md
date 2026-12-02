@@ -39,6 +39,9 @@ policy « organisation », pour que la fuite existe.
 | `20261104100000` (K2, #169) | `participants` (structure, organisation), `documents_partages`, `cours_collectifs`, `templates_structure` |
 | `20261105100000` (K3, #170) | `dossier_exercice_membres`, `exercices_personnalises`, `seances_patient`, `exercices_realises` |
 
+`notes_seances` et `templates_structure` ont été supprimées le 2026-12-02 (`20261202100000`, lot 3 du
+nettoyage) : retirées des deux fichiers de tests.
+
 Les tests qui le prouvent : `tests/security/rls.spec.ts` (bloc « Lot H ») et
 `tests/security/rls-ecriture-cles.spec.ts`, qui tourne aussi sur une base
 Supabase locale.

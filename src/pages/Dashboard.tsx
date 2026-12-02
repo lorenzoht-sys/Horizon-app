@@ -8,7 +8,6 @@ import { useFacturesAValider, useFacturesValidees } from '../hooks/useFacturesAV
 import { useToutConfirmer } from '../hooks/useToutConfirmer';
 import { DialogueToutConfirmer } from '../components/tableau-de-bord/DialogueToutConfirmer';
 import { DialogueMemoSeance } from '../components/tableau-de-bord/DialogueMemoSeance';
-import { useJournalSeance } from '../hooks/useJournalSeance';
 import ParticipantCard from '../components/participant/ParticipantCard';
 import { contratsDesBeneficiairesActifs, filtrerParNom, messageArchivage } from '../lib/archivage';
 import PageWrapper from '../components/layout/PageWrapper';
@@ -82,7 +81,6 @@ export default function Dashboard() {
   // les archivés ont leur page (/archives).
   const { participants, participantsActifs, participantsArchives, loading: participantsLoading, addParticipant, archiverParticipant } = useParticipants();
   const { seancesDuJour, seances, modifierSeance, marquerRealiseesEnGroupe, patientsARelancer } = useAgenda();
-  const { notes } = useJournalSeance();
   // Premiers pas (25/11/2026, voir enPremiersPas) : la phrase d'accueil renvoie au guide, dont le
   // bouton « Voir le guide » brille. Le guide est lu ici et passé à GuideDemarrageVue : un seul chargement.
   const guide = useDemarrage();
@@ -238,14 +236,9 @@ export default function Dashboard() {
     })),
     contratsSansJours: contratsSansJours.map(c => ({ participantId: c.participantId, nom: nomDe(c.participantId) })),
   });
-  // Repris de l'ancien tableau de bord (widget « Dernières notes » et ligne « sans séance depuis
-  // plus de 3 semaines ») : deux signaux utiles, ramenés à une pastille chacun.
-  for (const n of notes.filter(x => x.date === aujourdhui && x.alertes.douleurSignalee && actifs.has(x.participantId))) {
-    aSurveiller.unshift({
-      cle: `douleur-${n.id}`, type: 'douleur', gravite: 'haute',
-      titre: 'Douleur signalée aujourd’hui', detail: nomDe(n.participantId), action: 'Voir', lien: `/participant/${n.participantId}`,
-    });
-  }
+  // Repris de l'ancien tableau de bord : la ligne « sans séance depuis plus de 3 semaines », ramenée
+  // à une pastille. (La pastille « Douleur signalée aujourd'hui », tirée du journal de séance, est
+  // partie avec lui le 02/12/2026 : lot 3 du nettoyage.)
   const aRelancer = patientsARelancer(21).filter(p => actifs.has(p.id));
   for (const p of aRelancer) {
     aSurveiller.push({

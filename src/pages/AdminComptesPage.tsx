@@ -5,7 +5,7 @@
 //
 // ── Aucun bouton « supprimer », et ce n'en est pas un oubli ─────────────
 // Supprimer un compte praticien orpheline le dossier patient : les FK de
-// participants, bilans, comptes_rendus_seances, notes_seances, contrats,
+// participants, bilans, comptes_rendus_seances, contrats,
 // programmes et seances vers auth.users sont en ON DELETE SET NULL. Les
 // lignes survivent avec praticien_id à NULL, et comme toutes les policies
 // filtrent sur praticien_id = auth.uid(), plus aucun compte authentifié ne

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { entreeAUneAlerte, cleEntree, type JournalEntry } from './journalAlertes';
 import type { CompteRenduSeance } from '../types/seance';
-import type { NoteSeance, CoursCollectif, ParticipationCoursCollectif } from '../types';
+import type { CoursCollectif, ParticipationCoursCollectif } from '../types';
 
 function compteRendu(overrides: Partial<CompteRenduSeance> = {}): CompteRenduSeance {
   return {
@@ -23,25 +23,6 @@ function compteRendu(overrides: Partial<CompteRenduSeance> = {}): CompteRenduSea
   };
 }
 
-function note(overrides: Partial<NoteSeance> = {}): NoteSeance {
-  return {
-    id: 'n1',
-    seanceId: 's1',
-    participantId: 'p1',
-    date: '2026-07-10',
-    heureDebut: '10:00',
-    ressenti: null,
-    note: 'RAS',
-    alertes: {
-      douleurSignalee: false,
-      fatiguePlusQueHabitude: false,
-      progressionNotable: false,
-      pointARevoir: false,
-    },
-    ...overrides,
-  };
-}
-
 describe('entreeAUneAlerte', () => {
   it('dictée sans pointsAttention ni douleursSignalees → pas d\'alerte', () => {
     const entry: JournalEntry = { type: 'dictee', date: '2026-07-10', data: compteRendu() };
@@ -58,28 +39,6 @@ describe('entreeAUneAlerte', () => {
     expect(entreeAUneAlerte(entry)).toBe(true);
   });
 
-  it('note manuelle sans alerte cochée → pas d\'alerte', () => {
-    const entry: JournalEntry = { type: 'note', date: '2026-07-10', data: note() };
-    expect(entreeAUneAlerte(entry)).toBe(false);
-  });
-
-  it('note manuelle avec une alerte cochée (douleurSignalee) → alerte', () => {
-    const entry: JournalEntry = {
-      type: 'note',
-      date: '2026-07-10',
-      data: note({ alertes: { douleurSignalee: true, fatiguePlusQueHabitude: false, progressionNotable: false, pointARevoir: false } }),
-    };
-    expect(entreeAUneAlerte(entry)).toBe(true);
-  });
-
-  it('note manuelle avec une autre alerte cochée (pointARevoir) → alerte', () => {
-    const entry: JournalEntry = {
-      type: 'note',
-      date: '2026-07-10',
-      data: note({ alertes: { douleurSignalee: false, fatiguePlusQueHabitude: false, progressionNotable: false, pointARevoir: true } }),
-    };
-    expect(entreeAUneAlerte(entry)).toBe(true);
-  });
 });
 
 describe('entrées « cours collectif » du journal', () => {
@@ -97,7 +56,7 @@ describe('entrées « cours collectif » du journal', () => {
     expect(entreeAUneAlerte(entry)).toBe(false);
   });
 
-  it("a une clé propre, distincte de celle d'un compte rendu ou d'une note (même identifiant possible)", () => {
+  it("a une clé propre, distincte de celle d'un compte rendu (même identifiant possible)", () => {
     expect(cleEntree(entry)).toBe('cours-pc1');
     const dictee: JournalEntry = { type: 'dictee', date: '2026-07-10', data: compteRendu({ id: 'pc1' }) };
     expect(cleEntree(dictee)).toBe('pc1');

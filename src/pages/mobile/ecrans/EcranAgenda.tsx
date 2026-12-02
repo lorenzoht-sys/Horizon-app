@@ -16,7 +16,6 @@ import ModalEditSeance from '../../../components/agenda/ModalEditSeance';
 import ModalChoixSerie from '../../../components/agenda/ModalChoixSerie';
 import ModalEvenementAgenda from '../../../components/agenda/ModalEvenementAgenda';
 import ModalNouvelEvenement from '../../../components/agenda/ModalNouvelEvenement';
-import NoteSeanceModal from '../../../components/journal/NoteSeanceModal';
 import type { CoursCollectif, Participant, Seance, EvenementAgenda, CategorieSeance } from '../../../types';
 import { calculerFutures, planEditerUnique, planEditerSerie, planSupprimerUnique, planSupprimerSerie, planActionSurSelection, avecInfosDeLaReference, executerOperations, optionsPorteePourAction, type MiseAJourSeance } from '../../../lib/planificationManuelle';
 import { CLE_JOUR_PAR_DOW, LABEL_TYPE_EVENEMENT, formatDate as formatDateAgenda, absenceSignaleeAffichable, couleurCategorieDe, LABEL_TYPE, type ChoixSerie } from '../../../lib/agendaCommun';
@@ -256,7 +255,6 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
 
   const [nouvelleSeanceOuverte, setNouvelleSeanceOuverte] = useState(false);
   const [seanceEditee, setSeanceEditee] = useState<Seance | null>(null);
-  const [noteSeanceOuverte, setNoteSeanceOuverte] = useState<Seance | null>(null);
   const [coursSelectionneId, setCoursSelectionneId] = useState<string | null>(null);
   const coursSelectionne = coursCollectifs.find(c => c.id === coursSelectionneId) ?? null;
   const [evenementEdite, setEvenementEdite] = useState<EvenementAgenda | null>(null);
@@ -287,12 +285,12 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
   const location = useLocation();
   useEffect(() => {
     if (!ouvertParLien || !retour) return;
-    if (seanceEditee || nouvelleSeanceOuverte || choixSerie || noteSeanceOuverte || categoriesOuvert) return;
+    if (seanceEditee || nouvelleSeanceOuverte || choixSerie || categoriesOuvert) return;
     // Une action de la fenêtre a pu mener ailleurs (fiche, bilan) : on ne revient que si l'on est
     // encore sur l'agenda.
     if (location.pathname !== '/agenda') return;
     navigate(retour === 'accueil' ? URLS_MOBILE.accueil : URLS_MOBILE.saisie, { replace: true });
-  }, [ouvertParLien, retour, seanceEditee, nouvelleSeanceOuverte, choixSerie, noteSeanceOuverte, categoriesOuvert, location.pathname, navigate]);
+  }, [ouvertParLien, retour, seanceEditee, nouvelleSeanceOuverte, choixSerie, categoriesOuvert, location.pathname, navigate]);
 
   // Réplique exacte de toastConflitSerie / handleEnregistrerSeance /
   // handleSupprimerSeance / handleRestaurerSeance / handleReporterSeance
@@ -612,25 +610,11 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
             onDelete={() => handleSupprimerSeance(seanceEditee)}
             onRestaurer={() => handleRestaurerSeance(seanceEditee)}
             onReporter={nouvelleDate => handleReporterSeance(seanceEditee, nouvelleDate)}
-            onNoteSeance={() => { setNoteSeanceOuverte(seanceEditee); setSeanceEditee(null); }}
             onClose={() => setSeanceEditee(null)}
             categories={categories}
             onGererCategories={() => setCategoriesOuvert(true)}
             onOuvrirFiche={() => navigate(URLS_MOBILE.fiche(seanceEditee.participantId))}
             onOuvrirBilan={() => navigate(URLS_MOBILE.nouveauBilanDeSeance(seanceEditee.participantId, seanceEditee.id))}
-          />
-        );
-      })()}
-
-      {noteSeanceOuverte && (() => {
-        const p = participantMap.get(noteSeanceOuverte.participantId);
-        return (
-          <NoteSeanceModal
-            participantId={noteSeanceOuverte.participantId}
-            participantNom={p ? `${p.prenom} ${p.nom}` : ''}
-            seance={{ id: noteSeanceOuverte.id, date: noteSeanceOuverte.date, heureDebut: noteSeanceOuverte.heureDebut }}
-            onClose={() => setNoteSeanceOuverte(null)}
-            onMarquerRealisee={() => modifierSeance(noteSeanceOuverte.id, { statut: 'realisee' })}
           />
         );
       })()}

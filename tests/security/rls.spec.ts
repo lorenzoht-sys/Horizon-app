@@ -237,7 +237,6 @@ const DETTE_PRIVILEGES_AUTHENTICATED: Record<string, string> = {
   exercices_realises: 'REFERENCES,TRIGGER,TRUNCATE',
   factures_suivi: 'REFERENCES,TRIGGER,TRUNCATE',
   indisponibilites: 'REFERENCES,TRIGGER,TRUNCATE',
-  notes_seances: 'REFERENCES,TRIGGER,TRUNCATE',
   participants: 'REFERENCES,TRIGGER,TRUNCATE',
   patient_login_attempts: 'REFERENCES,TRIGGER,TRUNCATE',
   praticiens: 'REFERENCES,TRIGGER,TRUNCATE',
@@ -257,7 +256,6 @@ const DETTE_PRIVILEGES_AUTHENTICATED: Record<string, string> = {
   seances_patient: 'REFERENCES,TRIGGER,TRUNCATE',
   structure_access_logs: 'REFERENCES,TRIGGER,TRUNCATE',
   structures: 'REFERENCES,TRIGGER,TRUNCATE',
-  templates_structure: 'REFERENCES,TRIGGER,TRUNCATE',
   tests_etalons_activations: 'REFERENCES,TRIGGER,TRUNCATE',
   tests_etalons_resultats: 'REFERENCES,TRIGGER,TRUNCATE',
   tm6_variantes: 'MAINTAIN,REFERENCES,TRIGGER',
@@ -270,10 +268,10 @@ const DETTE_PRIVILEGES_AUTHENTICATED: Record<string, string> = {
 // (2026-10-27), la couverture tenait sa propre liste, qui comptait comme
 // testées 16 tables qu'aucun test de cloisonnement ne touchait.
 const TABLES_PRATICIEN_DIRECT = [
-  'praticiens', 'participants', 'bilans', 'contrats', 'seances', 'notes_seances',
+  'praticiens', 'participants', 'bilans', 'contrats', 'seances',
   'programmes', 'zones_geographiques', 'indisponibilites', 'assistant_logs',
   'comptes_rendus_seances', 'documents_patient', 'factures_suivi', 'structures',
-  'bilans_brouillons', 'templates_structure', 'dossiers_exercices',
+  'bilans_brouillons', 'dossiers_exercices',
   'exercices_personnalises', 'programmes_modeles', 'evenements_agenda',
   'cours_collectifs',
   // Chantier 15 (migration 20261101100000) : praticien_id direct + updated_at, RLS « propriétaire ».
@@ -1808,7 +1806,6 @@ describe.skipIf(!STAGING_DB_URL)('Findings structurels (staging, connexion Postg
 const TABLES_CLINIQUES = [
   'bilans',
   'comptes_rendus_seances',
-  'notes_seances',
   'documents_patient',
 ] as const;
 

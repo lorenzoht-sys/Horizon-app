@@ -25,7 +25,6 @@ import { useProgrammesModeles } from '../hooks/useProgrammesModeles';
 import { getOrganisation } from '../lib/anamnese';
 import BadgeSeancesRestantes from '../components/ui/BadgeSeancesRestantes';
 import PageWrapper from '../components/layout/PageWrapper';
-import NoteSeanceModal from '../components/journal/NoteSeanceModal';
 import ModalNouveauCoursCollectif from '../components/agenda/ModalNouveauCoursCollectif';
 import ModalPresenceCoursCollectif from '../components/agenda/ModalPresenceCoursCollectif';
 import ModalConfirmerCreation from '../components/agenda/ModalConfirmerCreation';
@@ -137,7 +136,6 @@ const localizer = dateFnsLocalizer({
   locales: { fr },
 });
 
-
 // ── Page principale ────────────────────────────────────────────────────────────
 
 export default function AgendaV2Page() {
@@ -176,9 +174,6 @@ export default function AgendaV2Page() {
   // contrat actif (bilan initial d'un prospect, séance ponctuelle...).
   const [nouvelleSeanceOuverte, setNouvelleSeanceOuverte] = useState(false);
   const [slotInitialSeance, setSlotInitialSeance] = useState<{ date?: string; heureDebut?: string } | undefined>();
-  // Note de séance (journal) — ouverte depuis ModalEditSeance, remplace la
-  // modale d'édition (voir onNoteSeance).
-  const [noteSeanceOuverte, setNoteSeanceOuverte] = useState<Seance | null>(null);
   const [search, setSearch] = useState('');
   const [beneficiaireGlisse, setBeneficiaireGlisse] = useState<Participant | null>(null);
   const [dropPendant, setDropPendant] = useState<DropPendant | null>(null);
@@ -885,25 +880,11 @@ export default function AgendaV2Page() {
             onDelete={() => handleSupprimerSeance(seanceEditee)}
             onRestaurer={() => handleRestaurerSeance(seanceEditee)}
             onReporter={nouvelleDate => handleReporterSeance(seanceEditee, nouvelleDate)}
-            onNoteSeance={() => { setNoteSeanceOuverte(seanceEditee); setSeanceEditee(null); }}
             onClose={() => setSeanceEditee(null)}
             categories={categories}
             onGererCategories={() => setCategoriesOuvert(true)}
             onOuvrirFiche={() => navigate(URLS_MOBILE.fiche(seanceEditee.participantId))}
             onOuvrirBilan={() => navigate(URLS_MOBILE.nouveauBilanDeSeance(seanceEditee.participantId, seanceEditee.id))}
-          />
-        );
-      })()}
-
-      {noteSeanceOuverte && (() => {
-        const p = participantMap.get(noteSeanceOuverte.participantId);
-        return (
-          <NoteSeanceModal
-            participantId={noteSeanceOuverte.participantId}
-            participantNom={p ? `${p.prenom} ${p.nom}` : ''}
-            seance={{ id: noteSeanceOuverte.id, date: noteSeanceOuverte.date, heureDebut: noteSeanceOuverte.heureDebut }}
-            onClose={() => setNoteSeanceOuverte(null)}
-            onMarquerRealisee={() => modifierSeance(noteSeanceOuverte.id, { statut: 'realisee' })}
           />
         );
       })()}

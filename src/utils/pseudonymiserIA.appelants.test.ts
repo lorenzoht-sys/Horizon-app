@@ -85,7 +85,7 @@ describe('2. genererProgrammeIA (questions et programme)', () => {
 });
 
 const extras: ContexteExtrasIA = {
-  compteRendus: [], notesManuelles: [],
+  compteRendus: [],
   programme: { titre: 'Programme Équilibre E2E', objectif: 'Autonomie de E2E', messageMotivation: 'Bravo E2E', lignesExercices: [] },
 };
 

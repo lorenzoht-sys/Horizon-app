@@ -7,11 +7,11 @@ Ne pas modifier à la main : relancer le script après chaque chantier.
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 368 (70 788 lignes) |
+| Fichiers du front (hors tests) | 365 (70 167 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 3 |
-| Tables (schéma public) | 58 |
-| Tables lues ou écrites directement par le front | 47 |
+| Tables (schéma public) | 56 |
+| Tables lues ou écrites directement par le front | 45 |
 | Fonctions SQL appelées en RPC par le front | 8 |
 | Tests unitaires | 123 fichiers |
 | Scénarios e2e | 44 fichiers |
@@ -51,7 +51,6 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `indisponibilites` | 4 | 1 | hooks/useIndispos, lib/acces/indisponibilites | — |
 | `lignes_facture` | 2 | 1 | hooks/useFacturesAValider | supabase/functions/facturation-pdf/index |
 | `logos_factures` | 0 | 1 | — | supabase/functions/facturation-pdf/index |
-| `notes_seances` | 5 | 2 | hooks/useJournalSeance, lib/acces/assistant | — |
 | `paiements` | 3 | 3 | — | — |
 | `participants` | 5 | 4 | hooks/useChiffreAffaires, hooks/useParticipants, hooks/useSuiviSeances, lib/acces/demarrage, lib/acces/sauvegarde | api/_lib/participantsArchives, api/_lib/patientSession, api/_lib/renouvellementContrats, api/patient/activite, api/patient/me, api/patient/retour-seance, api/structure/data, supabase/functions/facturation-envoi/index |
 | `participations_cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/coursPatient, api/patient/activite, api/structure/data |
@@ -76,7 +75,6 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `structure_access_logs` | 1 | 0 | — | api/_lib/structureAuth |
 | `structures` | 1 | 0 | hooks/useStructures, lib/acces/structures | api/_lib/structureAuth |
 | `tarifs_contrats` | 2 | 4 | hooks/useSuiviSeances, hooks/useTarifsContrat | — |
-| `templates_structure` | 1 | 0 | hooks/useTemplatesStructure | — |
 | `tests_etalons_activations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `tests_etalons_resultats` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `tm6_variantes` | 4 | 1 | hooks/useTm6Variantes | — |
@@ -106,10 +104,10 @@ Plus les accès sont regroupés dans `hooks/`, plus un changement de source de d
 
 | Couche | Fichiers avec accès direct | Appels `.from()` |
 | --- | --- | --- |
-| `src/hooks/` | 28 | 158 |
+| `src/hooks/` | 26 | 153 |
 | `src/pages/` | 0 | 0 |
 | `src/components/` | 0 | 0 |
-| `src/lib/` | 12 | 53 |
+| `src/lib/` | 12 | 52 |
 | `src/data/` | 0 | 0 |
 | `src/utils/` | 0 | 0 |
 
@@ -164,12 +162,12 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 | `src/pages/ParticipantProfile.tsx` | 1 507 | — |
 | `src/components/participant/ParticipantForm.tsx` | 1 382 | — |
 | `src/pages/StatsPage.tsx` | 1 372 | — |
-| `src/types/index.ts` | 1 203 | — |
-| `src/pages/AgendaV2Page.tsx` | 1 049 | — |
+| `src/types/index.ts` | 1 169 | — |
 | `src/components/programme/ProgrammeWizard.tsx` | 1 033 | — |
+| `src/pages/AgendaV2Page.tsx` | 1 030 | — |
 | `src/data/exercicesMouvApa.ts` | 943 | — |
 | `src/pages/PortailStructure.tsx` | 917 | — |
-| `src/pages/AssistantPage.tsx` | 891 | — |
+| `src/pages/AssistantPage.tsx` | 884 | — |
 | `src/components/participant/ContratsTab.tsx` | 882 | — |
 | `src/components/bilan/FormulaireBilanInitial.tsx` | 813 | — |
 | `src/pages/ExercicesPage.tsx` | 807 | — |
