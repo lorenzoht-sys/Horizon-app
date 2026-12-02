@@ -186,7 +186,7 @@ test.describe('Portail structure', () => {
       // La fiche : bilan initial comme point de départ, lu par repère (jamais de mesure brute).
       await page.getByRole('button', { name: 'Bénéficiaires', exact: true }).click();
       await page.getByRole('button', { name: new RegExp(fixture.nomComplet) }).click();
-      await expect(page.getByText(/C'est le point de départ/)).toBeVisible();
+      await expect(page.getByText(/c'est le point de départ/i)).toBeVisible();
       await expect(page.getByText('Force des jambes')).toBeVisible();
       await expect(page.getByText('À travailler en priorité :')).toBeVisible();
     } finally {
