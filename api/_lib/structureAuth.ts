@@ -9,7 +9,6 @@ export interface StructureInfo {
   id: string;
   nom: string;
   actif: boolean;
-  tarifSeance: number;
   praticienId: string;
 }
 
@@ -31,7 +30,7 @@ export function getStructureToken(req: { headers: Record<string, string | string
 export async function validateStructureToken(supabase: SupabaseClient, token: string): Promise<StructureInfo | null> {
   const { data, error } = await supabase
     .from('structures')
-    .select('id, nom, actif, tarif_seance, praticien_id, expires_at')
+    .select('id, nom, actif, praticien_id, expires_at')
     .eq('token_acces', token)
     .single();
 
@@ -44,7 +43,6 @@ export async function validateStructureToken(supabase: SupabaseClient, token: st
     id: data.id,
     nom: data.nom,
     actif: data.actif,
-    tarifSeance: Number(data.tarif_seance ?? 45),
     praticienId: data.praticien_id,
   };
 }

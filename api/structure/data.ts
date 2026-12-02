@@ -1,8 +1,8 @@
 // GET /api/structure/data
 // Renvoie toutes les données du portail structure (participants, bilans,
 // programmes, séances, cours collectifs et présences, suivi des bilans,
-// factures de suivi, documents partagés, infos de contact du praticien) pour la structure correspondant au token transmis
-// dans l'en-tête "x-structure-token". Le token est validé côté serveur
+// documents partagés, infos de contact du praticien) pour la structure
+// correspondant au token transmis dans l'en-tête "x-structure-token". Le token est validé côté serveur
 // (clé service_role) et chaque accès est journalisé
 // (supabase/migrations/20260613_structure_access_logs.sql).
 
@@ -106,7 +106,6 @@ export default withSentry(async function handler(req: any, res: any) {
   const ids = participants.map((p: any) => p.id);
 
   let seances: any[] = [];
-  let factures: any[] = [];
   let documents: any[] = [];
   let cours: { id: string }[] = [];
   let presences: unknown[] = [];
@@ -136,14 +135,13 @@ export default withSentry(async function handler(req: any, res: any) {
     // le bénéficiaire et la date : ni la catégorie ni son identifiant ne partent vers la structure.
     const aujourdhui = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
-    const [seancesRes, facturesRes, documentsRes, presencesRes, suiviRes, planifiesRes, categorieRes] = await Promise.all([
+    const [seancesRes, documentsRes, presencesRes, suiviRes, planifiesRes, categorieRes] = await Promise.all([
       // Liste commune et FERMÉE (pas select('*')) : `notes` et
       // motif_annulation* sont internes au praticien, jamais exposés au
       // portail structure — voir api/_lib/colonnesSeancesExposees.ts.
       supabase.from('seances')
         .select(COLONNES_SEANCE_EXPOSEE)
         .in('participant_id', ids).order('date', { ascending: false }),
-      supabase.from('factures_suivi').select('*').eq('structure_id', structure.id).order('periode_annee', { ascending: false }).order('periode_mois', { ascending: false }),
       supabase.from('documents_partages').select('*').eq('structure_id', structure.id).order('partage_le', { ascending: false }),
       coursIds.length > 0
         ? supabase.from('participations_cours_collectifs')
@@ -158,7 +156,6 @@ export default withSentry(async function handler(req: any, res: any) {
       supabase.from('categories_seance').select('id').eq('praticien_id', structure.praticienId).eq('est_bilan', true).maybeSingle(),
     ]);
     seances = seancesRes.data ?? [];
-    factures = facturesRes.data ?? [];
     documents = documentsRes.data ?? [];
     presences = presencesRes.data ?? [];
     suiviBilans = suiviRes.data ?? [];
@@ -169,11 +166,12 @@ export default withSentry(async function handler(req: any, res: any) {
   }
 
   return res.status(200).json({
-    structure: { id: structure.id, nom: structure.nom, actif: structure.actif, tarifSeance: structure.tarifSeance },
+    // Ni `factures` ni le tarif de la structure depuis le 02/12/2026 : l'onglet Facturation du portail
+    // lisait `factures_suivi`, ébauche masquée côté praticien (voir PortailStructure.tsx).
+    structure: { id: structure.id, nom: structure.nom, actif: structure.actif },
     praticien: praticienRes.data ?? null,
     participants,
     seances,
-    factures,
     documents,
     cours,
     presences,
