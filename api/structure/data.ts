@@ -1,7 +1,7 @@
 // GET /api/structure/data
 // Renvoie toutes les données du portail structure (participants, bilans,
-// programmes, séances, factures de suivi, documents partagés, infos de
-// contact du praticien) pour la structure correspondant au token transmis
+// programmes, séances, cours collectifs et présences, suivi des bilans,
+// factures de suivi, documents partagés, infos de contact du praticien) pour la structure correspondant au token transmis
 // dans l'en-tête "x-structure-token". Le token est validé côté serveur
 // (clé service_role) et chaque accès est journalisé
 // (supabase/migrations/20260613_structure_access_logs.sql).
@@ -108,9 +108,35 @@ export default withSentry(async function handler(req: any, res: any) {
   let seances: any[] = [];
   let factures: any[] = [];
   let documents: any[] = [];
+  let cours: { id: string }[] = [];
+  let presences: unknown[] = [];
+  let suiviBilans: unknown[] = [];
+  let bilansPlanifies: { participant_id: string; date: string }[] = [];
 
   if (ids.length > 0) {
-    const [seancesRes, facturesRes, documentsRes] = await Promise.all([
+    // Cours collectifs (audit du 02/12/2026) : le portail ne lisait que `seances`, alors qu'un cours
+    // collectif vit dans `cours_collectifs` et ses présences dans `participations_cours_collectifs`.
+    // Une structure suivie en collectif voyait donc « 0 séance réalisée » et une présence fausse.
+    // Listes FERMÉES, comme partout ici :
+    //   - cours : la date, l'heure, la durée et le statut. Pas le titre ni le programme commun,
+    //     texte libre du praticien que le portail n'affiche pas.
+    //   - présences : le cours, le bénéficiaire et son statut (présent, absent, excusé). Jamais
+    //     `notes` (observations du praticien) ni les ressentis (effort, bien-être), qui sont des
+    //     données de suivi individuel.
+    // Seuls les cours rattachés à CETTE structure sont lus : un bénéficiaire peut suivre ailleurs
+    // un autre cours, qui ne regarde pas cette structure.
+    const coursRes = await supabase.from('cours_collectifs')
+      .select('id, date, heure_debut, duree_minutes, statut')
+      .eq('structure_id', structure.id).order('date', { ascending: false });
+    cours = coursRes.data ?? [];
+    const coursIds = cours.map(c => c.id);
+
+    // Bilans planifiés : la « catégorie Bilan » du praticien (categories_seance.est_bilan) marque aussi
+    // un bilan, comme dans tout Horizon (estSeanceBilan, src/lib/tableauDeBord.ts). On ne renvoie que
+    // le bénéficiaire et la date : ni la catégorie ni son identifiant ne partent vers la structure.
+    const aujourdhui = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+    const [seancesRes, facturesRes, documentsRes, presencesRes, suiviRes, planifiesRes, categorieRes] = await Promise.all([
       // Liste commune et FERMÉE (pas select('*')) : `notes` et
       // motif_annulation* sont internes au praticien, jamais exposés au
       // portail structure — voir api/_lib/colonnesSeancesExposees.ts.
@@ -119,10 +145,27 @@ export default withSentry(async function handler(req: any, res: any) {
         .in('participant_id', ids).order('date', { ascending: false }),
       supabase.from('factures_suivi').select('*').eq('structure_id', structure.id).order('periode_annee', { ascending: false }).order('periode_mois', { ascending: false }),
       supabase.from('documents_partages').select('*').eq('structure_id', structure.id).order('partage_le', { ascending: false }),
+      coursIds.length > 0
+        ? supabase.from('participations_cours_collectifs')
+          .select('cours_id, participant_id, statut_presence')
+          .in('cours_id', coursIds).in('participant_id', ids)
+        : Promise.resolve({ data: [] as unknown[] }),
+      // Suivi des bilans réglé sur la fiche (réguliers et leur fréquence, ponctuel et sa date, aucun) :
+      // c'est ce qui fixe l'échéance du prochain bilan. Le portail appliquait 90 jours à tout le monde.
+      supabase.from('bilans_auto').select('participant_id, suivi, frequence_mois, date_ponctuel').in('participant_id', ids),
+      supabase.from('seances').select('participant_id, date, type, categorie_id')
+        .in('participant_id', ids).eq('statut', 'planifiee').gte('date', aujourdhui),
+      supabase.from('categories_seance').select('id').eq('praticien_id', structure.praticienId).eq('est_bilan', true).maybeSingle(),
     ]);
     seances = seancesRes.data ?? [];
     factures = facturesRes.data ?? [];
     documents = documentsRes.data ?? [];
+    presences = presencesRes.data ?? [];
+    suiviBilans = suiviRes.data ?? [];
+    const categorieBilanId = (categorieRes.data as { id: string } | null)?.id ?? null;
+    bilansPlanifies = ((planifiesRes.data ?? []) as { participant_id: string; date: string; type: string; categorie_id: string | null }[])
+      .filter(s => s.type === 'bilan' || s.type === 'bilan_initial' || (categorieBilanId != null && s.categorie_id === categorieBilanId))
+      .map(s => ({ participant_id: s.participant_id, date: s.date }));
   }
 
   return res.status(200).json({
@@ -132,5 +175,9 @@ export default withSentry(async function handler(req: any, res: any) {
     seances,
     factures,
     documents,
+    cours,
+    presences,
+    suiviBilans,
+    bilansPlanifies,
   });
 });

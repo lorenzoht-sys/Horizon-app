@@ -3,9 +3,16 @@ import { useParams } from 'react-router-dom';
 import { fetchStructureData } from '../lib/structureApi';
 import { dbToParticipant, dbToBilan, dbToSeance, dbToProgramme } from '../lib/mappers';
 import { useDevice } from '../hooks/useDevice';
-import type { Participant, Seance, Bilan } from '../types';
+import type { Participant, Seance, SuiviBilans } from '../types';
 import { libelleAge } from '../lib/age';
-import { distanceTm6 } from '../lib/tm6';
+import { dateCivileParis } from '../lib/tarifsContrats';
+import type { ContexteBilan } from '../lib/tableauDeBord';
+import {
+  DOMAINES_LABELS, type DomaineKey, scoresParDomaine, scoreGlobal, bilansReperes, tendanceBilans,
+  contexteBilanPortail, statutBeneficiaire, bilanEstAFaire, libelleProchainBilan,
+  entreesSuivi, tauxPresence, seancesRealiseesDuMois, resumeMois, jourLocal,
+  type CoursPortail, type PresencePortail, type ReglageBilansPortail, type EtatSuivi,
+} from '../lib/portailStructure';
 
 type Praticien = { prenom: string; nom: string; titre?: string | null; email?: string | null; telephone?: string | null };
 
@@ -17,7 +24,18 @@ const MOIS_LONGS  = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet',
 function fmtCourt(iso: string) {
   return new Date(iso + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 }
+function fmtLong(iso: string) {
+  return new Date(iso + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
 function fmtMois(m: number, y: number) { return `${MOIS_LONGS[m - 1]} ${y}`; }
+/** Les `n` derniers mois (AAAA-MM), du plus récent au plus ancien, à partir d'un mois AAAA-MM. */
+function moisPrecedents(mois: string, n: number): string[] {
+  const [a, m] = mois.split('-').map(Number);
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(a, m - 1 - i, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+}
 const LABELS_DOCUMENTS: Record<string, string> = {
   compte_rendu_medecin: 'Compte-rendu médecin',
   compte_rendu_famille: 'Compte-rendu famille',
@@ -33,56 +51,10 @@ function telechargerDocument(d: any, nomPatient: string) {
   URL.revokeObjectURL(url);
 }
 
-// Domaines fonctionnels traduits en langage non médical.
-// On ne calcule et n'affiche jamais les scores bruts des tests (TUG, HandGrip…),
-// uniquement un indicateur synthétique 0-100 dérivé de ceux-ci.
-type DomaineKey = 'equilibre' | 'force' | 'endurance' | 'mobilite';
-const DOMAINES_LABELS: Record<DomaineKey, string> = {
-  equilibre: 'Équilibre',
-  force:     'Force',
-  endurance: 'Endurance',
-  mobilite:  'Mobilité',
-};
+// Scores, statut, rappel de bilan et présences : src/lib/portailStructure.ts (testé). Le portail
+// n'affiche jamais les scores bruts des tests, seulement un indicateur 0-100 par domaine.
 
-function sousScore(valeur: number | null | undefined, max: number, lowerBetter = false): number | null {
-  if (valeur == null || max <= 0) return null;
-  const ratio = lowerBetter ? Math.max(0, 1 - valeur / max) : Math.min(1, valeur / max);
-  return Math.round(ratio * 100);
-}
-
-function scoresParDomaine(b: Bilan): Partial<Record<DomaineKey, number>> {
-  const d: Partial<Record<DomaineKey, number>> = {};
-  const eq = sousScore(b.equilibre?.droite, 30);
-  if (eq != null) d.equilibre = eq;
-  const force = [sousScore(b.chairStand30, 20), sousScore(b.handGrip?.droite, 35)].filter((x): x is number => x != null);
-  if (force.length) d.force = Math.round(force.reduce((a, c) => a + c, 0) / force.length);
-  const end = sousScore(distanceTm6(b.tm6), 600);
-  if (end != null) d.endurance = end;
-  const mob = sousScore(b.tug3m, 20, true);
-  if (mob != null) d.mobilite = mob;
-  return d;
-}
-
-function scoreGlobal(b: Bilan): number | null {
-  const valeurs = Object.values(scoresParDomaine(b));
-  if (!valeurs.length) return null;
-  return Math.round(valeurs.reduce((a, c) => a + c, 0) / valeurs.length);
-}
-
-function statutPatient(p: Participant, _seancesPatient: Seance[]): { emoji: string; label: string; color: string } {
-  const sorted = [...p.bilans].sort((a, b) => a.date.localeCompare(b.date));
-  const ini = sorted[0] ?? null;
-  const act = sorted[sorted.length - 1] ?? null;
-  const il90j = new Date(); il90j.setDate(il90j.getDate() - 90);
-  if (!act || new Date(act.date) < il90j) return { emoji: '⚠️', label: 'Bilan à faire', color: '#F59E0B' };
-  if (ini && act && ini.id !== act.id) {
-    const equi = ini.equilibre?.droite != null && act.equilibre?.droite != null && act.equilibre.droite > ini.equilibre.droite;
-    const cs   = ini.chairStand30 != null && act.chairStand30 != null && act.chairStand30 > ini.chairStand30;
-    if (equi || cs) return { emoji: '✅', label: 'Progression', color: '#22C55E' };
-    return { emoji: '➡️', label: 'Stable', color: '#6B7280' };
-  }
-  return { emoji: '➡️', label: 'Stable', color: '#6B7280' };
-}
+const ICONES_SUIVI: Record<EtatSuivi, string> = { present: '✅', absent: '❌', excuse: '⚠️', annule: '⚠️', prevu: '🗓' };
 
 // ── Composant Vue détail patient (progression, programme, séances) ───────────
 
@@ -94,23 +66,26 @@ function Barre({ valeur }: { valeur: number }) {
   );
 }
 
-function VueProgressPatient({ p, seances }: { p: Participant; seances: Seance[] }) {
+interface DonneesSuivi {
+  seances: Seance[];
+  cours: CoursPortail[];
+  presences: PresencePortail[];
+  aujourdhui: string;
+}
+
+function VueProgressPatient({ p, contexte, donnees }: { p: Participant; contexte: ContexteBilan; donnees: DonneesSuivi }) {
   const C = { dark: 'var(--color-ink)', border: '#E0EEEE', muted: '#8FA8A8' };
+  const { aujourdhui } = donnees;
 
-  const sorted = [...p.bilans].sort((a, b) => a.date.localeCompare(b.date));
-  const ini = sorted[0] ?? null;
-  const act = sorted[sorted.length - 1] ?? null;
-  const aDeuxBilans = !!(ini && act && ini.id !== act.id);
-
-  const seancesPatient = seances.filter(s => s.participantId === p.id).sort((a, b) => b.date.localeCompare(a.date));
-
+  const { initial: ini, dernier: act } = bilansReperes(p.bilans);
   const scoreIni = ini ? scoreGlobal(ini) : null;
   const scoreAct = act ? scoreGlobal(act) : null;
+  const prochainBilan = libelleProchainBilan(p.bilans, aujourdhui, contexte);
 
   const ameliores: string[] = [];
   const vigilance: string[] = [];
-  let tendance: { emoji: string; label: string; color: string } | null = null;
-  if (aDeuxBilans && ini && act) {
+  const tendance = ini && act ? tendanceBilans(ini, act) : null;
+  if (ini && act) {
     const dIni = scoresParDomaine(ini);
     const dAct = scoresParDomaine(act);
     (Object.keys(DOMAINES_LABELS) as DomaineKey[]).forEach(k => {
@@ -120,39 +95,37 @@ function VueProgressPatient({ p, seances }: { p: Participant; seances: Seance[] 
         else if (delta <= -5) vigilance.push(DOMAINES_LABELS[k]);
       }
     });
-    if (scoreIni != null && scoreAct != null) {
-      const delta = scoreAct - scoreIni;
-      tendance = delta >= 5
-        ? { emoji: '✅', label: 'En progression', color: '#22C55E' }
-        : delta <= -5
-          ? { emoji: '⚠️', label: 'À surveiller', color: '#F59E0B' }
-          : { emoji: '➡️', label: 'Stable', color: '#6B7280' };
-    }
   }
+  // Bilan initial seul : c'est le point de départ, affiché comme tel, domaine par domaine. Aucune
+  // progression ni tendance tant qu'un second bilan ne permet pas de comparer (retour de Pierre, 02/12).
+  const domainesInitiaux = ini && !act ? scoresParDomaine(ini) : {};
 
   const programmeActif = p.programmes?.filter(pr => pr.actif).sort((a, b) => b.dateCreation.localeCompare(a.dateCreation))[0] ?? null;
 
+  // Séances individuelles ET cours collectifs (audit du 02/12/2026 : seuls les premiers comptaient).
+  const entrees = entreesSuivi(p.id, donnees.seances, donnees.cours, donnees.presences);
+
   // Suivi des séances : 2 dernières semaines, du lundi au dimanche
   const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-  const aujourdHui = new Date();
+  const aujourdHui = new Date(`${aujourdhui}T12:00`);
   const decalage = (aujourdHui.getDay() + 6) % 7; // 0 = lundi
   const lundiCourant = new Date(aujourdHui); lundiCourant.setDate(aujourdHui.getDate() - decalage);
   const semaines = [0, 1].map(i => {
     const lundi = new Date(lundiCourant); lundi.setDate(lundiCourant.getDate() - i * 7);
     const jours = Array.from({ length: 7 }, (_, j) => {
       const jour = new Date(lundi); jour.setDate(lundi.getDate() + j);
-      const iso = jour.toISOString().slice(0, 10);
-      return seancesPatient.find(s => s.date === iso) ?? null;
+      const iso = jourLocal(jour);
+      const duJour = entrees.filter(e => e.date === iso);
+      // Un jour avec une présence s'affiche comme tel, même si un autre rendez-vous a sauté.
+      return duJour.find(e => e.etat === 'present') ?? duJour.find(e => e.etat !== 'prevu') ?? duJour[0] ?? null;
     });
     return { label: i === 0 ? 'Semaine en cours' : 'Sem. précédente', jours };
   });
 
-  const moisCourant = aujourdHui.toISOString().slice(0, 7);
-  const seancesMoisToutes = seancesPatient.filter(s => s.date.startsWith(moisCourant));
-  const seancesMoisRealisees = seancesMoisToutes.filter(s => s.statut === 'realisee');
-  const tauxPresence = seancesMoisToutes.length > 0
-    ? Math.round((seancesMoisRealisees.length / seancesMoisToutes.length) * 100)
-    : null;
+  const moisCourant = aujourdhui.slice(0, 7);
+  const entreesMois = entrees.filter(e => e.date.startsWith(moisCourant));
+  const presencesMois = entreesMois.filter(e => e.etat === 'present').length;
+  const tauxPresenceMois = tauxPresence(entreesMois);
 
   return (
     <div style={{ fontFamily: "var(--font-sans)" }}>
@@ -160,9 +133,9 @@ function VueProgressPatient({ p, seances }: { p: Participant; seances: Seance[] 
       {/* Progression globale */}
       <div style={{ background: 'white', borderRadius: 16, border: `1px solid ${C.border}`, padding: 16, marginBottom: 14 }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12 }}>
-          Progression globale
+          {act ? 'Progression globale' : 'Bilan initial'}
         </div>
-        {aDeuxBilans && scoreIni != null && scoreAct != null ? (
+        {ini && act && scoreIni != null && scoreAct != null ? (
           <>
             <div style={{ fontSize: 13, fontWeight: 700, color: C.dark, marginBottom: 10 }}>Score global de forme</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
@@ -189,11 +162,37 @@ function VueProgressPatient({ p, seances }: { p: Participant; seances: Seance[] 
               <div style={{ fontSize: 13, color: C.dark }}>Points de vigilance : <strong>{vigilance.join(' · ')}</strong></div>
             )}
           </>
+        ) : ini && !act ? (
+          <>
+            <div style={{ fontSize: 13, color: C.dark, marginBottom: 10 }}>
+              Réalisé le {fmtLong(ini.date)}. C'est le point de départ de l'accompagnement.
+            </div>
+            {scoreIni != null && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <span style={{ fontSize: 12, color: C.muted, width: 92, flexShrink: 0 }}>Forme au départ</span>
+                <Barre valeur={scoreIni} />
+                <span style={{ fontSize: 13, fontWeight: 700, color: C.dark, width: 56, textAlign: 'right', flexShrink: 0 }}>{scoreIni}/100</span>
+              </div>
+            )}
+            {(Object.keys(DOMAINES_LABELS) as DomaineKey[]).filter(k => domainesInitiaux[k] != null).map(k => (
+              <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                <span style={{ fontSize: 12, color: C.muted, width: 92, flexShrink: 0 }}>{DOMAINES_LABELS[k]}</span>
+                <Barre valeur={domainesInitiaux[k]!} />
+                <span style={{ fontSize: 12, color: C.dark, width: 56, textAlign: 'right', flexShrink: 0 }}>{domainesInitiaux[k]}/100</span>
+              </div>
+            ))}
+            <div style={{ fontSize: 12, color: C.muted, marginTop: 8, lineHeight: 1.5 }}>
+              La progression sera mesurée au prochain bilan, par comparaison avec celui-ci.
+            </div>
+          </>
         ) : (
           <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.6 }}>
             Aucun bilan réalisé pour ce bénéficiaire.<br />
             Le premier bilan permettra de mesurer les capacités de départ et de définir les objectifs.
           </div>
+        )}
+        {prochainBilan && (
+          <div style={{ fontSize: 12, color: C.muted, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>🗓 {prochainBilan}</div>
         )}
       </div>
 
@@ -225,16 +224,15 @@ function VueProgressPatient({ p, seances }: { p: Participant; seances: Seance[] 
         {semaines.map(sem => (
           <div key={sem.label} style={{ display: 'grid', gridTemplateColumns: '110px repeat(7, 1fr)', gap: 6, alignItems: 'center', marginBottom: 6 }}>
             <span style={{ fontSize: 11, color: C.muted }}>{sem.label}</span>
-            {sem.jours.map((s, i) => (
-              <span key={i} style={{ textAlign: 'center', fontSize: 15 }}>
-                {!s ? '○' : s.statut === 'realisee' ? '✅' : (s.statut === 'annulee' || s.statut === 'reportee') ? '⚠️' : '○'}
-              </span>
+            {sem.jours.map((e, i) => (
+              <span key={i} style={{ textAlign: 'center', fontSize: 15 }}>{e ? ICONES_SUIVI[e.etat] : '○'}</span>
             ))}
           </div>
         ))}
+        <div style={{ fontSize: 11, color: C.muted, marginTop: 6 }}>✅ présent · ❌ absent · ⚠️ excusé ou annulé · 🗓 prévu</div>
         <div style={{ fontSize: 12, color: C.muted, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>
-          Total {MOIS_LONGS[aujourdHui.getMonth()]} : {seancesMoisRealisees.length} séance{seancesMoisRealisees.length !== 1 ? 's' : ''} réalisée{seancesMoisRealisees.length !== 1 ? 's' : ''}
-          {tauxPresence != null && ` · Taux de présence : ${tauxPresence}%`}
+          Total {MOIS_LONGS[Number(moisCourant.slice(5, 7)) - 1]} : {presencesMois} séance{presencesMois !== 1 ? 's' : ''} suivie{presencesMois !== 1 ? 's' : ''}
+          {tauxPresenceMois != null && ` · Taux de présence : ${tauxPresenceMois}%`}
         </div>
       </div>
     </div>
@@ -254,13 +252,19 @@ export default function PortailStructure() {
   const [seances, setSeances] = useState<Seance[]>([]);
   const [factures, setFactures] = useState<any[]>([]);
   const [documents, setDocuments] = useState<any[]>([]);
+  const [cours, setCours] = useState<CoursPortail[]>([]);
+  const [presences, setPresences] = useState<PresencePortail[]>([]);
+  const [reglagesBilans, setReglagesBilans] = useState<ReadonlyMap<string, ReglageBilansPortail>>(new Map());
+  const [bilansPlanifies, setBilansPlanifies] = useState<ReadonlyMap<string, string[]>>(new Map());
   const [loading, setLoading] = useState(true);
   const [erreur, setErreur] = useState(false);
   const [tab, setTab] = useState<Tab>('patients');
   // Accompagnements terminés : repliés par défaut, la vue principale reste aux personnes suivies.
   const [voirTermines, setVoirTermines] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Participant | null>(null);
-  const [moisFilter, setMoisFilter] = useState(new Date().toISOString().slice(0, 7));
+  // Jour civil à Paris : toISOString (UTC) changeait de mois une heure trop tôt la nuit du 1er.
+  const aujourdhui = dateCivileParis();
+  const [moisFilter, setMoisFilter] = useState(aujourdhui.slice(0, 7));
 
   useEffect(() => {
     if (!token) { setLoading(false); setErreur(true); return; }
@@ -272,6 +276,7 @@ export default function PortailStructure() {
         const result = await fetchStructureData(token!);
         if (!result.ok) { setErreur(true); setLoading(false); return; }
         const { structure: str, praticien: pra, participants: pData, seances: sData, factures: fData, documents: dData } = result.data;
+        const d = result.data;
 
         setStructure(str);
         if (pra) setPraticien(pra);
@@ -285,6 +290,16 @@ export default function PortailStructure() {
         setSeances((sData ?? []).map(dbToSeance));
         setFactures(fData ?? []);
         setDocuments(dData ?? []);
+        setCours((d.cours ?? []).map(c => ({ id: c.id, date: c.date, statut: c.statut })));
+        setPresences((d.presences ?? []).map(x => ({ coursId: x.cours_id, participantId: x.participant_id, statutPresence: x.statut_presence })));
+        setReglagesBilans(new Map((d.suiviBilans ?? []).map(r => {
+          // Même lecture que dbToBilansAuto (src/lib/mappers.ts) : sans valeur, « réguliers ».
+          const suivi: SuiviBilans = r.suivi === 'ponctuel' || r.suivi === 'aucun' ? r.suivi : 'regulier';
+          return [r.participant_id, { suivi, frequenceMois: r.frequence_mois ?? undefined, datePonctuel: r.date_ponctuel ?? undefined }];
+        })));
+        const planifies = new Map<string, string[]>();
+        for (const b of d.bilansPlanifies ?? []) planifies.set(b.participant_id, [...(planifies.get(b.participant_id) ?? []), b.date]);
+        setBilansPlanifies(planifies);
       } catch { setErreur(true); }
       finally { setLoading(false); }
     }
@@ -323,9 +338,15 @@ export default function PortailStructure() {
     </div>
   );
 
+  // Rappel de bilan : la règle de tout Horizon (fréquence de la fiche, bilan ponctuel ou aucun, bilan
+  // déjà planifié), et non plus « 90 jours » pour tout le monde.
+  const contexteDe = (p: Participant): ContexteBilan =>
+    contexteBilanPortail(p.archive, reglagesBilans.get(p.id), bilansPlanifies.get(p.id) ?? [], aujourdhui);
+  const donneesSuivi = { seances, cours, presences, aujourdhui };
+
   // Vue progrès individuelle
   if (selectedPatient) {
-    const statutSel = statutPatient(selectedPatient, seances.filter(s => s.participantId === selectedPatient.id));
+    const statutSel = statutBeneficiaire(selectedPatient.bilans, aujourdhui, contexteDe(selectedPatient));
     const programmeActifSel = selectedPatient.programmes?.filter(pr => pr.actif).sort((a, b) => b.dateCreation.localeCompare(a.dateCreation))[0] ?? null;
     const documentsPatient = documents.filter((d: any) => d.participant_id === selectedPatient.id);
 
@@ -409,14 +430,14 @@ export default function PortailStructure() {
         {patientHeader}
         {isMobile ? (
           <div style={{ maxWidth: 600, margin: '0 auto', padding: 16 }}>
-            <VueProgressPatient p={selectedPatient} seances={seances} />
+            <VueProgressPatient p={selectedPatient} contexte={contexteDe(selectedPatient)} donnees={donneesSuivi} />
             {documentsSection}
           </div>
         ) : (
           <div style={{ display: 'flex', gap: 24, maxWidth: 1200, margin: '0 auto', padding: 24, alignItems: 'flex-start' }}>
             {patientSidebar}
             <main style={{ flex: 1, minWidth: 0 }}>
-              <VueProgressPatient p={selectedPatient} seances={seances} />
+              <VueProgressPatient p={selectedPatient} contexte={contexteDe(selectedPatient)} donnees={donneesSuivi} />
               {documentsSection}
             </main>
           </div>
@@ -425,12 +446,10 @@ export default function PortailStructure() {
     );
   }
 
-  // Données onglet séances
-  const seancesFiltered = seances.filter(s => s.date.startsWith(moisFilter) && s.statut === 'realisee');
-  const derniers6Mois = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(); d.setMonth(d.getMonth() - i);
-    return d.toISOString().slice(0, 7);
-  });
+  // Données onglet séances : séances individuelles réalisées ET cours collectifs réalisés.
+  const lignesSeancesMois = seancesRealiseesDuMois(moisFilter, seances, cours, presences);
+  const derniers6Mois = moisPrecedents(aujourdhui.slice(0, 7), 6);
+  const idsTous = participants.map(p => p.id);
 
   // Total 2026 factures
   const totalAnnee = factures
@@ -443,12 +462,15 @@ export default function PortailStructure() {
   const suivis = participants.filter(p => !p.archive);
   const termines = participants.filter(p => p.archive);
 
-  // Statistiques pour le résumé (colonne gauche desktop)
-  const now = new Date();
-  const moisCourant = now.toISOString().slice(0, 7);
-  const seancesMoisCount = seances.filter(s => s.date.startsWith(moisCourant) && s.statut === 'realisee').length;
-  const tauxPresenceMois = suivis.length > 0 ? Math.round((seancesMoisCount / (suivis.length * 4)) * 100) : 0;
-  const bilansAFaireCount = suivis.filter(p => statutPatient(p, []).label === 'Bilan à faire').length;
+  // Statistiques pour le résumé (colonne gauche desktop). Taux de présence réel (présences ÷ séances
+  // attendues), au lieu de « séances réalisées ÷ (bénéficiaires × 4) » (audit du 02/12/2026).
+  const now = new Date(`${aujourdhui}T12:00`);
+  const moisCourant = aujourdhui.slice(0, 7);
+  const resumeCourant = resumeMois(moisCourant, suivis.map(p => p.id), seances, cours, presences);
+  const seancesMoisCount = resumeCourant.seancesRealisees;
+  // Depuis le début : en début de mois, « 0 séance réalisée » ce mois-ci se lisait comme une panne.
+  const seancesTotal = seancesRealiseesDuMois('', seances, cours, presences).length;
+  const bilansAFaireCount = suivis.filter(p => bilanEstAFaire(p.bilans, aujourdhui, contexteDe(p))).length;
 
   const TABS: { id: Tab; label: string }[] = [
     { id: 'patients',    label: `👥 Mes bénéficiaires (${suivis.length})` },
@@ -517,8 +539,10 @@ export default function PortailStructure() {
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, color: C.dark }}>
           <div>👥 {suivis.length} bénéficiaire{suivis.length !== 1 ? 's' : ''} suivi{suivis.length !== 1 ? 's' : ''}</div>
-          <div>📅 {seancesMoisCount} séance{seancesMoisCount !== 1 ? 's' : ''} réalisée{seancesMoisCount !== 1 ? 's' : ''}</div>
-          <div>📊 {tauxPresenceMois}% taux de présence</div>
+          <div>📅 {seancesMoisCount} séance{seancesMoisCount !== 1 ? 's' : ''} réalisée{seancesMoisCount !== 1 ? 's' : ''} ce mois-ci
+            {seancesTotal > seancesMoisCount && <span style={{ color: C.muted }}> ({seancesTotal} depuis le début)</span>}
+          </div>
+          <div>📊 {resumeCourant.taux != null ? `${resumeCourant.taux}% de présence` : 'Présence : pas encore de séance ce mois'}</div>
           <div>⚠️ {bilansAFaireCount} bilan{bilansAFaireCount !== 1 ? 's' : ''} à faire</div>
         </div>
       </div>
@@ -558,11 +582,15 @@ export default function PortailStructure() {
   // Carte d'un bénéficiaire (onglet Bénéficiaires). `termine` : accompagnement terminé (archivé
   // par le praticien), même contenu, avec un statut explicite (retour de Pierre du 23/11/2026).
   const cartePatient = (p: Participant, termine: boolean) => {
-                const seancesP = seances.filter(s => s.participantId === p.id && s.statut === 'realisee');
-                const statut = statutPatient(p, seancesP);
-                const sortedBilans = [...p.bilans].sort((a, b) => a.date.localeCompare(b.date));
-                const dernierBilan = sortedBilans[sortedBilans.length - 1] ?? null;
-                const score = dernierBilan ? scoreGlobal(dernierBilan) : null;
+                // Séances individuelles et cours collectifs (audit du 02/12/2026).
+                const entreesP = entreesSuivi(p.id, seances, cours, presences);
+                const nbPresences = entreesP.filter(e => e.etat === 'present').length;
+                const tauxP = tauxPresence(entreesP);
+                const statut = statutBeneficiaire(p.bilans, aujourdhui, contexteDe(p));
+                // Un seul bilan : son score est le point de départ, présenté comme tel, jamais comme une progression.
+                const { initial: bilanInitial, dernier: dernierBilan } = bilansReperes(p.bilans);
+                const bilanAffiche = dernierBilan ?? bilanInitial;
+                const score = bilanAffiche ? scoreGlobal(bilanAffiche) : null;
                 const programmeActif = p.programmes?.find(pr => pr.actif) ?? null;
                 return (
                   <div key={p.id} style={{
@@ -598,7 +626,7 @@ export default function PortailStructure() {
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                      <span style={{ fontSize: 12, color: C.muted, width: 80, flexShrink: 0 }}>Progression</span>
+                      <span style={{ fontSize: 12, color: C.muted, width: 80, flexShrink: 0 }}>{dernierBilan ? 'Dernier bilan' : 'Bilan initial'}</span>
                       {score != null ? (
                         <>
                           <div style={{ flex: 1, height: 8, background: '#EEF5F5', borderRadius: 8, overflow: 'hidden' }}>
@@ -612,7 +640,7 @@ export default function PortailStructure() {
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, fontSize: 12, color: C.muted }}>
                       <span style={{ width: 80, flexShrink: 0 }}>Présence</span>
-                      <span>{seancesP.length} séance{seancesP.length !== 1 ? 's' : ''}</span>
+                      <span>{nbPresences} séance{nbPresences !== 1 ? 's' : ''} suivie{nbPresences !== 1 ? 's' : ''}{tauxP != null && ` · ${tauxP}%`}</span>
                     </div>
 
                     <button
@@ -683,9 +711,9 @@ export default function PortailStructure() {
 
             <div style={{ background: 'white', borderRadius: 16, border: `1px solid ${C.border}`, padding: 16, marginBottom: 14 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: C.teal, marginBottom: 4 }}>
-                {MOIS_LONGS[parseInt(moisFilter.slice(5, 7)) - 1]} {moisFilter.slice(0, 4)} — {seancesFiltered.length} séances réalisées
+                {MOIS_LONGS[parseInt(moisFilter.slice(5, 7)) - 1]} {moisFilter.slice(0, 4)} — {lignesSeancesMois.length} séance{lignesSeancesMois.length !== 1 ? 's' : ''} réalisée{lignesSeancesMois.length !== 1 ? 's' : ''}
               </div>
-              {seancesFiltered.length === 0 ? (
+              {lignesSeancesMois.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '32px 16px' }}>
                   <div style={{ fontSize: 32, marginBottom: 10 }}>📅</div>
                   <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
@@ -693,12 +721,14 @@ export default function PortailStructure() {
                   </div>
                 </div>
               ) : (
-                seancesFiltered.slice(0, 20).map(s => {
-                  const p = participants.find(x => x.id === s.participantId);
+                lignesSeancesMois.slice(0, 20).map(l => {
+                  const p = l.nature === 'individuelle' ? participants.find(x => x.id === l.participantId) : null;
                   return (
-                    <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: `1px solid ${C.bg}`, fontSize: 13 }}>
+                    <div key={l.cle} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: `1px solid ${C.bg}`, fontSize: 13 }}>
                       <span style={{ color: C.dark }}>
-                        {fmtCourt(s.date)} · <strong>{p ? `${p.prenom} ${p.nom}` : '—'}</strong>
+                        {fmtCourt(l.date)} · {l.nature === 'collective'
+                          ? <><strong>Séance collective</strong> · {l.presents}/{l.inscrits} présent{l.presents !== 1 ? 's' : ''}</>
+                          : <strong>{p ? `${p.prenom} ${p.nom}` : '—'}</strong>}
                       </span>
                       <span style={{ color: '#22C55E', fontWeight: 700 }}>✅</span>
                     </div>
@@ -723,14 +753,14 @@ export default function PortailStructure() {
                 </thead>
                 <tbody>
                   {derniers6Mois.slice(0, 4).map(m => {
-                    const nb = seances.filter(s => s.date.startsWith(m) && s.statut === 'realisee').length;
-                    const pct = participants.length > 0 ? Math.round((nb / (participants.length * 4)) * 100) : 0;
+                    // Bénéficiaires : venus au moins une fois dans le mois ; présence : présences ÷ séances attendues.
+                    const r = resumeMois(m, idsTous, seances, cours, presences);
                     return (
                       <tr key={m} style={{ borderTop: `1px solid ${C.bg}` }}>
                         <td style={{ padding: '10px 16px', color: C.dark, fontWeight: 600 }}>{MOIS_COURTS[parseInt(m.slice(5, 7)) - 1]} {m.slice(0, 4)}</td>
-                        <td style={{ padding: '10px 16px', color: C.dark, textAlign: 'right' }}>{nb}</td>
-                        <td style={{ padding: '10px 16px', color: C.dark, textAlign: 'right' }}>{participants.length}</td>
-                        <td style={{ padding: '10px 16px', color: C.dark, textAlign: 'right' }}>{pct}%</td>
+                        <td style={{ padding: '10px 16px', color: C.dark, textAlign: 'right' }}>{r.seancesRealisees}</td>
+                        <td style={{ padding: '10px 16px', color: C.dark, textAlign: 'right' }}>{r.beneficiairesPresents}</td>
+                        <td style={{ padding: '10px 16px', color: C.dark, textAlign: 'right' }}>{r.taux != null ? `${r.taux}%` : '—'}</td>
                       </tr>
                     );
                   })}
@@ -753,15 +783,15 @@ export default function PortailStructure() {
               </div>
             ) : (
               suivis.map(p => {
-                const sortedB = [...p.bilans].sort((a, b) => a.date.localeCompare(b.date));
-                const ini = sortedB[0] ?? null;
-                const act = sortedB[sortedB.length - 1] ?? null;
-                const aDeuxBilans = !!(ini && act && ini.id !== act.id);
+                const { initial: ini, dernier: act } = bilansReperes(p.bilans);
+                const aDeuxBilans = !!(ini && act);
                 const scoreAct = act ? scoreGlobal(act) : null;
+                const scoreIni = ini ? scoreGlobal(ini) : null;
+                const prochain = libelleProchainBilan(p.bilans, aujourdhui, contexteDe(p));
 
                 const lignesDomaines: { emoji: string; texte: string }[] = [];
-                let tendanceTexte: { emoji: string; label: string; color: string } | null = null;
-                if (aDeuxBilans && ini && act) {
+                const tendanceTexte = ini && act ? tendanceBilans(ini, act) : null;
+                if (ini && act) {
                   const dIni = scoresParDomaine(ini);
                   const dAct = scoresParDomaine(act);
                   (Object.keys(DOMAINES_LABELS) as DomaineKey[]).forEach(k => {
@@ -772,15 +802,6 @@ export default function PortailStructure() {
                       else lignesDomaines.push({ emoji: '➡️', texte: `${DOMAINES_LABELS[k]} stable` });
                     }
                   });
-                  const scoreIni = scoreGlobal(ini);
-                  if (scoreIni != null && scoreAct != null) {
-                    const delta = scoreAct - scoreIni;
-                    tendanceTexte = delta >= 5
-                      ? { emoji: '✅', label: 'En progression', color: '#22C55E' }
-                      : delta <= -5
-                        ? { emoji: '⚠️', label: 'À surveiller', color: '#F59E0B' }
-                        : { emoji: '➡️', label: 'Stable', color: '#6B7280' };
-                  }
                 }
 
                 return (
@@ -788,15 +809,27 @@ export default function PortailStructure() {
                     <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 8 }}>
                       {p.prenom} {p.nom}{p.dateNaissance && ` · ${libelleAge(p.dateNaissance)}`}
                     </div>
-                    {!act ? (
+                    {!ini ? (
                       <>
                         <div style={{ fontSize: 13, color: '#F59E0B', fontWeight: 600, marginBottom: 2 }}>⚠️ Aucun bilan disponible</div>
-                        <div style={{ fontSize: 12, color: C.muted }}>Premier bilan prévu : à planifier</div>
+                        <div style={{ fontSize: 12, color: C.muted }}>{prochain ?? 'Pas de bilan prévu pour l\'instant'}</div>
                       </>
                     ) : !aDeuxBilans ? (
-                      <div style={{ fontSize: 13, color: C.muted }}>
-                        Premier bilan réalisé le {fmtCourt(act.date)}. La progression sera visible après le prochain bilan.
-                      </div>
+                      <>
+                        <div style={{ fontSize: 13, color: C.dark, marginBottom: 6 }}>
+                          Bilan initial réalisé le {fmtCourt(ini.date)} : c'est le point de départ.
+                        </div>
+                        {scoreIni != null && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                            <div style={{ flex: 1, height: 8, background: '#EEF5F5', borderRadius: 8, overflow: 'hidden', maxWidth: 200 }}>
+                              <div style={{ width: `${scoreIni}%`, height: '100%', background: C.teal, borderRadius: 8 }} />
+                            </div>
+                            <span style={{ fontSize: 12, fontWeight: 700, color: C.dark }}>Forme au départ : {scoreIni}/100</span>
+                          </div>
+                        )}
+                        <div style={{ fontSize: 12, color: C.muted }}>La progression sera visible après le prochain bilan.</div>
+                        {prochain && <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>🗓 {prochain}</div>}
+                      </>
                     ) : (
                       <>
                         {scoreAct != null && (

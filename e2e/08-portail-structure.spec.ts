@@ -21,6 +21,7 @@ interface FixtureStructure {
   token: string;
   participantId: string;
   nomComplet: string;
+  coursId: string;
 }
 
 // Le praticien propriétaire est résolu via l'API Admin Auth (par email),
@@ -111,7 +112,39 @@ async function creerFixtureStructure(admin: SupabaseClient, marqueur: string): P
       throw err;
     }
 
-    return { structureId: structure.id, token: structure.token_acces as string, participantId: participant.id, nomComplet: `${prenom} ${nom}` };
+    // Cours collectif réalisé de la structure, bénéficiaire présent (audit du 02/12/2026 : le portail
+    // ignorait les cours collectifs). La participation porte une note et des ressentis : le test de
+    // colonnes vérifie qu'ils ne partent pas vers le portail.
+    // `cours_collectifs.structure_id` est en ON DELETE SET NULL : supprimer la structure ne supprime pas
+    // le cours, il est donc nettoyé par son identifiant (nettoyerFixtureStructure).
+    const { data: cours, error: coursErr } = await admin
+      .from('cours_collectifs')
+      .insert({
+        praticien_id: praticien.id,
+        structure_id: structure.id,
+        titre: 'Cours E2E',
+        date: new Date().toISOString().slice(0, 10),
+        heure_debut: '10:00',
+        duree_minutes: 60,
+        mode_facturation: 'structure',
+        statut: 'realise',
+      })
+      .select('id')
+      .single();
+    if (coursErr || !cours) {
+      await admin.from('participants').delete().eq('id', participant.id);
+      throw new Error(`Création cours collectif (fixture e2e) échouée : ${coursErr?.message}`);
+    }
+    const { error: presenceErr } = await admin
+      .from('participations_cours_collectifs')
+      .insert({ cours_id: cours.id, participant_id: participant.id, statut_presence: 'present', notes: 'note E2E', ressenti_borg: 5, ressenti_bienetre: 4 });
+    if (presenceErr) {
+      await admin.from('cours_collectifs').delete().eq('id', cours.id);
+      await admin.from('participants').delete().eq('id', participant.id);
+      throw new Error(`Création présence (fixture e2e) échouée : ${presenceErr.message}`);
+    }
+
+    return { structureId: structure.id, token: structure.token_acces as string, participantId: participant.id, nomComplet: `${prenom} ${nom}`, coursId: cours.id };
   } catch (err) {
     await admin.from('structures').delete().eq('id', structure.id);
     throw err;
@@ -119,10 +152,11 @@ async function creerFixtureStructure(admin: SupabaseClient, marqueur: string): P
 }
 
 // Nettoyage ciblé par identifiant précis, jamais par filtre large : supprimer
-// le participant emporte son bilan par ON DELETE CASCADE (supabase/schema.sql),
-// la structure est supprimée séparément.
-async function nettoyerFixtureStructure(admin: SupabaseClient, fixture: Pick<FixtureStructure, 'structureId' | 'participantId'>): Promise<void> {
+// le participant emporte son bilan et sa présence par ON DELETE CASCADE ; le
+// cours et la structure sont supprimés séparément, chacun par son identifiant.
+async function nettoyerFixtureStructure(admin: SupabaseClient, fixture: Pick<FixtureStructure, 'structureId' | 'participantId' | 'coursId'>): Promise<void> {
   await admin.from('participants').delete().eq('id', fixture.participantId);
+  await admin.from('cours_collectifs').delete().eq('id', fixture.coursId);
   await admin.from('structures').delete().eq('id', fixture.structureId);
 }
 
@@ -138,7 +172,19 @@ test.describe('Portail structure', () => {
       await page.goto(`/structure/${fixture.token}`);
 
       await expect(page.getByText(fixture.nomComplet)).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Voir le détail →' })).toBeVisible();
+      // Un seul bilan : présenté comme le bilan initial, jamais comme une progression (02/12/2026).
+      await expect(page.getByText('📋 Bilan initial réalisé')).toBeVisible();
+
+      // Le cours collectif réalisé compte comme une séance réalisée, avec sa présence.
+      await page.getByRole('button', { name: '📅 Séances' }).click();
+      await expect(page.getByText(/— 1 séance réalisée/)).toBeVisible();
+      await expect(page.getByText('Séance collective')).toBeVisible();
+
+      // La fiche détail montre le bilan initial comme point de départ (elle disait « Aucun bilan réalisé »).
+      await page.getByRole('button', { name: /Mes bénéficiaires/ }).click();
+      await page.getByRole('button', { name: 'Voir le détail →' }).click();
+      await expect(page.getByText(/C'est le point de départ de l'accompagnement/)).toBeVisible();
+      await expect(page.getByText('Aucun bilan réalisé pour ce bénéficiaire.')).toHaveCount(0);
     } finally {
       await nettoyerFixtureStructure(admin!, fixture);
     }
@@ -205,6 +251,23 @@ test.describe('Portail structure', () => {
       expect(programmes.length, 'fixture structure e2e sans programme — cette partie du test ne prouverait rien').toBeGreaterThan(0);
       for (const pr of programmes) {
         expect(Object.keys(pr as object).sort()).toEqual(programmeAutorisees);
+      }
+
+      // Cours collectifs et présences (02/12/2026) : ni le titre ni le programme du cours, et sur la
+      // présence ni la note du praticien ni les ressentis, pourtant renseignés dans la fixture.
+      expect(body.cours.length, 'fixture structure e2e sans cours').toBeGreaterThan(0);
+      for (const c of body.cours) {
+        expect(Object.keys(c as object).sort()).toEqual(['date', 'duree_minutes', 'heure_debut', 'id', 'statut']);
+      }
+      expect(body.presences.length, 'fixture structure e2e sans présence').toBeGreaterThan(0);
+      for (const pr of body.presences) {
+        expect(Object.keys(pr as object).sort()).toEqual(['cours_id', 'participant_id', 'statut_presence']);
+      }
+      for (const r of body.suiviBilans) {
+        expect(Object.keys(r as object).sort()).toEqual(['date_ponctuel', 'frequence_mois', 'participant_id', 'suivi']);
+      }
+      for (const b of body.bilansPlanifies) {
+        expect(Object.keys(b as object).sort()).toEqual(['date', 'participant_id']);
       }
     } finally {
       await nettoyerFixtureStructure(admin!, fixture);
