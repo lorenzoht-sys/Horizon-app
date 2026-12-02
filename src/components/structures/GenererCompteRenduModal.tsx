@@ -1,11 +1,10 @@
 import { useState, useMemo } from 'react';
-import { X, Upload, FileText, Download, RefreshCw, AlertTriangle, Loader2, Trash2, FileSignature } from 'lucide-react';
+import { X, Upload, Download, RefreshCw, AlertTriangle, Loader2, FileSignature } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Participant, Structure } from '../../types';
 import { useContrats } from '../../hooks/useContrats';
 import { useProgramme } from '../../hooks/useProgramme';
 import { useProgrammeV2 } from '../../hooks/useProgrammeV2';
-import { useTemplatesStructure } from '../../hooks/useTemplatesStructure';
 import { detecterTypeTemplate, type DetectionTemplate } from '../../utils/detecterTypeTemplate';
 import { analyserDonneesDisponibles, buildChampsAcroFormPrompt } from '../../utils/buildCompteRenduStructureContext';
 import { identiteDe, reinsererIdentiteDans } from '../../utils/pseudonymiserIA';
@@ -21,8 +20,9 @@ interface Props {
 
 type Step = 1 | 2 | 3 | 4;
 
-const RAISON_TEMPLATE_SAUVEGARDE =
-  "Ce template a été sauvegardé sans le fichier original — le remplissage de formulaire n'est pas possible. Veuillez uploader à nouveau le fichier PDF de la structure.";
+// Modèles sauvegardés (table templates_structure) retirés le 02/12/2026, lot 3 du nettoyage : la
+// base ne gardait que les noms de champs, jamais le PDF, si bien qu'un modèle sauvegardé ne pouvait
+// pas être rempli et exigeait de toute façon de recharger le fichier. Aucun n'existait en production.
 
 export default function GenererCompteRenduModal({ patient, structure, onClose }: Props) {
   const { contrats } = useContrats();
@@ -31,7 +31,6 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
   // programme créé via V2 laisse vide la colonne V1 `exercices` que lit
   // buildProgrammeText — voir lib/programmeActifV2.ts.
   const { programmes: programmesV2 } = useProgrammeV2(patient.id);
-  const { templates, creerTemplate, supprimerTemplate } = useTemplatesStructure(structure.id);
 
   const contratActif = useMemo(
     () => contrats.find(c => c.participantId === patient.id && c.statut === 'actif') ?? null,
@@ -42,12 +41,9 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
 
   const [step, setStep] = useState<Step>(1);
 
-  // Étape 1 — choix du template
-  const [templateSelectionneId, setTemplateSelectionneId] = useState<string | null>(null);
+  // Étape 1 — fichier de la structure
   const [templateDetection, setTemplateDetection] = useState<DetectionTemplate | null>(null);
   const [extracting, setExtracting] = useState(false);
-  const [sauvegarderTemplate, setSauvegarderTemplate] = useState(false);
-  const [nomNouveauTemplate, setNomNouveauTemplate] = useState('');
 
   // Étape 3/4 — génération
   const [generating, setGenerating] = useState(false);
@@ -65,10 +61,6 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
     try {
       const detection = await detecterTypeTemplate(file);
       setTemplateDetection(detection);
-      setTemplateSelectionneId(null);
-      if (detection.type === 'acroform') {
-        setNomNouveauTemplate(file.name.replace(/\.(pdf|docx)$/i, ''));
-      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Erreur lors de la lecture du fichier');
     } finally {
@@ -76,22 +68,8 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
     }
   }
 
-  function choisirTemplateExistant(id: string) {
-    const t = templates.find(t => t.id === id);
-    if (!t) return;
-    // La base ne conserve que le texte/les noms de champs, jamais le fichier PDF
-    // d'origine : le remplissage de formulaire nécessite toujours un re-upload.
-    setTemplateSelectionneId(id);
-    setTemplateDetection({ type: 'non_supporte', raison: RAISON_TEMPLATE_SAUVEGARDE });
-    setSauvegarderTemplate(false);
-  }
-
-  async function passerEtape2() {
+  function passerEtape2() {
     if (templateDetection?.type !== 'acroform') return;
-    if (sauvegarderTemplate && !templateSelectionneId && nomNouveauTemplate.trim()) {
-      const contenuTexte = JSON.stringify(templateDetection.champs.map(c => c.nom));
-      await creerTemplate({ nom: nomNouveauTemplate.trim(), contenuTexte, formatOrigine: 'pdf' });
-    }
     setStep(2);
   }
 
@@ -166,29 +144,8 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
             <div className="space-y-4">
               <p className="text-sm font-semibold text-gray-700">1. Choisir le template de la structure</p>
 
-              {templates.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-xs text-gray-500">Templates déjà sauvegardés pour {structure.nom} :</p>
-                  {templates.map(t => (
-                    <div key={t.id} className="flex items-center gap-2">
-                      <button type="button"
-                        onClick={() => choisirTemplateExistant(t.id)}
-                        className={`flex-1 flex items-center gap-2 px-3 py-2.5 rounded-xl border text-left text-sm transition-colors ${
-                          templateSelectionneId === t.id ? 'bg-primary text-white border-primary' : 'border-gray-200 text-gray-700 hover:border-primary/50'
-                        }`}>
-                        <FileText size={14} />
-                        {t.nom}
-                      </button>
-                      <button type="button" onClick={() => supprimerTemplate(t.id)} className="text-gray-300 hover:text-red-500" title="Supprimer ce template">
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
               <div>
-                <p className="text-xs text-gray-500 mb-1">Ou uploader un nouveau template :</p>
+                <p className="text-xs text-gray-500 mb-1">Formulaire PDF de {structure.nom} :</p>
                 <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-gray-200 rounded-xl py-6 cursor-pointer hover:border-primary/50 transition-colors">
                   <Upload size={20} className="text-gray-400" />
                   <span className="text-xs text-gray-500">{extracting ? 'Analyse en cours...' : 'Cliquer pour choisir un fichier'}</span>
@@ -217,18 +174,6 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
                 </div>
               )}
 
-              {templateDetection?.type === 'acroform' && !templateSelectionneId && (
-                <div className="flex items-center gap-2">
-                  <input type="checkbox" id="save-template" checked={sauvegarderTemplate}
-                    onChange={e => setSauvegarderTemplate(e.target.checked)} />
-                  <label htmlFor="save-template" className="text-xs text-gray-600">Sauvegarder ce template pour {structure.nom} (prochaine fois)</label>
-                </div>
-              )}
-              {sauvegarderTemplate && !templateSelectionneId && templateDetection?.type === 'acroform' && (
-                <input type="text" value={nomNouveauTemplate} onChange={e => setNomNouveauTemplate(e.target.value)}
-                  placeholder="Nom du template"
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary" />
-              )}
             </div>
           )}
 

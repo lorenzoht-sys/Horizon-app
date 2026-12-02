@@ -122,3 +122,10 @@ recette Clever Cloud ; 4 et 5 après la bascule HDS.
   `docs/archive/CONCEPTION_MODE_ORGANISATION.md`, pour une reconstruction
   après la bascule HDS. `scripts/cartographie.mjs` tient désormais compte des
   suppressions et des noms de règles avec espaces.
+- 2026-12-02 : base de données, lot 3 (migration `20261202100000`) : journal
+  de séance (`notes_seances`, bouton « Note » de l'agenda, pastille « Douleur
+  signalée aujourd'hui » de l'accueil, notes manuelles du contexte de
+  l'assistant) et modèles de compte rendu des structures
+  (`templates_structure`) retirés, 0 ligne en production pour les deux
+  (58 → 56 tables, 127 → 121 règles d'accès). Gardés sur décision de Lorenzo :
+  `tm6_variantes` et `documents_partages` (partage avec le portail structure).

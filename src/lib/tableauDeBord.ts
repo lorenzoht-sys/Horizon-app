@@ -262,7 +262,8 @@ export function seancesNonConfirmees(seances: readonly Seance[], aujourdhui: str
 // pastilles, une action par point. Ordre : la santé, puis l'administratif. Les séances à
 // confirmer ont leur propre bloc.
 
-type TypeATraiter = 'ressentis' | 'brouillon' | 'contrat' | 'contrat_jours' | 'douleur' | 'relancer';
+// « douleur » (douleur signalée dans le journal de séance) retiré le 02/12/2026 avec le journal.
+type TypeATraiter = 'ressentis' | 'brouillon' | 'contrat' | 'contrat_jours' | 'relancer';
 
 export interface ElementATraiter {
   cle: string;
@@ -549,7 +550,6 @@ export function astuceDuJour(aujourdhui: string, ecartees: ReadonlySet<string>):
 
 const LIBELLES_GROUPE: Record<TypeATraiter, [string, string]> = {
   ressentis: ['bénéficiaire aux ressentis dégradés', 'bénéficiaires aux ressentis dégradés'],
-  douleur: ['douleur signalée aujourd’hui', 'douleurs signalées aujourd’hui'],
   brouillon: ['bilan commencé', 'bilans commencés'],
   contrat: ['contrat bientôt terminé', 'contrats bientôt terminés'],
   contrat_jours: ['contrat sans jours de séance', 'contrats sans jours de séance'],
@@ -557,7 +557,7 @@ const LIBELLES_GROUPE: Record<TypeATraiter, [string, string]> = {
 };
 
 // Santé d'abord, puis l'administratif.
-const ORDRE_GROUPES: TypeATraiter[] = ['douleur', 'ressentis', 'brouillon', 'contrat', 'contrat_jours', 'relancer'];
+const ORDRE_GROUPES: TypeATraiter[] = ['ressentis', 'brouillon', 'contrat', 'contrat_jours', 'relancer'];
 
 interface GroupeASurveiller {
   type: TypeATraiter;

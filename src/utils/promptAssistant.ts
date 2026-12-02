@@ -10,8 +10,8 @@ import { etatSedentarite, etatFatigue, SED_TOTAL_MAX, FSS_TOTAL_MAX } from '../l
 import { distanceTm6, resultatTm6 } from '../lib/tm6';
 import {
   formatContratContexte, formatProgrammeContexte, formatStructureContexte, formatPlanningReelContexte,
-  formatDicteesContexte, formatNotesManuellesContexte,
-  type ProgrammeResume, type PlanningReelResume, type NoteManuelleResume, type DicteeResume,
+  formatDicteesContexte,
+  type ProgrammeResume, type PlanningReelResume, type DicteeResume,
 } from './assistantContexte';
 import {
   CONSIGNE_MARQUEURS, LIBELLE_NEUTRE, MARQUEURS, libelleAgeIA, masquerIdentiteConnue,
@@ -25,7 +25,6 @@ export type ActionType = 'contre_indications' | 'compte_rendu' | 'compte_rendu_f
  *  sans l'indicateur de chargement). */
 export interface ContexteExtrasIA {
   compteRendus: DicteeResume[];
-  notesManuelles: NoteManuelleResume[];
   /** Programme d'exercices actif, V1 (legacy) ou V2 (séances + planning) — les deux
    *  systèmes partagent la même table `programmes` et le même flag `actif`. */
   programme: ProgrammeResume | null;
@@ -44,7 +43,7 @@ export interface ContexteExtrasIA {
 
 /** Titre, objectif et message du programme actif : générés par l'IA avant ce
  *  chantier, ils peuvent porter le prénom (« Programme Équilibre Jeanne »).
- *  Les dictées et notes, saisies par le praticien, ne sont PAS masquées
+ *  Les dictées, saisies par le praticien, ne sont PAS masquées
  *  (décision du 2026-10-27). */
 export function masquerExtrasIA<T extends ContexteExtrasIA>(extras: T, identite: IdentiteBeneficiaire | null): T {
   if (!extras.programme || !identite) return extras;
@@ -186,7 +185,6 @@ Tu cites les recommandations HAS ou SFP-APA quand pertinent.`;
   ].filter(Boolean).join('\n');
 
   const dicteesText = formatDicteesContexte(extras?.compteRendus ?? []);
-  const notesManuellesText = formatNotesManuellesContexte(extras?.notesManuelles ?? []);
   const planningReelText = formatPlanningReelContexte(extras?.planningReel ?? null);
   const structureText = formatStructureContexte(structure ?? null);
 
@@ -237,12 +235,6 @@ ${formatProgrammeContexte(extras?.programme ?? null)}
 SÉANCES DICTÉES RÉCENTES
 ═══════════════════════════════════════
 ${dicteesText}
-${notesManuellesText ? `
-═══════════════════════════════════════
-NOTES MANUELLES RÉCENTES (saisies rapides, distinctes des séances dictées)
-═══════════════════════════════════════
-${notesManuellesText}
-` : ''}
 ${extras?.adherence ? `
 ═══════════════════════════════════════
 ASSIDUITÉ AUX EXERCICES DU PROGRAMME (30 derniers jours, auto-déclarée par le patient)

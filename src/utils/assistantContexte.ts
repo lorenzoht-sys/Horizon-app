@@ -3,7 +3,7 @@
 // le composant React (pas de jsdom/RTL dans ce projet — voir vitest.config.ts).
 
 import type {
-  Contrat, StatutContrat, RessentiSeance, StatutSeance, TypeStructure,
+  Contrat, StatutContrat, StatutSeance, TypeStructure,
 } from '../types';
 import { libelleProgression, type ProgressionContrat } from '../lib/progressionContrat';
 
@@ -171,46 +171,6 @@ export function formatDicteesContexte(comptesRendus: DicteeResume[]): string {
     ].filter(Boolean);
     const suffixe = alertes.length > 0 ? ` — ⚠️ ${alertes.join(' ; ')}` : '';
     return `· ${cr.dateSeance}${tag} : ${cr.observations}${suffixe}`;
-  }).join('\n');
-}
-
-// ── Journal des séances : notes manuelles ───────────────────────────────────
-
-export interface AlertesNoteManuelle {
-  douleurSignalee: boolean;
-  fatiguePlusQueHabitude: boolean;
-  progressionNotable: boolean;
-  pointARevoir: boolean;
-}
-
-export interface NoteManuelleResume {
-  date: string;
-  ressenti: RessentiSeance | null;
-  note: string;
-  alertes: AlertesNoteManuelle;
-  douleurEVA?: number | null;
-}
-
-const LABEL_ALERTE_NOTE: Record<keyof AlertesNoteManuelle, string> = {
-  douleurSignalee: 'douleur signalée',
-  fatiguePlusQueHabitude: "fatigue plus que d'habitude",
-  progressionNotable: 'progression notable',
-  pointARevoir: 'point à revoir',
-};
-
-/** Section optionnelle : chaîne vide si aucune note manuelle. */
-export function formatNotesManuellesContexte(notes: NoteManuelleResume[]): string {
-  if (notes.length === 0) return '';
-  return notes.map(n => {
-    const alertesActives = (Object.keys(n.alertes) as (keyof AlertesNoteManuelle)[])
-      .filter(k => n.alertes[k])
-      .map(k => LABEL_ALERTE_NOTE[k]);
-    const detail = [
-      n.ressenti ? `ressenti : ${n.ressenti}` : null,
-      n.douleurEVA != null ? `douleur EVA ${n.douleurEVA}/10` : null,
-      alertesActives.length > 0 ? `alertes : ${alertesActives.join(', ')}` : null,
-    ].filter(Boolean).join(' — ');
-    return `· ${n.date}${detail ? ` (${detail})` : ''} : ${n.note}`;
   }).join('\n');
 }
 

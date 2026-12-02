@@ -178,7 +178,6 @@ BEGIN
     SELECT id FROM participants WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id])
   );
   DELETE FROM seances WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
-  DELETE FROM notes_seances WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM comptes_rendus_seances WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM documents_patient WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM bilans_brouillons WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
@@ -186,7 +185,6 @@ BEGIN
   DELETE FROM contrats WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM factures_suivi WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM assistant_logs WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
-  DELETE FROM templates_structure WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM evenements_agenda WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM indisponibilites WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM zones_geographiques WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
@@ -410,11 +408,6 @@ BEGIN
   VALUES (gen_random_uuid(), v_camille_id, v_praticien_id, v_contrat_id, CURRENT_DATE - INTERVAL '7 days', '10:00', '10:45', 45, 'seance', 'realisee')
   RETURNING id INTO v_seance_agenda_realisee_id;
 
-  -- ── notes_seances (rattachée à la séance réalisée) ─────────────────────
-  INSERT INTO notes_seances (seance_id, participant_id, praticien_id, date, heure_debut, ressenti, note, douleur_eva, fc_fin)
-  VALUES (v_seance_agenda_realisee_id, v_camille_id, v_praticien_id, CURRENT_DATE - INTERVAL '7 days', '10:00',
-          'positif', 'Bonne séance, patiente motivée.', 2, 88);
-
   -- ── comptes_rendus_seances ───────────────────────────────────────────
   INSERT INTO comptes_rendus_seances (
     participant_id, praticien_id, date_seance, duree_minutes,
@@ -454,10 +447,6 @@ BEGIN
   -- ── evenements_agenda ────────────────────────────────────────────────
   INSERT INTO evenements_agenda (praticien_id, type, titre, date, heure_debut, heure_fin, notes)
   VALUES (v_praticien_id, 'autre', 'Réunion d''équipe (démo)', CURRENT_DATE + INTERVAL '3 days', '09:00', '09:30', 'Événement de démonstration.');
-
-  -- ── templates_structure ──────────────────────────────────────────────
-  INSERT INTO templates_structure (praticien_id, structure_id, nom, contenu_texte, format_origine)
-  VALUES (v_praticien_id, v_structure_id, 'Modèle compte-rendu EHPAD', 'Contenu de démonstration du template.', 'texte');
 
   -- ── dossiers_exercices + exercices_personnalises + dossier_exercice_membres ──
   INSERT INTO dossiers_exercices (id, praticien_id, nom, ordre)
@@ -629,10 +618,6 @@ BEGIN
   INSERT INTO seances (id, participant_id, praticien_id, contrat_id, date, heure_debut, heure_fin, duree_minutes, type, statut)
   VALUES (gen_random_uuid(), v_nadia_id, v_praticien_id, v_contrat_id, CURRENT_DATE - INTERVAL '4 days', '11:00', '11:45', 45, 'seance', 'realisee')
   RETURNING id INTO v_seance_agenda_realisee_id;
-
-  INSERT INTO notes_seances (seance_id, participant_id, praticien_id, date, heure_debut, ressenti, note, douleur_eva, fc_fin)
-  VALUES (v_seance_agenda_realisee_id, v_nadia_id, v_praticien_id, CURRENT_DATE - INTERVAL '4 days', '11:00',
-          'positif', 'Bonne séance (démo praticien Démo 2).', 1, 90);
 
   INSERT INTO comptes_rendus_seances (
     participant_id, praticien_id, date_seance, duree_minutes,

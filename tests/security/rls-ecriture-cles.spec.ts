@@ -189,8 +189,6 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
       ligne: (p, c) => ({ praticien_id: p.praticien, participant_id: c.participant, date: '2099-02-02', heure_debut: '10:00', heure_fin: '11:00', type: 'seance', statut: 'planifiee' }), valeur: c => c.participant },
     { table: 'programmes', colonne: 'participant_id', famille: 'beneficiaire', ecrivain: parPraticien,
       ligne: (p, c) => ({ praticien_id: p.praticien, participant_id: c.participant, date_debut: '2099-02-01', titre: 'RLS-Ecriture' }), valeur: c => c.participant },
-    { table: 'notes_seances', colonne: 'participant_id', famille: 'beneficiaire', ecrivain: parPraticien,
-      ligne: (p, c) => ({ praticien_id: p.praticien, participant_id: c.participant, date: '2099-02-01', note: 'RLS-Ecriture' }), valeur: c => c.participant },
     { table: 'comptes_rendus_seances', colonne: 'participant_id', famille: 'beneficiaire', ecrivain: parPraticien,
       ligne: (p, c) => ({ praticien_id: p.praticien, participant_id: c.participant, date_seance: '2099-02-01', observations: 'RLS-Ecriture' }), valeur: c => c.participant },
     { table: 'bilans_brouillons', colonne: 'participant_id', famille: 'beneficiaire', ecrivain: parPraticien,
@@ -201,8 +199,6 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
       ligne: (p, c) => ({ praticien_id: p.praticien, patient_id: c.participant, question: 'RLS-Ecriture', reponse: 'RLS-Ecriture' }), valeur: c => c.participant },
     { table: 'seances', colonne: 'contrat_id', famille: 'beneficiaire', ecrivain: parPraticien,
       ligne: (p, c) => ({ praticien_id: p.praticien, participant_id: p.participant, contrat_id: c.contrat, date: '2099-02-03', heure_debut: '10:00', heure_fin: '11:00', type: 'seance', statut: 'planifiee' }), valeur: c => c.contrat },
-    { table: 'notes_seances', colonne: 'seance_id', famille: 'beneficiaire', ecrivain: parPraticien,
-      ligne: (p, c) => ({ praticien_id: p.praticien, participant_id: p.participant, seance_id: c.seance, date: '2099-02-01', note: 'RLS-Ecriture' }), valeur: c => c.seance },
 
     // ── Structure d'un autre praticien ─────────────────────────────────
     { table: 'participants', colonne: 'structure_id', famille: 'structure', ecrivain: parPraticien,
@@ -211,8 +207,6 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
       ligne: (p, c) => ({ participant_id: p.participant, structure_id: c.structure, type_document: 'compte_rendu', contenu: 'RLS-Ecriture', date_document: '2099-02-01' }), valeur: c => c.structure },
     { table: 'cours_collectifs', colonne: 'structure_id', famille: 'structure', ecrivain: parPraticien,
       ligne: (p, c) => ({ praticien_id: p.praticien, titre: 'RLS-Ecriture', date: '2099-02-04', heure_debut: '10:00', duree_minutes: 45, mode_facturation: 'structure', structure_id: c.structure }), valeur: c => c.structure },
-    { table: 'templates_structure', colonne: 'structure_id', famille: 'structure', ecrivain: parPraticien,
-      ligne: (p, c) => ({ praticien_id: p.praticien, nom: 'RLS-Ecriture', contenu_texte: 'RLS-Ecriture', structure_id: c.structure }), valeur: c => c.structure },
     { table: 'factures_suivi', colonne: 'structure_id', famille: 'structure', ecrivain: parPraticien,
       ligne: (p, c) => ({ praticien_id: p.praticien, structure_id: c.structure }), valeur: c => c.structure },
 

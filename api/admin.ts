@@ -41,7 +41,7 @@ export default withSentry(async function handler(req: any, res: any) {
 // Il n'existe volontairement aucune action `admin.supprimer`. Ce n'est pas
 // un oubli ni une fonctionnalité repoussée : supprimer un compte praticien
 // ORPHELINE le dossier patient. Les FK de participants, bilans,
-// comptes_rendus_seances, notes_seances, contrats, programmes et seances
+// comptes_rendus_seances, contrats, programmes et seances
 // vers auth.users sont en ON DELETE SET NULL — les lignes survivent avec
 // `praticien_id` à NULL, et comme toutes les policies de ces tables filtrent
 // sur `praticien_id = auth.uid()`, plus AUCUN compte authentifié ne peut
@@ -52,7 +52,7 @@ export default withSentry(async function handler(req: any, res: any) {
 //
 // ── AUCUN ACCÈS AUX DONNÉES CLINIQUES ───────────────────────────────────
 // Le rôle admin gère des comptes, pas des dossiers. Aucune de ces actions ne
-// lit bilans, comptes rendus, notes de séance ou documents patient, et
+// lit bilans, comptes rendus ou documents patient, et
 // aucune policy ne donne cet accès à un admin — vérifié par l'audit inverse
 // du 2026-08-29 et verrouillé par le describe « [RÔLES] un compte admin ne
 // lit aucune donnée clinique » de tests/security/rls.spec.ts.

@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { X, Loader, Trash2, Undo2, Check, NotebookPen, User, ClipboardList } from 'lucide-react';
+import { X, Loader, Trash2, Undo2, Check, User, ClipboardList } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import type { Seance, StatutSeance, Contrat, RaisonAnnulation, CategorieSeance } from '../../types';
 import SelecteurCategorie from './SelecteurCategorie';
@@ -13,7 +13,7 @@ import { formatDate, LABEL_STATUT, OPTIONS_RAISON_ANNULATION, LABEL_RAISON_ANNUL
 //    (PlanningGrilleView.tsx), sans le volet disponibilités/organisation :
 //    non demandé ici, périmètre propre à cet écran-là. ──────────────────────
 
-export default function ModalEditSeance({ seance, nomBeneficiaire, seances, contrat, contrats = [], onSave, onDelete, onRestaurer, onReporter, onNoteSeance, onClose, categories = [], onGererCategories, onOuvrirFiche, onOuvrirBilan }: {
+export default function ModalEditSeance({ seance, nomBeneficiaire, seances, contrat, contrats = [], onSave, onDelete, onRestaurer, onReporter, onClose, categories = [], onGererCategories, onOuvrirFiche, onOuvrirBilan }: {
   seance: Seance;
   nomBeneficiaire: string;
   seances: Seance[];
@@ -28,7 +28,6 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
   // comportement de ModalReporter (AgendaPage.tsx), qui n'a jamais eu de
   // notion de série.
   onReporter: (nouvelleDate: string) => Promise<void>;
-  onNoteSeance: () => void;
   onClose: () => void;
   // Facultatifs : sans eux, la modale se comporte comme avant.
   categories?: CategorieSeance[];
@@ -128,7 +127,7 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
 
   // max-h-full + overflow-y-auto : depuis l'ajout de Fiche/Bilan, catégorie,
   // objectif et notes (3605819, 25/10/2026), le contenu dépasse la hauteur
-  // de l'écran ; sans ces classes le bas de la modale (Supprimer, Note,
+  // de l'écran ; sans ces classes le bas de la modale (Supprimer,
   // Enregistrer) était coupé et inatteignable, sur PC comme sur mobile.
   // overscroll-contain : le défilement ne se propage pas à l'agenda dessous.
   return (
@@ -329,11 +328,6 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
             <button onClick={() => setConfirmSuppr(true)}
               className="flex items-center justify-center border border-red/20 text-red rounded-xl px-3 hover:bg-red-light transition-colors">
               <Trash2 size={15} />
-            </button>
-            <button onClick={onNoteSeance}
-              className="flex items-center justify-center gap-1.5 border border-secondary/30 text-secondary bg-secondary/10 rounded-xl px-3 hover:bg-secondary/20 transition-colors text-xs font-medium">
-              <NotebookPen size={13} />
-              Note
             </button>
             <button onClick={onClose}
               className="flex-1 py-2 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 transition-colors">

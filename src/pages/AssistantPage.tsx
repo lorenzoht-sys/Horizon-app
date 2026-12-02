@@ -8,7 +8,7 @@ import { useContrats } from '../hooks/useContrats';
 import { useStructures } from '../hooks/useStructures';
 import { partagerDocument } from '../lib/partageDocument';
 import { getAuthHeader } from '../lib/supabase';
-import { listerJournalAssistant, ajouterJournalAssistant, supprimerJournalAssistant, lireComptesRendusRecents, lireSeancesPatientRecentes, lireNotesRecentes, lireSeancesPlanifieesDepuis, lireExercicesRealises, partagerAvecBeneficiaire, partagerAvecStructure } from '../lib/acces/assistant';
+import { listerJournalAssistant, ajouterJournalAssistant, supprimerJournalAssistant, lireComptesRendusRecents, lireSeancesPatientRecentes, lireSeancesPlanifieesDepuis, lireExercicesRealises, partagerAvecBeneficiaire, partagerAvecStructure } from '../lib/acces/assistant';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { toast } from 'sonner';
 import MarkdownRendu from '../components/ui/MarkdownRendu';
@@ -16,10 +16,10 @@ import ModalRelecturePartage from '../components/assistant/ModalRelecturePartage
 import RappelNomsIA from '../components/ui/RappelNomsIA';
 import { loadExercicesPraticien } from '../lib/bibliothequeExercices';
 import { genererQuestionsClarification, genererProgrammeStructure } from '../utils/genererProgrammeIA';
-import { calculerPlanningReel, formatHistoriqueConversation, type SeanceReelleBrute, type NoteManuelleResume, type DicteeResume } from '../utils/assistantContexte';
+import { calculerPlanningReel, formatHistoriqueConversation, type SeanceReelleBrute, type DicteeResume } from '../utils/assistantContexte';
 import { buildActionPrompt, buildSystemPrompt, historiquePourIA, masquerExtrasIA, type ActionType } from '../utils/promptAssistant';
 import { identiteDe, masquerIdentiteConnue, reinsererIdentite, versParticipantIA } from '../utils/pseudonymiserIA';
-import type { Participant, Contrat, RessentiSeance, StatutSeance, TypeStructure } from '../types';
+import type { Participant, Contrat, StatutSeance, TypeStructure } from '../types';
 import { libelleAge } from '../lib/age';
 import { LeftColumn } from './assistant/ColonneGauche';
 import { type AssistantLog, type PatientExtras } from './assistant/communs';
@@ -203,7 +203,7 @@ export default function AssistantPage() {
    *  calculée (en plus de la poser en state) pour les appelants qui en ont besoin
    *  immédiatement, sans dupliquer ces requêtes (cf. handlePatientSelected). */
   async function loadPatientExtras(patientId: string): Promise<PatientExtras> {
-    setPatientExtras({ compteRendus: [], notesManuelles: [], programme: null, loading: true });
+    setPatientExtras({ compteRendus: [], programme: null, loading: true });
     try {
       return await loadPatientExtrasUnsafe(patientId);
     } catch (err) {
@@ -211,7 +211,7 @@ export default function AssistantPage() {
       // indéfiniment l'indicateur "Chargement…", ni empêcher runAction() de répondre
       // (le prompt se construit alors avec un contexte vide plutôt que de rien renvoyer).
       console.error('[AssistantPage] Erreur chargement contexte patient:', err);
-      const extras: PatientExtras = { compteRendus: [], notesManuelles: [], programme: null, loading: false };
+      const extras: PatientExtras = { compteRendus: [], programme: null, loading: false };
       setPatientExtras(extras);
       return extras;
     }
@@ -224,10 +224,9 @@ export default function AssistantPage() {
     const seuilPlanningISO = seuilPlanning.toISOString().slice(0, 10);
 
     const contrat = contratsDeParticipant(patientId)[0] ?? null;
-    const [crRes, spRes, notesRes, seancesRes, programmeRes, statutsContratRes] = await Promise.allSettled([
+    const [crRes, spRes, seancesRes, programmeRes, statutsContratRes] = await Promise.allSettled([
       lireComptesRendusRecents(patientId),
       lireSeancesPatientRecentes(patientId),
-      lireNotesRecentes(patientId),
       // Colonnes explicites : motif_annulation/motif_annulation_detail sont internes
       // au praticien et ne doivent jamais transiter par le prompt IA (cf. assistantContexte.ts).
       lireSeancesPlanifieesDepuis(patientId, seuilPlanningISO),
@@ -239,12 +238,6 @@ export default function AssistantPage() {
       ? (crRes.value.data as { date_seance: string; observations: string; progression: string | null; points_attention: string | null; douleurs_signalees: string | null }[]).map(r => ({
           dateSeance: r.date_seance, observations: r.observations, progression: r.progression,
           pointsAttention: r.points_attention, douleursSignalees: r.douleurs_signalees,
-        }))
-      : [];
-
-    const notesManuelles: NoteManuelleResume[] = notesRes.status === 'fulfilled' && notesRes.value.data
-      ? (notesRes.value.data as { date: string; ressenti: RessentiSeance | null; note: string; alertes: NoteManuelleResume['alertes']; douleur_eva: number | null }[]).map(r => ({
-          date: r.date, ressenti: r.ressenti, note: r.note, alertes: r.alertes, douleurEVA: r.douleur_eva,
         }))
       : [];
 
@@ -283,7 +276,7 @@ export default function AssistantPage() {
       ? progressionContrat(contrat, versStatutsSeances(statutsContrat))
       : undefined;
 
-    const extras: PatientExtras = { compteRendus: crs, notesManuelles, programme, adherence, planningReel, progressionContrat: progression, loading: false };
+    const extras: PatientExtras = { compteRendus: crs, programme, adherence, planningReel, progressionContrat: progression, loading: false };
     setPatientExtras(extras);
     return extras;
   }
@@ -410,7 +403,7 @@ export default function AssistantPage() {
   }
 
   function extrasParDefaut(): PatientExtras {
-    return patientExtras ?? { compteRendus: [], notesManuelles: [], programme: null, loading: false };
+    return patientExtras ?? { compteRendus: [], programme: null, loading: false };
   }
 
   /** Cœur commun à l'envoi d'un message et à la régénération : construit le prompt

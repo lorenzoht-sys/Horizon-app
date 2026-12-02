@@ -173,7 +173,7 @@ async function main() {
   // emporter le jeu de référence, même si un `nom` venait à y ressembler.
   //
   // Toutes les tables filles de `participants` sont en ON DELETE CASCADE
-  // (`bilans`, `programmes`, `seances`, `seances_patient`, `notes_seances`,
+  // (`bilans`, `programmes`, `seances`, `seances_patient`,
   // `documents_patient`…), sauf `audit_logs` en SET NULL : la trace d'audit
   // survit à la suppression. Aucune contrainte en RESTRICT — la suppression
   // ne peut pas bloquer à mi-chemin.

@@ -44,11 +44,6 @@ export const lireSeancesPatientRecentes = (participantId: string) => supabase
   .select('id, date_seance, commentaire_patient')
   .eq('participant_id', participantId).order('date_seance', { ascending: false }).limit(30);
 
-export const lireNotesRecentes = (participantId: string) => supabase
-  .from('notes_seances')
-  .select('date, ressenti, note, alertes, douleur_eva')
-  .eq('participant_id', participantId).order('date', { ascending: false }).limit(5);
-
 // motif_annulation / motif_annulation_detail sont internes au praticien : jamais lus ici.
 export const lireSeancesPlanifieesDepuis = (participantId: string, dateISO: string) => supabase
   .from('seances')

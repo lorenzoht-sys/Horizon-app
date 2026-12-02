@@ -700,28 +700,6 @@ export interface EvenementAgenda {
   couleur: string;
 }
 
-// ── JOURNAL DE SÉANCE ─────────────────────────────────────────────────────────
-
-export type RessentiSeance = 'excellent' | 'bien' | 'moyen' | 'difficile' | 'arret';
-
-export interface NoteSeance {
-  id: string;
-  seanceId: string;
-  participantId: string;
-  date: string;
-  heureDebut: string;
-  ressenti: RessentiSeance | null;
-  note: string;
-  alertes: {
-    douleurSignalee: boolean;
-    fatiguePlusQueHabitude: boolean;
-    progressionNotable: boolean;
-    pointARevoir: boolean;
-  };
-  douleurEVA?: number;
-  fcFin?: number;
-}
-
 // Coordonnées géographiques d'un participant
 export interface Coordonnees {
   lat: number;
@@ -823,18 +801,6 @@ export interface Structure {
   tarifSeance: number;
   frequenceFacturation: FrequenceFacturation;
   actif: boolean;
-  createdAt: string;
-}
-
-// Template de compte rendu réutilisable, sauvegardé pour une structure
-// (texte déjà extrait du PDF/Word d'origine — pas de fichier binaire conservé)
-export interface TemplateStructure {
-  id: string;
-  praticienId: string;
-  structureId: string;
-  nom: string;
-  contenuTexte: string;
-  formatOrigine: 'pdf' | 'docx' | null;
   createdAt: string;
 }
 

@@ -1,8 +1,6 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import type { CompteRenduSeance, ExerciceRealise } from '../../types/seance';
-import type { NoteSeance } from '../../types';
-import { RESSENTI_CONFIG, ALERTES_CONFIG } from './NoteSeanceModal';
 import { entreeAUneAlerte, type JournalEntry } from '../../lib/journalAlertes';
 import type { EntreeCours } from '../../lib/coursCollectifs';
 import { niveauEffort, niveauBienEtre } from '../../lib/ressentiCours';
@@ -72,7 +70,7 @@ export default function CarteJournalSeance({ entry, expanded, onToggle }: Props)
             <span className="text-[11px] text-gray-400">{entry.data.dureeMinutes} min</span>
           )}
           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500 font-medium whitespace-nowrap">
-            {entry.type === 'dictee' ? '🎙️ Dictée' : entry.type === 'cours' ? '👥 Cours collectif' : '✏️ Manuelle'}
+            {entry.type === 'dictee' ? '🎙️ Dictée' : '👥 Cours collectif'}
           </span>
           {entry.type === 'cours' && (
             <span
@@ -84,14 +82,6 @@ export default function CarteJournalSeance({ entry, expanded, onToggle }: Props)
           )}
           {entry.type === 'dictee' && entry.data.humeurPatient && (
             <span className="text-[13px]">{HUMEUR_EMOJI[entry.data.humeurPatient]}</span>
-          )}
-          {entry.type === 'note' && entry.data.ressenti && (
-            <span
-              className="text-[10px] font-bold px-1.5 py-0.5 rounded-full text-white whitespace-nowrap"
-              style={{ background: RESSENTI_CONFIG[entry.data.ressenti].color }}
-            >
-              {RESSENTI_CONFIG[entry.data.ressenti].emoji} {RESSENTI_CONFIG[entry.data.ressenti].label}
-            </span>
           )}
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -118,10 +108,8 @@ export default function CarteJournalSeance({ entry, expanded, onToggle }: Props)
       {expanded && (
         entry.type === 'dictee' ? (
           <DetailDictee cr={entry.data} />
-        ) : entry.type === 'cours' ? (
-          <DetailCours entree={entry.data} />
         ) : (
-          <DetailNote note={entry.data} />
+          <DetailCours entree={entry.data} />
         )
       )}
     </div>
@@ -206,34 +194,6 @@ function DetailDictee({ cr }: { cr: CompteRenduSeance }) {
 
       {cr.prochaineSeanceNotes && (
         <p className="text-[12px] text-gray-500">📌 Prochaine séance : {cr.prochaineSeanceNotes}</p>
-      )}
-    </div>
-  );
-}
-
-function DetailNote({ note }: { note: NoteSeance }) {
-  const alertesActives = ALERTES_CONFIG.filter(a => note.alertes[a.key]);
-  return (
-    <div className="mt-2 pt-2 border-t border-gray-100 space-y-2">
-      {note.note && (
-        <p className="text-[13px] text-gray-600 leading-relaxed">{note.note}</p>
-      )}
-
-      {alertesActives.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {alertesActives.map(a => (
-            <span
-              key={a.key}
-              className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-light text-amber border border-amber/20"
-            >
-              {a.emoji} {a.label}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {note.douleurEVA != null && (
-        <p className="text-[12px] text-gray-600">🩹 Douleur (EVA) : {note.douleurEVA}/10</p>
       )}
     </div>
   );
