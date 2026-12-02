@@ -356,8 +356,8 @@ contrat dans la section « Règlement » de l'onglet Contrats : `contrats.reglem
 - **Ancienne ébauche de facturation (`factures_suivi`) masquée de l'interface le 2026-10-05**, sur la page
   Stats **et** sur la fiche structure (décision confirmée : « garde la carte masquée, comme pour Stats »).
   Le code et la table sont conservés derrière l'interrupteur `EBAUCHE_FACTURATION_VISIBLE`
-  (`src/lib/featuresFacturation.ts`). Le portail structure continue d'afficher en lecture seule les lignes
-  existantes de `factures_suivi` (la table est vide en production).
+  (`src/lib/featuresFacturation.ts`). Le portail structure les affichait en lecture seule
+  jusqu'au 2026-12-02 ; son onglet « Facturation » est retiré et la route n'envoie plus ces lignes.
 - **L'éligibilité au crédit d'impôt et l'agrément sont figés dans la facture** à la validation
   (`snapshot_destinataire.eligible_credit_impot`, `snapshot_emetteur.agrement_sap`) : décision du
   2026-10-05, à garder tel quel.

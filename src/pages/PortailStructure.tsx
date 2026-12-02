@@ -241,16 +241,18 @@ function VueProgressPatient({ p, contexte, donnees }: { p: Participant; contexte
 
 // ── Page principale ───────────────────────────────────────────────────────────
 
-type Tab = 'patients' | 'seances' | 'progression' | 'documents' | 'facturation';
+// Onglet « Facturation » retiré le 02/12/2026 : il lisait `factures_suivi`, ancienne ébauche de
+// facturation masquée côté praticien depuis le 05/10/2026 (docs/FACTURATION.md). Il restait donc vide,
+// ou montrait des montants que le praticien ne voit plus. La facture d'une structure se fait hors portail.
+type Tab = 'patients' | 'seances' | 'progression' | 'documents';
 
 export default function PortailStructure() {
   const { token, patientId } = useParams<{ token: string; patientId?: string }>();
   const { isMobile } = useDevice();
-  const [structure, setStructure] = useState<{ id: string; nom: string; actif: boolean; tarifSeance: number } | null>(null);
+  const [structure, setStructure] = useState<{ id: string; nom: string; actif: boolean } | null>(null);
   const [praticien, setPraticien] = useState<Praticien | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [seances, setSeances] = useState<Seance[]>([]);
-  const [factures, setFactures] = useState<any[]>([]);
   const [documents, setDocuments] = useState<any[]>([]);
   const [cours, setCours] = useState<CoursPortail[]>([]);
   const [presences, setPresences] = useState<PresencePortail[]>([]);
@@ -275,7 +277,7 @@ export default function PortailStructure() {
         // supabase/migrations/20260613_structure_access_logs.sql.
         const result = await fetchStructureData(token!);
         if (!result.ok) { setErreur(true); setLoading(false); return; }
-        const { structure: str, praticien: pra, participants: pData, seances: sData, factures: fData, documents: dData } = result.data;
+        const { structure: str, praticien: pra, participants: pData, seances: sData, documents: dData } = result.data;
         const d = result.data;
 
         setStructure(str);
@@ -288,7 +290,6 @@ export default function PortailStructure() {
         }));
         setParticipants(parts);
         setSeances((sData ?? []).map(dbToSeance));
-        setFactures(fData ?? []);
         setDocuments(dData ?? []);
         setCours((d.cours ?? []).map(c => ({ id: c.id, date: c.date, statut: c.statut })));
         setPresences((d.presences ?? []).map(x => ({ coursId: x.cours_id, participantId: x.participant_id, statutPresence: x.statut_presence })));
@@ -451,11 +452,6 @@ export default function PortailStructure() {
   const derniers6Mois = moisPrecedents(aujourdhui.slice(0, 7), 6);
   const idsTous = participants.map(p => p.id);
 
-  // Total 2026 factures
-  const totalAnnee = factures
-    .filter(f => f.periode_annee === new Date().getFullYear() && f.statut === 'envoyee')
-    .reduce((s: number, f: any) => s + Number(f.montant_total), 0);
-
   // Bénéficiaires suivis / accompagnements terminés (archivés côté praticien). Les chiffres et la
   // progression portent sur les personnes suivies ; l'historique des séances et des documents
   // garde tout le monde, comme avant.
@@ -477,7 +473,6 @@ export default function PortailStructure() {
     { id: 'seances',     label: '📅 Séances' },
     { id: 'progression', label: '📈 Progression' },
     { id: 'documents',   label: '📄 Documents' },
-    { id: 'facturation', label: '💶 Facturation' },
   ];
 
   // ── Header ──────────────────────────────────────────────────────────────
@@ -895,47 +890,6 @@ export default function PortailStructure() {
           </div>
         )}
 
-        {/* Onglet Facturation */}
-        {tab === 'facturation' && (
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12 }}>
-              Facturation
-            </div>
-            {factures.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '40px 20px' }}>
-                <div style={{ fontSize: 32, marginBottom: 10 }}>💶</div>
-                <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
-                  Les factures apparaîtront ici une fois générées<br />par votre praticien APA.
-                </div>
-              </div>
-            ) : (
-              factures.map((f: any) => (
-                <div key={f.id} style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 16, padding: 16, marginBottom: 10 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: C.dark }}>{fmtMois(f.periode_mois, f.periode_annee)}</div>
-                    <div style={{ fontSize: 16, fontWeight: 800, color: C.dark }}>{Number(f.montant_total).toFixed(0)} €</div>
-                  </div>
-                  <div style={{ fontSize: 12, color: C.muted, marginBottom: 10 }}>
-                    {f.nb_seances} séances × {structure.tarifSeance}€
-                  </div>
-                  <div style={{
-                    fontSize: 12, fontWeight: 700,
-                    color: f.statut === 'envoyee' ? '#22C55E' : f.statut === 'en_retard' ? '#EF4444' : '#F59E0B',
-                  }}>
-                    {f.statut === 'envoyee'
-                      ? `✅ Facturée le ${f.date_envoi ? new Date(f.date_envoi + 'T12:00').toLocaleDateString('fr-FR') : '—'}`
-                      : f.statut === 'en_retard' ? '⚠️ En attente (en retard)' : '📅 En attente'}
-                  </div>
-                </div>
-              ))
-            )}
-            {totalAnnee > 0 && (
-              <div style={{ marginTop: 16, paddingTop: 16, borderTop: `1px solid ${C.border}`, fontSize: 14, fontWeight: 700, color: C.dark, textAlign: 'right' }}>
-                Total {new Date().getFullYear()} : {totalAnnee.toFixed(0)} €
-              </div>
-            )}
-          </div>
-        )}
     </>
   );
 

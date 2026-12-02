@@ -253,6 +253,10 @@ test.describe('Portail structure', () => {
         expect(Object.keys(pr as object).sort()).toEqual(programmeAutorisees);
       }
 
+      // Onglet Facturation retiré le 02/12/2026 (ébauche `factures_suivi`) : ni factures ni tarif.
+      expect(body.factures).toBeUndefined();
+      expect(Object.keys(body.structure).sort()).toEqual(['actif', 'id', 'nom']);
+
       // Cours collectifs et présences (02/12/2026) : ni le titre ni le programme du cours, et sur la
       // présence ni la note du praticien ni les ressentis, pourtant renseignés dans la fixture.
       expect(body.cours.length, 'fixture structure e2e sans cours').toBeGreaterThan(0);

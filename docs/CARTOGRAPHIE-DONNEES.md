@@ -7,13 +7,13 @@ Ne pas modifier à la main : relancer le script après chaque chantier.
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 367 (70 333 lignes) |
+| Fichiers du front (hors tests) | 368 (70 568 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 3 |
 | Tables (schéma public) | 58 |
 | Tables lues ou écrites directement par le front | 47 |
 | Fonctions SQL appelées en RPC par le front | 8 |
-| Tests unitaires | 122 fichiers |
+| Tests unitaires | 123 fichiers |
 | Scénarios e2e | 44 fichiers |
 
 ## Table par table
@@ -27,15 +27,15 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `assistant_logs` | 1 | 1 | lib/acces/assistant | — |
 | `audit_logs` | 2 | 1 | — | api/_lib/patientAuth |
 | `bilans` | 5 | 4 | hooks/useParticipants, lib/acces/sauvegarde | api/patient/me |
-| `bilans_auto` | 1 | 2 | hooks/useBilansAuto, hooks/useContextesBilans, lib/acces/archivage | — |
+| `bilans_auto` | 1 | 2 | hooks/useBilansAuto, hooks/useContextesBilans, lib/acces/archivage | api/structure/data |
 | `bilans_brouillons` | 1 | 0 | hooks/useBrouillonBilan, lib/acces/archivage | — |
 | `ca_externe` | 1 | 1 | hooks/useChiffreAffaires | — |
-| `categories_seance` | 1 | 2 | hooks/useCategoriesSeance | — |
+| `categories_seance` | 1 | 2 | hooks/useCategoriesSeance | api/structure/data |
 | `claude_rate_limit` | 0 | 0 | — | api/_lib/rateLimit |
 | `comptes_rendus_seances` | 5 | 2 | hooks/useCompteRenduSeance, lib/acces/assistant | — |
 | `compteurs_facture` | 0 | 0 | — | — |
 | `contrats` | 5 | 4 | hooks/useContrats, hooks/useSuiviSeances, lib/acces/contrats | api/_lib/facturationMensuelle, api/_lib/renouvellementContrats, api/seances/supprimer-planifiees, supabase/functions/facturation-envoi/index |
-| `cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/planningIcs |
+| `cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/planningIcs, api/structure/data |
 | `documents_partages` | 1 | 0 | lib/acces/assistant | api/structure/data |
 | `documents_patient` | 2 | 1 | hooks/useDocumentsBeneficiaire, lib/acces/assistant | api/patient/me |
 | `dossier_exercice_membres` | 1 | 0 | lib/bibliothequeExercices | — |
@@ -47,14 +47,14 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `exercices_personnalises` | 1 | 0 | lib/bibliothequeExercices | — |
 | `exercices_realises` | 4 | 0 | lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/seance |
 | `factures` | 2 | 12 | hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index |
-| `factures_suivi` | 1 | 0 | hooks/useFactures | api/structure/data |
+| `factures_suivi` | 1 | 0 | hooks/useFactures | — |
 | `indisponibilites` | 4 | 1 | hooks/useIndispos, lib/acces/indisponibilites | — |
 | `lignes_facture` | 2 | 1 | hooks/useFacturesAValider | supabase/functions/facturation-pdf/index |
 | `logos_factures` | 0 | 1 | — | supabase/functions/facturation-pdf/index |
 | `notes_seances` | 5 | 2 | hooks/useJournalSeance, lib/acces/assistant | — |
 | `paiements` | 3 | 3 | — | — |
 | `participants` | 5 | 4 | hooks/useChiffreAffaires, hooks/useParticipants, hooks/useSuiviSeances, lib/acces/demarrage, lib/acces/sauvegarde | api/_lib/participantsArchives, api/_lib/patientSession, api/_lib/renouvellementContrats, api/patient/activite, api/patient/me, api/patient/retour-seance, api/structure/data, supabase/functions/facturation-envoi/index |
-| `participations_cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/coursPatient, api/patient/activite |
+| `participations_cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/coursPatient, api/patient/activite, api/structure/data |
 | `patient_activite_rate_limit` | 0 | 0 | — | api/_lib/activiteRateLimit |
 | `patient_login_attempts` | 0 | 0 | — | api/_lib/patientAuth |
 | `praticien_push_subscriptions` | 4 | 0 | lib/praticienPush | api/_lib/notifications |
@@ -132,7 +132,7 @@ Les tables d'une route incluent celles de ses helpers `api/_lib/` importés, com
 | `/api/patient/session` | audit_logs, participants, patient_login_attempts | acces_participant_pour | — |
 | `/api/planning/ics` | audit_logs, cours_collectifs, evenements_agenda, patient_login_attempts, praticiens, seances | — | — |
 | `/api/seances/supprimer-planifiees` | audit_logs, contrats, patient_login_attempts, seances | — | — |
-| `/api/structure/data` | audit_logs, documents_partages, factures_suivi, participants, patient_login_attempts, praticiens, seances, structure_access_logs, structures | — | — |
+| `/api/structure/data` | audit_logs, bilans_auto, categories_seance, cours_collectifs, documents_partages, participants, participations_cours_collectifs, patient_login_attempts, praticiens, seances, structure_access_logs, structures | — | — |
 
 ## Edge Functions
 
@@ -168,7 +168,7 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 | `src/pages/AgendaV2Page.tsx` | 1 049 | — |
 | `src/components/programme/ProgrammeWizard.tsx` | 1 033 | — |
 | `src/data/exercicesMouvApa.ts` | 943 | — |
-| `src/pages/PortailStructure.tsx` | 930 | — |
+| `src/pages/PortailStructure.tsx` | 917 | — |
 | `src/pages/AssistantPage.tsx` | 891 | — |
 | `src/components/participant/ContratsTab.tsx` | 882 | — |
 | `src/components/bilan/FormulaireBilanInitial.tsx` | 813 | — |
@@ -176,5 +176,5 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 
 ## Couverture de tests
 
-- 122 fichiers de tests unitaires (Vitest), 44 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
-- Modules de `src/lib/` sans test unitaire à côté (19 sur 78) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/indisponibilites`, `lib/acces/praticien`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.
+- 123 fichiers de tests unitaires (Vitest), 44 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
+- Modules de `src/lib/` sans test unitaire à côté (19 sur 79) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/indisponibilites`, `lib/acces/praticien`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.
