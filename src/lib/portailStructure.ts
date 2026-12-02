@@ -65,7 +65,7 @@ export function bilansReperes<B extends BilanPortail>(bilans: readonly B[]): { i
   return { initial, dernier };
 }
 
-export interface Pastille { emoji: string; label: string; color: string }
+interface Pastille { emoji: string; label: string; color: string }
 
 const VERT = '#22C55E';
 const AMBRE = '#F59E0B';
@@ -145,7 +145,7 @@ export interface PresencePortail { coursId: string; participantId: string; statu
 type SeancePortail = Pick<Seance, 'id' | 'participantId' | 'date' | 'statut' | 'absenceSignaleeLe'>;
 
 export type EtatSuivi = 'present' | 'absent' | 'excuse' | 'prevu' | 'annule';
-export interface EntreeSuivi { date: string; nature: 'individuelle' | 'collective'; etat: EtatSuivi }
+interface EntreeSuivi { date: string; nature: 'individuelle' | 'collective'; etat: EtatSuivi }
 
 /**
  * Tout ce qu'a suivi (ou devait suivre) un bénéficiaire : ses séances individuelles et ses cours
@@ -187,7 +187,7 @@ export function tauxPresence(entrees: readonly EntreeSuivi[]): number | null {
   return attendus > 0 ? Math.round((presents / attendus) * 100) : null;
 }
 
-export type LigneSeance =
+type LigneSeance =
   | { cle: string; date: string; nature: 'individuelle'; participantId: string }
   | { cle: string; date: string; nature: 'collective'; presents: number; inscrits: number };
 
