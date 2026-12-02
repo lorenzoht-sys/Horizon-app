@@ -64,17 +64,35 @@ const accesApi = acces(api);
 const accesFonctions = acces(fonctions);
 
 // ── Base : tables, politiques, triggers (état cumulé des migrations) ─────────
-const sql = migrations.map(lire).join('\n');
-const tablesBase = new Set(
-  [...sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?"?public"?\."?([a-z_0-9]+)"?/gi)].map(m => m[1]),
-);
+// Les migrations sont rejouées dans l'ordre : une suppression (DROP TABLE, DROP POLICY, DROP TRIGGER)
+// retire ce qu'une migration antérieure avait créé. Avant le 2026-12-01, seules les créations étaient
+// comptées, et une table supprimée (mode organisation, 20261201150000) restait dans la cartographie.
+// Les commentaires SQL sont ignorés, pour qu'une suppression citée en commentaire ne compte pas.
+const sql = migrations.map(lire).join('\n').replace(/--.*$/gm, '');
+const NOM = '"?([a-z_0-9]+)"?';
+const TABLE = `"?public"?\\.${NOM}`;
+// Un nom de politique entre guillemets peut contenir des espaces (« praticien voit ses logs »).
+const POLITIQUE = '"?((?<=")[^"]+|[^"\\s]+)"?';
+const RE_SCHEMA = new RegExp([
+  `CREATE TABLE (?:IF NOT EXISTS )?${TABLE}`,
+  `DROP TABLE (?:IF EXISTS )?${TABLE}`,
+  `CREATE POLICY\\s+${POLITIQUE}\\s+ON\\s+${TABLE}`,
+  `DROP POLICY (?:IF EXISTS )?${POLITIQUE}\\s+ON\\s+${TABLE}`,
+  `CREATE (?:OR REPLACE )?(?:CONSTRAINT )?TRIGGER\\s+${NOM}[\\s\\S]{0,200}?\\bON\\s+${TABLE}`,
+  `DROP TRIGGER (?:IF EXISTS )?${NOM}\\s+ON\\s+${TABLE}`,
+].join('|'), 'gi');
+const tablesBase = new Set();
 const politiques = new Map();
-for (const m of sql.matchAll(/CREATE POLICY\s+"?([^"\s]+)"?\s+ON\s+"?public"?\."?([a-z_0-9]+)"?/gi)) {
-  politiques.set(m[2], new Set([...(politiques.get(m[2]) ?? []), m[1]]));
-}
 const triggers = new Map();
-for (const m of sql.matchAll(/CREATE (?:OR REPLACE )?(?:CONSTRAINT )?TRIGGER\s+"?([a-z_0-9]+)"?[\s\S]{0,200}?\bON\s+"?public"?\."?([a-z_0-9]+)"?/gi)) {
-  triggers.set(m[2], new Set([...(triggers.get(m[2]) ?? []), m[1]]));
+const ajouter = (carte, table, nom) => carte.set(table, new Set([...(carte.get(table) ?? []), nom]));
+const retirer = (carte, table, nom) => carte.get(table)?.delete(nom);
+for (const m of sql.matchAll(RE_SCHEMA)) {
+  if (m[1]) tablesBase.add(m[1]);
+  else if (m[2]) { tablesBase.delete(m[2]); politiques.delete(m[2]); triggers.delete(m[2]); }
+  else if (m[3]) ajouter(politiques, m[4], m[3]);
+  else if (m[5]) retirer(politiques, m[6], m[5]);
+  else if (m[7]) ajouter(triggers, m[8], m[7]);
+  else if (m[9]) retirer(triggers, m[10], m[9]);
 }
 
 // ── Services externes ────────────────────────────────────────────────────────

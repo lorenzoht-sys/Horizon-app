@@ -1,5 +1,11 @@
 # Conception — Mode « organisation employeuse propriétaire »
 
+> **Retiré le 2026-12-01** (migration `20261201150000_retrait_organisations.sql`, lot 2 du nettoyage) :
+> fondations jamais terminées (aucun écran, action « rejoindre » jamais écrite, 0 organisation en
+> production), retirées avant la migration HDS. Ce document reste la référence pour le reconstruire
+> le jour où un établissement employeur le demandera, sur la nouvelle authentification. Les clés
+> étrangères `praticien_id` en `ON DELETE SET NULL` (palier 2) ont été conservées.
+
 > Document de conception, branche `feature/mode-structure`. Aucune migration ni
 > code exécutable ici — tout SQL présenté est **à relire**, pas à exécuter.
 >

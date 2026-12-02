@@ -58,10 +58,9 @@ export default withSentry(async function handler(req: any, res: any) {
     return res.status(404).json({ error: 'Participant introuvable' });
   }
 
-  // praticien_id peut être NULL (référent parti, mode organisation — voir
-  // palier 2 de docs/archive/CONCEPTION_MODE_ORGANISATION.md) : retours_seance.praticien_id
-  // est nullable depuis la migration FK SET NULL, ce n'est plus une condition
-  // de rejet.
+  // praticien_id peut être NULL (compte du référent supprimé : les clés étrangères praticien_id sont en
+  // ON DELETE SET NULL depuis juillet 2026, palier 2 de docs/archive/CONCEPTION_MODE_ORGANISATION.md) :
+  // retours_seance.praticien_id est nullable, ce n'est pas une condition de rejet.
 
   // ── Anti-IDOR [F-13] ──────────────────────────────────────────────────
   // `seanceId` vient du body. Cette route utilise service_role, qui contourne

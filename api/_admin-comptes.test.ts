@@ -14,7 +14,7 @@
 //      un compte redevenu utilisable, et un admin le « réactiverait » sans
 //      que rien ne change — panne silencieuse, du côté rassurant.
 import { describe, it, expect } from 'vitest';
-import { construireCompte } from './organisation.js';
+import { construireCompte } from './admin.js';
 
 const MAINTENANT = Date.parse('2026-08-29T12:00:00Z');
 

@@ -1,19 +1,19 @@
 # Cartographie des données d'Horizon (générée)
 
-Générée par `node scripts/cartographie.mjs` le 2026-11-27.
+Générée par `node scripts/cartographie.mjs` le 2026-12-02.
 Ne pas modifier à la main : relancer le script après chaque chantier.
 
 ## Chiffres clés
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 363 (71 681 lignes) |
+| Fichiers du front (hors tests) | 367 (70 333 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 3 |
-| Tables (schéma public) | 62 |
+| Tables (schéma public) | 58 |
 | Tables lues ou écrites directement par le front | 47 |
 | Fonctions SQL appelées en RPC par le front | 8 |
-| Tests unitaires | 116 fichiers |
+| Tests unitaires | 122 fichiers |
 | Scénarios e2e | 44 fichiers |
 
 ## Table par table
@@ -24,17 +24,17 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 
 | Table | Politiques RLS | Triggers | Front | Serveur |
 | --- | --- | --- | --- | --- |
-| `assistant_logs` | 0 | 1 | lib/acces/assistant | — |
+| `assistant_logs` | 1 | 1 | lib/acces/assistant | — |
 | `audit_logs` | 2 | 1 | — | api/_lib/patientAuth |
-| `bilans` | 5 | 2 | hooks/useParticipants, lib/acces/sauvegarde | api/patient/me |
-| `bilans_auto` | 1 | 2 | hooks/useBilansAuto | — |
-| `bilans_brouillons` | 1 | 0 | hooks/useBrouillonBilan | — |
+| `bilans` | 5 | 4 | hooks/useParticipants, lib/acces/sauvegarde | api/patient/me |
+| `bilans_auto` | 1 | 2 | hooks/useBilansAuto, hooks/useContextesBilans, lib/acces/archivage | — |
+| `bilans_brouillons` | 1 | 0 | hooks/useBrouillonBilan, lib/acces/archivage | — |
 | `ca_externe` | 1 | 1 | hooks/useChiffreAffaires | — |
 | `categories_seance` | 1 | 2 | hooks/useCategoriesSeance | — |
 | `claude_rate_limit` | 0 | 0 | — | api/_lib/rateLimit |
 | `comptes_rendus_seances` | 5 | 2 | hooks/useCompteRenduSeance, lib/acces/assistant | — |
 | `compteurs_facture` | 0 | 0 | — | — |
-| `contrats` | 5 | 2 | hooks/useContrats, hooks/useSuiviSeances, lib/acces/contrats | api/_lib/facturationMensuelle, api/_lib/renouvellementContrats, api/seances/supprimer-planifiees, supabase/functions/facturation-envoi/index |
+| `contrats` | 5 | 4 | hooks/useContrats, hooks/useSuiviSeances, lib/acces/contrats | api/_lib/facturationMensuelle, api/_lib/renouvellementContrats, api/seances/supprimer-planifiees, supabase/functions/facturation-envoi/index |
 | `cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/planningIcs |
 | `documents_partages` | 1 | 0 | lib/acces/assistant | api/structure/data |
 | `documents_patient` | 2 | 1 | hooks/useDocumentsBeneficiaire, lib/acces/assistant | api/patient/me |
@@ -52,17 +52,13 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `lignes_facture` | 2 | 1 | hooks/useFacturesAValider | supabase/functions/facturation-pdf/index |
 | `logos_factures` | 0 | 1 | — | supabase/functions/facturation-pdf/index |
 | `notes_seances` | 5 | 2 | hooks/useJournalSeance, lib/acces/assistant | — |
-| `organisation_demande_attempts` | 0 | 0 | — | api/organisation |
-| `organisation_invitations` | 2 | 0 | — | — |
-| `organisation_membres` | 4 | 0 | — | — |
-| `organisations` | 2 | 0 | — | api/organisation |
-| `paiements` | 4 | 3 | — | — |
-| `participants` | 5 | 5 | hooks/useChiffreAffaires, hooks/useParticipants, hooks/useSuiviSeances, lib/acces/demarrage, lib/acces/sauvegarde | api/_lib/participantsArchives, api/_lib/patientSession, api/_lib/renouvellementContrats, api/patient/activite, api/patient/me, api/patient/retour-seance, api/structure/data, supabase/functions/facturation-envoi/index |
+| `paiements` | 3 | 3 | — | — |
+| `participants` | 5 | 4 | hooks/useChiffreAffaires, hooks/useParticipants, hooks/useSuiviSeances, lib/acces/demarrage, lib/acces/sauvegarde | api/_lib/participantsArchives, api/_lib/patientSession, api/_lib/renouvellementContrats, api/patient/activite, api/patient/me, api/patient/retour-seance, api/structure/data, supabase/functions/facturation-envoi/index |
 | `participations_cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/coursPatient, api/patient/activite |
 | `patient_activite_rate_limit` | 0 | 0 | — | api/_lib/activiteRateLimit |
 | `patient_login_attempts` | 0 | 0 | — | api/_lib/patientAuth |
 | `praticien_push_subscriptions` | 4 | 0 | lib/praticienPush | api/_lib/notifications |
-| `praticiens` | 4 | 2 | App, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, hooks/useProfilFacturation, lib/acces/demarrage, lib/acces/praticien, lib/settingsPraticien | api/_lib/planningIcs, api/organisation, api/patient/me, api/structure/data |
+| `praticiens` | 4 | 3 | App, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, hooks/useProfilFacturation, lib/acces/demarrage, lib/acces/praticien, lib/settingsPraticien | api/_lib/planningIcs, api/admin, api/patient/me, api/structure/data |
 | `programme_exercices` | 3 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
 | `programme_modele_exercices` | 1 | 0 | hooks/useProgrammesModeles | — |
 | `programme_modele_planning` | 1 | 0 | hooks/useProgrammesModeles | — |
@@ -75,7 +71,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `rappel_preferences` | 1 | 2 | hooks/useRappelPreferences | api/cron/rappels |
 | `rappels_envoyes` | 2 | 0 | — | api/cron/rappels |
 | `retours_seance` | 2 | 0 | lib/suiviBeneficiaire | api/patient/retour-seance |
-| `seances` | 5 | 7 | hooks/useAgenda, hooks/useSuiviSeances, lib/acces/assistant, lib/liaisonSeanceBilan | api/_lib/planningIcs, api/_lib/renouvellementContrats, api/cron/rappels, api/patient/activite, api/patient/me, api/seances/supprimer-planifiees, api/structure/data |
+| `seances` | 5 | 8 | hooks/useAgenda, hooks/useSuiviSeances, lib/acces/archivage, lib/acces/assistant, lib/acces/contrats | api/_lib/planningIcs, api/_lib/renouvellementContrats, api/cron/rappels, api/patient/activite, api/patient/me, api/seances/supprimer-planifiees, api/structure/data |
 | `seances_patient` | 4 | 0 | hooks/useProgrammeV2, lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/retour-seance, api/patient/seance |
 | `structure_access_logs` | 1 | 0 | — | api/_lib/structureAuth |
 | `structures` | 1 | 0 | hooks/useStructures, lib/acces/structures | api/_lib/structureAuth |
@@ -84,7 +80,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `tests_etalons_activations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `tests_etalons_resultats` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `tm6_variantes` | 4 | 1 | hooks/useTm6Variantes | — |
-| `user_roles` | 1 | 0 | — | api/_lib/adminAuth, api/organisation |
+| `user_roles` | 1 | 0 | — | api/_lib/adminAuth, api/admin |
 | `zones_geographiques` | 4 | 2 | hooks/useZones | — |
 
 ## Fonctions SQL appelées en RPC
@@ -92,6 +88,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | Fonction | Appelée depuis |
 | --- | --- |
 | `acces_participant_pour` | api/_lib/patientSession |
+| `actualiser_statuts_contrats` | api/_lib/statutsContrats |
 | `actualiser_statuts_factures` | api/_lib/facturationMensuelle |
 | `app_role_courant` | hooks/useAppRole |
 | `chiffre_affaires_mensuel` | hooks/useChiffreAffaires |
@@ -109,14 +106,14 @@ Plus les accès sont regroupés dans `hooks/`, plus un changement de source de d
 
 | Couche | Fichiers avec accès direct | Appels `.from()` |
 | --- | --- | --- |
-| `src/hooks/` | 27 | 157 |
+| `src/hooks/` | 28 | 158 |
 | `src/pages/` | 0 | 0 |
 | `src/components/` | 0 | 0 |
-| `src/lib/` | 12 | 50 |
+| `src/lib/` | 12 | 53 |
 | `src/data/` | 0 | 0 |
 | `src/utils/` | 0 | 0 |
 
-Appels à Supabase Auth (`supabase.auth.*`) : `App`, `lib/session`, `lib/settingsPraticien`, `lib/supabase`, `pages/ForgotPasswordPage`, `pages/LoginPage`, `pages/RegisterPage`, `pages/ResetPasswordPage`.
+Appels à Supabase Auth (`supabase.auth.*`) : `App`, `lib/session`, `lib/settingsPraticien`, `lib/supabase`, `pages/ForgotPasswordPage`, `pages/LoginPage`, `pages/ResetPasswordPage`.
 
 ## Routes serveur
 
@@ -124,9 +121,9 @@ Les tables d'une route incluent celles de ses helpers `api/_lib/` importés, com
 
 | Route | Tables | RPC | Services externes |
 | --- | --- | --- | --- |
+| `/api/admin` | audit_logs, patient_login_attempts, praticiens, user_roles | — | — |
 | `/api/claude` | audit_logs, claude_rate_limit, patient_login_attempts | — | api.anthropic.com |
-| `/api/cron/rappels` | audit_logs, contrats, factures, participants, patient_login_attempts, praticien_push_subscriptions, push_subscriptions, rappel_preferences, rappels_envoyes, seances | actualiser_statuts_factures, generer_brouillon_facture | — |
-| `/api/organisation` | audit_logs, organisation_demande_attempts, organisations, patient_login_attempts, praticiens, user_roles | — | — |
+| `/api/cron/rappels` | audit_logs, contrats, factures, participants, patient_login_attempts, praticien_push_subscriptions, push_subscriptions, rappel_preferences, rappels_envoyes, seances | actualiser_statuts_contrats, actualiser_statuts_factures, generer_brouillon_facture | — |
 | `/api/patient/activite` | audit_logs, exercices_libres_activations, exercices_libres_validations, participants, participations_cours_collectifs, patient_activite_rate_limit, patient_login_attempts, praticien_push_subscriptions, push_subscriptions, seances, tests_etalons_activations, tests_etalons_resultats | documents_du_beneficiaire | — |
 | `/api/patient/me` | audit_logs, bilans, documents_patient, exercices_libres_activations, exercices_libres_validations, exercices_realises, participants, participations_cours_collectifs, patient_login_attempts, praticiens, programme_exercices, programme_planning, programme_seances, programmes, seances, seances_patient, tests_etalons_activations, tests_etalons_resultats | documents_du_beneficiaire | — |
 | `/api/patient/push-subscribe` | audit_logs, patient_login_attempts, push_subscriptions | — | — |
@@ -164,20 +161,20 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 | Fichier | Lignes | Tables touchées directement |
 | --- | --- | --- |
 | `src/data/exercices.ts` | 1 947 | — |
-| `src/pages/ParticipantProfile.tsx` | 1 484 | — |
-| `src/components/participant/ParticipantForm.tsx` | 1 380 | — |
-| `src/pages/StatsPage.tsx` | 1 370 | — |
-| `src/types/index.ts` | 1 226 | — |
-| `src/pages/AgendaV2Page.tsx` | 1 047 | — |
+| `src/pages/ParticipantProfile.tsx` | 1 507 | — |
+| `src/components/participant/ParticipantForm.tsx` | 1 382 | — |
+| `src/pages/StatsPage.tsx` | 1 372 | — |
+| `src/types/index.ts` | 1 203 | — |
+| `src/pages/AgendaV2Page.tsx` | 1 049 | — |
 | `src/components/programme/ProgrammeWizard.tsx` | 1 033 | — |
 | `src/data/exercicesMouvApa.ts` | 943 | — |
-| `src/pages/PortailStructure.tsx` | 928 | — |
-| `src/components/participant/ContratsTab.tsx` | 890 | — |
-| `src/pages/AssistantPage.tsx` | 887 | — |
-| `src/components/bilan/FormulaireBilanInitial.tsx` | 812 | — |
+| `src/pages/PortailStructure.tsx` | 930 | — |
+| `src/pages/AssistantPage.tsx` | 891 | — |
+| `src/components/participant/ContratsTab.tsx` | 882 | — |
+| `src/components/bilan/FormulaireBilanInitial.tsx` | 813 | — |
 | `src/pages/ExercicesPage.tsx` | 807 | — |
 
 ## Couverture de tests
 
-- 116 fichiers de tests unitaires (Vitest), 44 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
-- Modules de `src/lib/` sans test unitaire à côté (19 sur 74) : `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/indisponibilites`, `lib/acces/praticien`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/installationPwa`, `lib/leafletInit`, `lib/liaisonSeanceBilan`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.
+- 122 fichiers de tests unitaires (Vitest), 44 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
+- Modules de `src/lib/` sans test unitaire à côté (19 sur 78) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/indisponibilites`, `lib/acces/praticien`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.

@@ -167,19 +167,18 @@ decrire('Facturation : objets d\'un autre praticien (lot M)', () => {
     expect((await A.client.rpc('valider_facture', { p_facture_id: f.id })).error).toBeNull();
   });
 
-  it('un membre d\'organisation facture un bénéficiaire de l\'organisation (accès partagé)', async () => {
+  it('B ne facture pas le bénéficiaire de A, même par un contrat à son nom (factures_coherence_beneficiaire)', async () => {
+    // Depuis le retrait du mode organisation (20261201150000), seul le praticien du bénéficiaire facture.
     const { M, A, B } = await deuxPraticiens();
-    const [org] = await q(`INSERT INTO public.organisations (nom, statut, actif) VALUES ('E2E org facturation', 'active', true) RETURNING id`);
-    await q(`INSERT INTO public.organisation_membres (organisation_id, user_id, role, actif) VALUES ($1, $2, 'intervenant', true)`, [org.id, B.id]);
     const [p] = await q(
-      `INSERT INTO public.participants (praticien_id, nom, prenom, adresse_rue, adresse_code_postal, adresse_ville, organisation_id, rgpd)
-       VALUES ($1, 'E2E-Orga', 'E2E', '1 rue Orga', '00000', 'Villetest', $2, '{"consentementObtenu": true}'::jsonb) RETURNING id`, [A.id, org.id]);
+      `INSERT INTO public.participants (praticien_id, nom, prenom, adresse_rue, adresse_code_postal, adresse_ville, rgpd)
+       VALUES ($1, 'E2E-Croise', 'E2E', '1 rue Test', '00000', 'Villetest', '{"consentementObtenu": true}'::jsonb) RETURNING id`, [A.id]);
     const [k] = await q(
       `INSERT INTO public.contrats (participant_id, praticien_id, date_debut, date_fin, duree_indeterminee, statut, mode_facturation, montant_forfait)
        VALUES ($1, $2, $3, $4, false, 'actif', 'forfait', 80) RETURNING id`, [p.id, B.id, M.debut, M.fin]);
     const r = await serviceClient.rpc('generer_brouillon_facture', { p_contrat_id: k.id, p_periode: M.periode });
-    expect(r.error?.message ?? null, 'facturation légitime d\'un bénéficiaire de l\'organisation refusée').toBeNull();
-    expect(await q(`SELECT 1 FROM public.factures WHERE contrat_id = $1 AND praticien_id = $2`, [k.id, B.id])).toHaveLength(1);
+    expect(r.error?.message ?? '').toMatch(/n'appartient pas au praticien qui facture/);
+    expect(await q(`SELECT 1 FROM public.factures WHERE contrat_id = $1`, [k.id])).toHaveLength(0);
   });
 
   it('une facture validée reste immuable (contrainte d\'inaltérabilité intacte)', async () => {

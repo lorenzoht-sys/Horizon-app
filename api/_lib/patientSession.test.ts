@@ -31,9 +31,8 @@ const { connexionParCode, accesViaPraticien } = await import('./patientSession.j
 // 2026-08-29. Ce n'était pas un simple oubli de stub : le faux décrivait
 // l'ANCIENNE implémentation, où la propriété se vérifiait en lisant
 // `participants.praticien_id`. Elle passe désormais par
-// `acces_participant_pour` (20260714_mode_organisation_acces_participant_pour.sql),
-// qui accorde l'accès au propriétaire OU à un membre actif de l'organisation
-// active du participant. Les tests affirmaient donc une sémantique que le
+// `acces_participant_pour`, qui accorde l'accès au seul praticien propriétaire
+// du bénéficiaire (mode organisation retiré le 2026-12-01, 20261201150000). Les tests affirmaient donc une sémantique que le
 // code n'avait plus — ils ne protégeaient plus rien. Personne ne l'a vu
 // parce que la CI n'exécutait pas `test:unit` (voir docs/archive/PLAN-BETA.md).
 function creerSupabaseFake(options: {

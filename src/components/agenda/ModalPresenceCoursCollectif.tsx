@@ -252,11 +252,9 @@ interface Props {
   cours: CoursCollectif;
   participations: ParticipationCoursCollectif[];
   participants: Participant[];
-  /** undefined si programmeCommunId absent OU si le modèle appartient à un
-   *  autre praticien de l'organisation — programmes_modeles n'a pas de
-   *  couche organisation (limitation v1 documentée, migration
-   *  20260917_cours_collectifs.sql). On ne distingue pas les deux cas :
-   *  dans les deux, il n'y a simplement rien à afficher. */
+  /** undefined si programmeCommunId absent ou si le modèle n'est pas lisible
+   *  par le praticien connecté (RLS de programmes_modeles). On ne distingue
+   *  pas les deux cas : dans les deux, il n'y a simplement rien à afficher. */
   programmeNom?: string;
   onMettreAJourParticipation: (participationId: string, patch: PatchParticipation) => Promise<boolean>;
   onModifierStatutCours: (statut: StatutCoursCollectif) => Promise<boolean>;

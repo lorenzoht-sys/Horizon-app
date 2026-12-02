@@ -203,7 +203,7 @@ describe('catalogue d\'exercices et plafond de prompt', () => {
     // Liste blanche, pas liste d'interdits : un `...ex` à la place de la
     // sélection actuelle enverrait tout l'objet — consignes de sécurité,
     // niveaux, matériel, durées — et ferait exploser le prompt sans que
-    // personne ne le voie (même règle que api/_organisation-admin.test.ts).
+    // personne ne le voie (même règle que api/_admin-comptes.test.ts).
     expect(Object.keys(premier).sort()).toEqual([
       'adaptation',
       'categorie',
