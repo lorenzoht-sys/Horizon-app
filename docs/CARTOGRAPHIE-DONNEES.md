@@ -7,13 +7,13 @@ Ne pas modifier à la main : relancer le script après chaque chantier.
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 365 (70 167 lignes) |
+| Fichiers du front (hors tests) | 373 (70 478 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 3 |
 | Tables (schéma public) | 56 |
 | Tables lues ou écrites directement par le front | 45 |
 | Fonctions SQL appelées en RPC par le front | 8 |
-| Tests unitaires | 123 fichiers |
+| Tests unitaires | 124 fichiers |
 | Scénarios e2e | 44 fichiers |
 
 ## Table par table
@@ -166,7 +166,6 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 | `src/components/programme/ProgrammeWizard.tsx` | 1 033 | — |
 | `src/pages/AgendaV2Page.tsx` | 1 030 | — |
 | `src/data/exercicesMouvApa.ts` | 943 | — |
-| `src/pages/PortailStructure.tsx` | 917 | — |
 | `src/pages/AssistantPage.tsx` | 884 | — |
 | `src/components/participant/ContratsTab.tsx` | 882 | — |
 | `src/components/bilan/FormulaireBilanInitial.tsx` | 813 | — |
@@ -174,5 +173,5 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 
 ## Couverture de tests
 
-- 123 fichiers de tests unitaires (Vitest), 44 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
-- Modules de `src/lib/` sans test unitaire à côté (19 sur 79) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/indisponibilites`, `lib/acces/praticien`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.
+- 124 fichiers de tests unitaires (Vitest), 44 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
+- Modules de `src/lib/` sans test unitaire à côté (19 sur 80) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/indisponibilites`, `lib/acces/praticien`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.

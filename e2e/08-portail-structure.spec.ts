@@ -75,9 +75,9 @@ async function creerFixtureStructure(admin: SupabaseClient, marqueur: string): P
     if (participantErr || !participant) throw new Error(`Création participant (fixture e2e) échouée : ${participantErr?.message}`);
 
     try {
-      // Les cinq mesures sont exactement celles que le portail expose (voir
-      // api/structure/data.ts) — valeurs arbitraires mais toutes renseignées,
-      // pour que le test de colonnes ait un bilan à inspecter.
+      // Cinq mesures renseignées : la route en tire un niveau par repère
+      // (src/lib/profilPortail.ts) et n'envoie que ces niveaux ; le test de
+      // colonnes vérifie qu'aucune mesure ne part sur le fil.
       const { error: bilanErr } = await admin
         .from('bilans')
         .insert({
@@ -171,20 +171,24 @@ test.describe('Portail structure', () => {
     try {
       await page.goto(`/structure/${fixture.token}`);
 
+      // Refonte du 02/12/2026 : le portail ouvre sur un accueil ; les bénéficiaires ont leur rubrique.
+      await expect(page.getByRole('heading', { name: 'Prochaines séances' })).toBeVisible();
+      await page.getByRole('button', { name: 'Bénéficiaires', exact: true }).click();
       await expect(page.getByText(fixture.nomComplet)).toBeVisible();
-      // Un seul bilan : présenté comme le bilan initial, jamais comme une progression (02/12/2026).
-      await expect(page.getByText('📋 Bilan initial réalisé')).toBeVisible();
+      // Un seul bilan : présenté comme le bilan initial, jamais comme une progression.
+      await expect(page.getByText('Bilan initial réalisé')).toBeVisible();
 
-      // Le cours collectif réalisé compte comme une séance réalisée, avec sa présence.
-      await page.getByRole('button', { name: '📅 Séances' }).click();
-      await expect(page.getByText(/— 1 séance réalisée/)).toBeVisible();
-      await expect(page.getByText('Séance collective')).toBeVisible();
+      // Le cours collectif réalisé compte comme une séance réalisée, sous son titre, avec sa présence.
+      await page.getByRole('button', { name: 'Séances', exact: true }).click();
+      await expect(page.getByText(/1 séance réalisée en/)).toBeVisible();
+      await expect(page.getByText('Cours E2E')).toBeVisible();
 
-      // La fiche détail montre le bilan initial comme point de départ (elle disait « Aucun bilan réalisé »).
-      await page.getByRole('button', { name: /Mes bénéficiaires/ }).click();
-      await page.getByRole('button', { name: 'Voir le détail →' }).click();
-      await expect(page.getByText(/C'est le point de départ de l'accompagnement/)).toBeVisible();
-      await expect(page.getByText('Aucun bilan réalisé pour ce bénéficiaire.')).toHaveCount(0);
+      // La fiche : bilan initial comme point de départ, lu par repère (jamais de mesure brute).
+      await page.getByRole('button', { name: 'Bénéficiaires', exact: true }).click();
+      await page.getByRole('button', { name: new RegExp(fixture.nomComplet) }).click();
+      await expect(page.getByText(/c'est le point de départ/i)).toBeVisible();
+      await expect(page.getByText('Force des jambes')).toBeVisible();
+      await expect(page.getByText('À travailler en priorité :')).toBeVisible();
     } finally {
       await nettoyerFixtureStructure(admin!, fixture);
     }
@@ -230,12 +234,11 @@ test.describe('Portail structure', () => {
 
       // Même exigence un cran plus bas, sur les bilans imbriqués : ils
       // portaient `notes_professionnelles`, `points_vigilance`, `notes_bilan`
-      // et `interpretation_ia` — les notes internes du praticien. Les sept
-      // colonnes ci-dessous sont exactement celles que le portail affiche.
-      const bilanAutorisees = [
-        'chair_stand_30', 'date', 'equilibre_droite', 'hand_grip_droite',
-        'id', 'tm6_distance_metres', 'tug_3m',
-      ];
+      // et `interpretation_ia` — les notes internes du praticien. Depuis le
+      // 02/12/2026, plus aucune mesure : l'identifiant, la date et un niveau
+      // de 1 à 5 par repère, calculé côté serveur (src/lib/profilPortail.ts).
+      const bilanAutorisees = ['date', 'id', 'profil'];
+      const reperes = ['endurance', 'equilibre', 'jambes', 'mobilite', 'prehension', 'souplesse'];
       const bilans = body.participants.flatMap((p: { bilans?: unknown[] }) => p.bilans ?? []);
       expect(
         bilans.length,
@@ -243,7 +246,14 @@ test.describe('Portail structure', () => {
       ).toBeGreaterThan(0);
       for (const b of bilans) {
         expect(Object.keys(b as object).sort()).toEqual(bilanAutorisees);
+        const profil = (b as { profil: Record<string, number> }).profil;
+        for (const [cle, note] of Object.entries(profil)) {
+          expect(reperes).toContain(cle);
+          expect([1, 2, 3, 4, 5]).toContain(note);
+        }
       }
+      // La fixture mesure 5 repères (équilibre, jambes, préhension, marche, lever-marcher).
+      expect(Object.keys((bilans[0] as { profil: object }).profil).sort()).toEqual(['endurance', 'equilibre', 'jambes', 'mobilite', 'prehension']);
 
       // Programmes : ce que le portail affiche, rien d'autre (ni exercices ni suivi déclaré).
       const programmeAutorisees = ['actif', 'date_creation', 'id', 'nom', 'objectif', 'titre'];
@@ -257,11 +267,11 @@ test.describe('Portail structure', () => {
       expect(body.factures).toBeUndefined();
       expect(Object.keys(body.structure).sort()).toEqual(['actif', 'id', 'nom']);
 
-      // Cours collectifs et présences (02/12/2026) : ni le titre ni le programme du cours, et sur la
-      // présence ni la note du praticien ni les ressentis, pourtant renseignés dans la fixture.
+      // Cours collectifs et présences (02/12/2026) : le titre du cours (séances à venir) mais pas son
+      // programme ; sur la présence, ni la note du praticien ni les ressentis, pourtant renseignés.
       expect(body.cours.length, 'fixture structure e2e sans cours').toBeGreaterThan(0);
       for (const c of body.cours) {
-        expect(Object.keys(c as object).sort()).toEqual(['date', 'duree_minutes', 'heure_debut', 'id', 'statut']);
+        expect(Object.keys(c as object).sort()).toEqual(['date', 'duree_minutes', 'heure_debut', 'id', 'statut', 'titre']);
       }
       expect(body.presences.length, 'fixture structure e2e sans présence').toBeGreaterThan(0);
       for (const pr of body.presences) {
