@@ -574,9 +574,35 @@ contrat ni de statut, ni être supprimée. L'agenda affichera une erreur tant qu
 l'interface n'explique pas ce verrou. Les autres colonnes (notes, adresse…) restent
 modifiables.
 
-## « Mon mois » (lot 3, 2026-12-03)
+## Écran unique « Facturation » (2026-12-03)
 
-Page `/factures/mois` (`src/pages/MonMoisPage.tsx`, `src/pages/mon-mois/`), logique pure `src/lib/releveMois.ts`,
+Page `/factures/mois` (`src/pages/FacturationPage.tsx`, `src/pages/facturation/`), entrée « Factures » de la barre
+latérale et de « Plus » sur téléphone. Il remplace le parcours en cinq écrans (à valider, émises, chiffre
+d'affaires, contrôle des séances, mon mois), qui restent accessibles par leur adresse. Principe : **la séance est
+la seule saisie ; Horizon prépare, le professionnel valide.** Trois onglets, trois questions :
+
+- **Mon mois** (« qu'est-ce qu'il me reste à faire ? ») : totaux ; **ce qui bloque, réglé sur place** (séance
+  passée « Réalisée » / « Annulée » d'un clic, tarif manquant) ; **« Votre mois est prêt » → « Tout facturer »**
+  (brouillons Horizon validés, lignes d'un autre logiciel marquées facturées, avec confirmation) ; une ligne par
+  contrat avec **un seul bouton, le geste suivant** (`actionPrincipale` : valider, marquer facturé, envoyer par
+  lien, marquer réglé) ; le reste se déplie (copier les lignes pour l'autre logiciel, corriger, annuler) ;
+  « J'ai reçu un virement » avec rapprochement automatique. Un mois se facture une fois terminé.
+- **Mes obligations** (« que dois-je déclarer, et quand ? ») : prochaines échéances (déclaration du trimestre,
+  attestations fiscales avant le 31 mars) ; **plafond de 30 % hors SAP** (30 % du CA total de l'année
+  précédente ; inconnu sans cette année dans Horizon) ; par trimestre et par mois, **heures SAP arrondies à
+  l'heure supérieure, clients SAP, CA encaissé** à recopier sur NOVA et à l'Urssaf (bouton copier). Aides, pas
+  avis : à confirmer par l'expert-comptable, l'écran le dit.
+- **Mon année** (« combien ai-je gagné ? ») : **prévision du mois** (séances encore planifiées × tarif),
+  facturé, encaissé, hors SAP, CESU, graphique par mois SAP / hors SAP ; liens vers les factures émises et le
+  détail par bénéficiaire.
+
+Données : `releve_facturation_mois` (lot 2), `recapitulatif_activite(annee)` et `prevision_mois(mois)` (migration
+`20261203130000`, SECURITY INVOKER filtrées sur `auth.uid()`). Logique pure : `src/lib/releveMois.ts`,
+`src/lib/obligations.ts` (testées). Attestations fiscales annuelles : à venir (mentions à faire valider).
+
+## « Mon mois » (lot 3, 2026-12-03, intégré à l'écran unique)
+
+Première version de l'onglet « Mon mois » ; logique pure `src/lib/releveMois.ts`,
 accès `src/lib/acces/releveMois.ts`, données `releve_facturation_mois` (lot 2). Entrée « Factures » de la barre
 latérale et de l'écran « Plus » sur téléphone. L'écran de fin de mois, pour tous les enseignants, que leurs factures
 soient faites dans Horizon ou ailleurs :

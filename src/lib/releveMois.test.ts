@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dureeTexte, etatLigne, lireLigneReleve, moisAFacturer, montantLigne, moyenFactureHorizon, moyenParDefaut, rapprocher,
+  actionPrincipale, aFacturerDuMois, dureeTexte, etatLigne, lireLigneReleve, moisAFacturer, moisTermine, montantLigne,
+  moyenFactureHorizon, moyenParDefaut, rapprocher,
   texteFactureExterne, totaux, type LigneReleve,
 } from './releveMois';
 import type { TarifContrat } from '../types';
@@ -123,5 +124,37 @@ describe('mois à l\'ouverture', () => {
     expect(moisAFacturer('2026-12-15')).toBe('2026-11-01');
     expect(moisAFacturer('2026-12-16')).toBe('2026-12-01');
     expect(moisAFacturer('2027-01-02')).toBe('2026-12-01');
+  });
+});
+
+describe('écran unique : geste principal et tout facturer', () => {
+  it('le geste suit le parcours ; rien tant que le mois n\'est pas terminé', () => {
+    const brouillon = ligne({ reglement: 'facture', facture: { id: 'f', numero: null, statut: 'brouillon', totalHt: 200 } });
+    expect(actionPrincipale(brouillon, etatLigne(brouillon), true)).toBe('valider');
+    expect(actionPrincipale(brouillon, etatLigne(brouillon), false)).toBeNull();
+    expect(actionPrincipale(ligne(), 'a_facturer', true)).toBe('marquer_facture');
+    const validee = ligne({ reglement: 'facture', facture: { id: 'f', numero: '1', statut: 'validee', totalHt: 200 } });
+    expect(actionPrincipale(validee, etatLigne(validee), true)).toBe('envoyer');
+    const envoyee = ligne({ reglement: 'facture', facture: { id: 'f', numero: '1', statut: 'envoyee', totalHt: 200 } });
+    expect(actionPrincipale(envoyee, etatLigne(envoyee), true)).toBe('regler');
+    const ext = ligne({ externe: externe() });
+    expect(actionPrincipale(ext, etatLigne(ext), true)).toBe('regler');
+    expect(actionPrincipale(ligne({ montantCalcule: null }), 'bloque', true)).toBeNull();
+    expect(actionPrincipale(ligne({ externe: externe({ regleLe: '2026-12-01', moyen: 'virement' }) }), 'regle', true)).toBeNull();
+  });
+  it('tout facturer : brouillons à valider et lignes à marquer, total au centime', () => {
+    const r = aFacturerDuMois([
+      ligne({ contratId: 'a', reglement: 'facture', montantCalcule: 100.1, facture: { id: 'f', numero: null, statut: 'brouillon', totalHt: 100.1 } }),
+      ligne({ contratId: 'b', montantCalcule: 200.2 }),
+      ligne({ contratId: 'c', externe: externe() }),
+      ligne({ contratId: 'd', montantCalcule: null }),
+    ]);
+    expect(r.aValider.map(l => l.contratId)).toEqual(['a']);
+    expect(r.aMarquer.map(l => l.contratId)).toEqual(['b']);
+    expect(r.total).toBe(300.3);
+  });
+  it('un mois se facture une fois terminé', () => {
+    expect(moisTermine('2026-11-01', '2026-12-01')).toBe(true);
+    expect(moisTermine('2026-12-01', '2026-12-01')).toBe(false);
   });
 });
