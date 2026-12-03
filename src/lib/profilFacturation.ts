@@ -40,7 +40,7 @@ export const SELECT_PROFIL_FACTURATION =
   'nom, siret, numero_sap, numero_tva, adresse_rue, adresse_code_postal, adresse_ville, ' +
   'regime_tva, taux_tva, agrement_sap, date_declaration_sap, mode_intervention, adresse_intervention, ' +
   'facturation_adresse_rue, facturation_code_postal, facturation_ville, iban, delai_paiement_jours, penalites_retard, ' +
-  'logo_praticien, presentation_facture, factures_proche_visibles, facturer_bilans, forme_juridique';
+  'logo_praticien, presentation_facture, factures_proche_visibles, factures_visibles_beneficiaire, facturer_bilans, forme_juridique';
 
 /** Rappel d'identité, édité dans Paramètres. */
 export interface IdentiteProfil {
@@ -78,6 +78,10 @@ export interface FormulaireFacturation {
   presentationFacture: PresentationFacture;
   /** Quand un proche paie, le bénéficiaire voit-il la facture dans son espace ? Oui par défaut (point D). */
   facturesProcheVisibles: boolean;
+  /** Les factures apparaissent-elles dans l'espace bénéficiaire ? Oui par défaut ; non tant qu'un autre
+   *  logiciel fait les vraies factures, pour qu'une facture de suivi ne soit pas prise pour une facture à
+   *  régler (2026-12-03, migration 20261203110000). */
+  facturesVisiblesBeneficiaire: boolean;
   /**
    * Bilans (et bilan initial) facturés au tarif d'une séance (20261201100000, retour vidéo de Pierre du
    * 2026-12-01 : « les bilans, il faut les compter »). Non par défaut : chaque praticien choisit.
@@ -94,6 +98,7 @@ export const FORMULAIRE_VIDE: FormulaireFacturation = {
   adresseIntervention: '', facturationRue: '', facturationCodePostal: '', facturationVille: '',
   iban: '', delaiPaiementJours: '30', penalitesRetard: '', presentationFacture: 'detaillee',
   facturesProcheVisibles: true,
+  facturesVisiblesBeneficiaire: true,
   facturerBilans: false,
 };
 
@@ -138,6 +143,7 @@ export function lireFormulaire(row: Brut | null): FormulaireFacturation {
     penalitesRetard: texte(row.penalites_retard),
     presentationFacture: row.presentation_facture === 'globale' ? 'globale' : 'detaillee',
     facturesProcheVisibles: row.factures_proche_visibles !== false,
+    facturesVisiblesBeneficiaire: row.factures_visibles_beneficiaire !== false,
     facturerBilans: row.facturer_bilans === true,
   };
 }
@@ -289,6 +295,7 @@ export function formulaireVersMiseAJour(f: FormulaireFacturation): Record<string
     penalites_retard: videEnNull(f.penalitesRetard),
     presentation_facture: f.presentationFacture,
     factures_proche_visibles: f.facturesProcheVisibles,
+    factures_visibles_beneficiaire: f.facturesVisiblesBeneficiaire,
     facturer_bilans: f.facturerBilans,
   };
 }

@@ -12,10 +12,12 @@ describe('reglementContrat', () => {
     expect(sansFacture('facture')).toBe(false);
     expect(sansFacture('releve_structure')).toBe(true);
     expect(sansFacture('cesu_declaratif')).toBe(true);
+    expect(sansFacture('facture_externe')).toBe(true);
   });
 
-  it('trois choix, la facture en premier (le défaut)', () => {
-    expect(REGLEMENTS.map(r => r.valeur)).toEqual(['facture', 'releve_structure', 'cesu_declaratif']);
+  it('quatre choix, la facture en premier (le défaut)', () => {
+    expect(REGLEMENTS.map(r => r.valeur)).toEqual(['facture', 'releve_structure', 'cesu_declaratif', 'facture_externe']);
+    expect(lireReglement('facture_externe')).toBe('facture_externe');
   });
 });
 
@@ -23,6 +25,6 @@ describe('suivi des séances : motif « réglé sans facture »', () => {
   it('reconnu et libellé', async () => {
     const { lireLigneSuivi, LIBELLES_MOTIF } = await import('./suiviSeances');
     expect(lireLigneSuivi({ seance_id: 's', etat: 'non_facturable', motif: 'reglement_sans_facture' }).motif).toBe('reglement_sans_facture');
-    expect(LIBELLES_MOTIF.reglement_sans_facture).toMatch(/sans facture/);
+    expect(LIBELLES_MOTIF.reglement_sans_facture).toMatch(/Pas de facture Horizon.*autre logiciel/);
   });
 });

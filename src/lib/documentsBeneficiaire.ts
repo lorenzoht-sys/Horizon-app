@@ -63,8 +63,12 @@ export function lireCompteRendu(row: Brut): CompteRendu {
   };
 }
 
-/** Règle de documents_du_beneficiaire : émise, et adressée au bénéficiaire ou réglage « proche » laissé à oui. */
-export function visibleParBeneficiaire(f: Pick<FactureDocument, 'statut' | 'numero' | 'payeurProche'>, facturesProcheVisibles: boolean): boolean {
+/** Règle de documents_du_beneficiaire : factures affichées dans l'espace (réglage du praticien, 20261203110000),
+ *  émise, et adressée au bénéficiaire ou réglage « proche » laissé à oui. */
+export function visibleParBeneficiaire(
+  f: Pick<FactureDocument, 'statut' | 'numero' | 'payeurProche'>, facturesProcheVisibles: boolean, facturesVisibles = true,
+): boolean {
+  if (!facturesVisibles) return false;
   if (f.statut === 'brouillon' || !f.numero) return false;
   return !f.payeurProche || facturesProcheVisibles;
 }

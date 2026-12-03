@@ -28,7 +28,7 @@ function dateCompteRendu(iso: string): string {
 }
 
 export default function DocumentsTab({ participantId }: { participantId: string }) {
-  const { factures, comptesRendus, facturesProcheVisibles, chargement, erreur } = useDocumentsBeneficiaire(participantId);
+  const { factures, comptesRendus, facturesProcheVisibles, facturesVisibles, chargement, erreur } = useDocumentsBeneficiaire(participantId);
   const [telechargement, setTelechargement] = useState<string | null>(null);
   const [deplies, setDeplies] = useState<Set<string>>(new Set());
 
@@ -47,9 +47,11 @@ export default function DocumentsTab({ participantId }: { participantId: string 
       <section>
         <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Factures et avoirs ({factures.length})</h3>
         <p className="text-xs text-gray-500 mb-3">
-          {facturesProcheVisibles
-            ? 'Le bénéficiaire voit ses factures, y compris celles payées par un proche.'
-            : 'Le bénéficiaire ne voit pas les factures payées par un proche.'}{' '}
+          {!facturesVisibles
+            ? 'Le bénéficiaire ne voit aucune facture dans son espace.'
+            : facturesProcheVisibles
+              ? 'Le bénéficiaire voit ses factures, y compris celles payées par un proche.'
+              : 'Le bénéficiaire ne voit pas les factures payées par un proche.'}{' '}
           <Link to="/settings/facturation" className="text-primary underline">Modifier dans le profil de facturation</Link>
         </p>
         {factures.length === 0 ? (
@@ -57,7 +59,7 @@ export default function DocumentsTab({ participantId }: { participantId: string 
         ) : (
           <ul className="space-y-2">
             {factures.map(f => {
-              const visible = visibleParBeneficiaire(f, facturesProcheVisibles);
+              const visible = visibleParBeneficiaire(f, facturesProcheVisibles, facturesVisibles);
               return (
                 <li key={f.id} className="border border-gray-100 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2" data-testid="document-facture">
                   <div className="min-w-0">

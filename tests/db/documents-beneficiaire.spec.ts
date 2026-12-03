@@ -78,6 +78,20 @@ decrire('Documents du bénéficiaire : factures visibles et réglage « proche p
     expect(await visiblesSelonEcran(p, f.participantId, false)).toEqual([]);
   });
 
+  it('factures masquées dans l\'espace (2026-12-03) : rien n\'est rendu, ni l\'écran ni la fonction ; recocher les rend', async () => {
+    const p = await pro();
+    const f = await brouillon(p);
+    await valider(p, f.id);
+    const r = await pg(c => c.query(`SELECT factures_visibles_beneficiaire AS v FROM public.praticiens WHERE id = $1`, [p.id]));
+    expect(r.rows[0].v).toBe(true);
+    await pg(c => c.query(`UPDATE public.praticiens SET factures_visibles_beneficiaire = false WHERE id = $1`, [p.id]));
+    expect(await visibles(f.participantId)).toEqual([]);
+    const { data } = await p.client.from('factures').select(SELECT_FACTURES_DOCUMENTS).eq('participant_id', f.participantId).neq('statut', 'brouillon');
+    expect((data as unknown as Record<string, unknown>[]).map(lireFactureDocument).filter(x => visibleParBeneficiaire(x, true, false))).toEqual([]);
+    await pg(c => c.query(`UPDATE public.praticiens SET factures_visibles_beneficiaire = true WHERE id = $1`, [p.id]));
+    expect((await visibles(f.participantId)).map(x => x.id)).toEqual([f.id]);
+  });
+
   it('le payeur figé dans la facture fait foi, pas le contrat d\'aujourd\'hui', async () => {
     const p = await pro();
     const f = await brouillon(p, { proche: true });

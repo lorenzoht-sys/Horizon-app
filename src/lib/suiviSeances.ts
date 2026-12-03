@@ -45,7 +45,7 @@ export const LIBELLES_MOTIF: Record<MotifSeance, string> = {
   // Plus renvoyé depuis 20261201100000 (les SAP sont facturés) ; gardé pour les lectures anciennes.
   beneficiaire_sap: 'Bénéficiaire SAP : pas de facture automatique',
   forfait: 'Contrat au forfait : facturé au mois',
-  reglement_sans_facture: 'Réglé sans facture (relevé de la structure ou CESU déclaratif)',
+  reglement_sans_facture: 'Pas de facture Horizon (relevé de la structure, CESU déclaratif ou facturé avec un autre logiciel)',
   bilan_initial: 'Bilan initial sans contrat : non facturé',
   bilan_non_facture: 'Bilan non facturé : cochez « Facturer les bilans » dans le profil de facturation',
   sans_contrat: 'Séance sans contrat : rattachez-la à un contrat',

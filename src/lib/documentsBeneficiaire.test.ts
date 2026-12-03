@@ -35,6 +35,11 @@ describe('visibleParBeneficiaire (même règle que documents_du_beneficiaire)', 
     expect(visibleParBeneficiaire(f({ payeurProche: true }), true)).toBe(true);
     expect(visibleParBeneficiaire(f({ payeurProche: true }), false)).toBe(false);
   });
+  it('factures masquées dans l\'espace (2026-12-03) : aucune n\'est visible, quel que soit le payeur', () => {
+    expect(visibleParBeneficiaire(f(), true, false)).toBe(false);
+    expect(visibleParBeneficiaire(f({ payeurProche: true }), true, false)).toBe(false);
+    expect(visibleParBeneficiaire(f(), true, true)).toBe(true);
+  });
   it('jamais un brouillon ni une facture sans numéro', () => {
     expect(visibleParBeneficiaire(f({ statut: 'brouillon' }), true)).toBe(false);
     expect(visibleParBeneficiaire(f({ numero: '' }), true)).toBe(false);

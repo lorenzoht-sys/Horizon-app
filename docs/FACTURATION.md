@@ -53,7 +53,7 @@ erDiagram
         text payeur_nom "requis si proche"
         text payeur_adresse "requis si proche"
         text payeur_email "requis si proche"
-        text reglement "facture | releve_structure | cesu_declaratif"
+        text reglement "facture | releve_structure | cesu_declaratif | facture_externe"
     }
     FACTURES {
         uuid id PK
@@ -328,6 +328,7 @@ contrat dans la section « Règlement » de l'onglet Contrats : `contrats.reglem
 | `facture` (défaut) | une facture au payeur du contrat (bénéficiaire ou proche) | oui |
 | `releve_structure` | une structure paie l'enseignant sur relevé ou pointage | non |
 | `cesu_declaratif` | le bénéficiaire emploie l'enseignant, salaire déclaré au Cesu | non |
+| `facture_externe` | facturé avec un autre logiciel, en général celui de l'avance immédiate Urssaf (2026-12-03, `20261203110000`) | non |
 
 - Sans facture : `generer_brouillon_facture` ne crée aucun brouillon et retire un brouillon existant (jamais
   une facture émise) ; les séances restent au contrôle du mois, « non facturables », motif
@@ -335,7 +336,19 @@ contrat dans la section « Règlement » de l'onglet Contrats : `contrats.reglem
 - Changer le règlement recalcule les brouillons du mois écoulé et du mois en cours (trigger
   `contrats_reglement_brouillons`).
 - Volontairement minimal (décision de Lorenzo, avant la migration HDS) : pas de valeur héritée d'une structure
-  ni du profil, pas de moyen de paiement. La facture adressée à une structure viendra comme une quatrième valeur.
+  ni du profil, pas de moyen de paiement. La facture adressée à une structure viendra comme une valeur de plus.
+- `facture_externe` (2026-12-03) : depuis que les SAP sont facturés (20261201100000), un contrat en avance
+  immédiate recevait un brouillon alors que la facture est émise par le logiciel qui fait la demande Urssaf.
+  « Valider les N factures du mois » l'aurait validé : double facturation. Seule la contrainte change.
+
+## Factures dans l'espace bénéficiaire (2026-12-03)
+
+`praticiens.factures_visibles_beneficiaire` (oui par défaut), migration `20261203110000`, réglage « Mes
+bénéficiaires voient leurs factures dans leur espace » du profil de facturation. Décoché, `documents_du_beneficiaire`
+ne rend plus rien : aucune facture ni aucun avoir dans l'espace, aucun PDF téléchargeable par
+`/api/patient/activite` (type `facture-pdf`). Rien n'est supprimé ni modifié ; recocher les fait réapparaître. Sert
+tant que les vraies factures sont faites avec un autre logiciel (réponses de Pierre du 2026-12-03) : une facture
+de suivi ne doit pas être prise pour une facture à régler. L'onglet « Documents » de la fiche le signale.
 
 ## Décisions de sécurité et d'interface
 
