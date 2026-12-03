@@ -85,7 +85,7 @@ pour **ne jamais transmettre** :
   - Les URLs des erreurs et des breadcrumbs sont nettoyées : la query string
     et le `#hash` sont retirés, les identifiants UUID (participant, séance,
     bilan...) sont remplacés par `:id`, et les tokens de portail structure
-    (`/structure/<token>`, `/client/<token>`) par `:token`. Les breadcrumbs
+    (`/structure/<token>`, `/client/<token>`, `/facture/<token>`) par `:token`. Les breadcrumbs
     de navigation sont nettoyés de la même façon (`from` et `to`).
   - `event.user` est supprimé à l'envoi, quelle que soit sa source.
   - Les breadcrumbs de clic et de saisie (`ui.*`) ne gardent que le type
