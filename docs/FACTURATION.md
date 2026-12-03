@@ -581,7 +581,8 @@ latérale et de « Plus » sur téléphone. Il remplace le parcours en cinq écr
 d'affaires, contrôle des séances, mon mois), qui restent accessibles par leur adresse. Principe : **la séance est
 la seule saisie ; Horizon prépare, le professionnel valide.** Trois onglets, trois questions :
 
-- **Mon mois** (« qu'est-ce qu'il me reste à faire ? ») : totaux ; **ce qui bloque, réglé sur place** (séance
+- **Mon mois** (« qu'est-ce qu'il me reste à faire ? ») : repère en trois étapes (vérifier, facturer,
+  encaisser ; l'étape en cours mise en avant) ; totaux ; **ce qui bloque, réglé sur place** (séance
   passée « Réalisée » / « Annulée » d'un clic, tarif manquant) ; **« Votre mois est prêt » → « Tout facturer »**
   (brouillons Horizon validés, lignes d'un autre logiciel marquées facturées, avec confirmation) ; une ligne par
   contrat avec **un seul bouton, le geste suivant** (`actionPrincipale` : valider, marquer facturé, envoyer par

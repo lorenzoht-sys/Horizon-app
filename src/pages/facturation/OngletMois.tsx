@@ -10,6 +10,7 @@ import {
   type LigneReleve, type MoyenReglement,
 } from '../../lib/releveMois';
 import { CarteBlocages } from './CarteBlocages';
+import { EtapesMois } from './EtapesMois';
 import { FenetreReglement } from './FenetreReglement';
 import { LigneContrat } from './LigneContrat';
 
@@ -35,6 +36,8 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
   const sansTarif = lignes.filter(l => etatDe(l) === 'bloque');
   const triees = [...lignes].sort((a, b) => nomDe(a.participantId).localeCompare(nomDe(b.participantId), 'fr'));
   const nbAFacturer = aFacturer.aValider.length + aFacturer.aMarquer.length;
+  // Lignes que « Tout facturer » laisse de côté : sans tarif, ou dont les séances sont encore à confirmer.
+  const nbBloques = lignes.filter(l => ['bloque', 'a_confirmer'].includes(etatDe(l))).length;
 
   async function avec(action: () => Promise<{ erreur?: string }>, succes: string): Promise<boolean> {
     setEnCours(true);
@@ -108,6 +111,10 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
     <div className="flex flex-col gap-4">
       {erreur && <div role="alert" className="rounded-[20px] bg-[#FEF0EF] p-4 text-sm text-[#B42318]">Impossible de charger le mois : {erreur}</div>}
 
+      {termine && !chargement && lignes.length > 0 && (
+        <EtapesMois faites={[aConfirmer.length === 0 && sansTarif.length === 0, nbAFacturer === 0, enAttente.length === 0]} />
+      )}
+
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="totaux-mois">
         {[
           ['Réalisé', t.realise, `${t.nbSeances} séances · SAP ${formaterEuro(t.realiseSap)}`, 'text-dark'],
@@ -137,6 +144,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
               <p className="m-0 text-sm text-dark">
                 <strong className="text-base">Votre mois de {libelleMois(mois)} est prêt.</strong><br />
                 {nbAFacturer} bénéficiaire{nbAFacturer > 1 ? 's' : ''} à facturer, {formaterEuro(aFacturer.total)}.
+                {nbBloques > 0 && <> {nbBloques} autre{nbBloques > 1 ? 's seront facturés' : ' sera facturé'} une fois l'encadré orange réglé.</>}
               </p>
               <button type="button" onClick={toutFacturer} disabled={enCours} data-testid="tout-facturer"
                 className="h-11 px-5 rounded-xl bg-[#147A64] text-white text-sm font-bold hover:bg-[#0F6E56] disabled:opacity-50">
