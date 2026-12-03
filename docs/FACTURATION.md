@@ -598,7 +598,7 @@ la seule saisie ; Horizon prépare, le professionnel valide.** Trois onglets, tr
   détail par bénéficiaire.
 
 Données : `releve_facturation_mois` (lot 2), `recapitulatif_activite(annee)` et `prevision_mois(mois)` (migration
-`20261203130000`, SECURITY INVOKER filtrées sur `auth.uid()`). Logique pure : `src/lib/releveMois.ts`,
+`20261203130000`, SECURITY INVOKER filtrées sur `auth.uid()`, testées dans `tests/db/facturation-obligations.spec.ts`). Logique pure : `src/lib/releveMois.ts`,
 `src/lib/obligations.ts` (testées). Attestations fiscales annuelles : à venir (mentions à faire valider).
 
 ## « Mon mois » (lot 3, 2026-12-03, intégré à l'écran unique)
