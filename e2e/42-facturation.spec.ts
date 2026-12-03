@@ -26,13 +26,13 @@ test.describe('Facturation, écran unique', () => {
 
     await page.getByRole('tab', { name: 'Mes obligations' }).click();
     await expect(page).toHaveURL(/onglet=obligations/);
-    await expect(page.getByRole('heading', { name: 'Prochaines échéances' })).toBeVisible();
+    await expect(page.getByText(/Prochaine échéance/)).toBeVisible();
     await expect(page.getByTestId('plafond-hors-sap')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Chiffres à déclarer' })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'Mon année' }).click();
-    await expect(page.getByRole('heading', { name: 'Chiffre d\'affaires facturé par mois' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Chiffre d\'affaires facturé, mois par mois' })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
 
     await page.setViewportSize({ width: 390, height: 844 });

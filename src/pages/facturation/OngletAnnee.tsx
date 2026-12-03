@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BarChart3, Building2, FileText, HandCoins, TrendingUp, Users, Wallet } from 'lucide-react';
+import { Bandeau, CarteSection, ChiffreCle, ChoixAnnee, TitreSection } from './Elements';
+import { BOUTON_SECONDAIRE } from './styles';
 import { useRecapitulatif } from '../../hooks/useRecapitulatif';
 import { usePrevisionMois } from '../../hooks/usePrevisionMois';
 import { libelleMois, moisCourantParis } from '../../lib/chiffreAffaires';
@@ -20,69 +23,81 @@ export function OngletAnnee({ aujourdhui }: { aujourdhui: string }) {
   const total = useMemo(() => totauxAnnee(mois), [mois]);
   const moisCourant = useMemo(() => moisCourantParis(), []);
   const prevision = usePrevisionMois(moisCourant, annee === anneeCourante);
-  const max = Math.max(1, ...mois.map(m => m.caSap + m.caHorsSap));
-  const carte = 'bg-white rounded-[20px] border border-[#E2EEEE] px-5 py-4';
+  const max = echelle(Math.max(1, ...mois.map(m => m.caSap + m.caHorsSap)));
+  const indexCourant = annee === anneeCourante ? Number(aujourdhui.slice(5, 7)) - 1 : -1;
+  const factureCourant = indexCourant >= 0 ? (mois[indexCourant]?.caSap ?? 0) + (mois[indexCourant]?.caHorsSap ?? 0) : 0;
 
   return (
     <div className="flex flex-col gap-4">
       {erreur && <div role="alert" className="rounded-[20px] bg-[#FEF0EF] p-4 text-sm text-[#B42318]">Impossible de charger l'année : {erreur}</div>}
 
       {prevision && prevision.nbSeances > 0 && (
-        <section className="rounded-[20px] bg-[#EAF2FA] px-5 py-4 text-sm text-[#1A5F9E]" data-testid="prevision-mois">
-          <strong>Ce mois-ci, encore {prevision.nbSeances} séance{prevision.nbSeances > 1 ? 's' : ''} prévue{prevision.nbSeances > 1 ? 's' : ''} : environ {formaterEuro(prevision.montant)} de plus.</strong>
-          {prevision.sansTarif > 0 && <> ({prevision.sansTarif} sans tarif, non comptée{prevision.sansTarif > 1 ? 's' : ''}.)</>}
-        </section>
+        <Bandeau testid="prevision-mois" icone={TrendingUp} surtitre={`Prévision de ${libelleMois(moisCourant)}`}
+          titre={<>Encore {prevision.nbSeances} séance{prevision.nbSeances > 1 ? 's' : ''} prévue{prevision.nbSeances > 1 ? 's' : ''} ce mois-ci : environ {formaterEuro(prevision.montant)} de plus.
+            <span className="block text-[15px] font-normal text-[#3D4C5A] mt-1">
+              De quoi terminer le mois autour de {formaterEuro(factureCourant + prevision.montant)}, si toutes ont lieu.
+              {prevision.sansTarif > 0 && <> {prevision.sansTarif} sans tarif, non comptée{prevision.sansTarif > 1 ? 's' : ''}.</>}
+            </span></>} />
       )}
 
+      <TitreSection detail="Horizon et autre logiciel, CESU à part" action={<ChoixAnnee annee={annee} annees={[anneeCourante, anneeCourante - 1]} onChange={setAnnee} />}>
+        Année {annee}
+      </TitreSection>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          ['Facturé', total.ca, `dont SAP ${formaterEuro(total.caSap)}`],
-          ['Encaissé', total.encaisse, 'règlements reçus'],
-          ['Hors SAP', total.caHorsSap, 'structures, autres'],
-          ['Revenus CESU', total.revenusCesu, 'salaire, à part'],
-        ].map(([libelle, valeur, detail]) => (
-          <div key={libelle as string} className={carte}>
-            <div className="text-xs font-medium text-[#5A6B7A]">{libelle}</div>
-            <div className="text-2xl font-extrabold tabular-nums text-dark mt-1">{chargement ? '…' : formaterEuro(valeur as number)}</div>
-            <div className="text-xs text-[#5A6B7A]">{detail}</div>
-          </div>
-        ))}
+        <ChiffreCle libelle="Facturé" valeur={formaterEuro(total.ca)} icone={FileText} ton="vert" chargement={chargement} detail={`dont SAP ${formaterEuro(total.caSap)}`} />
+        <ChiffreCle libelle="Encaissé" valeur={formaterEuro(total.encaisse)} icone={Wallet} ton="vert" couleurValeur="#147A64" chargement={chargement} detail="règlements reçus" />
+        <ChiffreCle libelle="Hors SAP" valeur={formaterEuro(total.caHorsSap)} icone={Building2} ton="neutre" chargement={chargement} detail="structures, autres" />
+        <ChiffreCle libelle="Revenus CESU" valeur={formaterEuro(total.revenusCesu)} icone={HandCoins} ton="bleu" chargement={chargement} detail="salaire, déclaré à part" />
       </div>
 
-      <section className={carte} aria-labelledby="annee-titre">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 id="annee-titre" className="m-0 text-base font-extrabold text-dark">Chiffre d'affaires facturé par mois</h2>
-          <label className="text-sm text-[#5A6B7A]">Année{' '}
-            <select value={annee} onChange={e => setAnnee(Number(e.target.value))} className="h-10 rounded-xl border border-[#7C8DA0] px-2 text-dark bg-white">
-              {[anneeCourante, anneeCourante - 1].map(a => <option key={a} value={a}>{a}</option>)}
-            </select>
-          </label>
-        </div>
-        <div className="flex items-end gap-1.5 h-40" role="img"
+      <CarteSection id="annee-titre" icone={BarChart3} titre="Chiffre d'affaires facturé, mois par mois"
+        aide="Passez sur une barre pour voir son montant. Le mois en cours est en vert clair."
+        action={
+          <div className="flex gap-4 text-xs font-semibold text-[#5A6B7A]" aria-hidden="true">
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#147A64]" />SAP</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#7FC8B8]" />Hors SAP</span>
+          </div>
+        }>
+        <div className="relative h-52 pl-12" role="img"
           aria-label={`Chiffre d'affaires ${annee} par mois : ${mois.map(m => `${libelleMois(m.mois)} ${formaterEuro(m.caSap + m.caHorsSap)}`).join(', ')}`}>
-          {mois.map((m, i) => {
-            const v = m.caSap + m.caHorsSap;
-            return (
-              <div key={m.mois} className="flex-1 flex flex-col items-center gap-1 h-full justify-end" title={`${libelleMois(m.mois)} : ${formaterEuro(v)}`}>
-                <div className="w-full max-w-[36px] flex flex-col justify-end" style={{ height: `${Math.round((v / max) * 100)}%` }}>
-                  {m.caHorsSap > 0 && <div className="bg-[#7FC8B8] rounded-t-md" style={{ height: `${(m.caHorsSap / v) * 100}%` }} />}
-                  {m.caSap > 0 && <div className={`bg-[#147A64] ${m.caHorsSap > 0 ? '' : 'rounded-t-md'}`} style={{ height: `${(m.caSap / v) * 100}%` }} />}
+          {[1, 0.5, 0].map(f => (
+            <div key={f} className="absolute left-0 right-0 flex items-center gap-2" style={{ bottom: `calc(${f} * (100% - 24px) + 24px)`, transform: 'translateY(50%)' }} aria-hidden="true">
+              <span className="w-10 text-right text-[11px] tabular-nums text-[#5A6B7A]">{abrege(max * f)}</span>
+              <span className={`flex-1 border-t ${f === 0 ? 'border-[#C9D6DF]' : 'border-dashed border-[#E2EEEE]'}`} />
+            </div>
+          ))}
+          <div className="relative h-full flex items-end gap-1 sm:gap-2">
+            {mois.map((m, i) => {
+              const v = m.caSap + m.caHorsSap;
+              const courant = i === indexCourant;
+              return (
+                <div key={m.mois} className="group relative flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                  <span className="pointer-events-none absolute -top-1 z-10 whitespace-nowrap rounded-lg bg-[#1A2332] px-2 py-1 text-[11px] font-semibold text-white opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true">
+                    {formaterEuro(v)}
+                  </span>
+                  <div className="w-full max-w-[34px] flex flex-col justify-end" style={{ height: `calc((100% - 24px) * ${v / max})` }}>
+                    {m.caHorsSap > 0 && <div className="bg-[#7FC8B8] rounded-t-lg" style={{ height: `${(m.caHorsSap / v) * 100}%` }} />}
+                    {m.caSap > 0 && <div className={`${courant ? 'bg-[#1CA48C]' : 'bg-[#147A64]'} ${m.caHorsSap > 0 ? '' : 'rounded-t-lg'} group-hover:brightness-110`} style={{ height: `${(m.caSap / v) * 100}%` }} />}
+                  </div>
+                  <span className={`h-4 text-[11px] ${courant ? 'font-extrabold text-[#147A64]' : 'text-[#5A6B7A]'}`} aria-hidden="true">{INITIALES[i]}</span>
                 </div>
-                <span className="text-[11px] text-[#5A6B7A]" aria-hidden="true">{INITIALES[i]}</span>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
-        <div className="flex gap-4 mt-2 text-xs text-[#5A6B7A]" aria-hidden="true">
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-[#147A64]" />SAP</span>
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-[#7FC8B8]" />Hors SAP</span>
-        </div>
-      </section>
+      </CarteSection>
 
-      <nav aria-label="Détails" className="flex flex-wrap gap-2">
-        <Link to="/factures" className="h-11 inline-flex items-center px-4 rounded-xl border border-[#7C8DA0] bg-white text-sm font-bold text-dark">Toutes les factures émises</Link>
-        <Link to="/factures/ca" className="h-11 inline-flex items-center px-4 rounded-xl border border-[#7C8DA0] bg-white text-sm font-bold text-dark">Détail par bénéficiaire</Link>
+      <nav aria-label="Pour aller plus loin" className="flex flex-wrap gap-2">
+        <Link to="/factures" className={BOUTON_SECONDAIRE}><FileText size={16} aria-hidden="true" className="text-[#147A64]" />Toutes les factures émises</Link>
+        <Link to="/factures/ca" className={BOUTON_SECONDAIRE}><Users size={16} aria-hidden="true" className="text-[#147A64]" />Détail par bénéficiaire</Link>
       </nav>
     </div>
   );
 }
+
+/** Haut d'échelle lisible : 1, 2 ou 5 × une puissance de 10, au-dessus du maximum. */
+function echelle(v: number) {
+  const p = 10 ** Math.floor(Math.log10(v));
+  return ([1, 2, 5, 10].map(k => k * p).find(k => k >= v) ?? v);
+}
+const abrege = (v: number) => (v >= 1000 ? `${(v / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} k€` : `${Math.round(v)} €`);

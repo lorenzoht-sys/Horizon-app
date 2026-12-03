@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { CheckCircle2 } from 'lucide-react';
+import { Activity, Banknote, CalendarX2, CheckCircle2, FileText, Hourglass, Sparkles, Wallet, Zap } from 'lucide-react';
 import { DialogueConfirmation } from '../../components/ui/DialogueConfirmation';
 import { useReleveMois } from '../../hooks/useReleveMois';
 import { ajouterMois, libelleMois } from '../../lib/chiffreAffaires';
@@ -11,6 +11,8 @@ import {
 } from '../../lib/releveMois';
 import { CarteBlocages } from './CarteBlocages';
 import { EtapesMois } from './EtapesMois';
+import { Bandeau, ChiffreCle, TitreSection, Tuile } from './Elements';
+import { BOUTON_PRINCIPAL, BOUTON_SECONDAIRE } from './styles';
 import { FenetreReglement } from './FenetreReglement';
 import { LigneContrat } from './LigneContrat';
 
@@ -103,66 +105,82 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
     }
   }
 
-  const carte = 'bg-white rounded-[20px] border border-[#E2EEEE] px-5 py-4';
   const moyenPropose: MoyenReglement = moyenParDefaut(
     lignes.find(l => reglement?.includes(l.contratId)) ?? enAttente[0] ?? { reglement: 'facture_externe', sap: false });
+  const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
   return (
     <div className="flex flex-col gap-4">
       {erreur && <div role="alert" className="rounded-[20px] bg-[#FEF0EF] p-4 text-sm text-[#B42318]">Impossible de charger le mois : {erreur}</div>}
 
-      {termine && !chargement && lignes.length > 0 && (
-        <EtapesMois faites={[aConfirmer.length === 0 && sansTarif.length === 0, nbAFacturer === 0, enAttente.length === 0]} />
+      {!chargement && (
+        <Bandeau testid="etat-du-mois" icone={Sparkles} surtitre={`Votre mois de ${libelleMois(mois)}`}
+          titre={!termine ? (
+            <>Mois en cours : {formaterEuro(t.realise)} réalisés à ce jour.<span className="block text-[15px] font-normal text-[#3D4C5A] mt-1">
+              La facturation s'ouvre le 1er {libelleMois(ajouterMois(mois, 1)).replace(/ \d+$/, '')}, une fois toutes les séances passées.</span></>
+          ) : lignes.length === 0 ? (
+            <>Aucune séance réalisée ce mois-là : rien à facturer.</>
+          ) : nbAFacturer > 0 ? (
+            <>Votre mois est prêt : {pluriel(nbAFacturer, 'bénéficiaire')} à facturer, {formaterEuro(aFacturer.total)}.
+              <span className="block text-[15px] font-normal text-[#3D4C5A] mt-1">
+                Un clic facture tout le mois, ou ligne par ligne plus bas.
+                {nbBloques > 0 && <> {nbBloques > 1 ? `${nbBloques} autres seront facturés` : '1 autre sera facturé'} une fois l'encadré orange réglé.</>}
+              </span></>
+          ) : (
+            <span className="inline-flex items-center gap-2"><CheckCircle2 size={20} className="text-[#147A64] shrink-0" aria-hidden="true" />
+              Tout {libelleMois(mois)} est facturé.{enAttente.length > 0 && <span className="font-normal text-[#3D4C5A]"> {enAttente.length} en attente de règlement.</span>}</span>
+          )}
+          action={termine && nbAFacturer > 0 ? (
+            <button type="button" onClick={toutFacturer} disabled={enCours} data-testid="tout-facturer" className={`${BOUTON_PRINCIPAL} w-full lg:w-auto`}>
+              <Zap size={16} aria-hidden="true" />Tout facturer ({nbAFacturer})
+            </button>
+          ) : undefined}>
+          {termine && lignes.length > 0 && (
+            <EtapesMois faites={[aConfirmer.length === 0 && sansTarif.length === 0, nbAFacturer === 0, enAttente.length === 0]} />
+          )}
+        </Bandeau>
       )}
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="totaux-mois">
-        {[
-          ['Réalisé', t.realise, `${t.nbSeances} séances · SAP ${formaterEuro(t.realiseSap)}`, 'text-dark'],
-          ['Facturé', t.facture, t.cesu > 0 ? `CESU à part : ${formaterEuro(t.cesu)}` : 'dans Horizon ou ailleurs', 'text-dark'],
-          ['Encaissé', t.encaisse, 'règlements reçus', 'text-[#147A64]'],
-          ['En attente', t.enAttente, 'facturé, pas encore réglé', 'text-[#8A5300]'],
-        ].map(([libelle, valeur, detail, couleur]) => (
-          <div key={libelle as string} className={carte}>
-            <div className="text-xs font-medium text-[#5A6B7A]">{libelle}</div>
-            <div className={`text-2xl font-extrabold tabular-nums mt-1 ${couleur}`}>{chargement ? '…' : formaterEuro(valeur as number)}</div>
-            <div className="text-xs text-[#5A6B7A]">{detail}</div>
-          </div>
-        ))}
-      </div>
 
       <CarteBlocages seances={aConfirmer} sansTarif={sansTarif} nomDe={nomDe} enCours={enCours}
         onConfirmer={(id, statut) => void avec(() => r.confirmer(id, statut), statut === 'realisee' ? 'Séance confirmée' : 'Séance annulée')} />
 
-      {!chargement && (
-        <section className="rounded-[20px] bg-[#E6F5F1] px-5 py-4 flex flex-wrap items-center justify-between gap-3" data-testid="etat-du-mois">
-          {!termine ? (
-            <p className="m-0 text-sm text-dark">
-              <strong>Mois en cours.</strong> {formaterEuro(t.realise)} réalisés à ce jour. La facturation s'ouvre le 1er {libelleMois(ajouterMois(mois, 1)).replace(/ \d+$/, '')}.
-            </p>
-          ) : nbAFacturer > 0 ? (
-            <>
-              <p className="m-0 text-sm text-dark">
-                <strong className="text-base">Votre mois de {libelleMois(mois)} est prêt.</strong><br />
-                {nbAFacturer} bénéficiaire{nbAFacturer > 1 ? 's' : ''} à facturer, {formaterEuro(aFacturer.total)}.
-                {nbBloques > 0 && <> {nbBloques} autre{nbBloques > 1 ? 's seront facturés' : ' sera facturé'} une fois l'encadré orange réglé.</>}
-              </p>
-              <button type="button" onClick={toutFacturer} disabled={enCours} data-testid="tout-facturer"
-                className="h-11 px-5 rounded-xl bg-[#147A64] text-white text-sm font-bold hover:bg-[#0F6E56] disabled:opacity-50">
-                Tout facturer ({nbAFacturer})
-              </button>
-            </>
-          ) : (
-            <p className="m-0 inline-flex items-center gap-2 text-sm font-semibold text-[#147A64]">
-              <CheckCircle2 size={18} aria-hidden="true" />
-              {lignes.length ? `Tout ${libelleMois(mois)} est facturé.` : `Aucune séance réalisée en ${libelleMois(mois)}.`}
-              {enAttente.length > 0 && <span className="font-normal text-dark"> {enAttente.length} en attente de règlement.</span>}
-            </p>
-          )}
-        </section>
-      )}
+      <TitreSection detail={`${pluriel(t.nbSeances, 'séance')} réalisée${t.nbSeances > 1 ? 's' : ''}`}>En chiffres</TitreSection>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="totaux-mois">
+        <ChiffreCle libelle="Réalisé" valeur={formaterEuro(t.realise)} icone={Activity} ton="vert" chargement={chargement}
+          detail={`dont services à la personne ${formaterEuro(t.realiseSap)}`} />
+        <ChiffreCle libelle="Facturé" valeur={formaterEuro(t.facture)} icone={FileText} ton="neutre" chargement={chargement}
+          detail={t.cesu > 0 ? `CESU à part : ${formaterEuro(t.cesu)}` : 'dans Horizon ou ailleurs'} />
+        <ChiffreCle libelle="Encaissé" valeur={formaterEuro(t.encaisse)} icone={Wallet} ton="vert" couleurValeur="#147A64" chargement={chargement}
+          detail="règlements reçus" />
+        <ChiffreCle libelle="En attente" valeur={formaterEuro(t.enAttente)} icone={Hourglass} ton="orange" couleurValeur={t.enAttente > 0 ? '#8A5300' : undefined} chargement={chargement}
+          detail="facturé, pas encore réglé" />
+      </div>
 
-      {lignes.length > 0 && (
-        <section className="bg-white rounded-[20px] border border-[#E2EEEE] px-5 py-2" aria-label="Bénéficiaires du mois">
+      <TitreSection id="beneficiaires-titre" detail={lignes.length ? `${pluriel(lignes.length, 'contrat')} · un bouton par ligne : l'étape suivante` : undefined}
+        action={enAttente.length > 0 ? (
+          <button type="button" onClick={() => setReglement([])} data-testid="ouvrir-reglement" className={BOUTON_SECONDAIRE}>
+            <Banknote size={16} aria-hidden="true" className="text-[#147A64]" />J'ai reçu un virement
+          </button>
+        ) : undefined}>
+        Bénéficiaires du mois
+      </TitreSection>
+      <section aria-labelledby="beneficiaires-titre" className="bg-white rounded-[20px] border border-[#E2EEEE] shadow-sm px-3 sm:px-5 py-1">
+        {chargement ? (
+          <ul className="m-0 p-0 list-none" aria-label="Chargement">
+            {[0, 1, 2].map(i => (
+              <li key={i} className="flex items-center gap-3 py-4 border-b border-[#E2EEEE] last:border-b-0">
+                <span className="w-10 h-10 rounded-full bg-[#F2F6F8] animate-pulse" />
+                <span className="flex-1 h-4 max-w-[220px] rounded bg-[#F2F6F8] animate-pulse" />
+              </li>
+            ))}
+          </ul>
+        ) : lignes.length === 0 ? (
+          <div className="flex flex-col items-center text-center gap-2 py-10">
+            <Tuile icone={CalendarX2} ton="neutre" />
+            <p className="m-0 text-sm font-semibold text-[#1A2332]">Aucune séance réalisée en {libelleMois(mois)}.</p>
+            <p className="m-0 text-[13px] text-[#5A6B7A]">Les séances apparaissent ici dès qu'elles sont marquées réalisées dans l'agenda.</p>
+          </div>
+        ) : (
           <ul className="m-0 p-0 list-none">
             {triees.map(l => {
               const etat = etatDe(l);
@@ -175,14 +193,12 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
               );
             })}
           </ul>
-          {enAttente.length > 0 && (
-            <div className="border-t border-[#E2EEEE] py-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm text-[#5A6B7A]">Un virement regroupe plusieurs factures ? Saisissez son montant, Horizon retrouve lesquelles.</span>
-              <button type="button" onClick={() => setReglement([])} data-testid="ouvrir-reglement"
-                className="h-11 px-4 rounded-xl border border-[#7C8DA0] bg-white text-sm font-bold text-dark">J'ai reçu un virement</button>
-            </div>
-          )}
-        </section>
+        )}
+      </section>
+      {enAttente.length > 0 && (
+        <p className="m-0 -mt-1 px-1 text-xs text-[#5A6B7A]">
+          Un virement regroupe plusieurs factures ? « J'ai reçu un virement » : saisissez son montant, Horizon retrouve lesquelles.
+        </p>
       )}
 
       {reglement && (
