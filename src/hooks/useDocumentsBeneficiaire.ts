@@ -20,6 +20,7 @@ export function useDocumentsBeneficiaire(participantId: string) {
   const [factures, setFactures] = useState<FactureDocument[]>([]);
   const [comptesRendus, setComptesRendus] = useState<CompteRendu[]>([]);
   const [facturesProcheVisibles, setFacturesProcheVisibles] = useState(true);
+  const [facturesVisibles, setFacturesVisibles] = useState(true);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -30,7 +31,7 @@ export function useDocumentsBeneficiaire(participantId: string) {
     const [f, d, p] = await Promise.all([
       client.from('factures').select(SELECT_FACTURES_DOCUMENTS).eq('participant_id', participantId).neq('statut', 'brouillon'),
       client.from('documents_patient').select(SELECT_COMPTES_RENDUS).eq('participant_id', participantId),
-      user ? client.from('praticiens').select('factures_proche_visibles').eq('id', user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+      user ? client.from('praticiens').select('factures_proche_visibles, factures_visibles_beneficiaire').eq('id', user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
     const e = f.error ?? d.error ?? p.error;
     if (e) {
@@ -40,12 +41,14 @@ export function useDocumentsBeneficiaire(participantId: string) {
       setErreur(null);
       setFactures(trierFactures(((f.data ?? []) as unknown as Record<string, unknown>[]).map(lireFactureDocument)));
       setComptesRendus(trierComptesRendus(((d.data ?? []) as unknown as Record<string, unknown>[]).map(lireCompteRendu)));
-      setFacturesProcheVisibles((p.data as { factures_proche_visibles?: boolean } | null)?.factures_proche_visibles !== false);
+      const reglages = p.data as { factures_proche_visibles?: boolean; factures_visibles_beneficiaire?: boolean } | null;
+      setFacturesProcheVisibles(reglages?.factures_proche_visibles !== false);
+      setFacturesVisibles(reglages?.factures_visibles_beneficiaire !== false);
     }
     setChargement(false);
   }, [participantId]);
 
   useEffect(() => { void charger(); }, [charger]);
 
-  return { factures, comptesRendus, facturesProcheVisibles, chargement, erreur, rafraichir: charger };
+  return { factures, comptesRendus, facturesProcheVisibles, facturesVisibles, chargement, erreur, rafraichir: charger };
 }

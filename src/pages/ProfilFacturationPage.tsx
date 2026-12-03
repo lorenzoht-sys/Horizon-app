@@ -335,6 +335,14 @@ function Formulaire({ identite, initial, enregistrer }: {
             </label>
           </Section>
 
+          <Section titre="Factures dans l'espace bénéficiaire" aide="Décochez tant que vos vraies factures sont faites avec un autre logiciel : vos bénéficiaires ne verront pas de facture Horizon dans leur espace, ni ne pourront la télécharger. Rien n'est supprimé ; recocher les fait réapparaître. S'applique à toutes vos factures, y compris celles déjà émises.">
+            <label className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
+              <input type="checkbox" data-testid="factures-visibles-beneficiaire" checked={f.facturesVisiblesBeneficiaire}
+                onChange={e => maj('facturesVisiblesBeneficiaire', e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
+              <span>Mes bénéficiaires voient leurs factures dans leur espace</span>
+            </label>
+          </Section>
+
           <Section titre="Factures payées par un proche" aide="Quand un proche règle les séances, c'est lui qui reçoit la facture. Ce réglage indique si le bénéficiaire la voit aussi dans son espace. Il s'applique à toutes vos factures, y compris celles déjà émises.">
             <label className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
               <input type="checkbox" data-testid="factures-proche-visibles" checked={f.facturesProcheVisibles}

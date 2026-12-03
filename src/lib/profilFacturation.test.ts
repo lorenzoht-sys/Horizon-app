@@ -34,15 +34,16 @@ describe('lecture de la ligne praticiens', () => {
       mode_intervention: 'mandataire', adresse_intervention: '2 rue B', facturation_adresse_rue: '3 rue C',
       facturation_code_postal: '00001', facturation_ville: 'Ailleurs', iban: 'FR7630006000011234567890189',
       delai_paiement_jours: 45, penalites_retard: 'Pénalités légales', presentation_facture: 'globale', factures_proche_visibles: false, facturer_bilans: true,
-      forme_juridique: 'ei',
+      forme_juridique: 'ei', factures_visibles_beneficiaire: false,
     });
     expect(f).toEqual({
       regimeTva: 'assujetti', tauxTva: '5.5', agrementSap: true, dateDeclarationSap: '2026-03-04',
       modeIntervention: 'mandataire', adresseIntervention: '2 rue B', facturationRue: '3 rue C',
       facturationCodePostal: '00001', facturationVille: 'Ailleurs', iban: 'FR7630006000011234567890189',
       delaiPaiementJours: '45', penalitesRetard: 'Pénalités légales', presentationFacture: 'globale', facturesProcheVisibles: false, facturerBilans: true,
-      formeJuridique: 'ei',
+      formeJuridique: 'ei', facturesVisiblesBeneficiaire: false,
     });
+    expect(lireFormulaire({}).facturesVisiblesBeneficiaire).toBe(true);
     expect(lireFormulaire({ regime_tva: 'assujetti', taux_tva: 10 }).tauxTva).toBe('10');
     expect(lireFormulaire({ regime_tva: 'franchise_293B', taux_tva: 0 }).tauxTva).toBe('');
     expect(lireFormulaire({ regime_tva: 'n_importe_quoi', mode_intervention: 'x' })).toMatchObject({ regimeTva: '', modeIntervention: '' });
@@ -169,7 +170,7 @@ describe('formulaireVersMiseAJour : ce qui part vers la base', () => {
   it('ne contient que les colonnes de facturation, jamais l\'identité', () => {
     expect(Object.keys(formulaireVersMiseAJour(franchise)).sort()).toEqual([
       'adresse_intervention', 'agrement_sap', 'date_declaration_sap', 'delai_paiement_jours',
-      'facturation_adresse_rue', 'facturation_code_postal', 'facturation_ville', 'facturer_bilans', 'factures_proche_visibles', 'forme_juridique', 'iban',
+      'facturation_adresse_rue', 'facturation_code_postal', 'facturation_ville', 'facturer_bilans', 'factures_proche_visibles', 'factures_visibles_beneficiaire', 'forme_juridique', 'iban',
       'mode_intervention', 'penalites_retard', 'presentation_facture', 'regime_tva', 'taux_tva',
     ]);
   });
@@ -196,7 +197,7 @@ describe('formulaireVersMiseAJour : ce qui part vers la base', () => {
       formeJuridique: 'ei', regimeTva: 'assujetti', tauxTva: '5.5', agrementSap: true, dateDeclarationSap: '2026-03-04', modeIntervention: 'prestataire',
       adresseIntervention: '2 rue B', facturationRue: '3 rue C', facturationCodePostal: '00001', facturationVille: 'Ailleurs',
       iban: 'FR7630006000011234567890189', delaiPaiementJours: '45', penalitesRetard: 'Pénalités légales', presentationFacture: 'globale',
-      facturesProcheVisibles: false, facturerBilans: true,
+      facturesProcheVisibles: false, facturerBilans: true, facturesVisiblesBeneficiaire: false,
     };
     expect(lireFormulaire(formulaireVersMiseAJour(f))).toEqual(f);
   });

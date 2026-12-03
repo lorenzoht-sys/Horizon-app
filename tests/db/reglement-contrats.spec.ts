@@ -59,6 +59,22 @@ decrire('Règlement des contrats : facture, relevé d\'une structure, CESU décl
     expect(ligne).toMatchObject({ etat: 'non_facturable', motif: 'reglement_sans_facture' });
   });
 
+  it('facturé avec un autre logiciel (avance immédiate) : le brouillon existant disparaît, rien n\'est validable', async () => {
+    const p = await pro();
+    const M = moisDuTest();
+    const c = await creerContrat(p, M, { seances: [{ jour: 6 }] });
+    expect(await generer(c.contratId, M.periode)).not.toBeNull();
+    const avant = lirePayeur(null);
+    const r = await p.client.from('contrats').update(payeurVersMiseAJour({ ...avant, reglement: 'facture_externe' })).eq('id', c.contratId).select(SELECT_PAYEUR);
+    expect(r.error).toBeNull();
+    expect(lirePayeur(r.data![0] as Record<string, unknown>).reglement).toBe('facture_externe');
+    expect(await generer(c.contratId, M.periode)).toBeNull();
+    expect((await lignesDe(c.contratId, M.periode)).factures).toHaveLength(0);
+    const s = await p.client.rpc('suivi_facturation_seances', { p_mois: M.periode });
+    const ligne = (s.data as { seance_id: string; etat: string; motif: string | null }[]).find(l => l.seance_id === c.seanceIds[0]);
+    expect(ligne).toMatchObject({ etat: 'non_facturable', motif: 'reglement_sans_facture' });
+  });
+
   it('valeur inconnue ou vide refusée par la base', async () => {
     const p = await pro();
     const c = await creerContrat(p, moisDuTest(), { seances: [] });
