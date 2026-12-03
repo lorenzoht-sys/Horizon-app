@@ -1,0 +1,220 @@
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { Activity, Banknote, CalendarX2, CheckCircle2, FileText, Hourglass, Sparkles, Wallet, Zap } from 'lucide-react';
+import { DialogueConfirmation } from '../../components/ui/DialogueConfirmation';
+import { useReleveMois } from '../../hooks/useReleveMois';
+import { ajouterMois, libelleMois } from '../../lib/chiffreAffaires';
+import { formaterEuro } from '../../lib/facturesAValider';
+import {
+  aFacturerDuMois, actionPrincipale, etatLigne, montantLigne, moisTermine, moyenParDefaut, totaux,
+  type LigneReleve, type MoyenReglement,
+} from '../../lib/releveMois';
+import { CarteBlocages } from './CarteBlocages';
+import { EtapesMois } from './EtapesMois';
+import { Bandeau, ChiffreCle, TitreSection, Tuile } from './Elements';
+import { BOUTON_PRINCIPAL, BOUTON_SECONDAIRE } from './styles';
+import { FenetreReglement } from './FenetreReglement';
+import { LigneContrat } from './LigneContrat';
+
+// Onglet « Mon mois » de l'écran unique « Facturation » (2026-12-03). Une seule question : qu'est-ce qu'il
+// me reste à faire ce mois-ci ? Dans l'ordre : ce qui bloque (réglé sur place), le mois prêt à facturer en
+// un geste (« Tout facturer »), puis une ligne par contrat avec SON geste suivant (valider, marquer facturé,
+// envoyer, marquer réglé). Réponses de Pierre du 2026-12-03 : la séance est la seule saisie, Horizon
+// prépare, le professionnel valide, sans doublon (la base refuse une double facturation).
+
+export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; moisCourant: string; aujourdhui: string }) {
+  const r = useReleveMois(mois);
+  const { lignes, aConfirmer, nomDe, chargement, erreur } = r;
+  const [enCours, setEnCours] = useState(false);
+  const [reglement, setReglement] = useState<string[] | null>(null);
+  const [confirmation, setConfirmation] = useState<{ titre: string; message: string; libelle: string; action: () => Promise<void> } | null>(null);
+
+  const termine = moisTermine(mois, moisCourant);
+  const etats = useMemo(() => new Map(lignes.map(l => [l.contratId, etatLigne(l)])), [lignes]);
+  const etatDe = (l: LigneReleve) => etats.get(l.contratId) ?? 'a_facturer';
+  const t = useMemo(() => totaux(lignes), [lignes]);
+  const aFacturer = useMemo(() => aFacturerDuMois(lignes), [lignes]);
+  const enAttente = lignes.filter(l => etatDe(l) === 'facture');
+  const sansTarif = lignes.filter(l => etatDe(l) === 'bloque');
+  const triees = [...lignes].sort((a, b) => nomDe(a.participantId).localeCompare(nomDe(b.participantId), 'fr'));
+  const nbAFacturer = aFacturer.aValider.length + aFacturer.aMarquer.length;
+  // Lignes que « Tout facturer » laisse de côté : sans tarif, ou dont les séances sont encore à confirmer.
+  const nbBloques = lignes.filter(l => ['bloque', 'a_confirmer'].includes(etatDe(l))).length;
+
+  async function avec(action: () => Promise<{ erreur?: string }>, succes: string): Promise<boolean> {
+    setEnCours(true);
+    const res = await action();
+    setEnCours(false);
+    if (res.erreur) { toast.error(res.erreur); return false; }
+    if (succes) toast.success(succes);
+    return true;
+  }
+
+  function toutFacturer() {
+    const { aValider, aMarquer, total } = aFacturer;
+    const parties = [
+      aValider.length ? `${aValider.length} facture${aValider.length > 1 ? 's' : ''} Horizon validée${aValider.length > 1 ? 's' : ''} (numéro définitif)` : '',
+      aMarquer.length ? `${aMarquer.length} marquée${aMarquer.length > 1 ? 's' : ''} facturée${aMarquer.length > 1 ? 's' : ''} dans votre autre logiciel` : '',
+    ].filter(Boolean);
+    setConfirmation({
+      titre: `Facturer ${libelleMois(mois)} : ${formaterEuro(total)}`,
+      message: `${parties.join(' et ')}. Les lignes bloquées ne sont pas concernées.`,
+      libelle: 'Tout facturer',
+      action: async () => {
+        await avec(async () => {
+          const a = await r.marquerFacture(aMarquer);
+          if (a.erreur) return a;
+          return r.validerHorizon(aValider);
+        }, `${libelleMois(mois)} facturé`);
+      },
+    });
+  }
+
+  function agir(l: LigneReleve) {
+    const action = actionPrincipale(l, etatDe(l), termine);
+    if (action === 'valider') {
+      setConfirmation({
+        titre: `Valider la facture de ${nomDe(l.participantId)}`,
+        message: `${formaterEuro(montantLigne(l))}. La facture reçoit un numéro définitif et ne pourra plus être modifiée, seulement corrigée par un avoir.`,
+        libelle: 'Valider',
+        action: async () => { await avec(() => r.validerHorizon([l]), 'Facture validée'); },
+      });
+    } else if (action === 'marquer_facture') {
+      void avec(() => r.marquerFacture([l]), 'Marqué facturé');
+    } else if (action === 'envoyer') {
+      void (async () => {
+        setEnCours(true);
+        const res = await r.envoyer(l);
+        setEnCours(false);
+        if (res.erreur) toast.error(res.erreur); else toast.success(`Envoyée à ${res.destinataire} (lien valable 30 jours)`);
+      })();
+    } else if (action === 'regler') {
+      setReglement([l.contratId]);
+    }
+  }
+
+  async function copier(l: LigneReleve) {
+    const res = await r.texteAColler(l);
+    if (!('texte' in res)) { toast.error(res.erreur ?? 'Lecture impossible'); return; }
+    try { await navigator.clipboard.writeText(res.texte); } catch { toast.error('Copie refusée par le navigateur'); return; }
+    // Le texte est recalculé depuis les séances : s'il diffère du relevé, mieux vaut le dire que coller faux.
+    if (res.sansTarif > 0 || (l.montantCalcule !== null && Math.abs(res.total - l.montantCalcule) > 0.005)) {
+      toast.warning(`Copié, mais à vérifier : ${formaterEuro(res.total)} au lieu de ${formaterEuro(l.montantCalcule ?? 0)}`);
+    } else {
+      toast.success(`Copié (${formaterEuro(res.total)}) : collez-le dans votre logiciel de facturation.`);
+    }
+  }
+
+  const moyenPropose: MoyenReglement = moyenParDefaut(
+    lignes.find(l => reglement?.includes(l.contratId)) ?? enAttente[0] ?? { reglement: 'facture_externe', sap: false });
+  const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {erreur && <div role="alert" className="rounded-[20px] bg-[#FEF0EF] p-4 text-sm text-[#B42318]">Impossible de charger le mois : {erreur}</div>}
+
+      {!chargement && (
+        <Bandeau testid="etat-du-mois" icone={Sparkles} surtitre={`Votre mois de ${libelleMois(mois)}`}
+          titre={!termine ? (
+            <>Mois en cours : {formaterEuro(t.realise)} réalisés à ce jour.<span className="block text-[15px] font-normal text-[#3D4C5A] mt-1">
+              La facturation s'ouvre le 1er {libelleMois(ajouterMois(mois, 1)).replace(/ \d+$/, '')}, une fois toutes les séances passées.</span></>
+          ) : lignes.length === 0 ? (
+            <>Aucune séance réalisée ce mois-là : rien à facturer.</>
+          ) : nbAFacturer > 0 ? (
+            <>Votre mois est prêt : {pluriel(nbAFacturer, 'bénéficiaire')} à facturer, {formaterEuro(aFacturer.total)}.
+              <span className="block text-[15px] font-normal text-[#3D4C5A] mt-1">
+                Un clic facture tout le mois, ou ligne par ligne plus bas.
+                {nbBloques > 0 && <> {nbBloques > 1 ? `${nbBloques} autres seront facturés` : '1 autre sera facturé'} une fois l'encadré orange réglé.</>}
+              </span></>
+          ) : (
+            <span className="inline-flex items-center gap-2"><CheckCircle2 size={20} className="text-[#147A64] shrink-0" aria-hidden="true" />
+              Tout {libelleMois(mois)} est facturé.{enAttente.length > 0 && <span className="font-normal text-[#3D4C5A]"> {enAttente.length} en attente de règlement.</span>}</span>
+          )}
+          action={termine && nbAFacturer > 0 ? (
+            <button type="button" onClick={toutFacturer} disabled={enCours} data-testid="tout-facturer" className={`${BOUTON_PRINCIPAL} w-full lg:w-auto`}>
+              <Zap size={16} aria-hidden="true" />Tout facturer ({nbAFacturer})
+            </button>
+          ) : undefined}>
+          {termine && lignes.length > 0 && (
+            <EtapesMois faites={[aConfirmer.length === 0 && sansTarif.length === 0, nbAFacturer === 0, enAttente.length === 0]} />
+          )}
+        </Bandeau>
+      )}
+
+      <CarteBlocages seances={aConfirmer} sansTarif={sansTarif} nomDe={nomDe} enCours={enCours}
+        onConfirmer={(id, statut) => void avec(() => r.confirmer(id, statut), statut === 'realisee' ? 'Séance confirmée' : 'Séance annulée')} />
+
+      <TitreSection detail={`${pluriel(t.nbSeances, 'séance')} réalisée${t.nbSeances > 1 ? 's' : ''}`}>En chiffres</TitreSection>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="totaux-mois">
+        <ChiffreCle libelle="Réalisé" valeur={formaterEuro(t.realise)} icone={Activity} ton="vert" chargement={chargement}
+          detail={`dont services à la personne ${formaterEuro(t.realiseSap)}`} />
+        <ChiffreCle libelle="Facturé" valeur={formaterEuro(t.facture)} icone={FileText} ton="neutre" chargement={chargement}
+          detail={t.cesu > 0 ? `CESU à part : ${formaterEuro(t.cesu)}` : 'dans Horizon ou ailleurs'} />
+        <ChiffreCle libelle="Encaissé" valeur={formaterEuro(t.encaisse)} icone={Wallet} ton="vert" couleurValeur="#147A64" chargement={chargement}
+          detail="règlements reçus" />
+        <ChiffreCle libelle="En attente" valeur={formaterEuro(t.enAttente)} icone={Hourglass} ton="orange" couleurValeur={t.enAttente > 0 ? '#8A5300' : undefined} chargement={chargement}
+          detail="facturé, pas encore réglé" />
+      </div>
+
+      <TitreSection id="beneficiaires-titre" detail={lignes.length ? `${pluriel(lignes.length, 'contrat')} · un bouton par ligne : l'étape suivante` : undefined}
+        action={enAttente.length > 0 ? (
+          <button type="button" onClick={() => setReglement([])} data-testid="ouvrir-reglement" className={BOUTON_SECONDAIRE}>
+            <Banknote size={16} aria-hidden="true" className="text-[#147A64]" />J'ai reçu un virement
+          </button>
+        ) : undefined}>
+        Bénéficiaires du mois
+      </TitreSection>
+      <section aria-labelledby="beneficiaires-titre" className="bg-white rounded-[20px] border border-[#E2EEEE] shadow-sm px-3 sm:px-5 py-1">
+        {chargement ? (
+          <ul className="m-0 p-0 list-none" aria-label="Chargement">
+            {[0, 1, 2].map(i => (
+              <li key={i} className="flex items-center gap-3 py-4 border-b border-[#E2EEEE] last:border-b-0">
+                <span className="w-10 h-10 rounded-full bg-[#F2F6F8] animate-pulse" />
+                <span className="flex-1 h-4 max-w-[220px] rounded bg-[#F2F6F8] animate-pulse" />
+              </li>
+            ))}
+          </ul>
+        ) : lignes.length === 0 ? (
+          <div className="flex flex-col items-center text-center gap-2 py-10">
+            <Tuile icone={CalendarX2} ton="neutre" />
+            <p className="m-0 text-sm font-semibold text-[#1A2332]">Aucune séance réalisée en {libelleMois(mois)}.</p>
+            <p className="m-0 text-[13px] text-[#5A6B7A]">Les séances apparaissent ici dès qu'elles sont marquées réalisées dans l'agenda.</p>
+          </div>
+        ) : (
+          <ul className="m-0 p-0 list-none">
+            {triees.map(l => {
+              const etat = etatDe(l);
+              return (
+                <LigneContrat key={l.contratId} ligne={l} etat={etat} nom={nomDe(l.participantId)} action={actionPrincipale(l, etat, termine)} enCours={enCours}
+                  onAgir={() => agir(l)} onCopier={() => void copier(l)}
+                  onModifier={champs => avec(() => r.modifier(l, champs), 'Facturation corrigée')}
+                  onAnnulerFacturation={() => void avec(() => r.annulerFacturation(l), '« Facturé » annulé')}
+                  onAnnulerReglement={() => void avec(() => r.annulerReglement(l), 'Règlement annulé')} />
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      {enAttente.length > 0 && (
+        <p className="m-0 -mt-1 px-1 text-xs text-[#5A6B7A]">
+          Un virement regroupe plusieurs factures ? « J'ai reçu un virement » : saisissez son montant, Horizon retrouve lesquelles.
+        </p>
+      )}
+
+      {reglement && (
+        <FenetreReglement enAttente={enAttente} preselection={reglement} moyenPropose={moyenPropose} aujourdhui={aujourdhui}
+          nomDe={nomDe} enCours={enCours}
+          onValider={(ids, date, moyen) => void (async () => {
+            const choix = lignes.filter(l => ids.includes(l.contratId));
+            if (await avec(() => r.regler(choix, date, moyen), `${choix.length} règlement${choix.length > 1 ? 's' : ''} enregistré${choix.length > 1 ? 's' : ''}`)) setReglement(null);
+          })()}
+          onFermer={() => setReglement(null)} />
+      )}
+
+      {confirmation && (
+        <DialogueConfirmation titre={confirmation.titre} message={confirmation.message} libelleConfirmer={confirmation.libelle} enCours={enCours}
+          onConfirmer={() => void confirmation.action().then(() => setConfirmation(null))} onAnnuler={() => setConfirmation(null)} />
+      )}
+    </div>
+  );
+}

@@ -3,9 +3,12 @@ import { utilisateurCourant } from '../lib/session';
 import { ajouterMois } from '../lib/chiffreAffaires';
 import { chargerTarifsContrat } from './useTarifsContrat';
 import {
-  annulerHorsHorizon, annulerReglementHorsHorizon, enregistrerHorsHorizon, lireBeneficiaires, lireReglageBilans, lireReleve,
-  lireSeancesRealisees, modifierHorsHorizon, payerFactureHorizon, reglerHorsHorizon,
+  annulerHorsHorizon, annulerReglementHorsHorizon, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, lireBeneficiaires,
+  lireReglageBilans, lireReleve, lireSeancesAConfirmer, lireSeancesRealisees, modifierHorsHorizon, payerFactureHorizon, reglerHorsHorizon,
+  validerFactureHorizon,
 } from '../lib/acces/releveMois';
+import { messageValidationLisible } from '../lib/facturesAValider';
+import { dateCivileParis } from '../lib/tarifsContrats';
 import {
   lireLigneReleve, moyenFactureHorizon, texteFactureExterne,
   type LigneReleve, type MoyenReglement, type SeanceDuMois,
@@ -17,26 +20,39 @@ import {
 
 type Resultat = { erreur?: string };
 
+/** Séance passée encore « planifiée », à confirmer sur place (écran unique, 2026-12-03). */
+export interface SeanceAConfirmer {
+  id: string;
+  date: string;
+  heure: string | null;
+  participantId: string;
+  bilan: boolean;
+}
+
 export function useReleveMois(mois: string) {
   const [lignes, setLignes] = useState<LigneReleve[]>([]);
   const [noms, setNoms] = useState<Record<string, string>>({});
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const [aConfirmer, setAConfirmer] = useState<SeanceAConfirmer[]>([]);
 
   useEffect(() => {
     let annule = false;
     (async () => {
       setChargement(true);
-      const [r, b] = await Promise.all([lireReleve(mois), lireBeneficiaires()]);
+      const avant = [ajouterMois(mois, 1), dateCivileParis()].sort()[0];
+      const [r, b, c] = await Promise.all([lireReleve(mois), lireBeneficiaires(), lireSeancesAConfirmer(mois, avant)]);
       if (annule) return;
-      const echec = r.error ?? b.error;
+      const echec = r.error ?? b.error ?? c.error;
       if (echec) {
         console.error('[useReleveMois] lecture :', echec);
         setErreur(echec.message);
       } else {
         setErreur(null);
         setLignes(((r.data ?? []) as Record<string, unknown>[]).map(lireLigneReleve));
+        setAConfirmer(((c.data ?? []) as { id: string; date: string; heure_debut: string | null; participant_id: string; type: string }[])
+          .map(x => ({ id: x.id, date: x.date, heure: x.heure_debut, participantId: x.participant_id, bilan: x.type !== 'seance' })));
         setNoms(Object.fromEntries(((b.data ?? []) as { id: string; nom: string | null; prenom: string | null }[])
           .map(p => [p.id, `${p.prenom ?? ''} ${p.nom ?? ''}`.trim() || 'Bénéficiaire'])));
       }
@@ -119,7 +135,41 @@ export function useReleveMois(mois: string) {
     return texteFactureExterne(mois, seances, tarifs);
   }, [mois]);
 
+  const confirmer = useCallback(async (id: string, statut: 'realisee' | 'annulee'): Promise<Resultat> => {
+    const { error } = await confirmerSeance(id, statut);
+    return apres(error);
+  }, [apres]);
+
+  /** Valide des brouillons Horizon l'un après l'autre (numéros définitifs) ; s'arrête au premier refus. */
+  const validerHorizon = useCallback(async (choix: LigneReleve[]): Promise<Resultat & { valides: number }> => {
+    let valides = 0;
+    for (const l of choix) {
+      if (!l.facture || l.facture.statut !== 'brouillon') continue;
+      const { error } = await validerFactureHorizon(l.facture.id);
+      if (error) { recharger(); return { valides, erreur: messageValidationLisible(error.message) }; }
+      valides++;
+    }
+    recharger();
+    return { valides };
+  }, [recharger]);
+
+  /** Envoie une facture Horizon par lien ; sans adresse e-mail, renvoie vers « Factures émises ». */
+  const envoyer = useCallback(async (l: LigneReleve): Promise<Resultat & { destinataire?: string }> => {
+    if (!l.facture) return {};
+    const { data, error } = await envoyerFactureHorizon(l.facture.id, crypto.randomUUID());
+    if (error) {
+      const corps = await (error as { context?: Response }).context?.json?.().catch(() => null);
+      const manque = corps?.code === 'email_manquant' || corps?.code === 'email_invalide';
+      return { erreur: manque ? 'Pas d\'adresse e-mail valide pour ce destinataire : envoyez-la depuis « Factures émises ».' : (corps?.erreur ?? error.message) };
+    }
+    recharger();
+    return { destinataire: String(data?.destinataire ?? '') };
+  }, [recharger]);
+
   const nomDe = useMemo(() => (id: string) => noms[id] ?? 'Bénéficiaire', [noms]);
 
-  return { lignes, nomDe, chargement, erreur, recharger, marquerFacture, modifier, annulerFacturation, regler, annulerReglement, texteAColler };
+  return {
+    lignes, aConfirmer, nomDe, chargement, erreur, recharger, marquerFacture, modifier, annulerFacturation, regler, annulerReglement,
+    texteAColler, confirmer, validerHorizon, envoyer,
+  };
 }

@@ -42,7 +42,7 @@ const ChiffreAffairesPage = lazy(() => import('./pages/ChiffreAffairesPage'));
 const SuiviSeancesPage = lazy(() => import('./pages/SuiviSeancesPage'));
 const ProfilFacturationPage = lazy(() => import('./pages/ProfilFacturationPage'));
 const PortailStructure   = lazy(() => import('./pages/PortailStructure'));
-const MonMoisPage        = lazy(() => import('./pages/MonMoisPage'));
+const FacturationPage    = lazy(() => import('./pages/FacturationPage'));
 const FactureLienPage    = lazy(() => import('./pages/FactureLienPage'));
 const ComparaisonPage    = lazy(() => import('./pages/ComparaisonPage'));
 const ContratNouveauPage = lazy(() => import('./pages/ContratNouveauPage'));
@@ -114,7 +114,7 @@ function DesktopContent({ onLogout }: { onLogout: () => void }) {
             {/* Facturation (étape 3) : brouillons générés le 1er du mois à valider, puis factures
                 validées. La route est ouverte à tout praticien connecté ; la RLS n'y montre que
                 SES factures. */}
-            <Route path="/factures/mois" element={<PageTransition><Suspense fallback={<MapFallback />}><MonMoisPage /></Suspense></PageTransition>} />
+            <Route path="/factures/mois" element={<PageTransition><Suspense fallback={<MapFallback />}><FacturationPage /></Suspense></PageTransition>} />
             <Route path="/factures/a-valider" element={<PageTransition><Suspense fallback={<MapFallback />}><FacturesAValiderPage /></Suspense></PageTransition>} />
             <Route path="/factures" element={<PageTransition><Suspense fallback={<MapFallback />}><FacturesPage /></Suspense></PageTransition>} />
             {/* Suivi du chiffre d'affaires mensuel : CA facturé (HT) + CA externe saisi. */}

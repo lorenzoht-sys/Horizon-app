@@ -268,3 +268,40 @@ export function moisAFacturer(aujourdhui: string): string {
   if (j > 15) return `${a}-${String(m).padStart(2, '0')}-01`;
   return m === 1 ? `${a - 1}-12-01` : `${a}-${String(m - 1).padStart(2, '0')}-01`;
 }
+
+// ── Écran unique « Facturation » (2026-12-03) : un geste principal par ligne, résumé du mois ─────────
+
+export type Action = 'valider' | 'marquer_facture' | 'envoyer' | 'regler';
+
+export const LIBELLES_ACTION: Record<Action, string> = {
+  valider: 'Valider la facture',
+  marquer_facture: 'Marquer facturé',
+  envoyer: 'Envoyer par e-mail',
+  regler: 'Marquer réglé',
+};
+
+/**
+ * Le geste suivant du parcours pour cette ligne, ou null s'il n'y a rien à faire (réglé, bloqué, ou mois
+ * pas encore terminé pour facturer). Une facture Horizon validée s'envoie avant d'être réglée ; une
+ * facture envoyée ou faite ailleurs attend son règlement.
+ */
+export function actionPrincipale(l: LigneReleve, etat: Etat, moisTermine: boolean): Action | null {
+  if (etat === 'a_valider') return moisTermine ? 'valider' : null;
+  if (etat === 'a_facturer') return moisTermine ? 'marquer_facture' : null;
+  if (etat !== 'facture') return null;
+  if (!l.externe && l.facture?.statut === 'validee') return 'envoyer';
+  return 'regler';
+}
+
+/** Ce que « Tout facturer » ferait : brouillons Horizon à valider et lignes à marquer facturées ailleurs. */
+export function aFacturerDuMois(lignes: LigneReleve[]): { aValider: LigneReleve[]; aMarquer: LigneReleve[]; total: number } {
+  const aValider = lignes.filter(l => etatLigne(l) === 'a_valider' && l.facture);
+  const aMarquer = lignes.filter(l => etatLigne(l) === 'a_facturer');
+  const total = [...aValider, ...aMarquer].reduce((s, l) => s + centimes(montantLigne(l)), 0);
+  return { aValider, aMarquer, total: euros(total) };
+}
+
+/** Un mois se facture une fois terminé : à partir du 1er du mois suivant. */
+export function moisTermine(mois: string, moisCourant: string): boolean {
+  return mois < moisCourant;
+}

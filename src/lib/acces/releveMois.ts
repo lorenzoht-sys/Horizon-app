@@ -43,3 +43,21 @@ export const annulerReglementHorsHorizon = (id: string) =>
 
 export const payerFactureHorizon = (factureId: string, date: string, moyen: string) =>
   supabase.rpc('marquer_facture_payee', { p_facture_id: factureId, p_date: date, p_moyen: moyen });
+
+// ── Écran unique (2026-12-03) : blocages réglés sur place, factures Horizon validées et envoyées d'ici ──
+
+/** Séances passées restées « planifiées » sur [debut, avant) : à confirmer avant de facturer. */
+export const lireSeancesAConfirmer = (debut: string, avant: string) =>
+  supabase.from('seances').select('id, date, heure_debut, participant_id, contrat_id, type')
+    .eq('statut', 'planifiee').gte('date', debut).lt('date', avant).not('contrat_id', 'is', null)
+    .order('date').order('heure_debut');
+
+/** Même garde que le contrôle de la facturation : seule une séance encore planifiée change de statut. */
+export const confirmerSeance = (id: string, statut: 'realisee' | 'annulee') =>
+  supabase.from('seances').update({ statut }).eq('id', id).eq('statut', 'planifiee').select('id');
+
+export const validerFactureHorizon = (factureId: string) => supabase.rpc('valider_facture', { p_facture_id: factureId });
+
+/** Envoi par lien (facturation-envoi) ; `envoiId` est la clé d'idempotence, tirée à chaque clic. */
+export const envoyerFactureHorizon = (factureId: string, envoiId: string) =>
+  supabase.functions.invoke('facturation-envoi', { body: { facture_id: factureId, envoi_id: envoiId } });
