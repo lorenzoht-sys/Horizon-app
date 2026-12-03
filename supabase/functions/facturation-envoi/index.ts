@@ -1,5 +1,9 @@
 // Supabase Edge Function — Deno runtime. Plan facturation PR 8 : envoi d'une facture (ou d'un avoir)
-// validée par e-mail, via l'API Resend, PDF en pièce jointe, « Répondre à » vers le praticien.
+// validée par e-mail, via l'API Resend, « Répondre à » vers le praticien.
+//
+// Depuis le 2026-12-03 (décision du 2026-11-18) : plus de PDF joint. L'e-mail porte un lien personnel
+// <origine de l'appel>/facture/<jeton>, valable 30 jours ; la page le sert par l'Edge Function facture-lien.
+// Seule l'empreinte du jeton est écrite, dans la ligne du journal de cet envoi (envois_factures).
 //
 // Qui l'appelle : le praticien, depuis « Factures validées », avec son jeton (`supabase.functions.invoke`,
 // verify_jwt = true). La fonction vérifie elle-même que la facture est la sienne : elle lit avec
@@ -20,7 +24,7 @@
 // FACTURES_EXPEDITEUR (facultatif, défaut factures@horizon-suivi.fr), ORIGINES_AUTORISEES (CORS, partagé
 // avec analyser-seance). Journaux : identifiants et numéros de facture seulement, jamais d'adresse ni de nom.
 import { createClient } from "@supabase/supabase-js";
-import { composerMessage, destinataire, erreurCourte, type FactureEnvoi } from "./envoi.ts";
+import { composerMessage, destinataire, empreinteJeton, erreurCourte, finDeValidite, genererJeton, urlLien, type FactureEnvoi } from "./envoi.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,14 +45,9 @@ function json(corps: unknown, statut: number, cors: Record<string, string>): Res
   return new Response(JSON.stringify(corps), { status: statut, headers: { ...cors, "Content-Type": "application/json" } });
 }
 
-function base64(octets: Uint8Array): string {
-  let s = "";
-  for (let i = 0; i < octets.length; i += 0x8000) s += String.fromCharCode(...octets.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
 Deno.serve(async (req) => {
-  const cors = enTetesCors(req.headers.get("origin"));
+  const origine = req.headers.get("origin");
+  const cors = enTetesCors(origine);
   if (!cors) return new Response(JSON.stringify({ erreur: "Origine non autorisée" }), { status: 403, headers: { "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ erreur: "Méthode non autorisée" }, 405, cors);
@@ -99,9 +98,11 @@ Deno.serve(async (req) => {
   if ("manquant" in cible) return json({ code: "email_manquant", erreur: "Aucune adresse e-mail pour ce destinataire" }, 422, cors);
   if ("invalide" in cible) return json({ code: "email_invalide", erreur: "Adresse e-mail invalide" }, 422, cors);
 
-  const { data: blob, error: errPdf } = await admin.storage.from("factures").download(f.pdf_path);
-  if (errPdf || !blob) { console.error("[facturation-envoi] lecture PDF", f.numero, errPdf?.message ?? ""); return json({ erreur: "PDF illisible" }, 500, cors); }
-  const message = composerMessage(facture, cible.email, base64(new Uint8Array(await blob.arrayBuffer())), expedition);
+  // Lien personnel de cet envoi. L'origine a été contrôlée par enTetesCors (liste ORIGINES_AUTORISEES) :
+  // le lien pointe vers l'application d'où le praticien envoie (production, ou Preview de staging).
+  const jetonLien = genererJeton();
+  const fin = finDeValidite(new Date());
+  const message = composerMessage(facture, cible.email, { url: urlLien(origine!, jetonLien), expireLe: fin.date }, expedition);
 
   let messageId: string | null = null;
   let echec: string | null = null;
@@ -121,6 +122,7 @@ Deno.serve(async (req) => {
   const { error: errJ } = await admin.from("envois_factures").insert({
     facture_id: f.id, praticien_id: praticienId, destinataire: cible.email,
     resultat: messageId ? "envoye" : "echec", message_id: messageId, erreur: messageId ? null : echec,
+    ...(messageId ? { jeton_hash: await empreinteJeton(jetonLien), lien_expire_le: fin.instant } : {}),
   });
   if (errJ) console.error("[facturation-envoi] journal", f.numero, errJ.message);
 
@@ -128,6 +130,9 @@ Deno.serve(async (req) => {
     console.error("[facturation-envoi] échec Resend", f.numero, echec);
     return json({ erreur: `L'envoi a échoué : ${echec}` }, 502, cors);
   }
+  // E-mail parti mais lien non enregistré : il mènerait à « lien invalide ». Le praticien doit renvoyer
+  // (nouveau lien) ; le statut de la facture n'est pas changé.
+  if (errJ) return json({ erreur: "L'e-mail est parti mais son lien n'a pas pu être enregistré : cliquez sur « Renvoyer »." }, 500, cors);
 
   // « envoyee » seulement depuis « validee » : une facture payée ou en retard garde son statut.
   let statut = f.statut;

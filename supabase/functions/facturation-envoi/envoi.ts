@@ -7,8 +7,11 @@
 //   * « Répondre à » = e-mail du praticien figé à la validation (le domaine n'a aucune boîte de réception) ;
 //   * destinataire = e-mail figé à la validation (proche payeur ou bénéficiaire), sinon adresse saisie
 //     au moment de l'envoi.
-// Le corps ne porte aucune donnée de santé : numéro, période, montant et échéance seulement ; le détail
-// est dans le PDF joint.
+// Le corps ne porte aucune donnée de santé : numéro, période, montant et échéance seulement.
+//
+// Décision du 2026-11-18 (Lorenzo), codée le 2026-12-03 : plus de PDF joint. Le PDF ne sort plus de
+// l'environnement d'hébergement ; l'e-mail porte un lien personnel vers la page /facture/<jeton> d'Horizon,
+// valable DUREE_LIEN_JOURS jours (Edge Function facture-lien). La base ne garde que l'empreinte du jeton.
 //
 // Décisions du 2026-10-22 (après la PR 8, demande de Pierre) : nom affiché « [nom commercial] via Horizon »
 // (remplace le nom seul), corps HTML aux couleurs d'Horizon avec son logo et « Facture de la part de
@@ -27,6 +30,12 @@ export interface FactureEnvoi {
   destinataire: { email?: string | null };
 }
 
+/** Lien personnel de l'envoi : l'URL complète et sa date de fin (AAAA-MM-JJ, heure de Paris). */
+export interface LienFacture {
+  url: string;
+  expireLe: string;
+}
+
 interface MessageResend {
   from: string;
   to: string[];
@@ -34,7 +43,41 @@ interface MessageResend {
   subject: string;
   text: string;
   html: string;
-  attachments: { filename: string; content: string }[];
+}
+
+/** Durée de validité d'un lien. « Renvoyer » en crée un nouveau. */
+export const DUREE_LIEN_JOURS = 30;
+
+function base64url(octets: Uint8Array): string {
+  let s = '';
+  for (const o of octets) s += String.fromCharCode(o);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** Jeton du lien : 32 octets aléatoires (256 bits), 43 caractères base64url. */
+export function genererJeton(): string {
+  return base64url(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+/** Forme d'un jeton (43 caractères base64url), vérifiée avant toute lecture en base. */
+export const FORME_JETON = /^[A-Za-z0-9_-]{43}$/;
+
+/** Empreinte SHA-256 (hexadécimal) : seule forme du jeton gardée en base. */
+export async function empreinteJeton(jeton: string): Promise<string> {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(jeton)));
+  return Array.from(h, o => o.toString(16).padStart(2, '0')).join('');
+}
+
+/** URL du lien sur l'origine de l'application d'où part l'envoi (déjà contrôlée par le CORS). */
+export function urlLien(origine: string, jeton: string): string {
+  return `${origine.replace(/\/+$/, '')}/facture/${jeton}`;
+}
+
+/** Fin de validité : maintenant + DUREE_LIEN_JOURS, en instant (base) et en date civile (e-mail). */
+export function finDeValidite(maintenant: Date): { instant: string; date: string } {
+  const fin = new Date(maintenant.getTime() + DUREE_LIEN_JOURS * 86_400_000);
+  const date = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(fin);
+  return { instant: fin.toISOString(), date };
 }
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -91,15 +134,17 @@ export function sujet(f: FactureEnvoi): string {
   return `${f.type === 'avoir' ? 'Avoir' : 'Facture'} n° ${f.numero} — ${mois(f.periode)}`;
 }
 
-export function texte(f: FactureEnvoi): string {
+export function texte(f: FactureEnvoi, lien: LienFacture): string {
   const signature = nomExpediteur(f.emetteur);
   const lignes = f.type === 'avoir'
-    ? [`Veuillez trouver ci-joint l'avoir n° ${f.numero} (${mois(f.periode)}), d'un montant de ${montant(f.total)}.`]
+    ? [`L'avoir n° ${f.numero} (${mois(f.periode)}), d'un montant de ${montant(f.total)}, est disponible.`]
     : [
-        `Veuillez trouver ci-joint la facture n° ${f.numero} (${mois(f.periode)}), d'un montant de ${montant(f.total)}.`,
+        `La facture n° ${f.numero} (${mois(f.periode)}), d'un montant de ${montant(f.total)}, est disponible.`,
         ...(f.echeance ? [`Échéance de paiement : ${date(f.echeance)}.`] : []),
       ];
-  return ['Bonjour,', '', ...lignes, '', 'Pour toute question, répondez simplement à ce message.', '', 'Cordialement,', signature, '',
+  return ['Bonjour,', '', ...lignes, '', 'Pour la consulter et la télécharger :', lien.url,
+    `Ce lien personnel est valable jusqu'au ${date(lien.expireLe)}. Ne le transférez pas.`, '',
+    'Pour toute question, répondez simplement à ce message.', '', 'Cordialement,', signature, '',
     '--', 'Envoyé via Horizon, logiciel de suivi en activité physique adaptée.', ''].join('\n');
 }
 
@@ -112,9 +157,10 @@ function echapper(s: string): string {
 // Mode sombre (remarque du 2026-10-22) : le logo a un texte noir ; il est posé sur un bloc à fond blanc fixe
 // (bgcolor + style) pour rester lisible quand Gmail ou Apple Mail assombrissent le message, et l'e-mail se
 // déclare « light only » (respecté par Apple Mail). Images bloquées : texte alternatif « Horizon » en vert.
+// Bouton du lien (2026-12-03) : vert d'action #147A64 de la charte, lisible avec du texte blanc (5,3:1).
 const POLICE = "'Plus Jakarta Sans', 'Segoe UI', Helvetica, Arial, sans-serif";
 
-export function html(f: FactureEnvoi, logo: string = LOGO_EMAIL): string {
+export function html(f: FactureEnvoi, lien: LienFacture, logo: string = LOGO_EMAIL): string {
   const avoir = f.type === 'avoir';
   const de = echapper(emetteurComplet(f.emetteur));
   const ligne = (libelle: string, valeur: string) =>
@@ -140,8 +186,14 @@ export function html(f: FactureEnvoi, logo: string = LOGO_EMAIL): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#E6F5F1;border-radius:10px;padding:8px 16px;">
 ${ligne(avoir ? "Montant de l'avoir" : 'Montant', montant(f.total))}${!avoir && f.echeance ? ligne('Échéance de paiement', date(f.echeance)) : ''}
 </table></td></tr>
+<tr><td align="center" style="padding:4px 28px 12px 28px;">
+<a href="${echapper(lien.url)}" style="display:inline-block;background:#147A64;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:15px;padding:12px 22px;border-radius:10px;">${echapper(avoir ? "Voir l'avoir" : 'Voir la facture')}</a>
+</td></tr>
+<tr><td style="padding:0 28px 8px 28px;color:#5A6B7A;font-size:13px;line-height:1.5;">
+Ce lien personnel est valable jusqu'au ${date(lien.expireLe)}. Ne le transférez pas.
+</td></tr>
 <tr><td style="padding:0 28px 8px 28px;color:#1A2332;font-size:14px;line-height:1.5;">
-Le document est joint à cet e-mail au format PDF.<br>Pour toute question, répondez simplement à ce message : votre réponse parviendra directement à ${de}.
+Pour toute question, répondez simplement à ce message : votre réponse parviendra directement à ${de}.
 </td></tr>
 <tr><td style="padding:16px 28px 24px 28px;border-top:1px solid #EEF4F7;color:#9DAFC0;font-size:12px;">
 Envoyé via Horizon, logiciel de suivi en activité physique adaptée.
@@ -150,21 +202,15 @@ Envoyé via Horizon, logiciel de suivi en activité physique adaptée.
 </body></html>`;
 }
 
-/** Nom de la pièce jointe : le numéro, rien de nominatif (même règle que le téléchargement). */
-export function nomPieceJointe(f: Pick<FactureEnvoi, 'numero' | 'type'>): string {
-  return `${f.type === 'avoir' ? 'avoir' : 'facture'}-${f.numero.replace(/[^0-9A-Za-z-]/g, '')}.pdf`;
-}
-
-export function composerMessage(f: FactureEnvoi, a: string, pdfBase64: string, adresseExpedition: string): MessageResend {
+export function composerMessage(f: FactureEnvoi, a: string, lien: LienFacture, adresseExpedition: string): MessageResend {
   const reponse = (f.emetteur.email ?? '').trim();
   return {
     from: `"${nomAffiche(f.emetteur)}" <${adresseExpedition}>`,
     to: [a],
     ...(emailValide(reponse) ? { reply_to: reponse } : {}),
     subject: sujet(f),
-    text: texte(f),
-    html: html(f),
-    attachments: [{ filename: nomPieceJointe(f), content: pdfBase64 }],
+    text: texte(f, lien),
+    html: html(f, lien),
   };
 }
 

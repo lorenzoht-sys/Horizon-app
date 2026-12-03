@@ -42,6 +42,7 @@ const ChiffreAffairesPage = lazy(() => import('./pages/ChiffreAffairesPage'));
 const SuiviSeancesPage = lazy(() => import('./pages/SuiviSeancesPage'));
 const ProfilFacturationPage = lazy(() => import('./pages/ProfilFacturationPage'));
 const PortailStructure   = lazy(() => import('./pages/PortailStructure'));
+const FactureLienPage    = lazy(() => import('./pages/FactureLienPage'));
 const ComparaisonPage    = lazy(() => import('./pages/ComparaisonPage'));
 const ContratNouveauPage = lazy(() => import('./pages/ContratNouveauPage'));
 const BilanDetail        = lazy(() => import('./pages/BilanDetail'));
@@ -514,6 +515,11 @@ export default function App() {
         } />
         <Route path="/structure/:token/patient/:patientId" element={
           <Suspense fallback={null}><PortailStructure /></Suspense>
+        } />
+
+        {/* Lien personnel d'une facture envoyée par e-mail — public, sans compte (2026-12-03) */}
+        <Route path="/facture/:jeton" element={
+          <Suspense fallback={null}><FactureLienPage /></Suspense>
         } />
 
         {/* Onboarding — route protégée, uniquement si titre non encore renseigné */}

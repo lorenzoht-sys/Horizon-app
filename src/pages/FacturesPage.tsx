@@ -17,6 +17,8 @@ import { dateCivileParis } from '../lib/tarifsContrats';
 // s'ouvre, avec « Enregistrer cette adresse dans la fiche » décochée par défaut (décision du 2026-10-22).
 // PR 9 : « Créer un avoir » (fenêtre ModalCreerAvoir, validé immédiatement), avoirs listés sous leur facture,
 // « À rembourser » si la facture était déjà encaissée, « Refaire la facture du mois » après une annulation.
+// 2026-12-03 (décision du 2026-11-18) : l'e-mail porte un lien personnel de 30 jours, plus le PDF joint ; le
+// bouton le dit en infobulle et le message de confirmation le rappelle.
 
 const STATUTS: Record<string, { libelle: string; classe: string }> = {
   validee: { libelle: 'Validée', classe: 'bg-emerald-50 text-emerald-700' },
@@ -61,7 +63,9 @@ export default function FacturesPage() {
     setEnvoiEnCours(null);
     if ('ok' in r) {
       setSaisie(null);
-      toast.success(r.enregistree ? `Envoyée à ${r.destinataire} · adresse enregistrée dans la fiche` : `Envoyée à ${r.destinataire}`);
+      toast.success(r.enregistree
+        ? `Envoyée à ${r.destinataire} (lien valable 30 jours) · adresse enregistrée dans la fiche`
+        : `Envoyée à ${r.destinataire} (lien valable 30 jours)`);
       return;
     }
     if (r.code === 'email_manquant' || r.code === 'email_invalide') {
@@ -226,6 +230,7 @@ export default function FacturesPage() {
                   )}
                   {peutEnvoyer(f) && f.pdfPath && saisie?.id !== f.id && (
                     <button type="button" data-testid="envoyer-facture" disabled={envoiEnCours === f.id}
+                      title="Le destinataire reçoit un e-mail avec un lien personnel vers le document, valable 30 jours. « Renvoyer » crée un nouveau lien."
                       onClick={() => void lancerEnvoi(f.id)}
                       className="mt-1 block ml-auto text-xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50">
                       {envoiEnCours === f.id ? 'Envoi…' : f.dernierEnvoi ? 'Renvoyer' : 'Envoyer par e-mail'}

@@ -78,4 +78,30 @@ decrire('Envoi des factures : journal envois_factures', () => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
     expect((await p.client.rpc('marquer_facture_payee', { p_facture_id: id, p_date: today, p_moyen: 'virement' })).data).toBe('payee');
   });
+
+  it('lien personnel (2026-12-03) : empreinte seule, unique, réservée à un envoi réussi ; anon ne lit pas le journal', async () => {
+    const p = await pro();
+    const id = await factureValidee(p);
+    const base = { facture_id: id, praticien_id: p.id, destinataire: 'a@b.fr' };
+    const h = (c: string) => c.repeat(64);
+    const fin = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    expect((await serviceClient.from('envois_factures').insert({ ...base, resultat: 'envoye', message_id: 'm1', jeton_hash: h('a'), lien_expire_le: fin })).error).toBeNull();
+    // Même empreinte : refusée (index unique).
+    expect((await serviceClient.from('envois_factures').insert({ ...base, resultat: 'envoye', message_id: 'm2', jeton_hash: h('a'), lien_expire_le: fin })).error?.message).toMatch(/jeton_hash/);
+    // Empreinte mal formée, empreinte sans date, date sans empreinte, lien sur un échec : refusés.
+    for (const ligne of [
+      { resultat: 'envoye', message_id: 'm3', jeton_hash: 'pas-une-empreinte', lien_expire_le: fin },
+      { resultat: 'envoye', message_id: 'm4', jeton_hash: h('b') },
+      { resultat: 'envoye', message_id: 'm5', lien_expire_le: fin },
+      { resultat: 'echec', erreur: 'refusé', jeton_hash: h('c'), lien_expire_le: fin },
+    ]) {
+      expect((await serviceClient.from('envois_factures').insert({ ...base, ...ligne })).error?.message).toMatch(/envois_factures_lien_coherent/);
+    }
+    // Envoi sans lien (antérieur au 2026-12-03) : toujours accepté.
+    expect((await journaliser(id, p.id, 'envoye')).error).toBeNull();
+    // anon (la page publique passe par l'Edge Function, jamais par l'API directe) : aucune ligne.
+    const anonClient = createClient(API_URL, anon, { auth: { persistSession: false }, realtime: { transport: class {} as unknown as typeof WebSocket } });
+    const lu = await anonClient.from('envois_factures').select('jeton_hash').eq('jeton_hash', h('a'));
+    expect(lu.data ?? []).toEqual([]);
+  });
 });
