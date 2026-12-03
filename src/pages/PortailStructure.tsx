@@ -23,6 +23,9 @@ import { dateCivileParis } from '../lib/tarifsContrats';
 import { contexteBilanPortail, type CoursPortail, type PresencePortail, type ReglageBilansPortail } from '../lib/portailStructure';
 import type { BilanPortail } from '../lib/profilPortail';
 import { T, moisLong } from './portail-structure/style';
+// Le préambule de Tailwind met `img` et `svg` en `display: block` : un pictogramme posé dans un bloc
+// `text-align: center` reste collé à gauche (« décalage du logo » au chargement, signalé le
+// 03/12/2026). D'où `margin: auto` sur ceux qu'on veut centrés.
 import type { BeneficiairePortail, DocumentPortail, DonneesPortail, PraticienPortail } from './portail-structure/donnees';
 import { VueAccueil } from './portail-structure/VueAccueil';
 import { VueBeneficiaires } from './portail-structure/VueBeneficiaires';
@@ -143,7 +146,7 @@ export default function PortailStructure() {
     return (
       <div style={{ minHeight: '100vh', background: T.fond, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: T.police }}>
         <div style={{ textAlign: 'center', color: T.encre2 }}>
-          <img src={ICONE_HORIZON} alt="" width={44} height={44} style={{ marginBottom: 12, borderRadius: 12 }} />
+          <img src={ICONE_HORIZON} alt="" width={44} height={44} style={{ display: 'block', margin: '0 auto 12px', borderRadius: 12 }} />
           <div style={{ fontSize: 15, fontWeight: 600 }}>Chargement…</div>
         </div>
       </div>
@@ -154,7 +157,7 @@ export default function PortailStructure() {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: T.police, background: T.fond, padding: 20 }}>
         <div style={{ textAlign: 'center', maxWidth: 360, background: T.surface, borderRadius: 12, border: `1px solid ${T.trait}`, padding: '32px 24px', boxShadow: T.ombre }}>
-          <Lock size={32} style={{ color: T.encre2, marginBottom: 12 }} aria-hidden="true" />
+          <Lock size={32} style={{ display: 'block', margin: '0 auto 12px', color: T.encre2 }} aria-hidden="true" />
           <div style={{ fontSize: 20, fontWeight: 700, color: T.encre, marginBottom: 8 }}>Accès non autorisé</div>
           <div style={{ fontSize: 14, color: T.encre2, lineHeight: 1.6 }}>
             Ce lien est invalide ou a expiré.<br />Contactez votre enseignant APA.

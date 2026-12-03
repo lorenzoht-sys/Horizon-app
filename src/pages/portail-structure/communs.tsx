@@ -48,7 +48,7 @@ export function Avatar({ prenom, nom, attenue = false, taille = 40 }: { prenom: 
 export function Vide({ icone: Icone, texte }: { icone: LucideIcon; texte: string }) {
   return (
     <div style={{ textAlign: 'center', padding: '24px 12px', color: T.encre2 }}>
-      <Icone size={28} strokeWidth={1.6} style={{ color: '#9DAFC0', marginBottom: 8 }} aria-hidden="true" />
+      <Icone size={28} strokeWidth={1.6} style={{ display: 'block', margin: '0 auto 8px', color: '#9DAFC0' }} aria-hidden="true" />
       <div style={{ fontSize: 13, lineHeight: 1.5 }}>{texte}</div>
     </div>
   );
