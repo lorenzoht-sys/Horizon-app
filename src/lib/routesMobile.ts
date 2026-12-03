@@ -60,7 +60,7 @@ export const URLS_MOBILE = {
   // « + » › Nouvelle séance : la création de l'agenda, puis retour à l'écran « + ».
   nouvelleSeance: '/agenda?nouvelle=seance&retour=saisie',
   carte: '/map',
-  facturation: '/factures',
+  facturation: '/factures/mois',
   statistiques: '/stats',
   assistant: '/assistant',
   parametres: '/settings',
@@ -119,7 +119,8 @@ export function estRouteInterfaceUnique(pathname: string): boolean {
     // la notification push du 1er du mois (api/_lib/facturationMensuelle.ts) : sans cette entrée,
     // un téléphone ouvrirait l'accueil au clic.
     // Suivi du chiffre d'affaires (/factures/ca) et des séances (/factures/seances) : même construction.
-    /^\/factures(\/a-valider|\/ca|\/seances)?\/?$/.test(pathname) ||
+    // « Mon mois » (/factures/mois, 2026-12-03) : une colonne, lignes qui passent à la ligne, aucune barre fixe.
+    /^\/factures(\/a-valider|\/ca|\/seances|\/mois)?\/?$/.test(pathname) ||
     // Profil de facturation (étape 4), atteint depuis Paramètres : formulaire d'une colonne,
     // construit responsive, sans barre fixe en bas. /settings lui-même reste géré par
     // l'écran 'parametres' (SettingsPage sans barre), seule cette sous-page passe ici.

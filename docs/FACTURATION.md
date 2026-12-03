@@ -573,3 +573,22 @@ Une séance déjà facturée ne peut plus changer de date, d'heure, de durée, d
 contrat ni de statut, ni être supprimée. L'agenda affichera une erreur tant que
 l'interface n'explique pas ce verrou. Les autres colonnes (notes, adresse…) restent
 modifiables.
+
+## « Mon mois » (lot 3, 2026-12-03)
+
+Page `/factures/mois` (`src/pages/MonMoisPage.tsx`, `src/pages/mon-mois/`), logique pure `src/lib/releveMois.ts`,
+accès `src/lib/acces/releveMois.ts`, données `releve_facturation_mois` (lot 2). Entrée « Factures » de la barre
+latérale et de l'écran « Plus » sur téléphone. L'écran de fin de mois, pour tous les enseignants, que leurs factures
+soient faites dans Horizon ou ailleurs :
+
+- **Une ligne par contrat** : séances, durée, montant (enregistré s'il existe, sinon calculé), état : tarif manquant,
+  séances à confirmer, à valider dans Horizon (contrat « Facture »), à facturer (autre logiciel, structure, CESU),
+  facturé · en attente, réglé. Gestes d'une ligne : ajouter le tarif, confirmer les séances, valider dans Horizon,
+  **copier pour mon logiciel** (intitulé et lignes de la facture du mois, mêmes règles que le brouillon ; l'écran
+  avertit si le total diffère du relevé), modifier le montant et le n°, annuler.
+- **Totaux** : réalisé (part SAP), facturé, encaissé, en attente ; CESU déclaratif à part.
+- **Gestes groupés** : « Marquer facturé hors Horizon » (au montant calculé) ; « J'ai reçu un règlement » : date,
+  moyen proposé d'après le contrat, et **rapprochement d'un virement groupé** : on saisit le montant reçu, l'écran
+  coche la combinaison de lignes en attente qui fait exactement ce montant (`rapprocher`).
+- **Mois à l'ouverture** : jusqu'au 15, le mois écoulé ; ensuite, le mois en cours.
+- Une facture Horizon émise se règle aussi ici (`marquer_facture_payee`, avance immédiate → virement, CESU → autre).
