@@ -75,7 +75,7 @@ decrire('Facturation : obligations (NOVA, Urssaf) et prévision du mois', () => 
     expect(ligneDu(lignes, M.periode)).toEqual({ minutes: 135, clients: 1, caSap: 135, caHorsSap: 45, encaisse: 135, cesu: 45 });
   });
 
-  it('récapitulatif : facture Horizon payée comptée dans le CA SAP et dans l\'encaissé du mois du paiement', async () => {
+  it('récapitulatif : facture Horizon payée : CA SAP au mois facturé, encaissé au mois du paiement', async () => {
     const p = await pro();
     const M = moisDuTest();
     const annee = Number(M.periode.slice(0, 4));
@@ -83,9 +83,12 @@ decrire('Facturation : obligations (NOVA, Urssaf) et prévision du mois', () => 
     await sap(c.participantId);
     const factureId = await pg(x => x.query(`SELECT public.generer_brouillon_facture($1, $2::date) AS id`, [c.contratId, M.periode]).then(r => r.rows[0].id as string));
     expect((await p.client.rpc('valider_facture', { p_facture_id: factureId })).error).toBeNull();
-    expect((await p.client.rpc('marquer_facture_payee', { p_facture_id: factureId, p_date: M.jour(27), p_moyen: 'virement' })).error).toBeNull();
+    // Un paiement ne peut pas précéder l'émission (aujourd'hui) : il est daté du jour, donc encaissé ce mois-ci.
+    const jour = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+    expect((await p.client.rpc('marquer_facture_payee', { p_facture_id: factureId, p_date: jour, p_moyen: 'virement' })).error).toBeNull();
 
-    expect(ligneDu(await recap(p, annee), M.periode)).toEqual({ minutes: 90, clients: 1, caSap: 90, caHorsSap: 0, encaisse: 90, cesu: 0 });
+    expect(ligneDu(await recap(p, annee), M.periode)).toEqual({ minutes: 90, clients: 1, caSap: 90, caHorsSap: 0, encaisse: 0, cesu: 0 });
+    expect(ligneDu(await recap(p, Number(jour.slice(0, 4))), `${jour.slice(0, 7)}-01`).encaisse).toBe(90);
   });
 
   it('récapitulatif : un autre praticien ne voit rien', async () => {
