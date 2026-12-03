@@ -58,3 +58,26 @@ mois, et inclusives.
 
 Aucune route `/api` : fonction SQL via `supabase.rpc`, table lue et écrite sous RLS (plafond de 12 fonctions Vercel
 inchangé).
+
+## Facturations hors Horizon et règlements (lot 2, 2026-12-03)
+
+Migration `20261203120000_facturation_lot2.sql`, tests `tests/db/facturation-lot2.spec.ts`. Réponses de Pierre du
+2026-12-03 : tant que les vraies factures sont faites avec un autre logiciel, Horizon suit les prestations, les
+facturations faites ailleurs et les règlements, sans doublon. Aucune table créée : `ca_externe` porte aussi ces
+facturations.
+
+- **Colonnes** : `contrat_id` (NULL = saisie libre, comme avant), `nature` (`saisie`, `facture_externe`,
+  `releve_structure`, `cesu_declaratif`), `reference` (n° de l'autre logiciel, facultatif), `regle_le` et
+  `moyen_reglement` (ensemble ou aucun). La **nature est posée par la base** d'après le règlement du contrat au
+  moment de l'enregistrement, jamais reçue de l'écran, et ne change plus ensuite. Libellé vide : la base en met un.
+- **Une seule facturation par contrat et par mois** : index unique `(contrat_id, mois)` ; une ligne hors Horizon
+  est refusée si une facture Horizon émise existe pour ce contrat et ce mois ; la validation d'une facture Horizon
+  est refusée si une ligne hors Horizon existe (triggers `ca_externe_facturation_unique` et
+  `factures_pas_deja_facturees_ailleurs`). Un brouillon ne compte nulle part.
+- **RLS** : la policy unique exige en plus que le contrat soit celui du praticien et du même bénéficiaire.
+- **CESU déclaratif** : un salaire, pas du chiffre d'affaires. `chiffre_affaires_mensuel` le rend à part, dans
+  `revenus_cesu` (type de retour changé).
+- **`releve_facturation_mois(mois)`** : une ligne par contrat ayant une activité ce mois-là (séances réalisées,
+  minutes, montant calculé avec les règles de `generer_brouillon_facture`, séances sans tarif, séances passées à
+  confirmer, facture Horizon du mois, ligne hors Horizon). `SECURITY INVOKER`, filtrée sur `auth.uid()`. Source de
+  l'écran « Mon mois » (lot 3). Montant NULL tant qu'une séance n'a pas de tarif.
