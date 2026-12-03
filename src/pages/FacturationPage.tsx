@@ -46,10 +46,10 @@ export default function FacturationPage() {
         )}
       </div>
 
-      <div role="tablist" aria-label="Facturation" className="inline-flex flex-wrap gap-1 rounded-full border border-[#E2EEEE] bg-white p-1 mb-4">
+      <div role="tablist" aria-label="Facturation" className="grid grid-cols-3 sm:inline-flex gap-1 w-full sm:w-auto rounded-full border border-[#E2EEEE] bg-white p-1 mb-4">
         {ONGLETS.map(o => (
           <button key={o.id} type="button" role="tab" aria-selected={onglet === o.id} aria-controls={`onglet-${o.id}`} onClick={() => choisir(o.id)}
-            className={`h-10 px-4 rounded-full text-sm font-bold ${onglet === o.id ? 'bg-[#147A64] text-white' : 'text-dark hover:bg-[#F5F9FB]'}`}>
+            className={`h-10 px-1 sm:px-4 rounded-full text-[13px] sm:text-sm font-bold whitespace-nowrap ${onglet === o.id ? 'bg-[#147A64] text-white' : 'text-dark hover:bg-[#F5F9FB]'}`}>
             {o.libelle}
           </button>
         ))}
