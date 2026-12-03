@@ -41,6 +41,13 @@
       "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }]
     },
     {
+      "source": "/facture/(.*)",
+      "headers": [
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
       "source": "/api/((?!planning/ics).*)",
       "headers": [{ "key": "Cache-Control", "value": "no-store" }]
     }

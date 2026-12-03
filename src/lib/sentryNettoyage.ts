@@ -8,14 +8,16 @@ const RE_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
 
 /** Chemin seul : query string et hash retirés (?code=, ?ptoken=, ?token=,
  *  filtres Supabase REST comme ?prenom=eq.Camille), UUID remplacés par :id,
- *  jetons dans le chemin (/structure/<jeton>, /client/<jeton>) par :token. */
+ *  jetons dans le chemin (/structure/<jeton>, /client/<jeton>, /facture/<jeton>) par :token.
+ *  /facture/<jeton> (2026-12-03, PR #259) : le jeton EST l'accès au PDF d'une facture. */
 export function nettoyerUrl(url: string, origine = 'http://localhost'): string {
   try {
     const u = new URL(url, origine);
     return u.pathname
       .replace(RE_UUID, ':id')
       .replace(/\/structure\/[^/]+/, '/structure/:token')
-      .replace(/\/client\/[^/]+/, '/client/:token');
+      .replace(/\/client\/[^/]+/, '/client/:token')
+      .replace(/\/facture\/[^/]+/, '/facture/:token');
   } catch {
     return '/';
   }
