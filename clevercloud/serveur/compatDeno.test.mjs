@@ -127,6 +127,8 @@ test('les Edge Functions du dépôt se chargent et refusent un appel anonyme', {
     assert.equal((await post('facturation-pdf', { 'x-facturation-secret': 'faux' })).status, 401);
     assert.equal((await post('facture-lien', { origin: 'https://app.exemple.fr' })).status, 400);
     assert.equal((await post('facture-lien', { origin: 'https://ailleurs.exemple' })).status, 403);
+    const corpsNul = await fetch(`${url}/facture-lien`, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://app.exemple.fr' }, body: 'null' });
+    assert.equal(corpsNul.status, 400);
   } finally {
     reel.close();
   }

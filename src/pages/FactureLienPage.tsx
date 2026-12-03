@@ -62,7 +62,7 @@ export default function FactureLienPage() {
               </h1>
               {f.annulee && (
                 <p className="mt-3 text-sm bg-amber-50 text-amber-800 rounded-lg px-3 py-2" data-testid="facture-lien-annulee">
-                  Cette facture a été annulée par un avoir. Votre praticien vous l'a ou vous l'enverra.
+                  Cette facture a été annulée par un avoir. Pour toute question, répondez à l'e-mail reçu.
                 </p>
               )}
               <div className="mt-4 bg-primary-light rounded-xl px-4 py-2 text-sm">

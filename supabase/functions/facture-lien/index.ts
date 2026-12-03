@@ -41,8 +41,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ erreur: "Méthode non autorisée" }, 405, cors);
 
+  // Corps lu sans confiance : null, un tableau ou du texte valent un corps vide (400 plus bas), jamais un 500.
   let corps: Record<string, unknown> = {};
-  try { corps = await req.json(); } catch { /* traité ci-dessous */ }
+  try {
+    const lu: unknown = await req.json();
+    if (lu && typeof lu === "object" && !Array.isArray(lu)) corps = lu as Record<string, unknown>;
+  } catch { /* traité ci-dessous */ }
   const jeton = typeof corps.jeton === "string" ? corps.jeton : "";
   if (!FORME_JETON.test(jeton)) return json({ erreur: "Ce lien est invalide." }, 400, cors);
 
