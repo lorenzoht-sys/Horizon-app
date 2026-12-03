@@ -19,9 +19,11 @@ ALTER TABLE public.envois_factures ADD COLUMN IF NOT EXISTS jeton_hash text;
 ALTER TABLE public.envois_factures ADD COLUMN IF NOT EXISTS lien_expire_le timestamptz;
 
 ALTER TABLE public.envois_factures DROP CONSTRAINT IF EXISTS envois_factures_lien_coherent;
+-- Chaque terme est écrit pour ne jamais valoir NULL : un CHECK qui vaut NULL est accepté (première version,
+-- appliquée sur staging le 2026-12-03, attrapée par la CI : une date sans empreinte passait).
 ALTER TABLE public.envois_factures ADD CONSTRAINT envois_factures_lien_coherent CHECK (
   (jeton_hash IS NULL AND lien_expire_le IS NULL)
-  OR (jeton_hash ~ '^[0-9a-f]{64}$' AND lien_expire_le IS NOT NULL AND resultat = 'envoye')
+  OR (jeton_hash IS NOT NULL AND jeton_hash ~ '^[0-9a-f]{64}$' AND lien_expire_le IS NOT NULL AND resultat = 'envoye')
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS envois_factures_jeton_hash_idx
@@ -36,8 +38,9 @@ BEGIN
     RAISE EXCEPTION 'Envoi par lien : colonnes jeton_hash / lien_expire_le absentes';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'envois_factures_lien_coherent'
-                 AND conrelid = 'public.envois_factures'::regclass) THEN
-    RAISE EXCEPTION 'Envoi par lien : contrainte envois_factures_lien_coherent absente';
+                 AND conrelid = 'public.envois_factures'::regclass
+                 AND pg_get_constraintdef(oid) LIKE '%jeton_hash IS NOT NULL%') THEN
+    RAISE EXCEPTION 'Envoi par lien : contrainte envois_factures_lien_coherent absente ou dans sa première version';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'envois_factures_jeton_hash_idx') THEN
     RAISE EXCEPTION 'Envoi par lien : index unique des empreintes absent';
