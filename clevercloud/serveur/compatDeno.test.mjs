@@ -111,8 +111,8 @@ test('corps trop gros : 413', async () => {
   assert.equal(rep.status, 413);
 });
 
-// Les trois vraies fonctions : elles doivent se charger sous Node et refuser un
-// appel non authentifié. Ignoré sans `npm ci` (pdf-lib, supabase-js absents).
+// Les vraies fonctions : elles doivent se charger sous Node et refuser un
+// appel non authentifié (facture-lien, publique : un jeton mal formé). Ignoré sans `npm ci` (pdf-lib, supabase-js absents).
 test('les Edge Functions du dépôt se chargent et refusent un appel anonyme', { skip: !fs.existsSync('node_modules/@supabase/supabase-js') && 'dépendances npm absentes' }, async () => {
   process.env.ORIGINES_AUTORISEES = 'https://app.exemple.fr';
   process.env.FACTURATION_WEBHOOK_SECRET = 'secret-de-test';
@@ -125,6 +125,8 @@ test('les Edge Functions du dépôt se chargent et refusent un appel anonyme', {
     assert.equal((await post('facturation-envoi', { origin: 'https://app.exemple.fr' })).status, 401);
     assert.equal((await post('analyser-seance', { origin: 'https://ailleurs.exemple' })).status, 403);
     assert.equal((await post('facturation-pdf', { 'x-facturation-secret': 'faux' })).status, 401);
+    assert.equal((await post('facture-lien', { origin: 'https://app.exemple.fr' })).status, 400);
+    assert.equal((await post('facture-lien', { origin: 'https://ailleurs.exemple' })).status, 403);
   } finally {
     reel.close();
   }

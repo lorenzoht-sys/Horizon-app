@@ -455,8 +455,8 @@ le taux à choisir.
 
 ## PDF et stockage (étape 5, PR A)
 
-Une facture validée reçoit son PDF automatiquement. L'envoi par e-mail (pièce jointe, journal, reprise)
-est la PR B.
+Une facture validée reçoit son PDF automatiquement. L'envoi par e-mail est décrit plus bas (« Envoi par
+lien »).
 
 ```
 valider_facture()  ->  trigger AFTER UPDATE (brouillon -> validee)
@@ -500,6 +500,48 @@ valider_facture()  ->  trigger AFTER UPDATE (brouillon -> validee)
    et `select vault.create_secret('<le même secret>', 'facturation_webhook_secret');`.
 
 Tant que les deux secrets Vault manquent, le trigger ne fait rien.
+
+## Envoi par lien (2026-12-03, décision de Lorenzo du 2026-11-18)
+
+Le PDF ne part plus en pièce jointe : il ne sort pas de l'environnement d'hébergement (bientôt HDS), quelle
+que soit la qualification juridique d'une facture. L'e-mail (Resend, « Répondre à » vers le praticien) est
+une notification neutre : numéro, période, montant, échéance, et un bouton vers un **lien personnel**.
+
+```
+« Envoyer » (Factures validées)  ->  Edge Function `facturation-envoi` (jeton du praticien)
+   jeton = 32 octets aléatoires (base64url, 43 caractères)
+   e-mail : <origine de l'application>/facture/<jeton>, valable 30 jours
+   envois_factures : jeton_hash (SHA-256) + lien_expire_le, sur la ligne de cet envoi réussi
+Destinataire  ->  page publique /facture/<jeton>  ->  Edge Function `facture-lien` (sans compte)
+   empreinte du jeton -> envoi réussi, non expiré -> facture émise -> document affiché
+   clic « Télécharger » -> URL signée de 60 s du PDF (bucket privé `factures`)
+```
+
+- **Un lien = un envoi réussi.** « Renvoyer » crée un nouvel envoi, donc un nouveau lien ; les anciens restent
+  valables jusqu'à leur date (le journal est inaltérable). Aucun lien ne se prolonge.
+- **La base ne garde que l'empreinte** : lire `envois_factures` ne permet pas de reconstituer un lien. `anon`
+  ne lit pas la table ; seule `facture-lien` (service_role) cherche une empreinte.
+- **Réponses de `facture-lien`** : 404 identique pour un jeton inconnu, un envoi en échec ou un brouillon ;
+  410 pour un lien expiré (la personne sait quoi demander) ; 409 si le PDF est en préparation. Une facture
+  annulée après l'envoi reste lisible, signalée « annulée ». Pas de limite de débit : 256 bits ne se devinent
+  pas.
+- **Page publique** : rien n'est téléchargé à l'ouverture (un antivirus de messagerie qui « visite » le lien
+  ne récupère pas le PDF), `Referrer-Policy: no-referrer` et `X-Robots-Tag: noindex` (vercel.json, repris
+  par le serveur Clever Cloud).
+- **Origine du lien** : celle d'où le praticien envoie, déjà contrôlée par `ORIGINES_AUTORISEES` (production
+  ou Preview de staging). Aucun secret de plus.
+- **Même lien pour le bénéficiaire et pour un proche payeur**, avec ou sans espace bénéficiaire : la
+  décision du 2026-11-18 prévoyait un lien vers l'espace du bénéficiaire, mais beaucoup n'activent pas
+  cet espace ; le document y reste par ailleurs visible (« Vos factures »).
+
+### Mise en service
+
+1. Migration `20261203100000_facture_envoi_lien.sql` (staging, puis production).
+2. `supabase functions deploy facture-lien --no-verify-jwt --project-ref <ref>` et
+   `supabase functions deploy facturation-envoi --project-ref <ref>` : **toujours `--project-ref`**.
+   `facture-lien` lit `ORIGINES_AUTORISEES`, déjà posé pour `facturation-envoi`.
+3. Déployer le front (route `/facture/:jeton`) **avant** `facturation-envoi` : un e-mail ne doit pas
+   pointer vers une page qui n'existe pas encore.
 
 ## Lancer les tests
 

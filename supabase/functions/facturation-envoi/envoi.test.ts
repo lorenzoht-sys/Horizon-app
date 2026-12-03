@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOGO_EMAIL, composerMessage, destinataire, emailValide, emetteurComplet, erreurCourte, html, nomAffiche, nomExpediteur, nomPieceJointe, sujet, texte, type FactureEnvoi } from './envoi';
+import { DUREE_LIEN_JOURS, FORME_JETON, LOGO_EMAIL, composerMessage, destinataire, emailValide, emetteurComplet, empreinteJeton, erreurCourte, finDeValidite, genererJeton, html, nomAffiche, nomExpediteur, sujet, texte, urlLien, type FactureEnvoi, type LienFacture } from './envoi';
 
 // Données entièrement fictives.
 const f = (s: Partial<FactureEnvoi> = {}): FactureEnvoi => ({
@@ -7,6 +7,7 @@ const f = (s: Partial<FactureEnvoi> = {}): FactureEnvoi => ({
   emetteur: { societe: "Mouv'APA", prenom: 'Alex', nom: 'Exemple', email: 'praticien@example.com' },
   destinataire: { email: 'destinataire@example.com' }, ...s,
 });
+const L: LienFacture = { url: 'https://app.horizon-suivi.fr/facture/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCdE', expireLe: '2027-01-02' };
 
 describe('envoi d\'une facture : composition', () => {
   it('expéditeur : nom commercial, sinon prénom + nom ; caractères dangereux retirés', () => {
@@ -22,22 +23,33 @@ describe('envoi d\'une facture : composition', () => {
     expect(destinataire(f({ destinataire: { email: null } }))).toEqual({ manquant: true });
     expect(destinataire(f({ destinataire: { email: 'invalide' } }), '  ')).toEqual({ manquant: true });
   });
-  it('sujet, corps et pièce jointe : numéro, période, montant, échéance ; rien de nominatif dans le fichier', () => {
+  it('sujet et corps : numéro, période, montant, échéance, lien et sa fin de validité', () => {
     expect(sujet(f())).toBe('Facture n° 2026-0008 — septembre 2026');
     expect(sujet(f({ type: 'avoir' }))).toBe('Avoir n° 2026-0008 — septembre 2026');
-    expect(texte(f())).toContain("d'un montant de 242,00 €.");
-    expect(texte(f())).toContain('Échéance de paiement : 20/11/2026.');
-    expect(texte(f({ type: 'avoir' }))).not.toContain('Échéance');
-    expect(texte(f())).toContain("Cordialement,\nMouv'APA");
-    expect(nomPieceJointe(f())).toBe('facture-2026-0008.pdf');
+    expect(texte(f(), L)).toContain("d'un montant de 242,00 €, est disponible.");
+    expect(texte(f(), L)).toContain('Échéance de paiement : 20/11/2026.');
+    expect(texte(f(), L)).toContain(`\n${L.url}\n`);
+    expect(texte(f(), L)).toContain("valable jusqu'au 02/01/2027");
+    expect(texte(f({ type: 'avoir' }), L)).not.toContain('Échéance');
+    expect(texte(f(), L)).toContain("Cordialement,\nMouv'APA");
+    expect(texte(f(), L)).not.toMatch(/ci-joint/);
   });
-  it('message Resend : From entre guillemets, Répondre à = e-mail du praticien, PDF joint', () => {
-    const m = composerMessage(f(), 'destinataire@example.com', 'JVBERi0=', 'factures@horizon-suivi.fr');
-    expect(m).toMatchObject({
-      from: '"Mouv\'APA via Horizon" <factures@horizon-suivi.fr>', to: ['destinataire@example.com'], reply_to: 'praticien@example.com',
-      attachments: [{ filename: 'facture-2026-0008.pdf', content: 'JVBERi0=' }],
-    });
-    expect(composerMessage(f({ emetteur: { prenom: 'A', email: null } }), 'd@example.com', 'x', 'f@h.fr')).not.toHaveProperty('reply_to');
+  it('message Resend : From entre guillemets, Répondre à = e-mail du praticien, AUCUNE pièce jointe (décision du 2026-11-18)', () => {
+    const m = composerMessage(f(), 'destinataire@example.com', L, 'factures@horizon-suivi.fr');
+    expect(m).toMatchObject({ from: '"Mouv\'APA via Horizon" <factures@horizon-suivi.fr>', to: ['destinataire@example.com'], reply_to: 'praticien@example.com' });
+    expect(m).not.toHaveProperty('attachments');
+    expect(composerMessage(f({ emetteur: { prenom: 'A', email: null } }), 'd@example.com', L, 'f@h.fr')).not.toHaveProperty('reply_to');
+  });
+  it('jeton : 256 bits en base64url, jamais deux fois le même ; empreinte SHA-256 ; lien sur l\'origine de l\'envoi', async () => {
+    const j = genererJeton();
+    expect(j).toMatch(FORME_JETON);
+    expect(new Set(Array.from({ length: 50 }, genererJeton)).size).toBe(50);
+    expect(await empreinteJeton('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    expect(urlLien('https://app.horizon-suivi.fr/', j)).toBe(`https://app.horizon-suivi.fr/facture/${j}`);
+  });
+  it('fin de validité : 30 jours, date civile de Paris', () => {
+    expect(DUREE_LIEN_JOURS).toBe(30);
+    expect(finDeValidite(new Date('2026-12-03T23:30:00Z'))).toEqual({ instant: '2027-01-02T23:30:00.000Z', date: '2027-01-03' });
   });
   it('formes d\'adresse et erreurs courtes', () => {
     expect(emailValide('a@b.fr')).toBe(true);
@@ -56,7 +68,7 @@ describe('envoi d\'une facture : composition', () => {
     expect(emetteurComplet({})).toBe('votre praticien');
   });
   it('corps HTML : logo Horizon, « de la part de », montant et échéance ; tout texte du profil échappé ; aucune autre image', () => {
-    const h = html(f());
+    const h = html(f(), L);
     expect(h).toContain(`src="${LOGO_EMAIL}"`);
     expect(h).toContain('alt="Horizon"');
     // Mode sombre : logo sur un bloc à fond blanc fixe ; e-mail déclaré en thème clair.
@@ -66,18 +78,24 @@ describe('envoi d\'une facture : composition', () => {
     expect(h).toContain('242,00 €');
     expect(h).toContain('20/11/2026');
     expect(h.match(/<img /g)).toHaveLength(1);
-    expect(h).not.toMatch(/<a /);
-    const piege = html(f({ emetteur: { societe: '<script>alert(1)</script>', prenom: 'A&B' } }));
+    // Un seul lien : le bouton vers la facture ; aucune autre URL (ni suivi, ni pièce jointe annoncée).
+    expect(h.match(/<a /g)).toHaveLength(1);
+    expect(h).toContain(`href="${L.url}"`);
+    expect(h).toContain('Voir la facture');
+    expect(h).not.toMatch(/joint/);
+    const piege = html(f({ emetteur: { societe: '<script>alert(1)</script>', prenom: 'A&B' } }), { url: 'https://x.fr/facture/"><b>', expireLe: '2027-01-02' });
+    expect(piege).toContain('href="https://x.fr/facture/&quot;&gt;&lt;b&gt;"');
     expect(piege).not.toContain('<script>');
     expect(piege).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(piege).toContain('A&amp;B');
-    const av = html(f({ type: 'avoir' }));
+    const av = html(f({ type: 'avoir' }), L);
+    expect(av).toContain("Voir l&#39;avoir");
     expect(av).toContain('Avoir de la part de');
     expect(av).toContain("Montant de l&#39;avoir".replace('&#39;', "'"));
     expect(av).not.toContain('Échéance');
   });
   it('message Resend : HTML et texte envoyés ensemble ; le texte signale « via Horizon »', () => {
-    const m = composerMessage(f(), 'destinataire@example.com', 'JVBERi0=', 'factures@horizon-suivi.fr');
+    const m = composerMessage(f(), 'destinataire@example.com', L, 'factures@horizon-suivi.fr');
     expect(m.html).toContain('<!doctype html>');
     expect(m.text).toContain('Envoyé via Horizon');
   });
