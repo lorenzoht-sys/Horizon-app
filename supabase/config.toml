@@ -433,6 +433,11 @@ verify_jwt = true
 [functions.facturation-pdf]
 verify_jwt = false
 
+[functions.facture-lien]
+# Lien personnel d'une facture envoyée (2026-12-03) : appelée sans compte depuis la page /facture/<jeton> ;
+# le jeton de 256 bits est la seule autorisation (cherché par son empreinte dans envois_factures).
+verify_jwt = false
+
 [functions.facturation-envoi]
 # Appelée par le praticien avec son jeton (plan facturation PR 8) ; la fonction vérifie aussi
 # que la facture est la sienne.

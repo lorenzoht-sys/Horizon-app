@@ -17,6 +17,14 @@ describe('nettoyerUrl', () => {
     expect(nettoyerUrl('/client/jeton-client', ORIGINE)).toBe('/client/:token');
   });
 
+  it('masque le jeton du lien de facture, sans toucher aux pages /factures du praticien', () => {
+    const jeton = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCdE';
+    expect(nettoyerUrl(`${ORIGINE}/facture/${jeton}`, ORIGINE)).toBe('/facture/:token');
+    expect(nettoyerUrl('/factures/a-valider', ORIGINE)).toBe('/factures/a-valider');
+    expect(nettoyerBreadcrumb({ category: 'navigation', data: { from: '/factures', to: `/facture/${jeton}` } }, ORIGINE)?.data)
+      .toEqual({ from: '/factures', to: '/facture/:token' });
+  });
+
   it('ne touche pas /structures (liste côté praticien)', () => {
     expect(nettoyerUrl('/structures', ORIGINE)).toBe('/structures');
   });
