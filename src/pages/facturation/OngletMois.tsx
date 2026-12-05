@@ -85,15 +85,26 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
     } else if (action === 'marquer_facture') {
       void avec(() => r.marquerFacture([l]), 'Marqué facturé');
     } else if (action === 'envoyer') {
-      void (async () => {
+      envoyer(l);
+    } else if (action === 'regler') {
+      setReglement([l.contratId]);
+    }
+  }
+
+  // Envoi par e-mail, désormais en option et confirmé (retour de Pierre du 2026-12-05) : un bénéficiaire qui
+  // reçoit déjà sa facture par l'Urssaf ne doit pas en recevoir une seconde par erreur.
+  function envoyer(l: LigneReleve) {
+    setConfirmation({
+      titre: `Envoyer la facture à ${nomDe(l.participantId)} ?`,
+      message: 'Un e-mail part avec un lien vers la facture (valable 30 jours). Inutile si le bénéficiaire la reçoit déjà par l\'Urssaf ou par votre autre logiciel.',
+      libelle: 'Envoyer',
+      action: async () => {
         setEnCours(true);
         const res = await r.envoyer(l);
         setEnCours(false);
         if (res.erreur) toast.error(res.erreur); else toast.success(`Envoyée à ${res.destinataire} (lien valable 30 jours)`);
-      })();
-    } else if (action === 'regler') {
-      setReglement([l.contratId]);
-    }
+      },
+    });
   }
 
   async function copier(l: LigneReleve) {
@@ -192,6 +203,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
                   onAgir={() => agir(l)} onCopier={() => void copier(l)}
                   onApercu={() => { if (l.facture) setApercu({ factureId: l.facture.id, nom: nomDe(l.participantId) }); }}
                   onRestaurer={() => void avec(() => r.restaurer(l), 'Facture rétablie')}
+                  onEnvoyer={() => envoyer(l)}
                   onModifier={champs => avec(() => r.modifier(l, champs), 'Facturation corrigée')}
                   onAnnulerFacturation={() => void avec(() => r.annulerFacturation(l), '« Facturé » annulé')}
                   onAnnulerReglement={() => void avec(() => r.annulerReglement(l), 'Règlement annulé')} />

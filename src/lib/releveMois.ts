@@ -297,15 +297,22 @@ export const LIBELLES_ACTION: Record<Action, string> = {
 
 /**
  * Le geste suivant du parcours pour cette ligne, ou null s'il n'y a rien à faire (réglé, bloqué, ou mois
- * pas encore terminé pour facturer). Une facture Horizon validée s'envoie avant d'être réglée ; une
- * facture envoyée ou faite ailleurs attend son règlement.
+ * pas encore terminé pour facturer). Une facture émise (Horizon ou ailleurs) attend son règlement.
+ *
+ * Retour de Pierre du 2026-12-05 : l'envoi par e-mail n'est plus le geste principal d'une facture Horizon
+ * validée. Beaucoup de bénéficiaires reçoivent déjà leur facture par l'Urssaf (avance immédiate) : un e-mail
+ * d'Horizon ferait doublon. « Envoyer par e-mail » reste possible, en option, dans le détail de la ligne.
  */
-export function actionPrincipale(l: LigneReleve, etat: Etat, moisTermine: boolean): Action | null {
+export function actionPrincipale(_l: LigneReleve, etat: Etat, moisTermine: boolean): Action | null {
   if (etat === 'a_valider') return moisTermine ? 'valider' : null;
   if (etat === 'a_facturer') return moisTermine ? 'marquer_facture' : null;
   if (etat !== 'facture') return null;
-  if (!l.externe && l.facture?.statut === 'validee') return 'envoyer';
   return 'regler';
+}
+
+/** Une facture Horizon émise, pas encore réglée : elle peut être envoyée (ou renvoyée) par e-mail, en option. */
+export function envoiPossible(l: LigneReleve): boolean {
+  return !l.externe && !!l.facture && ['validee', 'envoyee', 'en_retard'].includes(l.facture.statut);
 }
 
 /** Ce que « Tout facturer » ferait : brouillons Horizon à valider et lignes à marquer facturées ailleurs. */
