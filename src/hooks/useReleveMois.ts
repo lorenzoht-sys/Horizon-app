@@ -3,7 +3,7 @@ import { utilisateurCourant } from '../lib/session';
 import { ajouterMois } from '../lib/chiffreAffaires';
 import { chargerTarifsContrat } from './useTarifsContrat';
 import {
-  annulerHorsHorizon, annulerReglementHorsHorizon, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, lireBeneficiaires,
+  annulerHorsHorizon, annulerReglementHorsHorizon, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, lireBeneficiaires, lireBrouillonsModifies,
   lireReglageBilans, lireReleve, lireSeancesAConfirmer, lireSeancesRealisees, modifierHorsHorizon, payerFactureHorizon, reglerHorsHorizon,
   validerFactureHorizon,
 } from '../lib/acces/releveMois';
@@ -50,7 +50,21 @@ export function useReleveMois(mois: string) {
         setErreur(echec.message);
       } else {
         setErreur(null);
-        setLignes(((r.data ?? []) as Record<string, unknown>[]).map(lireLigneReleve));
+        let lues = ((r.data ?? []) as Record<string, unknown>[]).map(lireLigneReleve);
+        // Brouillons modifiés à la main (2026-12-05) : leur total fait foi ; lecture à part, le relevé SQL
+        // (releve_facturation_mois) reste celui du lot 2.
+        const brouillons = lues.flatMap(l => (l.facture?.statut === 'brouillon' ? [l.facture.id] : []));
+        if (brouillons.length > 0) {
+          const m = await lireBrouillonsModifies(brouillons);
+          if (annule) return;
+          if (m.error) console.warn('[useReleveMois] brouillons modifiés :', m.error.message);
+          const parId = new Map(((m.data ?? []) as { id: string; seances_changees_le: string | null }[]).map(x => [x.id, x]));
+          lues = lues.map(l => {
+            const x = l.facture ? parId.get(l.facture.id) : undefined;
+            return x && l.facture ? { ...l, facture: { ...l.facture, modifiee: true, aRevoir: x.seances_changees_le !== null } } : l;
+          });
+        }
+        setLignes(lues);
         setAConfirmer(((c.data ?? []) as { id: string; date: string; heure_debut: string | null; participant_id: string; type: string }[])
           .map(x => ({ id: x.id, date: x.date, heure: x.heure_debut, participantId: x.participant_id, bilan: x.type !== 'seance' })));
         setNoms(Object.fromEntries(((b.data ?? []) as { id: string; nom: string | null; prenom: string | null }[])

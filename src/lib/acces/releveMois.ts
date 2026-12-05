@@ -61,3 +61,16 @@ export const validerFactureHorizon = (factureId: string) => supabase.rpc('valide
 /** Envoi par lien (facturation-envoi) ; `envoiId` est la clé d'idempotence, tirée à chaque clic. */
 export const envoyerFactureHorizon = (factureId: string, envoiId: string) =>
   supabase.functions.invoke('facturation-envoi', { body: { facture_id: factureId, envoi_id: envoiId } });
+
+/**
+ * Drapeaux « modifié à la main » des brouillons `ids` (20261205100000). `select('*')` et filtre côté client,
+ * volontairement : sur une base pas encore migrée, nommer modifiee_le ferait une erreur 400 sur tous les écrans
+ * qui comptent les brouillons (e2e du 2026-12-05 sur staging). Brouillons seulement : lignes légères.
+ */
+export async function lireBrouillonsModifies(ids: string[]) {
+  const { data, error } = await supabase.from('factures').select('*').in('id', ids).eq('statut', 'brouillon');
+  const lignes = ((data ?? []) as Record<string, unknown>[])
+    .filter(r => typeof r.modifiee_le === 'string')
+    .map(r => ({ id: String(r.id), modifiee_le: String(r.modifiee_le), seances_changees_le: (r.seances_changees_le as string | null) ?? null }));
+  return { data: lignes, error };
+}

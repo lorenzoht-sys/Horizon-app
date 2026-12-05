@@ -1,20 +1,20 @@
 # Cartographie des données d'Horizon (générée)
 
-Générée par `node scripts/cartographie.mjs` le 2026-12-03.
+Générée par `node scripts/cartographie.mjs` le 2026-12-05.
 Ne pas modifier à la main : relancer le script après chaque chantier.
 
 ## Chiffres clés
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 376 (70 665 lignes) |
+| Fichiers du front (hors tests) | 396 (73 158 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 4 |
 | Tables (schéma public) | 56 |
 | Tables lues ou écrites directement par le front | 45 |
-| Fonctions SQL appelées en RPC par le front | 8 |
-| Tests unitaires | 126 fichiers |
-| Scénarios e2e | 44 fichiers |
+| Fonctions SQL appelées en RPC par le front | 13 |
+| Tests unitaires | 129 fichiers |
+| Scénarios e2e | 46 fichiers |
 
 ## Table par table
 
@@ -29,12 +29,12 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `bilans` | 5 | 4 | hooks/useParticipants, lib/acces/sauvegarde | api/patient/me |
 | `bilans_auto` | 1 | 2 | hooks/useBilansAuto, hooks/useContextesBilans, lib/acces/archivage | api/structure/data |
 | `bilans_brouillons` | 1 | 0 | hooks/useBrouillonBilan, lib/acces/archivage | — |
-| `ca_externe` | 1 | 1 | hooks/useChiffreAffaires | — |
+| `ca_externe` | 1 | 2 | hooks/useChiffreAffaires, lib/acces/releveMois | — |
 | `categories_seance` | 1 | 2 | hooks/useCategoriesSeance | api/structure/data |
 | `claude_rate_limit` | 0 | 0 | — | api/_lib/rateLimit |
 | `comptes_rendus_seances` | 5 | 2 | hooks/useCompteRenduSeance, lib/acces/assistant | — |
 | `compteurs_facture` | 0 | 0 | — | — |
-| `contrats` | 5 | 4 | hooks/useContrats, hooks/useSuiviSeances, lib/acces/contrats | api/_lib/facturationMensuelle, api/_lib/renouvellementContrats, api/seances/supprimer-planifiees, supabase/functions/facturation-envoi/index |
+| `contrats` | 5 | 4 | hooks/useContrats, hooks/useSuiviSeances, lib/acces/contrats, lib/acces/releveMois | api/_lib/facturationMensuelle, api/_lib/renouvellementContrats, api/seances/supprimer-planifiees, supabase/functions/facturation-envoi/index |
 | `cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/planningIcs, api/structure/data |
 | `documents_partages` | 1 | 0 | lib/acces/assistant | api/structure/data |
 | `documents_patient` | 2 | 1 | hooks/useDocumentsBeneficiaire, lib/acces/assistant | api/patient/me |
@@ -46,18 +46,18 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `exercices_libres_validations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `exercices_personnalises` | 1 | 0 | lib/bibliothequeExercices | — |
 | `exercices_realises` | 4 | 0 | lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/seance |
-| `factures` | 2 | 12 | hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index, supabase/functions/facture-lien/index |
+| `factures` | 2 | 13 | hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, lib/acces/releveMois | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index, supabase/functions/facture-lien/index |
 | `factures_suivi` | 1 | 0 | hooks/useFactures | — |
 | `indisponibilites` | 4 | 1 | hooks/useIndispos, lib/acces/indisponibilites | — |
 | `lignes_facture` | 2 | 1 | hooks/useFacturesAValider | supabase/functions/facturation-pdf/index |
 | `logos_factures` | 0 | 1 | — | supabase/functions/facturation-pdf/index |
 | `paiements` | 3 | 3 | — | — |
-| `participants` | 5 | 4 | hooks/useChiffreAffaires, hooks/useParticipants, hooks/useSuiviSeances, lib/acces/demarrage, lib/acces/sauvegarde | api/_lib/participantsArchives, api/_lib/patientSession, api/_lib/renouvellementContrats, api/patient/activite, api/patient/me, api/patient/retour-seance, api/structure/data, supabase/functions/facturation-envoi/index |
+| `participants` | 5 | 4 | hooks/useChiffreAffaires, hooks/useParticipants, hooks/useSuiviSeances, lib/acces/demarrage, lib/acces/releveMois, lib/acces/sauvegarde | api/_lib/participantsArchives, api/_lib/patientSession, api/_lib/renouvellementContrats, api/patient/activite, api/patient/me, api/patient/retour-seance, api/structure/data, supabase/functions/facturation-envoi/index |
 | `participations_cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/coursPatient, api/patient/activite, api/structure/data |
 | `patient_activite_rate_limit` | 0 | 0 | — | api/_lib/activiteRateLimit |
 | `patient_login_attempts` | 0 | 0 | — | api/_lib/patientAuth |
 | `praticien_push_subscriptions` | 4 | 0 | lib/praticienPush | api/_lib/notifications |
-| `praticiens` | 4 | 3 | App, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, hooks/useProfilFacturation, lib/acces/demarrage, lib/acces/praticien, lib/settingsPraticien | api/_lib/planningIcs, api/admin, api/patient/me, api/structure/data |
+| `praticiens` | 4 | 3 | App, hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, hooks/useProfilFacturation, lib/acces/demarrage, lib/acces/praticien, lib/acces/releveMois, lib/settingsPraticien | api/_lib/planningIcs, api/admin, api/patient/me, api/structure/data |
 | `programme_exercices` | 3 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
 | `programme_modele_exercices` | 1 | 0 | hooks/useProgrammesModeles | — |
 | `programme_modele_planning` | 1 | 0 | hooks/useProgrammesModeles | — |
@@ -70,7 +70,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `rappel_preferences` | 1 | 2 | hooks/useRappelPreferences | api/cron/rappels |
 | `rappels_envoyes` | 2 | 0 | — | api/cron/rappels |
 | `retours_seance` | 2 | 0 | lib/suiviBeneficiaire | api/patient/retour-seance |
-| `seances` | 5 | 8 | hooks/useAgenda, hooks/useSuiviSeances, lib/acces/archivage, lib/acces/assistant, lib/acces/contrats | api/_lib/planningIcs, api/_lib/renouvellementContrats, api/cron/rappels, api/patient/activite, api/patient/me, api/seances/supprimer-planifiees, api/structure/data |
+| `seances` | 5 | 8 | hooks/useAgenda, hooks/useBrouillonFacture, hooks/useSuiviSeances, lib/acces/archivage, lib/acces/assistant, lib/acces/contrats, lib/acces/releveMois | api/_lib/planningIcs, api/_lib/renouvellementContrats, api/cron/rappels, api/patient/activite, api/patient/me, api/seances/supprimer-planifiees, api/structure/data |
 | `seances_patient` | 4 | 0 | hooks/useProgrammeV2, lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/retour-seance, api/patient/seance |
 | `structure_access_logs` | 1 | 0 | — | api/_lib/structureAuth |
 | `structures` | 1 | 0 | hooks/useStructures, lib/acces/structures | api/_lib/structureAuth |
@@ -94,9 +94,14 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `documents_du_beneficiaire` | api/_lib/facturesPatient |
 | `dupliquer_programme_modele` | hooks/useProgrammesModeles |
 | `generer_brouillon_facture` | hooks/useFacturesAValider, api/_lib/facturationMensuelle |
-| `marquer_facture_payee` | hooks/useFacturesAValider |
+| `marquer_facture_payee` | hooks/useFacturesAValider, lib/acces/releveMois |
+| `modifier_brouillon_facture` | hooks/useBrouillonFacture |
+| `prevision_mois` | lib/acces/obligations |
+| `recapitulatif_activite` | lib/acces/obligations |
+| `releve_facturation_mois` | lib/acces/releveMois |
+| `retablir_brouillon_automatique` | hooks/useBrouillonFacture |
 | `suivi_facturation_seances` | hooks/useSuiviSeances |
-| `valider_facture` | hooks/useFacturesAValider, pages/FacturesAValiderPage |
+| `valider_facture` | hooks/useBrouillonFacture, hooks/useFacturesAValider, lib/acces/releveMois, pages/FacturesAValiderPage |
 
 ## Accès directs par couche du front
 
@@ -104,10 +109,10 @@ Plus les accès sont regroupés dans `hooks/`, plus un changement de source de d
 
 | Couche | Fichiers avec accès direct | Appels `.from()` |
 | --- | --- | --- |
-| `src/hooks/` | 26 | 153 |
+| `src/hooks/` | 27 | 156 |
 | `src/pages/` | 0 | 0 |
 | `src/components/` | 0 | 0 |
-| `src/lib/` | 12 | 52 |
+| `src/lib/` | 13 | 64 |
 | `src/data/` | 0 | 0 |
 | `src/utils/` | 0 | 0 |
 
@@ -174,5 +179,5 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 
 ## Couverture de tests
 
-- 126 fichiers de tests unitaires (Vitest), 44 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
-- Modules de `src/lib/` sans test unitaire à côté (20 sur 82) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/factureLien`, `lib/acces/indisponibilites`, `lib/acces/praticien`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.
+- 129 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
+- Modules de `src/lib/` sans test unitaire à côté (22 sur 87) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/factureLien`, `lib/acces/indisponibilites`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.

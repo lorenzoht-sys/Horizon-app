@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { utilisateurCourant } from '../lib/session';
+import { lireBrouillonsModifies } from '../lib/acces/releveMois';
 import type { Choix, Credit, LigneOrigine } from '../lib/avoirs';
 import {
   SELECT_BROUILLON,
@@ -59,7 +60,18 @@ export function useFacturesAValider() {
       setErreur(fb.error.message);
     } else {
       setErreur(null);
-      const lus = ((fb.data ?? []) as unknown as Record<string, unknown>[]).map(lireBrouillon);
+      let lus = ((fb.data ?? []) as unknown as Record<string, unknown>[]).map(lireBrouillon);
+      // Brouillons modifiés à la main (20261205100000) : lecture à part et tolérante, pour que la liste
+      // reste lisible sur une base pas encore migrée.
+      if (lus.length > 0) {
+        const m = await lireBrouillonsModifies(lus.map(f => f.id));
+        if (m.error) console.warn('[useFacturesAValider] brouillons modifiés :', m.error.message);
+        const parId = new Map(((m.data ?? []) as { id: string; modifiee_le: string; seances_changees_le: string | null }[]).map(x => [x.id, x]));
+        lus = lus.map(f => {
+          const x = parId.get(f.id);
+          return x ? { ...f, modifieeLe: x.modifiee_le, seancesChangeesLe: x.seances_changees_le } : f;
+        });
+      }
       // Par mois (le plus récent d'abord), puis par nom de bénéficiaire.
       lus.sort((a, b) => b.periode.localeCompare(a.periode) ||
         `${a.beneficiaire.nom} ${a.beneficiaire.prenom}`.localeCompare(`${b.beneficiaire.nom} ${b.beneficiaire.prenom}`, 'fr'));

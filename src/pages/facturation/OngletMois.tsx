@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Activity, Banknote, CalendarX2, CheckCircle2, FileText, Hourglass, Sparkles, Wallet, Zap } from 'lucide-react';
 import { DialogueConfirmation } from '../../components/ui/DialogueConfirmation';
+import { FenetreBrouillon } from '../../components/factures/FenetreBrouillon';
 import { useReleveMois } from '../../hooks/useReleveMois';
 import { ajouterMois, libelleMois } from '../../lib/chiffreAffaires';
 import { formaterEuro } from '../../lib/facturesAValider';
 import {
-  aFacturerDuMois, actionPrincipale, etatLigne, montantLigne, moisTermine, moyenParDefaut, totaux,
+  aFacturerDuMois, actionPrincipale, etatLigne, moisTermine, moyenParDefaut, totaux,
   type LigneReleve, type MoyenReglement,
 } from '../../lib/releveMois';
 import { CarteBlocages } from './CarteBlocages';
@@ -21,6 +22,8 @@ import { LigneContrat } from './LigneContrat';
 // un geste (« Tout facturer »), puis une ligne par contrat avec SON geste suivant (valider, marquer facturé,
 // envoyer, marquer réglé). Réponses de Pierre du 2026-12-03 : la séance est la seule saisie, Horizon
 // prépare, le professionnel valide, sans doublon (la base refuse une double facturation).
+// Demande de Pierre du 2026-12-05 (« un peu trop automatique ») : « Vérifier et valider » ouvre d'abord
+// l'aperçu du brouillon (FenetreBrouillon), où il la relit, la corrige au besoin, puis la valide.
 
 export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; moisCourant: string; aujourdhui: string }) {
   const r = useReleveMois(mois);
@@ -28,6 +31,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
   const [enCours, setEnCours] = useState(false);
   const [reglement, setReglement] = useState<string[] | null>(null);
   const [confirmation, setConfirmation] = useState<{ titre: string; message: string; libelle: string; action: () => Promise<void> } | null>(null);
+  const [apercu, setApercu] = useState<{ factureId: string; nom: string } | null>(null);
 
   const termine = moisTermine(mois, moisCourant);
   const etats = useMemo(() => new Map(lignes.map(l => [l.contratId, etatLigne(l)])), [lignes]);
@@ -52,13 +56,16 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
 
   function toutFacturer() {
     const { aValider, aMarquer, total } = aFacturer;
+    const aRevoir = lignes.filter(l => etatDe(l) === 'a_valider' && l.facture?.aRevoir).length;
     const parties = [
       aValider.length ? `${aValider.length} facture${aValider.length > 1 ? 's' : ''} Horizon validée${aValider.length > 1 ? 's' : ''} (numéro définitif)` : '',
       aMarquer.length ? `${aMarquer.length} marquée${aMarquer.length > 1 ? 's' : ''} facturée${aMarquer.length > 1 ? 's' : ''} dans votre autre logiciel` : '',
     ].filter(Boolean);
     setConfirmation({
       titre: `Facturer ${libelleMois(mois)} : ${formaterEuro(total)}`,
-      message: `${parties.join(' et ')}. Les lignes bloquées ne sont pas concernées.`,
+      message: `${parties.join(' et ')}. Les lignes bloquées ne sont pas concernées.${aRevoir > 0
+        ? ` ${aRevoir > 1 ? `${aRevoir} factures modifiées à la main sont` : '1 facture modifiée à la main est'} à relire d'abord (« Vérifier et valider »).`
+        : ''}`,
       libelle: 'Tout facturer',
       action: async () => {
         await avec(async () => {
@@ -73,12 +80,8 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
   function agir(l: LigneReleve) {
     const action = actionPrincipale(l, etatDe(l), termine);
     if (action === 'valider') {
-      setConfirmation({
-        titre: `Valider la facture de ${nomDe(l.participantId)}`,
-        message: `${formaterEuro(montantLigne(l))}. La facture reçoit un numéro définitif et ne pourra plus être modifiée, seulement corrigée par un avoir.`,
-        libelle: 'Valider',
-        action: async () => { await avec(() => r.validerHorizon([l]), 'Facture validée'); },
-      });
+      // Relire avant de valider : l'aperçu porte le bouton « Valider la facture » et sa confirmation.
+      if (l.facture) setApercu({ factureId: l.facture.id, nom: nomDe(l.participantId) });
     } else if (action === 'marquer_facture') {
       void avec(() => r.marquerFacture([l]), 'Marqué facturé');
     } else if (action === 'envoyer') {
@@ -187,6 +190,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
               return (
                 <LigneContrat key={l.contratId} ligne={l} etat={etat} nom={nomDe(l.participantId)} action={actionPrincipale(l, etat, termine)} enCours={enCours}
                   onAgir={() => agir(l)} onCopier={() => void copier(l)}
+                  onApercu={() => { if (l.facture) setApercu({ factureId: l.facture.id, nom: nomDe(l.participantId) }); }}
                   onModifier={champs => avec(() => r.modifier(l, champs), 'Facturation corrigée')}
                   onAnnulerFacturation={() => void avec(() => r.annulerFacturation(l), '« Facturé » annulé')}
                   onAnnulerReglement={() => void avec(() => r.annulerReglement(l), 'Règlement annulé')} />
@@ -209,6 +213,11 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
             if (await avec(() => r.regler(choix, date, moyen), `${choix.length} règlement${choix.length > 1 ? 's' : ''} enregistré${choix.length > 1 ? 's' : ''}`)) setReglement(null);
           })()}
           onFermer={() => setReglement(null)} />
+      )}
+
+      {apercu && (
+        <FenetreBrouillon factureId={apercu.factureId} nom={apercu.nom} validationPossible={termine}
+          onChangement={r.recharger} onFermer={() => setApercu(null)} />
       )}
 
       {confirmation && (
