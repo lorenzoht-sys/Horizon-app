@@ -27,7 +27,13 @@ export interface LigneReleve {
   montantCalcule: number | null;
   seancesSansTarif: number;
   seancesAConfirmer: number;
-  facture: { id: string; numero: string | null; statut: string; totalHt: number } | null;
+  facture: {
+    id: string; numero: string | null; statut: string; totalHt: number;
+    /** Brouillon modifié à la main (20261205100000) : son total fait foi, il ne suit plus les séances. */
+    modifiee?: boolean;
+    /** Des séances ont changé depuis cette modification : à revoir avant de valider. */
+    aRevoir?: boolean;
+  } | null;
   externe: { id: string; montant: number; reference: string | null; regleLe: string | null; moyen: MoyenReglement | null } | null;
 }
 
@@ -88,6 +94,8 @@ export function etatLigne(l: LigneReleve): Etat {
 export function montantLigne(l: LigneReleve): number {
   if (l.externe) return l.externe.montant;
   if (l.facture && FACTURE_EMISE.has(l.facture.statut)) return l.facture.totalHt;
+  // Brouillon modifié à la main (2026-12-05) : c'est lui qui sera validé, pas le calcul depuis les séances.
+  if (l.facture?.statut === 'brouillon' && l.facture.modifiee) return l.facture.totalHt;
   return l.montantCalcule ?? 0;
 }
 
@@ -274,7 +282,7 @@ export function moisAFacturer(aujourdhui: string): string {
 export type Action = 'valider' | 'marquer_facture' | 'envoyer' | 'regler';
 
 export const LIBELLES_ACTION: Record<Action, string> = {
-  valider: 'Valider la facture',
+  valider: 'Vérifier et valider',
   marquer_facture: 'Marquer facturé',
   envoyer: 'Envoyer par e-mail',
   regler: 'Marquer réglé',
@@ -295,7 +303,9 @@ export function actionPrincipale(l: LigneReleve, etat: Etat, moisTermine: boolea
 
 /** Ce que « Tout facturer » ferait : brouillons Horizon à valider et lignes à marquer facturées ailleurs. */
 export function aFacturerDuMois(lignes: LigneReleve[]): { aValider: LigneReleve[]; aMarquer: LigneReleve[]; total: number } {
-  const aValider = lignes.filter(l => etatLigne(l) === 'a_valider' && l.facture);
+  // Un brouillon modifié à la main dont les séances ont changé depuis attend une relecture : pas de
+  // validation groupée à l'aveugle (2026-12-05), il se valide depuis son aperçu.
+  const aValider = lignes.filter(l => etatLigne(l) === 'a_valider' && l.facture && !l.facture.aRevoir);
   const aMarquer = lignes.filter(l => etatLigne(l) === 'a_facturer');
   const total = [...aValider, ...aMarquer].reduce((s, l) => s + centimes(montantLigne(l)), 0);
   return { aValider, aMarquer, total: euros(total) };

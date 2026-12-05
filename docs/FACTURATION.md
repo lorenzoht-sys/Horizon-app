@@ -350,6 +350,30 @@ ne rend plus rien : aucune facture ni aucun avoir dans l'espace, aucun PDF tél�
 tant que les vraies factures sont faites avec un autre logiciel (réponses de Pierre du 2026-12-03) : une facture
 de suivi ne doit pas être prise pour une facture à régler. L'onglet « Documents » de la fiche le signale.
 
+## Aperçu et modification à la main d'un brouillon (2026-12-05)
+
+Demande de Pierre : « tout est automatique, mais un peu trop ». Il veut voir chaque facture avant de la valider
+et pouvoir la corriger (ex. : deux heures notées, une seule faite). Migration `20261205100000_brouillon_modifiable.sql`.
+
+- **Aperçu** (`FenetreBrouillon`, depuis « Facturation › Mon mois » et « Factures à valider ») : émetteur,
+  destinataire (proche payeur s'il y en a un), lignes, totaux, « APERÇU » en filigrane, sans numéro. Dans « Mon
+  mois », « Vérifier et valider » ouvre l'aperçu ; la validation se fait depuis l'aperçu.
+- **Correction par la séance** (premier chemin) : « Cette séance n'a pas eu lieu ? » l'annule dans l'agenda ; le
+  brouillon automatique se met à jour. La **durée** d'une séance réalisée déclenche maintenant aussi le recalcul
+  (trigger `seances_recalcul_brouillon_maj`) : elle est imprimée dans le libellé.
+- **Modification à la main** : `modifier_brouillon_facture(facture, lignes, total_attendu)` remplace les lignes
+  (libellé, quantité au centième, prix au centime, ligne ajoutée ou retirée) ; une ligne gardée conserve sa séance
+  et son tarif. Totaux et TVA comme `generer_brouillon_facture` ; le total affiché doit être exact.
+- Un brouillon modifié (`factures.modifiee_le`) **n'est plus recalculé** (séances, tarifs, cron du 1er, appel
+  direct). `empreinte_brouillon` garde l'empreinte des séances et tarifs du moment ; si elle change,
+  `seances_changees_le` est posé : alerte dans l'aperçu, pastille « Modifiée · à revoir », et « Tout facturer » le
+  laisse de côté. `retablir_brouillon_automatique` efface la modification et recalcule.
+- Un règlement passé à « sans facture » retire le brouillon, modifié ou non.
+- Une séance retirée d'un brouillon modifié reste « réalisée » mais n'est facturée nulle part ce mois-ci (l'écran le
+  dit). Rien ne change après validation : facture figée, correction par avoir.
+- Fonctions SECURITY INVOKER (RLS du praticien), retirées à `anon`. Tests : `tests/db/brouillon-modifiable.spec.ts`,
+  `src/lib/brouillonModifiable.test.ts`.
+
 ## Décisions de sécurité et d'interface
 
 - **L'admin lit toutes les factures, lignes de facture et paiements, en lecture seule, par la RLS.**

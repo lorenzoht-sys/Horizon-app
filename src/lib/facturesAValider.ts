@@ -17,6 +17,8 @@ export interface LigneBrouillon {
   seanceHeure: string | null;
   /** « seance » ou « bilan » : la présentation globale compte les bilans à part (A2). */
   seanceType: string | null;
+  /** Séance liée (NULL : forfait, frais de déplacement, ligne ajoutée à la main). */
+  seanceId?: string | null;
 }
 
 export interface BeneficiaireBrouillon {
@@ -39,6 +41,13 @@ export interface FactureBrouillon {
   lignes: LigneBrouillon[];
   /** Réglage du contrat (20261028100000) ; null = celui du praticien. Voir presentationApercu. */
   presentationContrat: Presentation | null;
+  contratId?: string;
+  /** Brouillon modifié à la main (20261205100000) : il ne suit plus les séances. NULL = automatique. */
+  modifieeLe?: string | null;
+  /** Des séances ou tarifs du mois ont changé depuis la modification à la main. */
+  seancesChangeesLe?: string | null;
+  /** Payeur du contrat (E1) : un proche figure comme destinataire sur la facture. */
+  payeur?: { type: 'beneficiaire' | 'proche'; nom: string; adresse: string };
 }
 
 export interface FactureValidee {
@@ -93,9 +102,10 @@ export interface ProfilFacturation {
  * jeton d'un praticien. Aucun filtre sur le praticien : c'est la RLS qui cloisonne.
  */
 export const SELECT_BROUILLON =
-  'id, periode, circuit, total_ht, montant_tva, total, ' +
-  'participants(prenom, nom, adresse_rue, adresse_code_postal, adresse_ville), contrats(presentation_facture), ' +
-  'lignes_facture(id, libelle, quantite, prix_unitaire, montant, seances(date, heure_debut, type))';
+  'id, periode, circuit, total_ht, montant_tva, total, contrat_id, modifiee_le, seances_changees_le, ' +
+  'participants(prenom, nom, adresse_rue, adresse_code_postal, adresse_ville), ' +
+  'contrats(presentation_facture, payeur_type, payeur_nom, payeur_adresse), ' +
+  'lignes_facture(id, libelle, quantite, prix_unitaire, montant, seance_id, seances(date, heure_debut, type))';
 
 export const SELECT_PROFIL =
   'nom, siret, regime_tva, taux_tva, adresse_rue, adresse_code_postal, adresse_ville, ' +
@@ -283,10 +293,20 @@ export function lireBrouillon(row: Brut): FactureBrouillon {
           seanceDate: s?.date ?? null,
           seanceHeure: s?.heure_debut ?? null,
           seanceType: s?.type ?? null,
+          seanceId: l.seance_id ?? null,
         };
       }),
     ),
     presentationContrat: (() => { const c = un<Brut>(row.contrats); return c?.presentation_facture == null ? null : lirePresentation(c.presentation_facture); })(),
+    contratId: row.contrat_id ?? undefined,
+    modifieeLe: row.modifiee_le ?? null,
+    seancesChangeesLe: row.seances_changees_le ?? null,
+    payeur: (() => {
+      const c = un<Brut>(row.contrats);
+      return c?.payeur_type === 'proche'
+        ? { type: 'proche' as const, nom: String(c.payeur_nom ?? ''), adresse: String(c.payeur_adresse ?? '') }
+        : { type: 'beneficiaire' as const, nom: '', adresse: '' };
+    })(),
   };
 }
 

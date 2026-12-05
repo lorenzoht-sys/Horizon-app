@@ -158,3 +158,19 @@ describe('écran unique : geste principal et tout facturer', () => {
     expect(moisTermine('2026-12-01', '2026-12-01')).toBe(false);
   });
 });
+
+describe('brouillon modifié à la main (2026-12-05)', () => {
+  const brouillon = (o: Partial<NonNullable<LigneReleve['facture']>> = {}) =>
+    ({ id: 'f1', numero: null, statut: 'brouillon', totalHt: 155, ...o });
+  it('son total fait foi ; un brouillon automatique garde le montant calculé', () => {
+    expect(montantLigne(ligne({ reglement: 'facture', facture: brouillon({ modifiee: true }) }))).toBe(155);
+    expect(montantLigne(ligne({ reglement: 'facture', facture: brouillon() }))).toBe(200);
+  });
+  it('« Tout facturer » laisse de côté un brouillon modifié dont les séances ont changé depuis', () => {
+    const a = ligne({ contratId: 'a', reglement: 'facture', facture: brouillon({ id: 'fa', modifiee: true }) });
+    const b = ligne({ contratId: 'b', reglement: 'facture', facture: brouillon({ id: 'fb', modifiee: true, aRevoir: true }) });
+    const r = aFacturerDuMois([a, b]);
+    expect(r.aValider.map(l => l.contratId)).toEqual(['a']);
+    expect(r.total).toBe(155);
+  });
+});

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, ChevronDown, Copy, Pencil, Undo2 } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Copy, Eye, Pencil, Undo2 } from 'lucide-react';
 import { Initiales } from './Elements';
 import { Pastille, type TonPastille } from '../../components/ui/Carte';
 import { formaterDate, formaterEuro } from '../../lib/facturesAValider';
@@ -13,18 +13,22 @@ import {
 // Une ligne de l'écran « Facturation » : un contrat, son mois. UN bouton principal, le geste suivant du
 // parcours (valider, marquer facturé, envoyer, marquer réglé) ; le reste (copier pour un autre logiciel,
 // corriger le montant, annuler) se déplie sous la ligne. Sur téléphone, la ligne passe sur plusieurs lignes.
+// Brouillon Horizon (2026-12-05) : « Voir et modifier la facture » ouvre son aperçu (FenetreBrouillon) ;
+// une pastille dit s'il a été modifié à la main, et s'il est à revoir (séances changées depuis).
 
 const TON: Record<Etat, TonPastille> = {
   bloque: 'rouge', a_confirmer: 'orange', a_valider: 'neutre', a_facturer: 'neutre', facture: 'orange', regle: 'vert',
 };
 
-export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onCopier, onModifier, onAnnulerFacturation, onAnnulerReglement }: {
+export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onApercu, onCopier, onModifier, onAnnulerFacturation, onAnnulerReglement }: {
   ligne: LigneReleve;
   etat: Etat;
   nom: string;
   action: Action | null;
   enCours: boolean;
   onAgir: () => void;
+  /** Ouvre l'aperçu du brouillon Horizon du mois. */
+  onApercu: () => void;
   onCopier: () => void;
   onModifier: (champs: { montant: number; reference: string | null }) => Promise<boolean>;
   onAnnulerFacturation: () => void;
@@ -34,6 +38,7 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onCopi
   const [edition, setEdition] = useState<{ montant: string; reference: string } | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const ext = ligne.externe;
+  const brouillon = !ext && ligne.facture?.statut === 'brouillon';
   const lien = 'inline-flex items-center gap-1.5 min-h-9 px-2 rounded-lg text-[13px] font-semibold text-[#147A64] hover:bg-[#E6F5F1]';
   const idDetail = `detail-${ligne.contratId}`;
 
@@ -56,7 +61,14 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onCopi
           <span className="block text-xs text-[#5A6B7A] truncate">{sousTitre}</span>
         </button>
         <div className="text-right text-sm font-extrabold tabular-nums text-[#1A2332]">{etat === 'bloque' ? '—' : formaterEuro(montantLigne(ligne))}</div>
-        <div className="col-start-2 sm:col-start-auto"><Pastille ton={TON[etat]}>{LIBELLES_ETAT[etat]}</Pastille></div>
+        <div className="col-start-2 sm:col-start-auto flex flex-wrap gap-1">
+          <Pastille ton={TON[etat]}>{LIBELLES_ETAT[etat]}</Pastille>
+          {brouillon && ligne.facture?.modifiee && (
+            <span data-testid="pastille-modifiee">
+              <Pastille ton={ligne.facture.aRevoir ? 'orange' : 'neutre'}>{ligne.facture.aRevoir ? 'Modifiée · à revoir' : 'Modifiée à la main'}</Pastille>
+            </span>
+          )}
+        </div>
         <div className="col-span-3 sm:col-span-1 sm:text-right">
           {action ? (
             <button type="button" onClick={onAgir} disabled={enCours} data-testid="action-principale"
@@ -80,7 +92,13 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onCopi
           {ligne.facture?.numero && <div>Facture Horizon n° <span className="font-mono">{ligne.facture.numero}</span> · <Link to="/factures" className="text-[#147A64] font-semibold">PDF, envoi, avoir</Link></div>}
           {ext && <div>Facturé hors Horizon{ext.reference ? <> · n° <span className="font-mono">{ext.reference}</span></> : ''}{ext.regleLe ? ` · réglé le ${formaterDate(ext.regleLe)}${ext.moyen ? ` (${LIBELLES_MOYEN[ext.moyen]})` : ''}` : ''}</div>}
           {ligne.seancesAConfirmer > 0 && <div className="text-[#8A5300]">{ligne.seancesAConfirmer} séance{ligne.seancesAConfirmer > 1 ? 's' : ''} passée{ligne.seancesAConfirmer > 1 ? 's' : ''} encore à confirmer ce mois-ci.</div>}
+          {brouillon && ligne.facture?.aRevoir && (
+            <div className="text-[#8A5300]">Des séances ont changé depuis votre modification de la facture : relisez-la avant de la valider.</div>
+          )}
           <div className="flex flex-wrap gap-1">
+            {brouillon && (
+              <button type="button" onClick={onApercu} className={lien} data-testid="voir-facture"><Eye size={14} aria-hidden="true" />Voir et modifier la facture</button>
+            )}
             {ligne.reglement !== 'facture' && ligne.nbSeances > 0 && (
               <button type="button" onClick={onCopier} className={lien} data-testid="copier-facture"><Copy size={14} aria-hidden="true" />Copier les lignes pour mon logiciel</button>
             )}

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { AlertTriangle, ArrowRight, Check, Loader } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, Eye, Loader } from 'lucide-react';
 import PageWrapper from '../components/layout/PageWrapper';
 import BandeauControleMois from '../components/factures/BandeauControleMois';
+import { FenetreBrouillon } from '../components/factures/FenetreBrouillon';
 import { ajouterMois, moisCourantParis } from '../lib/chiffreAffaires';
 import { useFacturesAValider } from '../hooks/useFacturesAValider';
 import {
@@ -34,7 +35,9 @@ import { dateCivileParis } from '../lib/tarifsContrats';
 // réalisées (trigger de base). Il apparaît ici dans une section « En cours », en lecture seule : sa
 // validation n'est possible qu'à partir du 1er du mois suivant (trigger de base, avec le même
 // calcul ici pour ne pas proposer un bouton voué au refus). Le brouillon reflète automatiquement les
-// séances : on le corrige en éditant la séance ou le tarif, jamais la facture.
+// séances : on le corrige en éditant la séance ou le tarif. Depuis le 2026-12-05 (demande de Pierre), on
+// peut aussi l'ouvrir en aperçu et modifier ses lignes à la main (FenetreBrouillon) ; il ne suit alors plus
+// les séances.
 //
 // Responsive d'emblée (une colonne, aucune barre fixe en bas : la barre de navigation mobile y
 // serait en recouvrement) pour être servi tel quel sous 768 px, voir routesMobile.ts.
@@ -45,7 +48,8 @@ interface Resultat { bilan: BilanValidation; noms: Record<string, string> }
 const nomComplet = (f: FactureBrouillon) => `${f.beneficiaire.prenom} ${f.beneficiaire.nom}`.trim() || 'Bénéficiaire';
 
 export default function FacturesAValiderPage() {
-  const { brouillons, profil, chargement, erreur, enCours, validerPlusieurs } = useFacturesAValider();
+  const { brouillons, profil, chargement, erreur, enCours, validerPlusieurs, rafraichir } = useFacturesAValider();
+  const [apercu, setApercu] = useState<FactureBrouillon | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [validationEnCours, setValidationEnCours] = useState(false);
   const [resultat, setResultat] = useState<Resultat | null>(null);
@@ -96,6 +100,12 @@ export default function FacturesAValiderPage() {
           </div>
           <div className="flex flex-wrap gap-1.5">
             <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{validable ? 'Brouillon' : 'En cours'}</span>
+            {f.modifieeLe && (
+              <span data-testid="badge-modifiee" className={`text-xs font-medium px-2 py-0.5 rounded-full ${f.seancesChangeesLe ? 'bg-amber-50 text-amber-800' : 'bg-blue-50 text-blue-800'}`}
+                title="Lignes modifiées à la main : la facture ne suit plus les séances de l'agenda">
+                {f.seancesChangeesLe ? 'Modifiée · séances changées depuis' : 'Modifiée à la main'}
+              </span>
+            )}
             {presentation === 'globale' && (
               <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600" data-testid="presentation-globale"
                 title="Les séances et les frais de déplacement figurent sur une seule ligne (réglage du contrat ou du profil de facturation)">
@@ -136,7 +146,15 @@ export default function FacturesAValiderPage() {
           <div className="flex justify-between font-semibold text-gray-900"><dt>Total TTC</dt><dd className="tabular-nums" data-testid="total-ttc">{formaterEuro(f.total)}</dd></div>
         </dl>
 
-        <div className="mt-4 flex justify-end">
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            data-testid="voir-modifier-facture"
+            onClick={() => setApercu(f)}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-700 border border-gray-200 hover:bg-gray-50 px-3 py-2 rounded-xl"
+          >
+            <Eye size={14} /> Voir et modifier
+          </button>
           {validable ? (
             <button
               type="button"
@@ -263,7 +281,7 @@ export default function FacturesAValiderPage() {
           <h2 className="text-base font-semibold text-gray-900">En cours</h2>
           <p className="text-sm text-gray-500 mt-0.5 mb-3">
             Ces brouillons se construisent tout seuls : chaque séance réalisée s'y ajoute. Pour corriger un montant, modifiez la séance ou
-            son tarif. La validation ouvrira le 1<sup>er</sup> du mois suivant.
+            son tarif, ou ouvrez la facture (« Voir et modifier »). La validation ouvrira le 1<sup>er</sup> du mois suivant.
           </p>
           {parMoisEnCours.map(([periode, factures]) => (
             <section key={periode} className="mb-6">
@@ -275,6 +293,11 @@ export default function FacturesAValiderPage() {
             </section>
           ))}
         </div>
+      )}
+
+      {apercu && (
+        <FenetreBrouillon factureId={apercu.id} nom={nomComplet(apercu)} onChangement={() => { setResultat(null); void rafraichir(); }}
+          onFermer={() => setApercu(null)} />
       )}
 
       {confirmation && (

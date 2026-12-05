@@ -61,3 +61,7 @@ export const validerFactureHorizon = (factureId: string) => supabase.rpc('valide
 /** Envoi par lien (facturation-envoi) ; `envoiId` est la clé d'idempotence, tirée à chaque clic. */
 export const envoyerFactureHorizon = (factureId: string, envoiId: string) =>
   supabase.functions.invoke('facturation-envoi', { body: { facture_id: factureId, envoi_id: envoiId } });
+
+/** Brouillons modifiés à la main parmi `ids` (20261205100000) : drapeaux affichés sur les lignes du mois. */
+export const lireBrouillonsModifies = (ids: string[]) =>
+  supabase.from('factures').select('id, modifiee_le, seances_changees_le').in('id', ids).eq('statut', 'brouillon').not('modifiee_le', 'is', null);
