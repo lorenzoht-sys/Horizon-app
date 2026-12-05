@@ -123,7 +123,7 @@ export const LIBELLES_REGLEMENT: Record<Reglement, string> = {
 // ── Totaux ────────────────────────────────────────────────────────────────────────────────────────
 
 interface Totaux {
-  /** Valeur des prestations réalisées du mois (montants calculés connus). */
+  /** Valeur des prestations réalisées du mois (montants calculés connus ; brouillon modifié : son total). */
   realise: number;
   /** Part SAP du réalisé. */
   realiseSap: number;
@@ -142,7 +142,9 @@ const euros = (c: number) => c / 100;
 export function totaux(lignes: LigneReleve[]): Totaux {
   const t = { realise: 0, realiseSap: 0, facture: 0, encaisse: 0, enAttente: 0, cesu: 0, nbSeances: 0 };
   for (const l of lignes) {
-    const calcule = centimes(l.montantCalcule ?? 0);
+    // Un brouillon modifié à la main fait foi pour le réalisé aussi (retour de Pierre du 2026-12-05 : 54 € passés
+    // à 35 €, le total du mois restait à 789 €). Sinon, la valeur calculée depuis les séances.
+    const calcule = centimes(l.facture?.statut === 'brouillon' && l.facture.modifiee ? l.facture.totalHt : (l.montantCalcule ?? 0));
     const montant = centimes(montantLigne(l));
     const etat = etatLigne(l);
     t.realise += calcule;
