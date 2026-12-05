@@ -70,7 +70,7 @@ export function montantEdition(l: LigneEdition): number | null {
   return Math.round(q * p * 100) / 100;
 }
 
-export type ErreursEdition = Record<string, string>;
+type ErreursEdition = Record<string, string>;
 
 /** Contrôles de la base, pour prévenir sur place : libellé, quantité, prix ; au moins une ligne. */
 export function controlerEdition(lignes: LigneEdition[]): { erreurs: ErreursEdition; global: string | null } {
@@ -85,7 +85,7 @@ export function controlerEdition(lignes: LigneEdition[]): { erreurs: ErreursEdit
 }
 
 /** Taux de TVA appliqué par la base : celui du profil si assujetti, sinon 0. */
-export function tauxTva(profil: ProfilFacturation | null): number {
+function tauxTva(profil: ProfilFacturation | null): number {
   return profil?.regimeTva === 'assujetti' ? Number(profil.tauxTva ?? 0) : 0;
 }
 
