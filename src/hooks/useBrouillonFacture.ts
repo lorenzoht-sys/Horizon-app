@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { utilisateurCourant } from '../lib/session';
 import {
-  SELECT_BROUILLON, SELECT_PROFIL, lireBrouillon, lireProfil, messageValidationLisible,
+  SELECT_BROUILLON_EDITION, SELECT_PROFIL, lireBrouillon, lireProfil, messageValidationLisible,
   type FactureBrouillon, type ProfilFacturation,
 } from '../lib/facturesAValider';
 import type { LigneEnvoyee } from '../lib/brouillonModifiable';
@@ -31,7 +31,7 @@ export function useBrouillonFacture(factureId: string) {
       if (annule) return;
       if (!user) { setErreur('Session expirée'); setChargement(false); return; }
       const [f, p] = await Promise.all([
-        supabase.from('factures').select(`${SELECT_BROUILLON}, statut`).eq('id', factureId).eq('praticien_id', user.id).maybeSingle(),
+        supabase.from('factures').select(`${SELECT_BROUILLON_EDITION}, statut`).eq('id', factureId).eq('praticien_id', user.id).maybeSingle(),
         supabase.from('praticiens').select(`${SELECT_PROFIL}, prenom`).eq('id', user.id).maybeSingle(),
       ]);
       if (annule) return;

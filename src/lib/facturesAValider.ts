@@ -102,10 +102,17 @@ export interface ProfilFacturation {
  * jeton d'un praticien. Aucun filtre sur le praticien : c'est la RLS qui cloisonne.
  */
 export const SELECT_BROUILLON =
-  'id, periode, circuit, total_ht, montant_tva, total, contrat_id, modifiee_le, seances_changees_le, ' +
+  'id, periode, circuit, total_ht, montant_tva, total, contrat_id, ' +
   'participants(prenom, nom, adresse_rue, adresse_code_postal, adresse_ville), ' +
   'contrats(presentation_facture, payeur_type, payeur_nom, payeur_adresse), ' +
   'lignes_facture(id, libelle, quantite, prix_unitaire, montant, seance_id, seances(date, heure_debut, type))';
+
+/**
+ * Fenêtre d'aperçu (2026-12-05) : les colonnes de la migration 20261205100000 en plus. Gardées hors de
+ * SELECT_BROUILLON, lu sur tous les écrans (compteur de la navigation) : une base pas encore migrée ne
+ * doit casser que la fenêtre, jamais la liste (e2e du 2026-12-05 sur staging).
+ */
+export const SELECT_BROUILLON_EDITION = `${SELECT_BROUILLON}, modifiee_le, seances_changees_le`;
 
 export const SELECT_PROFIL =
   'nom, siret, regime_tva, taux_tva, adresse_rue, adresse_code_postal, adresse_ville, ' +

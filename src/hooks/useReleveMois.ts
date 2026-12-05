@@ -57,7 +57,7 @@ export function useReleveMois(mois: string) {
         if (brouillons.length > 0) {
           const m = await lireBrouillonsModifies(brouillons);
           if (annule) return;
-          if (m.error) console.error('[useReleveMois] brouillons modifiés :', m.error);
+          if (m.error) console.warn('[useReleveMois] brouillons modifiés :', m.error.message);
           const parId = new Map(((m.data ?? []) as { id: string; seances_changees_le: string | null }[]).map(x => [x.id, x]));
           lues = lues.map(l => {
             const x = l.facture ? parId.get(l.facture.id) : undefined;
