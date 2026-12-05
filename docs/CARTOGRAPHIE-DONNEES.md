@@ -7,13 +7,13 @@ Ne pas modifier à la main : relancer le script après chaque chantier.
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 396 (73 310 lignes) |
+| Fichiers du front (hors tests) | 398 (73 649 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 4 |
 | Tables (schéma public) | 56 |
 | Tables lues ou écrites directement par le front | 45 |
 | Fonctions SQL appelées en RPC par le front | 15 |
-| Tests unitaires | 129 fichiers |
+| Tests unitaires | 130 fichiers |
 | Scénarios e2e | 46 fichiers |
 
 ## Table par table
@@ -181,5 +181,5 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 
 ## Couverture de tests
 
-- 129 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
-- Modules de `src/lib/` sans test unitaire à côté (22 sur 87) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/factureLien`, `lib/acces/indisponibilites`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.
+- 130 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
+- Modules de `src/lib/` sans test unitaire à côté (22 sur 88) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/factureLien`, `lib/acces/indisponibilites`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.

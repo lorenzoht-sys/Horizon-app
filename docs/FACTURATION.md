@@ -388,6 +388,17 @@ et pouvoir la corriger (ex. : deux heures notées, une seule faite). Migration `
   « globale », l'aperçu indique la ligne regroupée imprimée et propose de passer CE contrat en « Détail des
   séances » (`contrats.presentation_facture`). « Factures à valider » montre aussi le détail.
 
+### Appliquer une remise (2026-12-05, proposition de Pierre, premier temps sans migration)
+
+Dans la modification d'un brouillon, « Appliquer une remise » : pourcentage (5, 10, 15, 20 % ou autre), montant
+fixe, séances offertes, ou remise sur une prestation ; motif (geste commercial, fidélité, offre exceptionnelle,
+dédommagement, autre). La base refuse les lignes négatives : la remise baisse le prix des lignes concernées et
+s'écrit dans leur libellé (« … — remise 10 % (Fidélité) : −4,50 € », « … — offerte (Dédommagement) : −45,00 € »),
+imprimé tel quel sur le PDF en présentation détaillée. Une remise globale est répartie à proportion des lignes.
+Une séance offerte reste sur la facture à 0 € et réalisée dans l'agenda. L'aperçu relit ces libellés
+(`remisesDeLignes`) pour afficher « Avant remise / Remise ». Logique : `src/lib/remiseFacture.ts` (testée).
+Version complète (vraie ligne de remise, encadré sur le PDF) : migration et Edge Function, après la bascule HDS.
+
 ## Décisions de sécurité et d'interface
 
 - **L'admin lit toutes les factures, lignes de facture et paiements, en lecture seule, par la RLS.**

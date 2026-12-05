@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { AlertTriangle, Check, Info, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { AlertTriangle, BadgePercent, Check, Info, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { DialogueConfirmation } from '../ui/DialogueConfirmation';
+import { PanneauRemise } from './PanneauRemise';
+import { remisesDeLignes } from '../../lib/remiseFacture';
 import { useBrouillonFacture } from '../../hooks/useBrouillonFacture';
 import {
   controlerEdition, destinataireApercu, editionModifiee, ligneLibre, lignesAEnvoyer, montantEdition, quandModifiee,
@@ -51,6 +53,8 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
   // Les erreurs de saisie ne s'affichent qu'après un essai d'enregistrement : une ligne qu'on vient
   // d'ajouter n'est pas « fausse », elle est vide.
   const [tentative, setTentative] = useState(false);
+  // « Appliquer une remise » (2026-12-05) : panneau ouvert dans la modification.
+  const [remiseOuverte, setRemiseOuverte] = useState(false);
   const titre = useRef<HTMLHeadingElement>(null);
   useEffect(() => { titre.current?.focus(); }, []);
 
@@ -77,7 +81,7 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
     setTentative(true);
     const lignes = lignesAEnvoyer(edition);
     if (!lignes) { toast.error('Corrigez les lignes signalées en rouge.'); return; }
-    if (await avec(() => b.enregistrer(lignes, totaux.ttc), 'Facture modifiée')) { setEdition(null); setTentative(false); }
+    if (await avec(() => b.enregistrer(lignes, totaux.ttc), 'Facture modifiée')) { setEdition(null); setTentative(false); setRemiseOuverte(false); }
   }
 
   function retablir() {
@@ -275,6 +279,7 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
                 })}
               </ul>
               <dl className="relative mt-3 mb-0 pt-3 border-t border-[#E2EEEE] text-[13px] flex flex-col gap-1 sm:ml-auto sm:w-72">
+                <LignesRemise remise={remisesDeLignes(f.lignes)} net={f.totalHt} />
                 <div className="flex justify-between"><dt className="text-[#5A6B7A]">Total HT</dt><dd className="m-0 tabular-nums">{formaterEuro(f.totalHt)}</dd></div>
                 <div className="flex justify-between"><dt className="text-[#5A6B7A]">{libelleTva(profil, f.montantTva)}</dt><dd className="m-0 tabular-nums">{formaterEuro(f.montantTva)}</dd></div>
                 <div className="flex justify-between font-extrabold text-dark text-sm"><dt>Total TTC</dt><dd className="m-0 tabular-nums" data-testid="apercu-total">{formaterEuro(f.total)}</dd></div>
@@ -356,11 +361,28 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
                   annulez-la plutôt dans l'agenda.
                 </p>
               )}
-              <button type="button" onClick={() => setEdition(e => [...(e ?? []), ligneLibre()])} data-testid="ajouter-ligne"
-                className="self-start inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[13px] font-semibold text-[#147A64] hover:bg-[#E6F5F1]">
-                <Plus size={15} aria-hidden="true" />Ajouter une ligne
-              </button>
+              <div className="flex flex-wrap gap-1">
+                <button type="button" onClick={() => setEdition(e => [...(e ?? []), ligneLibre()])} data-testid="ajouter-ligne"
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[13px] font-semibold text-[#147A64] hover:bg-[#E6F5F1]">
+                  <Plus size={15} aria-hidden="true" />Ajouter une ligne
+                </button>
+                {!remiseOuverte && (
+                  <button type="button" onClick={() => setRemiseOuverte(true)} data-testid="ouvrir-remise"
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[13px] font-semibold text-[#147A64] hover:bg-[#E6F5F1]">
+                    <BadgePercent size={15} aria-hidden="true" />Appliquer une remise
+                  </button>
+                )}
+              </div>
+              {remiseOuverte && (
+                <PanneauRemise lignes={edition} regroupee={presentation === 'globale'} onFermer={() => setRemiseOuverte(false)}
+                  onAppliquer={(lignes, remise) => {
+                    setEdition(lignes);
+                    setRemiseOuverte(false);
+                    toast.success(`Remise de ${formaterEuro(remise)} appliquée : enregistrez pour la garder.`);
+                  }} />
+              )}
               <dl className="m-0 pt-3 border-t border-[#E2EEEE] text-[13px] flex flex-col gap-1 sm:ml-auto sm:w-72">
+                <LignesRemise remise={remisesDeLignes(edition)} net={totaux.ht} />
                 <div className="flex justify-between"><dt className="text-[#5A6B7A]">Total HT</dt><dd className="m-0 tabular-nums">{formaterEuro(totaux.ht)}</dd></div>
                 <div className="flex justify-between"><dt className="text-[#5A6B7A]">{libelleTva(profil, totaux.tva)}</dt><dd className="m-0 tabular-nums">{formaterEuro(totaux.tva)}</dd></div>
                 <div className="flex justify-between font-extrabold text-dark text-sm"><dt>Total TTC</dt><dd className="m-0 tabular-nums" data-testid="edition-total">{formaterEuro(totaux.ttc)}</dd></div>
@@ -373,7 +395,7 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
           <div className="sticky bottom-0 bg-white border-t border-[#E2EEEE] px-4 sm:px-5 py-3 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             {edition ? (
               <>
-                <button type="button" onClick={() => { setEdition(null); setTentative(false); }} disabled={enCours}
+                <button type="button" onClick={() => { setEdition(null); setTentative(false); setRemiseOuverte(false); }} disabled={enCours}
                   className="h-11 px-4 rounded-xl text-sm font-semibold text-dark border border-[#E2EEEE] hover:bg-[#F5F9FB]">Annuler</button>
                 <button type="button" onClick={() => void enregistrer()} disabled={enCours || !modifiee} data-testid="enregistrer-facture"
                   className="h-11 px-5 rounded-xl bg-[#147A64] text-white text-sm font-bold hover:bg-[#0F6E56] disabled:opacity-50 inline-flex items-center justify-center gap-2">
@@ -411,5 +433,16 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
         </div>
       )}
     </div>
+  );
+}
+
+/** « Avant remise / Remise » au-dessus des totaux, quand les lignes portent une remise (remiseFacture.ts). */
+function LignesRemise({ remise, net }: { remise: number; net: number }) {
+  if (remise <= 0) return null;
+  return (
+    <>
+      <div className="flex justify-between" data-testid="avant-remise"><dt className="text-[#5A6B7A]">Avant remise</dt><dd className="m-0 tabular-nums">{formaterEuro(net + remise)}</dd></div>
+      <div className="flex justify-between text-[#147A64]" data-testid="total-remise"><dt>Remise</dt><dd className="m-0 tabular-nums">−{formaterEuro(remise)}</dd></div>
+    </>
   );
 }
