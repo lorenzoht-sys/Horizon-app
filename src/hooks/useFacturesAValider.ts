@@ -66,11 +66,13 @@ export function useFacturesAValider() {
       if (lus.length > 0) {
         const m = await lireBrouillonsModifies(lus.map(f => f.id));
         if (m.error) console.warn('[useFacturesAValider] brouillons modifiés :', m.error.message);
-        const parId = new Map(((m.data ?? []) as { id: string; modifiee_le: string; seances_changees_le: string | null }[]).map(x => [x.id, x]));
+        const parId = new Map((m.data ?? []).map(x => [x.id, x]));
         lus = lus.map(f => {
           const x = parId.get(f.id);
-          return x ? { ...f, modifieeLe: x.modifiee_le, seancesChangeesLe: x.seances_changees_le } : f;
-        });
+          return x ? { ...f, modifieeLe: x.modifiee_le, seancesChangeesLe: x.seances_changees_le, ecarteeLe: x.ecartee_le } : f;
+        })
+          // Brouillon supprimé par le praticien (2026-12-05) : plus « à valider » ; il se rétablit depuis Mon mois.
+          .filter(f => !f.ecarteeLe);
       }
       // Par mois (le plus récent d'abord), puis par nom de bénéficiaire.
       lus.sort((a, b) => b.periode.localeCompare(a.periode) ||

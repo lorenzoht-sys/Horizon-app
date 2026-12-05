@@ -13,7 +13,6 @@ import {
   formaterEuro,
   libellePeriode,
   intituleFacture,
-  lignesAffichees,
   libelleTva,
   messageAdresseIncomplete,
   presentationApercu,
@@ -89,7 +88,8 @@ export default function FacturesAValiderPage() {
 
   function carte(f: FactureBrouillon, validable: boolean) {
     const adresse = adresseBeneficiaireManquante(f.beneficiaire);
-    // A2 : l'aperçu montre les lignes telles que le PDF les imprimera (même regroupement).
+    // Le PDF suit la présentation (A2) ; la carte montre TOUJOURS le détail des séances, pour contrôler avant de
+    // valider (retour de Pierre du 2026-12-05). Le regroupement du PDF est signalé par la pastille.
     const presentation = presentationApercu(f, profil);
     return (
       <article key={f.id} data-testid={validable ? 'facture-brouillon' : 'facture-en-cours'} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 sm:p-5 mb-3">
@@ -109,7 +109,7 @@ export default function FacturesAValiderPage() {
             {presentation === 'globale' && (
               <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600" data-testid="presentation-globale"
                 title="Les séances et les frais de déplacement figurent sur une seule ligne (réglage du contrat ou du profil de facturation)">
-                Présentation globale
+                PDF : une ligne regroupée
               </span>
             )}
             <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary" data-testid="circuit">
@@ -125,12 +125,12 @@ export default function FacturesAValiderPage() {
         )}
 
         {/* Même intitulé que le PDF (gabarit 3, 20261201100000) en présentation détaillée. */}
-        {presentation !== 'globale' && intituleFacture(f.lignes, f.periode) && (
+        {intituleFacture(f.lignes, f.periode) && (
           <p className="mt-3 text-sm font-semibold text-gray-800" data-testid="intitule-facture">{intituleFacture(f.lignes, f.periode)}</p>
         )}
         <ul className="mt-3 divide-y divide-gray-50">
-          {lignesAffichees(f.lignes, presentation, f.periode).map(l => (
-            <li key={'id' in l ? l.id : 'globale'} className="flex items-start justify-between gap-3 py-2 text-sm" data-testid="ligne-facture">
+          {f.lignes.map(l => (
+            <li key={l.id} className="flex items-start justify-between gap-3 py-2 text-sm" data-testid="ligne-facture">
               <div className="min-w-0">
                 <div className="text-gray-800">{l.libelle}</div>
                 <div className="text-xs text-gray-400">{String(l.quantite).replace('.', ',')} × {formaterEuro(l.prixUnitaire)} HT</div>

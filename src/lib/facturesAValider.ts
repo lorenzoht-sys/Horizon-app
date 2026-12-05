@@ -46,6 +46,8 @@ export interface FactureBrouillon {
   modifieeLe?: string | null;
   /** Des séances ou tarifs du mois ont changé depuis la modification à la main. */
   seancesChangeesLe?: string | null;
+  /** Brouillon supprimé par le praticien (20261205110000) : ni recalculé, ni validable, rétablissable. */
+  ecarteeLe?: string | null;
   /** Payeur du contrat (E1) : un proche figure comme destinataire sur la facture. */
   payeur?: { type: 'beneficiaire' | 'proche'; nom: string; adresse: string };
 }
@@ -112,7 +114,7 @@ export const SELECT_BROUILLON =
  * SELECT_BROUILLON, lu sur tous les écrans (compteur de la navigation) : une base pas encore migrée ne
  * doit casser que la fenêtre, jamais la liste (e2e du 2026-12-05 sur staging).
  */
-export const SELECT_BROUILLON_EDITION = `${SELECT_BROUILLON}, modifiee_le, seances_changees_le`;
+export const SELECT_BROUILLON_EDITION = `${SELECT_BROUILLON}, modifiee_le, seances_changees_le, ecartee_le`;
 
 export const SELECT_PROFIL =
   'nom, siret, regime_tva, taux_tva, adresse_rue, adresse_code_postal, adresse_ville, ' +
@@ -308,6 +310,7 @@ export function lireBrouillon(row: Brut): FactureBrouillon {
     contratId: row.contrat_id ?? undefined,
     modifieeLe: row.modifiee_le ?? null,
     seancesChangeesLe: row.seances_changees_le ?? null,
+    ecarteeLe: row.ecartee_le ?? null,
     payeur: (() => {
       const c = un<Brut>(row.contrats);
       return c?.payeur_type === 'proche'

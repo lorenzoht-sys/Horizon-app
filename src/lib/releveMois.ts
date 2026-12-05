@@ -33,6 +33,8 @@ export interface LigneReleve {
     modifiee?: boolean;
     /** Des séances ont changé depuis cette modification : à revoir avant de valider. */
     aRevoir?: boolean;
+    /** Brouillon supprimé par le praticien (20261205110000) : pas de facture Horizon ce mois-ci. */
+    ecartee?: boolean;
   } | null;
   externe: { id: string; montant: number; reference: string | null; regleLe: string | null; moyen: MoyenReglement | null } | null;
 }
@@ -73,7 +75,7 @@ export function lireLigneReleve(r: Record<string, unknown>): LigneReleve {
 
 // ── État d'un contrat pour le mois ────────────────────────────────────────────────────────────────
 
-export type Etat = 'bloque' | 'a_confirmer' | 'a_valider' | 'a_facturer' | 'facture' | 'regle';
+export type Etat = 'bloque' | 'a_confirmer' | 'a_valider' | 'a_facturer' | 'facture' | 'regle' | 'supprime';
 
 const FACTURE_EMISE = new Set(['validee', 'envoyee', 'en_retard', 'payee']);
 
@@ -85,6 +87,8 @@ const FACTURE_EMISE = new Set(['validee', 'envoyee', 'en_retard', 'payee']);
 export function etatLigne(l: LigneReleve): Etat {
   if (l.externe) return l.externe.regleLe ? 'regle' : 'facture';
   if (l.facture && FACTURE_EMISE.has(l.facture.statut)) return l.facture.statut === 'payee' ? 'regle' : 'facture';
+  // Brouillon supprimé (2026-12-05) : rien à facturer dans Horizon ce mois-ci, rien à proposer.
+  if (l.facture?.statut === 'brouillon' && l.facture.ecartee) return 'supprime';
   if (l.montantCalcule === null) return 'bloque';
   if (l.nbSeances === 0 && !l.forfait) return 'a_confirmer';
   return l.reglement === 'facture' ? 'a_valider' : 'a_facturer';
@@ -106,6 +110,7 @@ export const LIBELLES_ETAT: Record<Etat, string> = {
   a_facturer: 'À facturer',
   facture: 'Facturé · en attente',
   regle: 'Réglé',
+  supprime: 'Facture supprimée',
 };
 
 export const LIBELLES_REGLEMENT: Record<Reglement, string> = {

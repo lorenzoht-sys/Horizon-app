@@ -174,3 +174,12 @@ describe('brouillon modifié à la main (2026-12-05)', () => {
     expect(r.total).toBe(155);
   });
 });
+
+describe('brouillon supprimé (2026-12-05)', () => {
+  it('état « Facture supprimée », aucune action, absent de « Tout facturer »', () => {
+    const l = ligne({ reglement: 'facture', facture: { id: 'f1', numero: null, statut: 'brouillon', totalHt: 90, ecartee: true } });
+    expect(etatLigne(l)).toBe('supprime');
+    expect(actionPrincipale(l, etatLigne(l), true)).toBeNull();
+    expect(aFacturerDuMois([l]).aValider).toHaveLength(0);
+  });
+});

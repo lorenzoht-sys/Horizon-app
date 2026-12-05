@@ -3,7 +3,7 @@ import { utilisateurCourant } from '../lib/session';
 import { ajouterMois } from '../lib/chiffreAffaires';
 import { chargerTarifsContrat } from './useTarifsContrat';
 import {
-  annulerHorsHorizon, annulerReglementHorsHorizon, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, lireBeneficiaires, lireBrouillonsModifies,
+  annulerHorsHorizon, annulerReglementHorsHorizon, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, lireBeneficiaires, lireBrouillonsModifies, restaurerBrouillon,
   lireReglageBilans, lireReleve, lireSeancesAConfirmer, lireSeancesRealisees, modifierHorsHorizon, payerFactureHorizon, reglerHorsHorizon,
   validerFactureHorizon,
 } from '../lib/acces/releveMois';
@@ -58,10 +58,12 @@ export function useReleveMois(mois: string) {
           const m = await lireBrouillonsModifies(brouillons);
           if (annule) return;
           if (m.error) console.warn('[useReleveMois] brouillons modifiés :', m.error.message);
-          const parId = new Map(((m.data ?? []) as { id: string; seances_changees_le: string | null }[]).map(x => [x.id, x]));
+          const parId = new Map((m.data ?? []).map(x => [x.id, x]));
           lues = lues.map(l => {
             const x = l.facture ? parId.get(l.facture.id) : undefined;
-            return x && l.facture ? { ...l, facture: { ...l.facture, modifiee: true, aRevoir: x.seances_changees_le !== null } } : l;
+            return x && l.facture
+              ? { ...l, facture: { ...l.facture, modifiee: x.modifiee_le !== null, aRevoir: x.seances_changees_le !== null, ecartee: x.ecartee_le !== null } }
+              : l;
           });
         }
         setLignes(lues);
@@ -180,10 +182,17 @@ export function useReleveMois(mois: string) {
     return { destinataire: String(data?.destinataire ?? '') };
   }, [recharger]);
 
+  /** Rétablit un brouillon supprimé (2026-12-05) : il est recalculé depuis les séances du mois. */
+  const restaurer = useCallback(async (l: LigneReleve): Promise<Resultat> => {
+    if (!l.facture?.ecartee) return {};
+    const { error } = await restaurerBrouillon(l.facture.id);
+    return apres(error);
+  }, [apres]);
+
   const nomDe = useMemo(() => (id: string) => noms[id] ?? 'Bénéficiaire', [noms]);
 
   return {
     lignes, aConfirmer, nomDe, chargement, erreur, recharger, marquerFacture, modifier, annulerFacturation, regler, annulerReglement,
-    texteAColler, confirmer, validerHorizon, envoyer,
+    texteAColler, confirmer, validerHorizon, envoyer, restaurer,
   };
 }

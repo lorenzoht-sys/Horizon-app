@@ -191,6 +191,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
                 <LigneContrat key={l.contratId} ligne={l} etat={etat} nom={nomDe(l.participantId)} action={actionPrincipale(l, etat, termine)} enCours={enCours}
                   onAgir={() => agir(l)} onCopier={() => void copier(l)}
                   onApercu={() => { if (l.facture) setApercu({ factureId: l.facture.id, nom: nomDe(l.participantId) }); }}
+                  onRestaurer={() => void avec(() => r.restaurer(l), 'Facture rétablie')}
                   onModifier={champs => avec(() => r.modifier(l, champs), 'Facturation corrigée')}
                   onAnnulerFacturation={() => void avec(() => r.annulerFacturation(l), '« Facturé » annulé')}
                   onAnnulerReglement={() => void avec(() => r.annulerReglement(l), 'Règlement annulé')} />
