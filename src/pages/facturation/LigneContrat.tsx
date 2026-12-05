@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, ChevronDown, Copy, Eye, Pencil, Undo2 } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Copy, Eye, Mail, Pencil, Undo2 } from 'lucide-react';
 import { Initiales } from './Elements';
 import { Pastille, type TonPastille } from '../../components/ui/Carte';
 import { formaterDate, formaterEuro } from '../../lib/facturesAValider';
 import { lireMontant } from '../../lib/chiffreAffaires';
 import {
-  LIBELLES_ACTION, LIBELLES_ETAT, LIBELLES_MOYEN, LIBELLES_REGLEMENT, dureeTexte, montantLigne,
+  LIBELLES_ACTION, LIBELLES_ETAT, LIBELLES_MOYEN, LIBELLES_REGLEMENT, dureeTexte, envoiPossible, montantLigne,
   type Action, type Etat, type LigneReleve,
 } from '../../lib/releveMois';
 
@@ -20,7 +20,7 @@ const TON: Record<Etat, TonPastille> = {
   bloque: 'rouge', a_confirmer: 'orange', a_valider: 'neutre', a_facturer: 'neutre', facture: 'orange', regle: 'vert', supprime: 'neutre',
 };
 
-export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onApercu, onRestaurer, onCopier, onModifier, onAnnulerFacturation, onAnnulerReglement }: {
+export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onApercu, onRestaurer, onEnvoyer, onCopier, onModifier, onAnnulerFacturation, onAnnulerReglement }: {
   ligne: LigneReleve;
   etat: Etat;
   nom: string;
@@ -31,6 +31,8 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onAper
   onApercu: () => void;
   /** Rétablit un brouillon supprimé (2026-12-05). */
   onRestaurer: () => void;
+  /** Envoi par e-mail, en option (retour de Pierre du 2026-12-05). */
+  onEnvoyer: () => void;
   onCopier: () => void;
   onModifier: (champs: { montant: number; reference: string | null }) => Promise<boolean>;
   onAnnulerFacturation: () => void;
@@ -91,7 +93,13 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onAper
 
       {ouvert && (
         <div id={idDetail} className="mt-3 ml-0 sm:ml-[52px] rounded-2xl bg-[#F5F9FB] border border-[#E2EEEE] p-4 flex flex-col gap-2 text-[13px] text-dark">
-          {ligne.facture?.numero && <div>Facture Horizon n° <span className="font-mono">{ligne.facture.numero}</span> · <Link to="/factures" className="text-[#147A64] font-semibold">PDF, envoi, avoir</Link></div>}
+          {ligne.facture?.numero && (
+            <div>
+              Facture Horizon n° <span className="font-mono">{ligne.facture.numero}</span>
+              {ligne.facture.statut === 'validee' && <span className="text-[#5A6B7A]"> · non envoyée par Horizon</span>}
+              {' · '}<Link to="/factures" className="text-[#147A64] font-semibold">PDF, avoir</Link>
+            </div>
+          )}
           {ext && <div>Facturé hors Horizon{ext.reference ? <> · n° <span className="font-mono">{ext.reference}</span></> : ''}{ext.regleLe ? ` · réglé le ${formaterDate(ext.regleLe)}${ext.moyen ? ` (${LIBELLES_MOYEN[ext.moyen]})` : ''}` : ''}</div>}
           {ligne.seancesAConfirmer > 0 && <div className="text-[#8A5300]">{ligne.seancesAConfirmer} séance{ligne.seancesAConfirmer > 1 ? 's' : ''} passée{ligne.seancesAConfirmer > 1 ? 's' : ''} encore à confirmer ce mois-ci.</div>}
           {etat === 'supprime' && (
@@ -106,6 +114,11 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onAper
             <div className="text-[#8A5300]">Des séances ont changé depuis votre modification de la facture : relisez-la avant de la valider.</div>
           )}
           <div className="flex flex-wrap gap-1">
+            {envoiPossible(ligne) && (
+              <button type="button" onClick={onEnvoyer} disabled={enCours} className={lien} data-testid="envoyer-facture">
+                <Mail size={14} aria-hidden="true" />{ligne.facture?.statut === 'validee' ? 'Envoyer par e-mail (facultatif)' : 'Renvoyer par e-mail'}
+              </button>
+            )}
             {brouillon && (
               <button type="button" onClick={onApercu} className={lien} data-testid="voir-facture"><Eye size={14} aria-hidden="true" />Voir et modifier la facture</button>
             )}

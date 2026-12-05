@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  actionPrincipale, aFacturerDuMois, dureeTexte, etatLigne, lireLigneReleve, moisAFacturer, moisTermine, montantLigne,
+  actionPrincipale, aFacturerDuMois, dureeTexte, envoiPossible, etatLigne, lireLigneReleve, moisAFacturer, moisTermine, montantLigne,
   moyenFactureHorizon, moyenParDefaut, rapprocher,
   texteFactureExterne, totaux, type LigneReleve,
 } from './releveMois';
@@ -134,7 +134,11 @@ describe('écran unique : geste principal et tout facturer', () => {
     expect(actionPrincipale(brouillon, etatLigne(brouillon), false)).toBeNull();
     expect(actionPrincipale(ligne(), 'a_facturer', true)).toBe('marquer_facture');
     const validee = ligne({ reglement: 'facture', facture: { id: 'f', numero: '1', statut: 'validee', totalHt: 200 } });
-    expect(actionPrincipale(validee, etatLigne(validee), true)).toBe('envoyer');
+    // Retour de Pierre du 2026-12-05 : régler sans envoyer (factures déjà reçues par l'Urssaf).
+    expect(actionPrincipale(validee, etatLigne(validee), true)).toBe('regler');
+    expect(envoiPossible(validee)).toBe(true);
+    expect(envoiPossible(brouillon)).toBe(false);
+    expect(envoiPossible(ligne({ externe: externe() }))).toBe(false);
     const envoyee = ligne({ reglement: 'facture', facture: { id: 'f', numero: '1', statut: 'envoyee', totalHt: 200 } });
     expect(actionPrincipale(envoyee, etatLigne(envoyee), true)).toBe('regler');
     const ext = ligne({ externe: externe() });
