@@ -7,7 +7,8 @@
 //     « des séances ont changé » suit ;
 //   - retablir_brouillon_automatique revient au calcul depuis les séances ;
 //   - un autre praticien ne peut rien ; une facture validée ne se modifie plus ;
-//   - la durée d'une séance réalisée met à jour le libellé d'un brouillon automatique.
+//   - la durée d'une séance réalisée met à jour le libellé d'un brouillon automatique ;
+//   - un brouillon supprimé (20261205110000) ne revient pas, ne se valide pas, se rétablit ; les séances restent.
 //
 // ⚠️ BASE LOCALE UNIQUEMENT (voir fixtures-facturation.ts).
 //   supabase start && supabase db reset && npm run test:db
@@ -136,5 +137,35 @@ decrire('Brouillon modifiable à la main', () => {
     expect((await facture(c.contratId, mois.periode)).lignes[0].libelle).toContain('(45 min)');
     await pg(cl => cl.query(`UPDATE public.seances SET duree_minutes = 60 WHERE id = $1`, [c.seanceIds[0]]));
     expect((await facture(c.contratId, mois.periode)).lignes[0].libelle).toContain('(1 h)');
+  });
+
+  it('un brouillon supprimé ne revient pas, ne se valide pas, se rétablit ; les séances restent', async () => {
+    const mois = moisDuTest();
+    const p = await pro();
+    const c = await creerContrat(p, mois, { seances: [{ jour: 3 }] });
+    const { f } = await facture(c.contratId, mois.periode);
+    expect((await p.client.rpc('supprimer_brouillon_facture', { p_facture_id: f.id })).error).toBeNull();
+
+    await ajouterSeance(c, p.id, mois.jour(12));
+    const g = await p.client.rpc('generer_brouillon_facture', { p_contrat_id: c.contratId, p_periode: mois.periode });
+    expect(g.data).toBeNull();
+    const apres = await facture(c.contratId, mois.periode);
+    expect(apres.f).toMatchObject({ id: f.id, total: 45 });
+    expect(await pg(async cl => (await cl.query(`SELECT count(*)::int AS n FROM public.seances WHERE contrat_id = $1`, [c.contratId])).rows[0].n)).toBe(2);
+
+    expect((await p.client.rpc('valider_facture', { p_facture_id: f.id })).error?.message).toMatch(/supprimé/);
+    expect((await p.client.rpc('restaurer_brouillon_facture', { p_facture_id: f.id })).error).toBeNull();
+    expect((await facture(c.contratId, mois.periode)).f.total).toBe(90);
+  });
+
+  it('une facture émise ne se supprime pas ; un autre praticien ne peut rien', async () => {
+    const mois = moisDuTest();
+    const p = await pro();
+    const autre = await pro();
+    const c = await creerContrat(p, mois, { seances: [{ jour: 3 }] });
+    const { f } = await facture(c.contratId, mois.periode);
+    expect((await autre.client.rpc('supprimer_brouillon_facture', { p_facture_id: f.id })).error?.message).toMatch(/introuvable/);
+    expect((await p.client.rpc('valider_facture', { p_facture_id: f.id })).error).toBeNull();
+    expect((await p.client.rpc('supprimer_brouillon_facture', { p_facture_id: f.id })).error?.message).toMatch(/déjà émise/);
   });
 });

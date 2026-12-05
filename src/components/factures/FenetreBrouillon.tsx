@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { AlertTriangle, Check, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, Info, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { DialogueConfirmation } from '../ui/DialogueConfirmation';
 import { useBrouillonFacture } from '../../hooks/useBrouillonFacture';
 import {
@@ -23,6 +23,13 @@ import { dateCivileParis } from '../../lib/tarifsContrats';
 // Rien n'est figé tant que la facture n'est pas validée : pas de numéro, aucune valeur légale. Ouverte depuis
 // « Facturation › Mon mois » et « Factures à valider ». Une colonne sur téléphone, au-dessus de la barre de
 // navigation (z-index 200, comme DialogueConfirmation).
+//
+// Retours de Pierre du 2026-12-05, après #265 :
+//   - l'aperçu montre TOUJOURS le détail (date, heure, durée, quantité, prix, frais, montant), même quand le
+//     PDF regroupe les séances en une ligne (présentation « globale ») ; le regroupement imprimé est alors
+//     indiqué, avec le choix de la présentation du PDF pour ce contrat ;
+//   - « Supprimer ce brouillon » (prestation déjà facturée ailleurs) : supprimer_brouillon_facture, les
+//     séances restent dans l'agenda, rétablissable depuis « Mon mois ». Une facture émise ne se supprime pas.
 
 type Confirmation = { titre: string; message: string; libelle: string; action: () => Promise<void> };
 
@@ -97,6 +104,30 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
       libelle: 'Annuler la séance',
       action: async () => { await avec(() => b.annulerSeance(seanceId), 'Séance annulée, facture mise à jour'); },
     });
+  }
+
+  function supprimer() {
+    if (!f) return;
+    setConfirmation({
+      titre: `Supprimer le brouillon de ${nom} ?`,
+      message: `La facture de ${libellePeriode(f.periode)} (${formaterEuro(f.total)}) ne sera pas émise et Horizon ne la recréera pas pour ce mois. `
+        + 'Les séances restent dans l\'agenda. Vous pourrez la rétablir depuis « Facturation › Mon mois ».',
+      libelle: 'Supprimer',
+      action: async () => {
+        setEnCours(true);
+        const res = await b.supprimer();
+        setEnCours(false);
+        if (res.erreur) { toast.error(res.erreur); return; }
+        toast.success('Brouillon supprimé');
+        onChangement();
+        onFermer();
+      },
+    });
+  }
+
+  async function choisirPresentation(p: 'detaillee' | 'globale') {
+    if (p === presentation) return;
+    await avec(() => b.changerPresentation(p), p === 'detaillee' ? 'Le PDF détaillera chaque séance' : 'Le PDF regroupera les séances');
   }
 
   function valider() {
@@ -219,14 +250,15 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
                 </div>
                 <div className="text-xs text-[#5A6B7A] first-letter:uppercase">Prestations de {libellePeriode(f.periode)}</div>
               </div>
-              {presentation !== 'globale' && intituleFacture(f.lignes, f.periode) && (
+              {intituleFacture(f.lignes, f.periode) && (
                 <p className="relative mt-3 mb-0 text-[13px] font-semibold text-dark">{intituleFacture(f.lignes, f.periode)}</p>
               )}
+              {/* Toujours le détail ici (retour de Pierre du 2026-12-05) : c'est ce qu'il contrôle avant de valider. */}
               <ul className="relative mt-2 mb-0 p-0 list-none divide-y divide-[#F2F6F8]">
-                {lignesAffichees(f.lignes, presentation, f.periode).map(l => {
-                  const seanceId = 'seanceId' in l ? (l.seanceId ?? null) : null;
+                {f.lignes.map(l => {
+                  const seanceId = l.seanceId ?? null;
                   return (
-                    <li key={'id' in l ? l.id : 'globale'} data-testid="ligne-apercu" className="flex items-start justify-between gap-3 py-2 text-[13px]">
+                    <li key={l.id} data-testid="ligne-apercu" className="flex items-start justify-between gap-3 py-2 text-[13px]">
                       <div className="min-w-0">
                         <div className="text-dark">{l.libelle}</div>
                         <div className="text-xs text-[#7C8DA0]">{String(l.quantite).replace('.', ',')} × {formaterEuro(l.prixUnitaire)} HT</div>
@@ -248,6 +280,34 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
                 <div className="flex justify-between font-extrabold text-dark text-sm"><dt>Total TTC</dt><dd className="m-0 tabular-nums" data-testid="apercu-total">{formaterEuro(f.total)}</dd></div>
               </dl>
             </article>
+          )}
+
+          {f && !edition && brouillon && (
+            // Présentation du PDF, pour CE contrat : ce que le bénéficiaire recevra.
+            <div data-testid="presentation-pdf" className="rounded-xl bg-[#F5F9FB] border border-[#E2EEEE] p-3 flex flex-col gap-2 text-[13px] text-[#3D4C5A]">
+              <div className="flex items-start gap-2">
+                <Info size={15} className="shrink-0 mt-0.5 text-[#5A6B7A]" aria-hidden="true" />
+                {presentation === 'globale' ? (
+                  <span>
+                    Sur le PDF, ces lignes seront <strong>regroupées en une seule</strong> :
+                    {' '}« {lignesAffichees(f.lignes, 'globale', f.periode)[0]?.libelle} ».
+                  </span>
+                ) : (
+                  <span>Sur le PDF, <strong>chaque séance figure sur sa ligne</strong>, comme ci-dessus.</span>
+                )}
+              </div>
+              <div role="radiogroup" aria-label="Présentation du PDF pour ce contrat" className="flex flex-wrap gap-1.5">
+                {(['detaillee', 'globale'] as const).map(p => (
+                  <button key={p} type="button" role="radio" aria-checked={presentation === p} disabled={enCours}
+                    onClick={() => void choisirPresentation(p)} data-testid={`presentation-${p}`}
+                    className={`h-9 px-3 rounded-lg text-[13px] font-semibold border disabled:opacity-50 ${presentation === p
+                      ? 'bg-[#147A64] border-[#147A64] text-white' : 'bg-white border-[#D5E4E6] text-dark hover:bg-[#F5F9FB]'}`}>
+                    {p === 'detaillee' ? 'Détail des séances' : 'Une ligne regroupée'}
+                  </button>
+                ))}
+              </div>
+              <span className="text-xs text-[#5A6B7A]">Réglage de ce contrat. Le réglage par défaut est dans Paramètres › Profil de facturation.</span>
+            </div>
           )}
 
           {f && edition && totaux && (
@@ -322,6 +382,10 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
               </>
             ) : (
               <>
+                <button type="button" onClick={supprimer} disabled={enCours} data-testid="supprimer-brouillon"
+                  className="sm:mr-auto h-11 px-4 rounded-xl text-sm font-bold text-[#B42318] hover:bg-[#FEF0EF] inline-flex items-center justify-center gap-2 disabled:opacity-50">
+                  <Trash2 size={15} aria-hidden="true" />Supprimer ce brouillon
+                </button>
                 <button type="button" onClick={() => setEdition(versEdition(f.lignes))} disabled={enCours} data-testid="modifier-facture"
                   className="h-11 px-4 rounded-xl border border-[#E2EEEE] bg-white text-sm font-bold text-dark hover:bg-[#F5F9FB] inline-flex items-center justify-center gap-2">
                   <Pencil size={15} aria-hidden="true" className="text-[#147A64]" />Modifier les lignes

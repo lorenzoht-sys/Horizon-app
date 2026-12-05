@@ -374,6 +374,20 @@ et pouvoir la corriger (ex. : deux heures notées, une seule faite). Migration `
 - Fonctions SECURITY INVOKER (RLS du praticien), retirées à `anon`. Tests : `tests/db/brouillon-modifiable.spec.ts`,
   `src/lib/brouillonModifiable.test.ts`.
 
+### Suppression d'un brouillon et détail dans l'aperçu (2026-12-05, retour de Pierre après #265)
+
+- **Supprimer un brouillon** (prestation déjà facturée ailleurs) : `supprimer_brouillon_facture` pose
+  `factures.ecartee_le` (migration `20261205110000_brouillon_supprimable.sql`). Le brouillon n'est pas effacé
+  de la table, sinon les triggers et le cron le recréeraient : il reste, marqué, et
+  `generer_brouillon_facture` renvoie `NULL` pour lui (jamais recalculé, pas de second brouillon grâce à
+  l'index d'unicité). Il disparaît de « Factures à valider » et des compteurs ; « Mon mois » affiche
+  « Facture supprimée » avec « Rétablir la facture » (`restaurer_brouillon_facture`). Les séances ne sont pas
+  touchées. Le trigger `factures_brouillon_supprime` refuse sa validation. Une facture émise ne se supprime
+  toujours pas (avoir).
+- **Aperçu** : toujours le détail des lignes, quelle que soit la présentation du PDF. En présentation
+  « globale », l'aperçu indique la ligne regroupée imprimée et propose de passer CE contrat en « Détail des
+  séances » (`contrats.presentation_facture`). « Factures à valider » montre aussi le détail.
+
 ## Décisions de sécurité et d'interface
 
 - **L'admin lit toutes les factures, lignes de facture et paiements, en lecture seule, par la RLS.**

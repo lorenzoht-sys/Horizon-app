@@ -7,12 +7,12 @@ Ne pas modifier à la main : relancer le script après chaque chantier.
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 396 (73 158 lignes) |
+| Fichiers du front (hors tests) | 396 (73 310 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 4 |
 | Tables (schéma public) | 56 |
 | Tables lues ou écrites directement par le front | 45 |
-| Fonctions SQL appelées en RPC par le front | 13 |
+| Fonctions SQL appelées en RPC par le front | 15 |
 | Tests unitaires | 129 fichiers |
 | Scénarios e2e | 46 fichiers |
 
@@ -34,7 +34,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `claude_rate_limit` | 0 | 0 | — | api/_lib/rateLimit |
 | `comptes_rendus_seances` | 5 | 2 | hooks/useCompteRenduSeance, lib/acces/assistant | — |
 | `compteurs_facture` | 0 | 0 | — | — |
-| `contrats` | 5 | 4 | hooks/useContrats, hooks/useSuiviSeances, lib/acces/contrats, lib/acces/releveMois | api/_lib/facturationMensuelle, api/_lib/renouvellementContrats, api/seances/supprimer-planifiees, supabase/functions/facturation-envoi/index |
+| `contrats` | 5 | 4 | hooks/useBrouillonFacture, hooks/useContrats, hooks/useSuiviSeances, lib/acces/contrats, lib/acces/releveMois | api/_lib/facturationMensuelle, api/_lib/renouvellementContrats, api/seances/supprimer-planifiees, supabase/functions/facturation-envoi/index |
 | `cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/planningIcs, api/structure/data |
 | `documents_partages` | 1 | 0 | lib/acces/assistant | api/structure/data |
 | `documents_patient` | 2 | 1 | hooks/useDocumentsBeneficiaire, lib/acces/assistant | api/patient/me |
@@ -46,7 +46,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `exercices_libres_validations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `exercices_personnalises` | 1 | 0 | lib/bibliothequeExercices | — |
 | `exercices_realises` | 4 | 0 | lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/seance |
-| `factures` | 2 | 13 | hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, lib/acces/releveMois | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index, supabase/functions/facture-lien/index |
+| `factures` | 2 | 14 | hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, lib/acces/releveMois | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index, supabase/functions/facture-lien/index |
 | `factures_suivi` | 1 | 0 | hooks/useFactures | — |
 | `indisponibilites` | 4 | 1 | hooks/useIndispos, lib/acces/indisponibilites | — |
 | `lignes_facture` | 2 | 1 | hooks/useFacturesAValider | supabase/functions/facturation-pdf/index |
@@ -99,8 +99,10 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `prevision_mois` | lib/acces/obligations |
 | `recapitulatif_activite` | lib/acces/obligations |
 | `releve_facturation_mois` | lib/acces/releveMois |
+| `restaurer_brouillon_facture` | lib/acces/releveMois |
 | `retablir_brouillon_automatique` | hooks/useBrouillonFacture |
 | `suivi_facturation_seances` | hooks/useSuiviSeances |
+| `supprimer_brouillon_facture` | hooks/useBrouillonFacture |
 | `valider_facture` | hooks/useBrouillonFacture, hooks/useFacturesAValider, lib/acces/releveMois, pages/FacturesAValiderPage |
 
 ## Accès directs par couche du front
@@ -109,7 +111,7 @@ Plus les accès sont regroupés dans `hooks/`, plus un changement de source de d
 
 | Couche | Fichiers avec accès direct | Appels `.from()` |
 | --- | --- | --- |
-| `src/hooks/` | 27 | 156 |
+| `src/hooks/` | 27 | 157 |
 | `src/pages/` | 0 | 0 |
 | `src/components/` | 0 | 0 |
 | `src/lib/` | 13 | 64 |

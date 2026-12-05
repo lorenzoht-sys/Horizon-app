@@ -174,3 +174,22 @@ describe('brouillon modifié à la main (2026-12-05)', () => {
     expect(r.total).toBe(155);
   });
 });
+
+describe('brouillon supprimé (2026-12-05)', () => {
+  it('état « Facture supprimée », aucune action, absent de « Tout facturer »', () => {
+    const l = ligne({ reglement: 'facture', facture: { id: 'f1', numero: null, statut: 'brouillon', totalHt: 90, ecartee: true } });
+    expect(etatLigne(l)).toBe('supprime');
+    expect(actionPrincipale(l, etatLigne(l), true)).toBeNull();
+    expect(aFacturerDuMois([l]).aValider).toHaveLength(0);
+  });
+});
+
+describe('total du mois avec un brouillon modifié (retour du 2026-12-05)', () => {
+  it('le réalisé prend le total du brouillon modifié (54 € → 35 €)', () => {
+    const autre = ligne({ contratId: 'a', reglement: 'facture', montantCalcule: 735, facture: null });
+    const modifie = ligne({ contratId: 'b', reglement: 'facture', montantCalcule: 54,
+      facture: { id: 'f', numero: null, statut: 'brouillon', totalHt: 35, modifiee: true } });
+    expect(totaux([autre, modifie]).realise).toBe(770);
+    expect(totaux([autre, { ...modifie, facture: { ...modifie.facture!, modifiee: false } }]).realise).toBe(789);
+  });
+});

@@ -33,6 +33,8 @@ export interface LigneReleve {
     modifiee?: boolean;
     /** Des séances ont changé depuis cette modification : à revoir avant de valider. */
     aRevoir?: boolean;
+    /** Brouillon supprimé par le praticien (20261205110000) : pas de facture Horizon ce mois-ci. */
+    ecartee?: boolean;
   } | null;
   externe: { id: string; montant: number; reference: string | null; regleLe: string | null; moyen: MoyenReglement | null } | null;
 }
@@ -73,7 +75,7 @@ export function lireLigneReleve(r: Record<string, unknown>): LigneReleve {
 
 // ── État d'un contrat pour le mois ────────────────────────────────────────────────────────────────
 
-export type Etat = 'bloque' | 'a_confirmer' | 'a_valider' | 'a_facturer' | 'facture' | 'regle';
+export type Etat = 'bloque' | 'a_confirmer' | 'a_valider' | 'a_facturer' | 'facture' | 'regle' | 'supprime';
 
 const FACTURE_EMISE = new Set(['validee', 'envoyee', 'en_retard', 'payee']);
 
@@ -85,6 +87,8 @@ const FACTURE_EMISE = new Set(['validee', 'envoyee', 'en_retard', 'payee']);
 export function etatLigne(l: LigneReleve): Etat {
   if (l.externe) return l.externe.regleLe ? 'regle' : 'facture';
   if (l.facture && FACTURE_EMISE.has(l.facture.statut)) return l.facture.statut === 'payee' ? 'regle' : 'facture';
+  // Brouillon supprimé (2026-12-05) : rien à facturer dans Horizon ce mois-ci, rien à proposer.
+  if (l.facture?.statut === 'brouillon' && l.facture.ecartee) return 'supprime';
   if (l.montantCalcule === null) return 'bloque';
   if (l.nbSeances === 0 && !l.forfait) return 'a_confirmer';
   return l.reglement === 'facture' ? 'a_valider' : 'a_facturer';
@@ -106,6 +110,7 @@ export const LIBELLES_ETAT: Record<Etat, string> = {
   a_facturer: 'À facturer',
   facture: 'Facturé · en attente',
   regle: 'Réglé',
+  supprime: 'Facture supprimée',
 };
 
 export const LIBELLES_REGLEMENT: Record<Reglement, string> = {
@@ -118,7 +123,7 @@ export const LIBELLES_REGLEMENT: Record<Reglement, string> = {
 // ── Totaux ────────────────────────────────────────────────────────────────────────────────────────
 
 interface Totaux {
-  /** Valeur des prestations réalisées du mois (montants calculés connus). */
+  /** Valeur des prestations réalisées du mois (montants calculés connus ; brouillon modifié : son total). */
   realise: number;
   /** Part SAP du réalisé. */
   realiseSap: number;
@@ -137,7 +142,9 @@ const euros = (c: number) => c / 100;
 export function totaux(lignes: LigneReleve[]): Totaux {
   const t = { realise: 0, realiseSap: 0, facture: 0, encaisse: 0, enAttente: 0, cesu: 0, nbSeances: 0 };
   for (const l of lignes) {
-    const calcule = centimes(l.montantCalcule ?? 0);
+    // Un brouillon modifié à la main fait foi pour le réalisé aussi (retour de Pierre du 2026-12-05 : 54 € passés
+    // à 35 €, le total du mois restait à 789 €). Sinon, la valeur calculée depuis les séances.
+    const calcule = centimes(l.facture?.statut === 'brouillon' && l.facture.modifiee ? l.facture.totalHt : (l.montantCalcule ?? 0));
     const montant = centimes(montantLigne(l));
     const etat = etatLigne(l);
     t.realise += calcule;

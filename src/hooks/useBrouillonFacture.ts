@@ -6,6 +6,7 @@ import {
   type FactureBrouillon, type ProfilFacturation,
 } from '../lib/facturesAValider';
 import type { LigneEnvoyee } from '../lib/brouillonModifiable';
+import type { Presentation } from '../lib/facturesAValider';
 
 // Fenêtre « Aperçu de la facture » (2026-12-05) : UN brouillon, relu de la base à chaque ouverture et après
 // chaque geste. Tout passe sous la RLS du praticien connecté ; les fonctions de la migration 20261205100000
@@ -87,6 +88,26 @@ export function useBrouillonFacture(factureId: string) {
     return {};
   }, [recharger]);
 
+  /**
+   * Supprime le brouillon (20261205110000) : il n'est plus proposé à la validation et ne se recrée pas pour
+   * ce mois ; les séances restent dans l'agenda. Rétablissable depuis « Mon mois ».
+   */
+  const supprimer = useCallback(async (): Promise<Resultat> => {
+    const { error } = await supabase.rpc('supprimer_brouillon_facture', { p_facture_id: factureId });
+    return error ? { erreur: error.message } : {};
+  }, [factureId]);
+
+  /**
+   * Présentation du PDF pour CE contrat (20261028100000) : « detaillee » (une ligne par séance) ou « globale »
+   * (une ligne d'accompagnement). Retour de Pierre du 2026-12-05 : il veut le détail sur la facture.
+   */
+  const changerPresentation = useCallback(async (presentation: Presentation): Promise<Resultat> => {
+    if (!facture?.contratId) return { erreur: 'Contrat introuvable' };
+    const { error } = await supabase.from('contrats').update({ presentation_facture: presentation }).eq('id', facture.contratId).select('id');
+    recharger();
+    return error ? { erreur: error.message } : {};
+  }, [facture?.contratId, recharger]);
+
   /** Valide le brouillon (numéro définitif). */
   const valider = useCallback(async (): Promise<Resultat & { numero?: string }> => {
     const { data, error } = await supabase.rpc('valider_facture', { p_facture_id: factureId });
@@ -94,5 +115,5 @@ export function useBrouillonFacture(factureId: string) {
     return { numero: String(data) };
   }, [factureId]);
 
-  return { facture, statut, profil, nomEmetteur, chargement, erreur, recharger, enregistrer, retablir, annulerSeance, valider };
+  return { facture, statut, profil, nomEmetteur, chargement, erreur, recharger, enregistrer, retablir, annulerSeance, supprimer, changerPresentation, valider };
 }

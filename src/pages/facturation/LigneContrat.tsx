@@ -17,10 +17,10 @@ import {
 // une pastille dit s'il a été modifié à la main, et s'il est à revoir (séances changées depuis).
 
 const TON: Record<Etat, TonPastille> = {
-  bloque: 'rouge', a_confirmer: 'orange', a_valider: 'neutre', a_facturer: 'neutre', facture: 'orange', regle: 'vert',
+  bloque: 'rouge', a_confirmer: 'orange', a_valider: 'neutre', a_facturer: 'neutre', facture: 'orange', regle: 'vert', supprime: 'neutre',
 };
 
-export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onApercu, onCopier, onModifier, onAnnulerFacturation, onAnnulerReglement }: {
+export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onApercu, onRestaurer, onCopier, onModifier, onAnnulerFacturation, onAnnulerReglement }: {
   ligne: LigneReleve;
   etat: Etat;
   nom: string;
@@ -29,6 +29,8 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onAper
   onAgir: () => void;
   /** Ouvre l'aperçu du brouillon Horizon du mois. */
   onApercu: () => void;
+  /** Rétablit un brouillon supprimé (2026-12-05). */
+  onRestaurer: () => void;
   onCopier: () => void;
   onModifier: (champs: { montant: number; reference: string | null }) => Promise<boolean>;
   onAnnulerFacturation: () => void;
@@ -38,7 +40,7 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onAper
   const [edition, setEdition] = useState<{ montant: string; reference: string } | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const ext = ligne.externe;
-  const brouillon = !ext && ligne.facture?.statut === 'brouillon';
+  const brouillon = !ext && ligne.facture?.statut === 'brouillon' && !ligne.facture.ecartee;
   const lien = 'inline-flex items-center gap-1.5 min-h-9 px-2 rounded-lg text-[13px] font-semibold text-[#147A64] hover:bg-[#E6F5F1]';
   const idDetail = `detail-${ligne.contratId}`;
 
@@ -60,7 +62,7 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onAper
           <span className="block text-sm font-bold text-[#1A2332] truncate">{nom}</span>
           <span className="block text-xs text-[#5A6B7A] truncate">{sousTitre}</span>
         </button>
-        <div className="text-right text-sm font-extrabold tabular-nums text-[#1A2332]">{etat === 'bloque' ? '—' : formaterEuro(montantLigne(ligne))}</div>
+        <div className="text-right text-sm font-extrabold tabular-nums text-[#1A2332]">{etat === 'bloque' || etat === 'supprime' ? '—' : formaterEuro(montantLigne(ligne))}</div>
         <div className="col-start-2 sm:col-start-auto flex flex-wrap gap-1">
           <Pastille ton={TON[etat]}>{LIBELLES_ETAT[etat]}</Pastille>
           {brouillon && ligne.facture?.modifiee && (
@@ -92,6 +94,14 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onAper
           {ligne.facture?.numero && <div>Facture Horizon n° <span className="font-mono">{ligne.facture.numero}</span> · <Link to="/factures" className="text-[#147A64] font-semibold">PDF, envoi, avoir</Link></div>}
           {ext && <div>Facturé hors Horizon{ext.reference ? <> · n° <span className="font-mono">{ext.reference}</span></> : ''}{ext.regleLe ? ` · réglé le ${formaterDate(ext.regleLe)}${ext.moyen ? ` (${LIBELLES_MOYEN[ext.moyen]})` : ''}` : ''}</div>}
           {ligne.seancesAConfirmer > 0 && <div className="text-[#8A5300]">{ligne.seancesAConfirmer} séance{ligne.seancesAConfirmer > 1 ? 's' : ''} passée{ligne.seancesAConfirmer > 1 ? 's' : ''} encore à confirmer ce mois-ci.</div>}
+          {etat === 'supprime' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[#3D4C5A]">Brouillon supprimé : Horizon ne le recrée pas pour ce mois. Les séances restent dans l'agenda.</span>
+              <button type="button" onClick={onRestaurer} disabled={enCours} className={lien} data-testid="restaurer-facture">
+                <Undo2 size={14} aria-hidden="true" />Rétablir la facture
+              </button>
+            </div>
+          )}
           {brouillon && ligne.facture?.aRevoir && (
             <div className="text-[#8A5300]">Des séances ont changé depuis votre modification de la facture : relisez-la avant de la valider.</div>
           )}
