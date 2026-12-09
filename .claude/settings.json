@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enableWorkflows": true,
+  "extraKnownMarketplaces": {
+    "claude-plugins-official": {
+      "source": { "source": "github", "repo": "anthropics/claude-plugins-official" }
+    },
+    "claude-code-workflows": {
+      "source": { "source": "github", "repo": "wshobson/agents" }
+    }
+  },
+  "enabledPlugins": {
+    "claude-security@claude-plugins-official": true,
+    "comprehensive-review@claude-code-workflows": true,
+    "code-refactoring@claude-code-workflows": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(bash .claude/scripts/verifier.sh)",
+      "Bash(node .claude/scripts/lint-cliquet.mjs)",
+      "Bash(node .claude/scripts/lint-cliquet.mjs --resserrer)",
+      "Bash(npm run build)",
+      "Bash(npm run typecheck:api)",
+      "Bash(npm run typecheck:e2e)",
+      "Bash(npm run test:unit:ci)",
+      "Bash(npm run lint)",
+      "Bash(npx tsc:*)",
+      "Bash(npx vitest run:*)",
+      "Bash(npx eslint:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./.env.production)",
+      "Read(./.env.staging)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/garde-fou.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}
