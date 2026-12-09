@@ -1,0 +1,21 @@
+{
+  "id": "F202",
+  "title": "A practitioner-opened patient session is minted as an ordinary 30-day patient token, so its writes are recorded as the patient's own and the delegation's audit row does not name the practitioner",
+  "outcome": "unresolved",
+  "verification": "No independent check could be started: the Agent tool needed to start one was not available to this stage. The claim was traced by the stage agent only.",
+  "question": "Is \"Voir l'espace patient\" meant to let the practitioner act as the patient (validate sessions, report absences, record effort), or only to view? If only to view, the write handlers should refuse a delegated token; if acting is intended, each act should still record the practitioner.",
+  "severity": "LOW",
+  "cwe_id": "CWE-223",
+  "file": "api/_lib/patientSession.ts",
+  "line": 96,
+  "symbol": "accesViaPraticien",
+  "snippet": "  const token = await signPatientToken(participantId);",
+  "impact": "A practitioner can enter session validations, effort ratings, absence notices, test results and push subscriptions in an own patient's space that the server records as the patient's own acts, with no trace of who made them, for 30 days after one click.",
+  "description": "accesViaPraticien (api/_lib/patientSession.ts:65-98) signs the same token as the code login (api/_lib/patientAuth.ts:27-33: participant_id only, 30 days), and its audit row (:95) carries no practitioner id. The patient write handlers verify only participant_id (patientAuth.ts:35-45) and log their acts as patient_* events. The delegation is known only to the browser (src/pages/EspacePatient.tsx:38-41, sessionStorage); the 30-day irrevocability itself is documented (docs/SECURITE.md points 5 and 12) and not claimed here.",
+  "exploit_scenario": "A practitioner clicks \"Voir l'espace patient\" (or POSTs /api/patient/session with Authorization: Bearer <own JWT> and {participantId}), receives a patient token, and POSTs /api/patient/retour-seance {borgRpe, bienEtre} with it; retours_seance and the audit event patient_retour_submit carry only the patient's id.",
+  "preconditions": [
+    "Practitioner login",
+    "The participant belongs to that practitioner (acces_participant_pour)"
+  ],
+  "recommendation": "Record the crossing: a claim naming the practitioner in the delegated token and in the delegation's audit metadata, a lifetime equal to the practitioner's session, and write handlers that refuse a delegated token or log the practitioner with each act. Patients see no change; practitioners' delegated view would last one session."
+}

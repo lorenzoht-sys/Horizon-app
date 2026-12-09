@@ -1,0 +1,19 @@
+{
+  "id": "F203",
+  "title": "A session opened by a recovery or invite link is processed by every server-side handler before the password is set; only the SPA enforces that step",
+  "outcome": "unresolved",
+  "verification": "No independent check could be started: the Agent tool needed to start one was not available to this stage. The claim was traced by the stage agent only.",
+  "severity": "LOW",
+  "cwe_id": "CWE-602",
+  "file": "api/claude.ts",
+  "line": 30,
+  "symbol": "handler",
+  "snippet": "  const { data: userData, error: userErr } = await supabase.auth.getUser(token);",
+  "impact": "Whoever holds a valid recovery or invite link can use the account through the API without ever setting a password, leaving the owner's password unchanged; nothing beyond what the link already grants.",
+  "description": "src/App.tsx:201-212 declares that a session opened by an e-mail link must not use the application until a password is set, and enforces it with a localStorage flag in the browser (:218-245). No server-side code reads the session's method (no amr check in api/, supabase/functions/ or src/lib/); api/claude.ts:30, supprimer-planifiees.ts:31, adminAuth.ts:51, patientSession.ts:75, analyser-seance:126, facturation-envoi:67 and PostgREST's auth.uid() policies accept it. That these sessions carry ordinary tokens with an amr claim rests on knowledge of Supabase Auth.",
+  "exploit_scenario": "The holder of a recovery link follows it with a non-browser client, takes access_token from the redirect fragment, and calls /rest/v1/participants and /api/claude with it; the requests are served although no password was set. No flaw in the exposed code is claimed beyond the missing server-side step.",
+  "preconditions": [
+    "A valid, unconsumed recovery or invite link for the account (delivered to its mailbox)"
+  ],
+  "recommendation": "Enforce the step on the server: refuse sessions whose amr holds only recovery, invite or otp until a recorded password-set flag is present, or end the session after the password is set and require a password login. Legitimate users see one extra login after a reset."
+}

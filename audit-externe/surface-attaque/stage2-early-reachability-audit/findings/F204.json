@@ -1,0 +1,17 @@
+{
+  "id": "F204",
+  "title": "The patient-login rate limit counts then records in two separate queries, so concurrent guesses from one IP pass the 5-per-15-minutes cap",
+  "outcome": "unresolved",
+  "verification": "No independent check could be started: the Agent tool needed to start one was not available to this stage. The claim was traced by the stage agent only.",
+  "severity": "LOW",
+  "cwe_id": "CWE-367",
+  "file": "api/_lib/patientSession.ts",
+  "line": 41,
+  "symbol": "connexionParCode",
+  "snippet": "  const { data: patient, error } = await supabase",
+  "impact": "An unauthenticated attacker gets more patient-code guesses per IP per 15 minutes than the declared 5, as many as it can send at once; with 31^8 possible codes this alone does not make guessing practical.",
+  "description": "connexionParCode checks the attempt count (api/_lib/patientAuth.ts:64-72) at patientSession.ts:32 and records the attempt (:74-76) only at :37, with no transaction, lock or database function joining them. Requests in flight together all read a count below 5 and all reach the code lookup at :41. That the platform runs concurrent invocations in parallel rests on knowledge.",
+  "exploit_scenario": "The attacker sends N simultaneous POST /api/patient/session requests from one IP, each with a different candidate code; all N pass the count check and are looked up. No flaw beyond the guard's race is claimed.",
+  "preconditions": [],
+  "recommendation": "Insert the attempt first and count afterwards (refuse when the count including it exceeds 5), or do both in one SQL function; treat a failed count as a refusal. Users see no change."
+}

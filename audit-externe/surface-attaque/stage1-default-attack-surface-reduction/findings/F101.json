@@ -1,0 +1,22 @@
+{
+  "id": "F101",
+  "title": "Public self-signup is left open in the shipped Supabase configuration although the app only creates practitioner accounts by invitation, and every self-created account gets the practitioner role",
+  "outcome": "unresolved",
+  "verification": "The independent check could not be started: the tool that starts it (the Agent tool) was not given to this stage agent, so no fresh agent re-derived the claim or the gate's no-change claim. The stage's own trace is in F101.md. The hosted projects' signup toggle is not in the code and was read by nobody.",
+  "question": "Is 'Allow new users to sign up' off in the production and staging Supabase dashboards (docs/SECURITE.md, open point 9)? If on, anyone can create a practitioner account in production now, and the dashboard toggle is the fix there (the patch only changes supabase/config.toml). Does anything still create accounts through public signup (a stale cached build with the removed /register page, a script, a partner)? If no, the gate can be applied; if yes, retire that path first.",
+  "severity": "MEDIUM",
+  "cwe_id": "CWE-1188",
+  "file": "supabase/config.toml",
+  "line": 176,
+  "symbol": "[auth] enable_signup",
+  "snippet": "enable_signup = true",
+  "impact": "A stranger holding only the public anon key creates a confirmed account and, through the auth.users trigger, a practitioner role and session: an own (empty) tenant, the Anthropic-backed endpoints at the project's cost (/api/claude, 100 calls per hour per account; analyser-seance with no per-account limit), invoice e-mail sending from the project's sender address, and every PostgREST table and function granted to authenticated. No other practitioner's data is claimed.",
+  "description": "supabase/config.toml enables signup (line 176) with e-mail confirmation off (line 226), but nothing in the target calls signup: the /register route was removed (src/App.tsx lines 425-435) and accounts are created by admin invitation (api/admin.ts line 265). The trigger trg_auth_users_role_par_defaut gives every new auth.users row the praticien role, and the practitioner routes only check for a valid Supabase user. That GoTrue serves /auth/v1/signup when this flag is on, and the hosted projects' own setting, rest on knowledge, not on code read.",
+  "exploit_scenario": "The attacker takes the anon key from the public JavaScript bundle and sends POST /auth/v1/signup with any e-mail and password; with confirmations off GoTrue returns a session. The AFTER INSERT trigger inserts a praticien role. With that token the attacker calls /api/claude, the analyser-seance and facturation-envoi Edge Functions, and PostgREST as authenticated.",
+  "preconditions": [
+    "No login: only the public anon key from the browser bundle",
+    "The hosted project's signup toggle is on, as in the shipped supabase/config.toml line 176 (not visible in the code; docs/SECURITE.md line 89)"
+  ],
+  "recommendation": "Set [auth] enable_signup = false in supabase/config.toml and turn off 'Allow new users to sign up' in the production and staging dashboards; leave [auth.email] enable_signup = true, which in the Supabase CLI switches the e-mail provider itself, password login included (knowledge). By reading, invitation, admin user creation, password login and recovery do not use the signup handler, so nothing a default install does changes (GoTrue behaviour is knowledge, not code read; nothing was run). Users can no longer self-register. The gate's claim was not independently checked.",
+  "gate": "unresolved"
+}

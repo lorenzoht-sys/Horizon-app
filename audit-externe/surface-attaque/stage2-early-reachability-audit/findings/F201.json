@@ -1,0 +1,23 @@
+{
+  "id": "F201",
+  "title": "Any practitioner account can test whether a patient access code exists in any tenant through the global unique index on participants.code_acces, outside the login rate limit",
+  "outcome": "unresolved",
+  "verification": "No independent check could be started: the Agent tool needed to start one was not available to this stage. The claim was traced by the stage agent only.",
+  "question": "Is public signup closed in the production and staging Supabase dashboards? If it is, only existing practitioner accounts can run this test; if it is not, anyone can, after creating an account.",
+  "chain": "Stage 1's F101 and this stage's F206 (public signup on in supabase/config.toml:176, confirmation off :226) widen who can reach F201: with signup open, anyone can create the account the code test needs; with it closed, only existing practitioners can. Production's dashboard setting is not in the code.",
+  "severity": "MEDIUM",
+  "cwe_id": "CWE-204",
+  "file": "supabase/migrations/20260528000000_baseline_schema_prod.sql",
+  "line": 1875,
+  "symbol": "idx_participants_code_acces",
+  "snippet": "CREATE UNIQUE INDEX \"idx_participants_code_acces\" ON \"public\".\"participants\" USING \"btree\" (\"code_acces\");",
+  "impact": "A practitioner (or, with signup open, anyone) can find live patient access codes of other practitioners' patients without the login rate limit, then open those patients' spaces: read their health record and write as them for 30 days.",
+  "description": "code_acces is the patient space's only credential (src/utils/codeAcces.ts:11-14), guarded on /api/patient/session by 5 attempts per 15 minutes per IP (api/_lib/patientSession.ts:32-37). The same value sits under a unique index spanning all tenants (baseline :1875) in a table every authenticated account may insert into and update through PostgREST (grant :3674, policies 20261201150000_retrait_organisations.sql:212-215), with the value chosen by the client (src/hooks/useParticipants.ts:70-76); no trigger or check touches it. That PostgREST returns the colliding key in its error detail, accepts many rows per request, and is not rate-limited by default rests on knowledge, not on code read.",
+  "exploit_scenario": "With any authenticated account, the attacker POSTs arrays of participant rows to /rest/v1/participants, each with rgpd.consentementObtenu true and a candidate code_acces, ending each batch with a row that fails the consent check so nothing persists; a 23505 unique violation names a live code. The attacker POSTs that code to /api/patient/session, receives a 30-day patient token, and calls GET /api/patient/me and the patient write endpoints with it.",
+  "preconditions": [
+    "An authenticated Supabase account (any account: the insert policy checks only praticien_id = auth.uid())",
+    "With public signup on (supabase/config.toml:176) and e-mail confirmation off (:226), as in the repository's configuration: 0 changes from that default; the account is self-created",
+    "Large request volume: about 8.5e11 / N candidates before a first hit, N being the number of live codes"
+  ],
+  "recommendation": "Generate code_acces in the database (default or BEFORE INSERT trigger ignoring the client's value), keep it unchanged on UPDATE, and remove INSERT/UPDATE on that column from authenticated through column privileges; the SPA reads the generated code back. Users see no change; practitioners can no longer choose a patient's code."
+}

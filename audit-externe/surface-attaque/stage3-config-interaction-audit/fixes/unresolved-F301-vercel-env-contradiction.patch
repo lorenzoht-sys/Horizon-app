@@ -1,0 +1,46 @@
+--- a/clevercloud/serveur/serveur.mjs
++++ b/clevercloud/serveur/serveur.mjs
+@@ -41,13 +41,20 @@
+  * variable n'existe pas : sans ce garde-fou, la production Clever Cloud
+  * renverrait les messages d'erreur Postgres au navigateur. On exige donc
+  * APP_ENV et on en déduit VERCEL_ENV, sans toucher aux routes.
++ * Une VERCEL_ENV déjà posée qui contredit APP_ENV (copiée d'un export Vercel,
++ * par exemple) gagnerait sans bruit et rouvrirait le détail des erreurs en
++ * production : le serveur refuse alors de démarrer.
+  */
+ export function verifierEnvironnement(env = process.env) {
+   const appEnv = env.APP_ENV;
+   if (appEnv !== 'production' && appEnv !== 'staging' && appEnv !== 'development') {
+     throw new Error('APP_ENV doit valoir production, staging ou development.');
+   }
+-  if (!env.VERCEL_ENV) env.VERCEL_ENV = appEnv === 'staging' ? 'preview' : appEnv;
++  const deduit = appEnv === 'staging' ? 'preview' : appEnv;
++  if (env.VERCEL_ENV && env.VERCEL_ENV !== deduit) {
++    throw new Error(`VERCEL_ENV (${env.VERCEL_ENV}) contredit APP_ENV (${appEnv}) : retirer VERCEL_ENV, il se déduit d'APP_ENV.`);
++  }
++  env.VERCEL_ENV = deduit;
+   return appEnv;
+ }
+ 
+--- a/clevercloud/serveur/serveur.test.mjs
++++ b/clevercloud/serveur/serveur.test.mjs
+@@ -104,6 +104,19 @@
+   assert.equal(st.VERCEL_ENV, 'preview');
+ });
+ 
++test('une VERCEL_ENV déjà posée qui contredit APP_ENV est refusée', () => {
++  // Sinon elle gagnerait en silence : APP_ENV=production avec VERCEL_ENV=preview
++  // renverrait le détail des erreurs Postgres (api/patient/retour-seance.ts).
++  assert.throws(() => verifierEnvironnement({ APP_ENV: 'production', VERCEL_ENV: 'preview' }), /contredit APP_ENV/);
++  assert.throws(() => verifierEnvironnement({ APP_ENV: 'production', VERCEL_ENV: 'development' }), /contredit APP_ENV/);
++  const meme = { APP_ENV: 'production', VERCEL_ENV: 'production' };
++  verifierEnvironnement(meme);
++  assert.equal(meme.VERCEL_ENV, 'production');
++  const vide = { APP_ENV: 'production', VERCEL_ENV: '' };
++  verifierEnvironnement(vide);
++  assert.equal(vide.VERCEL_ENV, 'production');
++});
++
+ test('cron interne : instance 0 seulement, à HH:15 UTC', () => {
+   assert.equal(cronInterneActif({}), false);
+   assert.equal(cronInterneActif({ CRON_INTERNE: '1' }), true);

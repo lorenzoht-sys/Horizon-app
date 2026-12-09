@@ -1,0 +1,9 @@
+{
+  "id": "F103",
+  "title": "The shipped configuration enables the Realtime service although nothing in the app uses it",
+  "outcome": "unproven",
+  "verification": "Trace blocked: the code that would be reached (the Realtime server) is not in the target, and the hosted project's Realtime settings are not in the code; the supabase_realtime publication holds no table (baseline line 3252), so no database change is streamed.",
+  "question": "Does anything use Supabase Realtime? If not, disabling it for the local stack ([realtime] enabled = false) and restricting it in the hosted project's settings takes an unused WebSocket service out of the anon key's reach; if yes, keep it.",
+  "file": "supabase/config.toml",
+  "line": 88
+}

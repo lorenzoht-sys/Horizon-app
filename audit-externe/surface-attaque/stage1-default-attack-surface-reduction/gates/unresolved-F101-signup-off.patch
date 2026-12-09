@@ -1,0 +1,18 @@
+--- a/supabase/config.toml
++++ b/supabase/config.toml
+@@ -173,7 +173,14 @@
+ # Requires enable_refresh_token_rotation = true.
+ refresh_token_reuse_interval = 10
+ # Allow/disallow new user signups to your project.
+-enable_signup = true
++# Fermé : l'inscription autonome a été retirée de l'application le 2026-08-29
++# (src/App.tsx, route /register) et les comptes praticiens se créent sur
++# invitation (api/admin.ts, admin.inviter). Ouvert, ce réglage laissait
++# quiconque créer un compte par l'API Auth avec la clé anon publique, et le
++# trigger trg_auth_users_role_par_defaut lui donnait le rôle « praticien ».
++# Ce fichier ne règle que la pile locale : le projet hébergé se règle dans le
++# tableau de bord (docs/SECURITE.md, point ouvert 9).
++enable_signup = false
+ # Allow/disallow anonymous sign-ins to your project.
+ enable_anonymous_sign_ins = false
+ # Allow/disallow testing manual linking of accounts

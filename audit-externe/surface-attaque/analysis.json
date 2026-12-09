@@ -1,0 +1,16 @@
+{
+  "scan_id": "cc27bb6b-dd50-4494-b5d9-6d5c34aed59b",
+  "started_at": "2026-12-09T16:13:36+00:00",
+  "revision": {
+    "versioned": true,
+    "commit": "ac14828e30b58d4497d5501797b0a2f53b6a17ab",
+    "branch": "audit/decembre-2026",
+    "dirty": false
+  },
+  "git_status": "",
+  "stages": [
+    "stage1-default-attack-surface-reduction",
+    "stage2-early-reachability-audit",
+    "stage3-config-interaction-audit"
+  ]
+}

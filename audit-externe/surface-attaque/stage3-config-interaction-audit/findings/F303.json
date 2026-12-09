@@ -1,0 +1,8 @@
+{
+  "id": "F303",
+  "title": "A practitioner can rewrite pdf_path on their own invoice and obtain a service-key signed URL for another practitioner's invoice PDF",
+  "outcome": "unresolved",
+  "verification": "No independent check could be started: this stage agent had no tool able to start the independent check agent. Nothing was built or run.",
+  "question": "",
+  "chain": "Stage 2's F206 (self-signup open with no e-mail confirmation in supabase/config.toml, unresolved there) widens who can reach F303 from existing practitioners to anyone who creates an account, if production Auth matches the repository. The victim practitioner's UUID is still needed."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "F206",
+  "title": "With the repository's Supabase settings, anyone can self-register an account that every server-side practitioner check accepts, so all practitioner-gated code runs without any operator-issued credential",
+  "outcome": "unresolved",
+  "verification": "No independent check could be started: the Agent tool needed to start one was not available to this stage. The claim was traced by the stage agent only.",
+  "question": "Is public signup closed in the production and staging Supabase dashboards, and does anything still rely on it? If closed, this finding concerns the repository's local configuration only; if open, every practitioner-gated path is reachable by anyone.",
+  "severity": "MEDIUM",
+  "cwe_id": "CWE-1188",
+  "file": "supabase/config.toml",
+  "line": 176,
+  "symbol": "[auth] enable_signup",
+  "snippet": "enable_signup = true",
+  "impact": "An attacker with no credential gets a practitioner account: it uses the Anthropic-backed endpoints at the project's expense (analyser-seance without any rate limit), sends invoice e-mails from the project's sending domain to any address with a sender name and reply-to of its choosing, and can run F201's code test.",
+  "description": "supabase/config.toml:176 and :221 allow signup and :226 skips e-mail confirmation; every new account gets the practitioner role (baseline :151-163, :3867-3870), and the server-side checks (api/claude.ts:30, supprimer-planifiees.ts:31, patientSession.ts:75, analyser-seance:126, facturation-envoi:67, PostgREST auth.uid() policies) validate only the token. The code declares self-signup removed on purpose (src/App.tsx:425-434; docs/SECURITE.md point 9). The signup endpoint's behavior and the hosted projects' settings are not in the code and rest on knowledge.",
+  "exploit_scenario": "The attacker signs up through the Supabase Auth signup endpoint with any e-mail and password, receives a session at once, and calls /api/claude and analyser-seance with it, or creates a participant, contract and invoice through PostgREST, validates it, and calls facturation-envoi with an e-mail address of its choice.",
+  "preconditions": [
+    "Public signup on and e-mail confirmation off, as in supabase/config.toml (0 changes from the repository's configuration); production's dashboard setting is unknown",
+    "For the e-mail path: RESEND_API_KEY configured and the invoice PDF generated (Vault secrets for the validation trigger)"
+  ],
+  "recommendation": "Turn signup off (enable_signup = false at supabase/config.toml:176 and :221, and the dashboard toggle on hosted projects); optionally check an invitation allow-list with the token on the server. Invited practitioners see no change; self-registration stops."
+}

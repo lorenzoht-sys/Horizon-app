@@ -1,0 +1,41 @@
+{
+  "generated_at": "2026-12-09T21:06:50+00:00",
+  "scan_id": "cc27bb6b-dd50-4494-b5d9-6d5c34aed59b",
+  "mode": "scan.attack-surface",
+  "plugin_version": "0.13.1",
+  "scan_prefix": "",
+  "scope": [],
+  "revision": {
+    "versioned": true,
+    "commit": "ac14828e30b58d4497d5501797b0a2f53b6a17ab",
+    "branch": "audit/decembre-2026",
+    "dirty": false
+  },
+  "revision_source": "self-reported",
+  "model": null,
+  "stages": [
+    "stage1-default-attack-surface-reduction",
+    "stage2-early-reachability-audit",
+    "stage3-config-interaction-audit"
+  ],
+  "findings": {
+    "total": 0,
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0
+  },
+  "verification": {
+    "status": "unverified",
+    "records": 15,
+    "confirmed": 0,
+    "observed": 0,
+    "unresolved": 12,
+    "left_out": 0,
+    "unproven": 3,
+    "refuted": 0,
+    "stages_on_own_word": [],
+    "reason": "the independent check did not settle 12 findings",
+    "reason_kind": "findings-unresolved"
+  }
+}

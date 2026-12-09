@@ -1,0 +1,616 @@
+--- /dev/null
++++ b/attack-surface-regression/README.md
+@@ -0,0 +1,112 @@
++# Suite de non-régression : analyse de surface d'attaque (étape 1)
++
++Cette suite vérifie deux choses, au niveau HTTP, sans navigateur :
++
++1. **`fonctionnel.spec.ts`** : les fonctions de base d'une installation par
++   défaut. Elle doit passer **à l'identique** avant et après l'application des
++   portes (patchs du dossier `gates/` de l'analyse). C'est la mesure de « aucun
++   changement de comportement par défaut ».
++2. **`portes.spec.ts`** : un contrôle par porte. Il **échoue** sans la porte
++   (il documente l'exposition) et passe une fois la porte posée.
++
++Rien de cette suite n'a été exécuté par l'analyse : chaque porte reste **non
++vérifiée** tant que vous ne l'avez pas lancée vous-même.
++
++## Ce qui est couvert
++
++| Fonction | Test |
++| --- | --- |
++| Front servi (réécriture SPA) | `front : la page de connexion est servie` |
++| Connexion praticien (e-mail + mot de passe) | `connexion praticien…` |
++| Rôle par défaut d'un nouveau compte (trigger) | `rôle « praticien »…` |
++| Invitation d'un praticien (appel GoTrue de `admin.inviter`) | `invitation d'un praticien…` |
++| Mot de passe oublié | `demande de réinitialisation…` |
++| Onboarding (profil praticien) | `onboarding…` |
++| Bénéficiaire : création, modification, lecture | `bénéficiaire…` |
++| Agenda : création d'une séance | `agenda…` |
++| Cloisonnement de la clé anon | `cloisonnement…` |
++| Structure et portail structure (`/api/structure/data`) | `structure…`, `portail structure…` |
++| Flux ICS (`/api/planning/ics`) | `flux ICS…` (2 tests) |
++| Espace patient : connexion par code, `/api/patient/me` | `espace patient : connexion…` |
++| Espace patient : `/api/patient/activite`, `/api/patient/push-subscribe` | `espace patient : …` (2 tests) |
++| Accès délégué du praticien (`/api/patient/session`) | `accès délégué…` |
++| Assistant IA (`/api/claude`), authentification | `assistant IA…` |
++| `/api/seances/supprimer-planifiees`, authentification | `séances planifiées…` |
++| `/api/admin`, refus d'un non-admin | `administration…` |
++| Edge Functions `analyser-seance` et `facture-lien` | 2 tests, si `AS_ORIGINE` est fourni |
++
++Non couvert, volontairement : le rendu des écrans (suite `e2e/`), l'appel
++réel à l'API Claude (sauf `AS_TEST_CLAUDE=1`, payant), la génération et
++l'envoi des factures (PDF, Resend : envoi d'e-mails réels), la tâche
++planifiée `/api/cron/rappels` (secret, effets de bord), les actions admin
++sur d'autres comptes.
++
++## Où la lancer
++
++**Jamais en production** : la suite crée puis supprime un compte praticien, un
++compte invité, un bénéficiaire, une séance et une structure. Elle refuse de
++démarrer si l'URL visée contient la référence du projet de production ou le
++domaine canonique.
++
++Deux cibles possibles :
++
++- **Pile locale** : `supabase start` (lit `supabase/config.toml`) et l'application
++  servie par `vercel dev` (routes `/api/*`) branchée sur cette pile. C'est la
++  seule cible où le patch de la porte F101 agit directement.
++- **Staging** : Preview Vercel + projet Supabase de staging (voir
++  `e2e/README.md`). Le patch F101 ne change pas un projet hébergé : la porte
++  équivalente s'y pose dans le tableau de bord (Authentication, « Allow new
++  users to sign up » désactivé). N'utilisez pas `supabase config push` avec ce
++  fichier vers un projet hébergé : il pousserait aussi les réglages locaux
++  (`site_url = "http://127.0.0.1:3000"`, etc.).
++
++## Variables d'environnement
++
++| Variable | Obligatoire | Rôle |
++| --- | --- | --- |
++| `AS_SUPABASE_URL` | oui | URL du projet Supabase visé (local : `http://127.0.0.1:54321`) |
++| `AS_SUPABASE_ANON_KEY` | oui | clé `anon` de ce projet |
++| `AS_SUPABASE_SERVICE_ROLE_KEY` | oui | clé `service_role` (création et suppression des comptes de test) |
++| `AS_BASE_URL` | non | URL de l'application (`vercel dev` ou Preview) ; sans elle, les tests `/api/*` et le front sont ignorés |
++| `VERCEL_AUTOMATION_BYPASS_SECRET` | contre un Preview protégé | même rôle que pour `e2e/` |
++| `AS_ORIGINE` | non | origine présente dans `ORIGINES_AUTORISEES` des Edge Functions ; sans elle, leurs 2 tests sont ignorés |
++| `AS_TEST_CLAUDE` | non | `1` pour un vrai appel à l'API Claude (coût) |
++
++Sans les trois variables obligatoires, tout est ignoré (`skip`), pas en échec.
++
++## Procédure
++
++```bash
++# 1. Installation SANS les portes : référence.
++npx playwright test -c attack-surface-regression fonctionnel   # doit passer
++npx playwright test -c attack-surface-regression portes        # F101 échoue si l'inscription est ouverte
++
++# 2. Poser les portes.
++git apply <patch de la porte F101>                              # dossier gates/ de l'analyse
++supabase stop && supabase start                                 # pile locale : config.toml relu au démarrage
++#    (staging hébergé : désactiver l'inscription dans le tableau de bord)
++
++# 3. Installation AVEC les portes.
++npx playwright test -c attack-surface-regression fonctionnel   # doit passer à l'identique
++npx playwright test -c attack-surface-regression portes        # doit passer
++```
++
++Si `fonctionnel` change de résultat entre l'étape 1 et l'étape 3, la porte
++modifie le comportement par défaut : ne l'appliquez pas en l'état.
++
++## Effets de bord et limites
++
++- Nettoyage en fin de suite, par identifiant précis. Restent : des lignes
++  `audit_logs` (table append-only, `participant_id` remis à NULL), une ligne
++  `patient_login_attempts`.
++- Deux e-mails (invitation, mot de passe oublié) vers des adresses
++  `@example.com`, qui ne sont jamais délivrées (pile locale : boîte de test
++  locale). La configuration locale n'autorise que 2 e-mails par heure
++  (`[auth.rate_limit] email_sent = 2`) : en cas de 429, attendez une heure.
++- Une connexion patient par code : 1 des 5 tentatives autorisées par
++  15 minutes et par IP.
++- Sans la porte F101, `portes.spec.ts` crée un compte par l'inscription
++  publique, puis le supprime avant d'échouer.
++- Toute réécriture d'une porte, par vous ou par un mainteneur, est du code
++  nouveau : elle demande la même relecture, et un nouveau passage de cette
++  suite.
+--- /dev/null
++++ b/attack-surface-regression/commun.ts
+@@ -0,0 +1,121 @@
++// attack-surface-regression/commun.ts
++//
++// Outils partagés de la suite de non-régression de l'analyse de surface
++// d'attaque (voir README.md de ce dossier). Aucune dépendance en dehors de
++// @playwright/test (déjà en devDependencies) et de node:crypto.
++
++import { expect, type APIRequestContext } from '@playwright/test';
++import { randomBytes } from 'node:crypto';
++
++function sansSlashFinal(valeur: string | undefined): string {
++  return (valeur ?? '').trim().replace(/\/+$/, '');
++}
++
++export const ENV = {
++  /** URL de l'application (front + routes /api/*) : Preview Vercel ou `vercel dev`. */
++  baseUrl: sansSlashFinal(process.env.AS_BASE_URL),
++  supabaseUrl: sansSlashFinal(process.env.AS_SUPABASE_URL),
++  anonKey: (process.env.AS_SUPABASE_ANON_KEY ?? '').trim(),
++  serviceKey: (process.env.AS_SUPABASE_SERVICE_ROLE_KEY ?? '').trim(),
++  /** Origine admise par ORIGINES_AUTORISEES des Edge Functions (sinon 403 avant tout traitement). */
++  origine: sansSlashFinal(process.env.AS_ORIGINE),
++  /** Appel réel de l'API Claude (coût) : seulement si AS_TEST_CLAUDE=1. */
++  testerClaude: process.env.AS_TEST_CLAUDE === '1',
++  bypassVercel: (process.env.VERCEL_AUTOMATION_BYPASS_SECRET ?? '').trim(),
++};
++
++export const SUPABASE_CONFIGURE = Boolean(ENV.supabaseUrl && ENV.anonKey && ENV.serviceKey);
++export const APP_CONFIGUREE = Boolean(ENV.baseUrl);
++export const ORIGINE_CONFIGUREE = Boolean(ENV.origine);
++
++// La suite crée puis supprime des comptes et des fiches : jamais en production.
++// Référence du projet Supabase de production : README.md du dépôt ; domaine
++// canonique : .env.example (VITE_APP_URL).
++const MARQUES_PRODUCTION = ['rjgzeuywwknubpwigozq', 'app.horizon-suivi.fr'];
++
++export function refuserProduction(): void {
++  for (const marque of MARQUES_PRODUCTION) {
++    if (ENV.supabaseUrl.includes(marque) || ENV.baseUrl.includes(marque)) {
++      throw new Error(
++        `attack-surface-regression : cible de production détectée (${marque}). ` +
++        'Cette suite écrit puis supprime des données : lancez-la sur la pile locale ou sur le staging.',
++      );
++    }
++  }
++}
++
++export function hex(octets = 32): string {
++  return randomBytes(octets).toString('hex');
++}
++
++const ALPHABET_CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
++
++/** Code d'accès patient de 8 caractères en majuscules (même forme que src/utils/codeAcces.ts). */
++export function codeAcces(): string {
++  const octets = randomBytes(8);
++  let code = '';
++  for (let i = 0; i < 8; i++) code += ALPHABET_CODE[octets[i] % ALPHABET_CODE.length];
++  return code;
++}
++
++/** Adresse en @example.com (RFC 2606) : aucun courrier ne part réellement. */
++export function emailTest(prefixe: string): string {
++  return `asr-${prefixe}-${hex(6)}@example.com`;
++}
++
++export function dansNJours(n: number): string {
++  return new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
++}
++
++export function entetesSupabase(cle: string, jeton?: string, extra: Record<string, string> = {}): Record<string, string> {
++  return { apikey: cle, Authorization: `Bearer ${jeton ?? cle}`, 'Content-Type': 'application/json', ...extra };
++}
++
++export function entetesApp(extra: Record<string, string> = {}): Record<string, string> {
++  return {
++    'Content-Type': 'application/json',
++    ...(ENV.bypassVercel ? { 'x-vercel-protection-bypass': ENV.bypassVercel } : {}),
++    ...extra,
++  };
++}
++
++export function rest(chemin: string): string {
++  return `${ENV.supabaseUrl}/rest/v1/${chemin}`;
++}
++
++export function app(chemin: string): string {
++  return `${ENV.baseUrl}${chemin}`;
++}
++
++export function fonction(nom: string): string {
++  return `${ENV.supabaseUrl}/functions/v1/${nom}`;
++}
++
++/** Compte confirmé créé par l'API d'administration (service_role), comme tests/security/. */
++export async function creerUtilisateur(api: APIRequestContext, email: string, motDePasse: string): Promise<string> {
++  const r = await api.post(`${ENV.supabaseUrl}/auth/v1/admin/users`, {
++    headers: entetesSupabase(ENV.serviceKey),
++    data: { email, password: motDePasse, email_confirm: true },
++  });
++  expect([200, 201], await r.text()).toContain(r.status());
++  const id = (await r.json()).id;
++  expect(typeof id).toBe('string');
++  return id as string;
++}
++
++/** Suppression par identifiant précis, jamais par filtre. Sans assertion : nettoyage. */
++export async function supprimerUtilisateur(api: APIRequestContext, id: string): Promise<void> {
++  await api.delete(`${ENV.supabaseUrl}/auth/v1/admin/users/${id}`, { headers: entetesSupabase(ENV.serviceKey) });
++}
++
++/** Connexion e-mail + mot de passe, comme LoginPage.tsx (signInWithPassword). */
++export async function connecter(api: APIRequestContext, email: string, motDePasse: string): Promise<string> {
++  const r = await api.post(`${ENV.supabaseUrl}/auth/v1/token?grant_type=password`, {
++    headers: entetesSupabase(ENV.anonKey),
++    data: { email, password: motDePasse },
++  });
++  expect(r.status(), await r.text()).toBe(200);
++  const jeton = (await r.json()).access_token;
++  expect(typeof jeton).toBe('string');
++  return jeton as string;
++}
+--- /dev/null
++++ b/attack-surface-regression/fonctionnel.spec.ts
+@@ -0,0 +1,301 @@
++// attack-surface-regression/fonctionnel.spec.ts
++//
++// Fonctions de base d'une installation par défaut, au niveau HTTP. Cette suite
++// doit passer À L'IDENTIQUE avant et après l'application des portes de
++// l'analyse de surface d'attaque : c'est la mesure de « aucun changement de
++// comportement par défaut ». Voir README.md pour la procédure.
++//
++// Les tests s'enchaînent (mode serial) : le compte praticien, le bénéficiaire
++// et la structure créés au début servent aux suivants, et sont supprimés à la
++// fin, par identifiant précis.
++
++import { test, expect, type APIRequestContext } from '@playwright/test';
++import {
++  ENV, APP_CONFIGUREE, ORIGINE_CONFIGUREE, SUPABASE_CONFIGURE,
++  app, codeAcces, connecter, creerUtilisateur, dansNJours, emailTest, entetesApp, entetesSupabase,
++  fonction, hex, refuserProduction, rest, supprimerUtilisateur,
++} from './commun.js';
++
++refuserProduction();
++
++test.describe.configure({ mode: 'serial', retries: 0 });
++
++test.describe('fonctionnement par défaut', () => {
++  test.skip(!SUPABASE_CONFIGURE, 'AS_SUPABASE_URL, AS_SUPABASE_ANON_KEY et AS_SUPABASE_SERVICE_ROLE_KEY sont requis');
++
++  let api: APIRequestContext | undefined;
++  const etat = {
++    email: emailTest('praticien'),
++    motDePasse: `Asr-${hex(12)}`,
++    praticienId: '',
++    jetonPraticien: '',
++    inviteId: '',
++    participantId: '',
++    code: codeAcces(),
++    structureId: '',
++    jetonStructure: hex(32),
++    jetonIcs: hex(32),
++    jetonPatient: '',
++    endpointPush: `https://fcm.googleapis.com/fcm/send/asr-${hex(16)}`,
++  };
++
++  function client(): APIRequestContext {
++    if (!api) throw new Error('contexte HTTP absent');
++    return api;
++  }
++
++  const entetesPraticien = () => entetesSupabase(ENV.anonKey, etat.jetonPraticien);
++  const service = () => entetesSupabase(ENV.serviceKey);
++
++  test.beforeAll(async ({ playwright }) => {
++    api = await playwright.request.newContext();
++    etat.praticienId = await creerUtilisateur(api, etat.email, etat.motDePasse);
++  });
++
++  test.afterAll(async () => {
++    if (!api) return;
++    // Suppressions par identifiant précis, jamais par un filtre hérité d'une lecture.
++    // Le bénéficiaire d'abord : ses séances suivent par CASCADE ; audit_logs garde ses
++    // lignes (append-only, participant_id remis à NULL, voir audit_logs_immuable).
++    if (etat.participantId) await api.delete(rest(`participants?id=eq.${etat.participantId}`), { headers: service() });
++    if (etat.structureId) await api.delete(rest(`structures?id=eq.${etat.structureId}`), { headers: service() });
++    if (etat.praticienId) {
++      await api.delete(rest(`praticiens?id=eq.${etat.praticienId}`), { headers: service() });
++      await supprimerUtilisateur(api, etat.praticienId);
++    }
++    if (etat.inviteId) await supprimerUtilisateur(api, etat.inviteId);
++    await api.dispose();
++  });
++
++  // ── Front ────────────────────────────────────────────────────────────────
++
++  test('front : la page de connexion est servie (réécriture SPA de vercel.json)', async () => {
++    test.skip(!APP_CONFIGUREE, 'AS_BASE_URL absent');
++    const r = await client().get(app('/login'), { headers: entetesApp() });
++    expect(r.status()).toBe(200);
++    expect(r.headers()['content-type'] ?? '').toContain('text/html');
++    expect(await r.text()).toContain('<div id="root"');
++  });
++
++  // ── Comptes praticiens ───────────────────────────────────────────────────
++
++  test('connexion praticien par e-mail et mot de passe', async () => {
++    etat.jetonPraticien = await connecter(client(), etat.email, etat.motDePasse);
++    expect(etat.jetonPraticien.length).toBeGreaterThan(20);
++  });
++
++  test('rôle « praticien » donné au nouveau compte (trigger trg_auth_users_role_par_defaut)', async () => {
++    const r = await client().post(rest('rpc/app_role_courant'), { headers: entetesPraticien(), data: {} });
++    expect(r.status(), await r.text()).toBe(200);
++    expect(await r.json()).toBe('praticien');
++  });
++
++  test('invitation d\'un praticien (même appel GoTrue que admin.inviter, api/admin.ts)', async () => {
++    const r = await client().post(`${ENV.supabaseUrl}/auth/v1/invite`, {
++      headers: service(),
++      data: { email: emailTest('invite') },
++    });
++    expect(r.status(), await r.text()).toBe(200);
++    etat.inviteId = (await r.json()).id;
++    expect(typeof etat.inviteId).toBe('string');
++
++    const roles = await client().get(rest(`user_roles?select=app_role&user_id=eq.${etat.inviteId}`), { headers: service() });
++    expect(roles.status()).toBe(200);
++    expect(await roles.json()).toEqual([{ app_role: 'praticien' }]);
++  });
++
++  test('demande de réinitialisation du mot de passe (ForgotPasswordPage.tsx)', async () => {
++    const r = await client().post(`${ENV.supabaseUrl}/auth/v1/recover`, {
++      headers: entetesSupabase(ENV.anonKey),
++      data: { email: etat.email },
++    });
++    expect(r.status(), await r.text()).toBe(200);
++  });
++
++  test('onboarding : création du profil praticien', async () => {
++    const r = await client().post(rest('praticiens'), {
++      headers: { ...entetesPraticien(), Prefer: 'resolution=merge-duplicates,return=representation' },
++      data: { id: etat.praticienId, prenom: 'Test', nom: 'Surface', titre: 'Enseignant APA' },
++    });
++    expect([200, 201], await r.text()).toContain(r.status());
++  });
++
++  // ── Contenu : bénéficiaire, séance, structure ────────────────────────────
++
++  test('bénéficiaire : création, modification et lecture', async () => {
++    const cree = await client().post(rest('participants'), {
++      headers: { ...entetesPraticien(), Prefer: 'return=representation' },
++      data: { nom: 'Surface', prenom: 'Test', rgpd: { consentementObtenu: true }, code_acces: etat.code },
++    });
++    expect(cree.status(), await cree.text()).toBe(201);
++    const [ligne] = await cree.json();
++    etat.participantId = ligne.id;
++    expect(ligne.praticien_id).toBe(etat.praticienId);
++
++    const modifie = await client().patch(rest(`participants?id=eq.${etat.participantId}`), {
++      headers: { ...entetesPraticien(), Prefer: 'return=representation' },
++      data: { pathologie: 'Suivi de non-régression' },
++    });
++    expect(modifie.status(), await modifie.text()).toBe(200);
++
++    const lu = await client().get(rest(`participants?select=id,pathologie&id=eq.${etat.participantId}`), { headers: entetesPraticien() });
++    expect(await lu.json()).toEqual([{ id: etat.participantId, pathologie: 'Suivi de non-régression' }]);
++  });
++
++  test('agenda : création d\'une séance planifiée', async () => {
++    const r = await client().post(rest('seances'), {
++      headers: { ...entetesPraticien(), Prefer: 'return=representation' },
++      data: {
++        participant_id: etat.participantId, date: dansNJours(30),
++        heure_debut: '10:00', heure_fin: '11:00', type: 'seance', statut: 'planifiee',
++      },
++    });
++    expect(r.status(), await r.text()).toBe(201);
++  });
++
++  test('cloisonnement : la clé anon seule ne lit aucun bénéficiaire', async () => {
++    const r = await client().get(rest('participants?select=id&limit=1'), { headers: entetesSupabase(ENV.anonKey) });
++    if (r.status() === 200) expect(await r.json()).toEqual([]);
++    else expect(r.status()).toBeGreaterThanOrEqual(400);
++  });
++
++  test('structure : création et rattachement du bénéficiaire', async () => {
++    const cree = await client().post(rest('structures'), {
++      headers: { ...entetesPraticien(), Prefer: 'return=representation' },
++      data: {
++        praticien_id: etat.praticienId, nom: 'Structure de non-régression',
++        contact_email: emailTest('structure'), token_acces: etat.jetonStructure, actif: true,
++      },
++    });
++    expect(cree.status(), await cree.text()).toBe(201);
++    etat.structureId = (await cree.json())[0].id;
++
++    const lie = await client().patch(rest(`participants?id=eq.${etat.participantId}`), {
++      headers: entetesPraticien(),
++      data: { structure_id: etat.structureId },
++    });
++    expect([200, 204], await lie.text()).toContain(lie.status());
++  });
++
++  test('flux ICS : activation du lien par le praticien', async () => {
++    const r = await client().patch(rest(`praticiens?id=eq.${etat.praticienId}`), {
++      headers: entetesPraticien(),
++      data: { token_planning_ics: etat.jetonIcs },
++    });
++    expect([200, 204], await r.text()).toContain(r.status());
++  });
++
++  // ── Routes /api/* (Vercel) ───────────────────────────────────────────────
++
++  test('portail structure : données servies pour le jeton', async () => {
++    test.skip(!APP_CONFIGUREE, 'AS_BASE_URL absent');
++    const r = await client().get(app('/api/structure/data'), { headers: entetesApp({ 'x-structure-token': etat.jetonStructure }) });
++    expect(r.status(), await r.text()).toBe(200);
++    const corps = await r.json();
++    expect((corps.participants as { id: string }[]).map(p => p.id)).toContain(etat.participantId);
++  });
++
++  test('flux ICS : calendrier servi pour le jeton', async () => {
++    test.skip(!APP_CONFIGUREE, 'AS_BASE_URL absent');
++    const r = await client().get(app(`/api/planning/ics?token=${etat.jetonIcs}`), { headers: entetesApp() });
++    expect(r.status(), await r.text()).toBe(200);
++    expect(r.headers()['content-type'] ?? '').toContain('text/calendar');
++    expect(await r.text()).toContain('BEGIN:VCALENDAR');
++  });
++
++  test('espace patient : connexion par code puis lecture de ses données', async () => {
++    test.skip(!APP_CONFIGUREE, 'AS_BASE_URL absent');
++    // Consomme 1 des 5 tentatives / 15 min / IP (patient_login_attempts).
++    const session = await client().post(app('/api/patient/session'), { headers: entetesApp(), data: { code: etat.code } });
++    expect(session.status(), await session.text()).toBe(200);
++    const corps = await session.json();
++    expect(corps.participantId).toBe(etat.participantId);
++    etat.jetonPatient = corps.token;
++
++    const me = await client().get(app('/api/patient/me'), { headers: entetesApp({ Authorization: `Bearer ${etat.jetonPatient}` }) });
++    expect(me.status(), await me.text()).toBe(200);
++    expect((await me.json()).participantId).toBe(etat.participantId);
++  });
++
++  test('espace patient : un exercice non activé est refusé', async () => {
++    test.skip(!APP_CONFIGUREE || !etat.jetonPatient, 'AS_BASE_URL absent ou session patient absente');
++    const r = await client().post(app('/api/patient/activite'), {
++      headers: entetesApp({ Authorization: `Bearer ${etat.jetonPatient}` }),
++      data: { type: 'exercice-libre', exerciceId: 'asr-non-active' },
++    });
++    expect(r.status(), await r.text()).toBe(403);
++  });
++
++  test('espace patient : abonnement push ajouté puis retiré', async () => {
++    test.skip(!APP_CONFIGUREE || !etat.jetonPatient, 'AS_BASE_URL absent ou session patient absente');
++    const entetes = entetesApp({ Authorization: `Bearer ${etat.jetonPatient}` });
++    const ajout = await client().post(app('/api/patient/push-subscribe'), {
++      headers: entetes,
++      data: { subscription: { endpoint: etat.endpointPush, keys: { p256dh: 'asr', auth: 'asr' } } },
++    });
++    expect(ajout.status(), await ajout.text()).toBe(200);
++    const retrait = await client().delete(app('/api/patient/push-subscribe'), { headers: entetes, data: { endpoint: etat.endpointPush } });
++    expect(retrait.status(), await retrait.text()).toBe(200);
++  });
++
++  test('accès délégué : le praticien ouvre l\'espace de son bénéficiaire', async () => {
++    test.skip(!APP_CONFIGUREE, 'AS_BASE_URL absent');
++    const r = await client().post(app('/api/patient/session'), {
++      headers: entetesApp({ Authorization: `Bearer ${etat.jetonPraticien}` }),
++      data: { participantId: etat.participantId },
++    });
++    expect(r.status(), await r.text()).toBe(200);
++  });
++
++  test('assistant IA : la session praticien est acceptée', async () => {
++    test.skip(!APP_CONFIGUREE, 'AS_BASE_URL absent');
++    const r = await client().post(app('/api/claude'), {
++      headers: entetesApp({ Authorization: `Bearer ${etat.jetonPraticien}` }),
++      // Sans AS_TEST_CLAUDE=1 : prompt vide, refusé (400) après l'authentification, sans appel à Anthropic
++      // (500 si ANTHROPIC_API_KEY manque sur l'environnement visé).
++      data: { prompt: ENV.testerClaude ? 'Réponds par le seul mot OK.' : '' },
++    });
++    if (ENV.testerClaude) expect(r.status(), await r.text()).toBe(200);
++    else expect([400, 500], await r.text()).toContain(r.status());
++  });
++
++  test('séances planifiées : la session praticien est acceptée', async () => {
++    test.skip(!APP_CONFIGUREE, 'AS_BASE_URL absent');
++    const r = await client().post(app('/api/seances/supprimer-planifiees'), {
++      headers: entetesApp({ Authorization: `Bearer ${etat.jetonPraticien}` }),
++      data: { contratIds: [], dateMin: dansNJours(0) },
++    });
++    // 400 = authentifié puis refusé sur la validation (aucune suppression).
++    expect(r.status(), await r.text()).toBe(400);
++  });
++
++  test('administration : refusée à un compte praticien', async () => {
++    test.skip(!APP_CONFIGUREE, 'AS_BASE_URL absent');
++    const r = await client().post(app('/api/admin'), {
++      headers: entetesApp({ Authorization: `Bearer ${etat.jetonPraticien}` }),
++      data: { action: 'admin.comptes' },
++    });
++    expect(r.status(), await r.text()).toBe(403);
++  });
++
++  // ── Edge Functions Supabase ──────────────────────────────────────────────
++
++  test('analyse de séance : la session praticien est acceptée', async () => {
++    test.skip(!ORIGINE_CONFIGUREE, 'AS_ORIGINE absent (ORIGINES_AUTORISEES)');
++    const r = await client().post(fonction('analyser-seance'), {
++      headers: { ...entetesSupabase(ENV.anonKey, etat.jetonPraticien), Origin: ENV.origine },
++      // Corps vide : refusé par validerChamps (garde-prompt.ts) avant tout appel à Anthropic.
++      data: {},
++    });
++    expect([401, 403], await r.text()).not.toContain(r.status());
++  });
++
++  test('lien de facture : un jeton mal formé est refusé', async () => {
++    test.skip(!ORIGINE_CONFIGUREE, 'AS_ORIGINE absent (ORIGINES_AUTORISEES)');
++    const r = await client().post(fonction('facture-lien'), {
++      headers: { ...entetesSupabase(ENV.anonKey), Origin: ENV.origine },
++      data: { jeton: 'asr' },
++    });
++    expect(r.status(), await r.text()).toBe(400);
++  });
++});
+--- /dev/null
++++ b/attack-surface-regression/playwright.config.ts
+@@ -0,0 +1,17 @@
++// attack-surface-regression/playwright.config.ts
++//
++// Configuration propre à cette suite (requêtes HTTP seulement, aucun
++// navigateur) : `npx playwright test -c attack-surface-regression`.
++// Séparée de playwright.config.ts (testDir ./e2e), qui ne la voit pas.
++
++import { defineConfig } from '@playwright/test';
++
++export default defineConfig({
++  testDir: '.',
++  testMatch: /.*\.spec\.ts$/,
++  fullyParallel: false,
++  workers: 1,
++  retries: 0,
++  timeout: 60_000,
++  reporter: 'list',
++});
+--- /dev/null
++++ b/attack-surface-regression/portes.spec.ts
+@@ -0,0 +1,50 @@
++// attack-surface-regression/portes.spec.ts
++//
++// Un contrôle par porte de l'analyse de surface d'attaque. Contrairement à
++// fonctionnel.spec.ts, ces tests ÉCHOUENT sur une installation sans la porte
++// (c'est l'exposition qu'ils documentent) et passent une fois la porte posée.
++// Voir README.md.
++
++import { test, expect, type APIRequestContext } from '@playwright/test';
++import { ENV, SUPABASE_CONFIGURE, emailTest, entetesSupabase, hex, refuserProduction, supprimerUtilisateur } from './commun.js';
++
++refuserProduction();
++
++test.describe.configure({ retries: 0 });
++
++test.describe('portes', () => {
++  test.skip(!SUPABASE_CONFIGURE, 'AS_SUPABASE_URL, AS_SUPABASE_ANON_KEY et AS_SUPABASE_SERVICE_ROLE_KEY sont requis');
++
++  let api: APIRequestContext | undefined;
++
++  test.beforeAll(async ({ playwright }) => {
++    api = await playwright.request.newContext();
++  });
++
++  test.afterAll(async () => {
++    await api?.dispose();
++  });
++
++  // Porte F101 : `enable_signup = false` (supabase/config.toml, section [auth]) sur la
++  // pile locale, ou « Allow new users to sign up » désactivé dans le tableau de bord
++  // d'un projet hébergé. Aucun écran n'appelle l'inscription publique depuis le
++  // 2026-08-29 ; les comptes se créent sur invitation (vérifié par fonctionnel.spec.ts).
++  test('F101 : l\'inscription publique avec la clé anon est refusée', async () => {
++    if (!api) throw new Error('contexte HTTP absent');
++    const r = await api.post(`${ENV.supabaseUrl}/auth/v1/signup`, {
++      headers: entetesSupabase(ENV.anonKey),
++      data: { email: emailTest('inscription'), password: `Asr-${hex(12)}` },
++    });
++    const statut = r.status();
++    const corps = await r.json().catch(() => ({} as Record<string, unknown>));
++
++    // Sans la porte, un compte vient d'être créé : il est supprimé par son
++    // identifiant avant que le test échoue.
++    const cree = (corps as { user?: { id?: unknown }; id?: unknown });
++    const idCree = typeof cree.user?.id === 'string' ? cree.user.id : (typeof cree.id === 'string' ? cree.id : null);
++    if (statut < 400 && idCree) await supprimerUtilisateur(api, idCree);
++
++    expect(statut, `inscription acceptée (HTTP ${statut}) : la porte F101 n'est pas en place`).toBeGreaterThanOrEqual(400);
++    expect(idCree).toBeNull();
++  });
++});

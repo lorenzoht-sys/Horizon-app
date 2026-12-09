@@ -1,0 +1,21 @@
+{
+  "id": "F104",
+  "title": "A demo seed commits a fixed structure-portal token and ten fixed patient access codes that never expire, and says it was applied to production",
+  "outcome": "unresolved",
+  "verification": "The independent check could not be started: the Agent tool was not given to this stage agent. Whether the seed's rows exist in production today cannot be read from the code; the file says an earlier version was replayed in staging and production (line 75).",
+  "question": "Are the demo account (demo@horizon-suivi.fr), its structure and its participants still in production, and is the repository still public (docs/SECURITE.md, open point 7)? If yes, rotate the structure token and the ten codes to random values kept out of the repository, or remove the demo rows. If no, nothing is reachable, but these values must not be reused.",
+  "severity": "MEDIUM",
+  "cwe_id": "CWE-798",
+  "file": "supabase/seeds/demo_compte_vitrine.sql",
+  "line": 295,
+  "symbol": "section 3, INSERT INTO structures (demo structure)",
+  "snippet": "",
+  "impact": "Wherever the seed's rows exist, anyone who reads the file opens the demo structure portal and a 30-day patient session for any of ten demo participants, and writes through the patient routes into the demo tenant. The data are fictitious per the file; no real health data is claimed.",
+  "description": "The seed writes a constant token_acces (line 295) with no expires_at, and constant code_acces values (lines 315 to 389), and says it is applied by hand to staging then production (lines 70-75). validateStructureToken (api/_lib/structureAuth.ts lines 30-48) and connexionParCode (api/_lib/patientSession.ts lines 25-59) match these values by equality, with no format or expiry check for a NULL expires_at. That the rows are in production today rests on the file's own statement, not on code.",
+  "exploit_scenario": "The attacker reads the seed in the public repository, sends GET /api/structure/data with the x-structure-token header set to the value at line 295, and POST /api/patient/session with one of the codes; the server returns the demo portal data and a signed patient token valid 30 days, which every /api/patient/* route accepts.",
+  "preconditions": [
+    "The seed's rows exist in the target environment (the file says an earlier version ran in production)",
+    "The attacker can read the repository (docs/SECURITE.md line 87 says it is public)"
+  ],
+  "recommendation": "Generate the demo structure token and patient codes when the seed runs (32 random bytes, as SectionExportPlanning.tsx does for the ICS token; 8 random characters for codes) and keep them out of the repository, or give the demo structure an expires_at; rotate the committed values now wherever the seed ran. No patch: this item was flagged along the way."
+}

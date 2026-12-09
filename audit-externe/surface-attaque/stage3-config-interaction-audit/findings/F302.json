@@ -1,0 +1,8 @@
+{
+  "id": "F302",
+  "title": "Clever Cloud server: POSTGREST_URL plus Cellar serves invoice PDFs by a pdf_path check that bypasses the Storage folder policy",
+  "outcome": "unresolved",
+  "verification": "No independent check could be started: this stage agent had no tool able to start the independent check agent. Nothing was built or run.",
+  "question": "",
+  "chain": "F303 opens the way to F302: the Clever Cloud invoice route trusts pdf_path, which F303 shows a practitioner can rewrite on their own invoice. Applies only once POSTGREST_URL and Cellar are both set (variant not active yet); the victim practitioner's UUID is still needed."
+}

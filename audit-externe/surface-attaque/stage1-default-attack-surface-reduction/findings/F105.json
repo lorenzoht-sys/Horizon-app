@@ -1,0 +1,21 @@
+{
+  "id": "F105",
+  "title": "Push subscription endpoints are stored without validation and the server later sends HTTPS requests to them, so a logged-in user can point server requests at any host and port",
+  "outcome": "unresolved",
+  "verification": "The independent check could not be started: the Agent tool was not given to this stage agent. That the web-push library sends an HTTPS POST to the endpoint as given rests on knowledge; the library is not in the target.",
+  "question": "",
+  "severity": "LOW",
+  "cwe_id": "CWE-918",
+  "file": "api/patient/push-subscribe.ts",
+  "line": 43,
+  "symbol": "handler (POST /api/patient/push-subscribe)",
+  "snippet": "    if (typeof endpoint !== 'string' || typeof p256dh !== 'string' || typeof authKey !== 'string') {",
+  "impact": "Blind HTTPS POST requests from the Vercel functions to a host and port the attacker chooses; the response is not returned, only a 404 or 410 is observable (the stored row is deleted). No internal-network target is claimed.",
+  "description": "POST /api/patient/push-subscribe only checks that the endpoint is a string (line 43) before storing it, and practitioners upsert their own praticien_push_subscriptions rows through PostgREST (src/lib/praticienPush.ts line 27) with no constraint on endpoint. api/_lib/notifications.ts passes each stored endpoint to webpush.sendNotification (lines 100 and 161), from the hourly cron and at once from a patient's seance-absence action (api/patient/activite.ts line 289). The library's request behaviour rests on knowledge.",
+  "exploit_scenario": "A practitioner stores https://<host>:<port>/x with valid-form keys in praticien_push_subscriptions, creates a participant with a planned session and an access code, logs in as that patient and posts {type: 'seance-absence', signale: true} to /api/patient/activite; the server at once sends an HTTPS POST to the chosen host and port.",
+  "preconditions": [
+    "A practitioner session, or a patient session plus a reminder due for that patient"
+  ],
+  "recommendation": "Accept only https endpoints whose host belongs to a browser push service (for example fcm.googleapis.com, updates.push.services.mozilla.com, *.push.apple.com, *.notify.windows.com), checked in push-subscribe.ts and as a CHECK constraint on both subscription tables, since practitioners write through PostgREST. Such a list refuses endpoints accepted today: confirm it against the browsers your users have. No patch: this item was flagged along the way.",
+  "chain": "F101 widens who can reach F105: with signup open, anyone gets a practitioner session, stores an endpoint in praticien_push_subscriptions, creates a participant with a planned session and code, sends 'seance-absence' as that patient, and the server POSTs to the chosen host. F104's demo patient codes reach the patient-side route, but reminders fire only when a demo session is due."
+}

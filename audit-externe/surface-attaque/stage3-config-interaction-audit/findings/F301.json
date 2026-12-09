@@ -1,0 +1,8 @@
+{
+  "id": "F301",
+  "title": "Clever Cloud server: a preset VERCEL_ENV silently overrides APP_ENV=production, so database error details reach the browser",
+  "outcome": "unresolved",
+  "verification": "No independent check could be started: this stage agent had no tool able to start the independent check agent. Nothing was built or run.",
+  "question": "",
+  "chain": ""
+}

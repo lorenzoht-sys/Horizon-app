@@ -1,0 +1,8 @@
+{
+  "id": "F304",
+  "title": "Supabase Auth: enable_confirmations = false may silently cancel double_confirm_changes = true, letting a session holder change the account e-mail unconfirmed",
+  "outcome": "unproven",
+  "verification": "The code that connects the two options is in the Supabase Auth server, which is not in the target; the effect rests on knowledge of that server, so no trace could be completed from the target's code.",
+  "question": "Are e-mail confirmations on in the production and staging Supabase Auth settings? If yes, this does not apply there. If no, a stolen session may move an account's e-mail without confirmation; turn confirmations on or check your Auth version's behaviour.",
+  "chain": ""
+}

@@ -1,0 +1,9 @@
+{
+  "id": "F102",
+  "title": "The shipped API configuration exposes the graphql_public schema although nothing in the app uses GraphQL",
+  "outcome": "unproven",
+  "verification": "Trace blocked: the code that would be reached (the pg_graphql extension and the /graphql/v1 route) is not in the target, and the baseline migration that recreates production (supabase/migrations/20260528000000_baseline_schema_prod.sql lines 38-77) creates no pg_graphql extension, so whether it exists in production cannot be read from the code.",
+  "question": "Is the pg_graphql extension enabled in the production project (Database > Extensions)? If yes, and since nothing here uses GraphQL, removing graphql_public from the exposed schemas (or dropping the extension) takes a query parser out of the anon key's reach; if no, there is nothing to do.",
+  "file": "supabase/config.toml",
+  "line": 13
+}

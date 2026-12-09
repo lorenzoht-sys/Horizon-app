@@ -1,0 +1,17 @@
+{
+  "id": "F205",
+  "title": "/api/admin reads and dispatches on the request body before authenticating the caller",
+  "outcome": "unresolved",
+  "verification": "No independent check could be started: the Agent tool needed to start one was not available to this stage. The claim was traced by the stage agent only.",
+  "severity": "LOW",
+  "cwe_id": "CWE-696",
+  "file": "api/admin.ts",
+  "line": 25,
+  "symbol": "handler",
+  "snippet": "  const body = req.body ?? {};",
+  "impact": "Nothing is claimed: an unauthenticated caller only has its body parsed and receives a 400 or the guard's 401.",
+  "description": "The handler reads req.body and routes on body.action (api/admin.ts:25-28) before handleAdmin authenticates at :70 (exigerAdmin, api/_lib/adminAuth.ts:42-75). The header (:9-11) says the unauthenticated actions were removed, so nothing still needs the body first. That the platform parses the JSON body on first access of req.body rests on knowledge.",
+  "exploit_scenario": "An unauthenticated client POSTs any JSON body to /api/admin; the body is parsed and its action read before the bearer token is checked, then the request is refused. No flaw in the exposed code is claimed.",
+  "preconditions": [],
+  "recommendation": "Call exigerAdmin before reading the body and dispatching. Admins see no change."
+}
