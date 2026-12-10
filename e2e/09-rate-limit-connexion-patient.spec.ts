@@ -3,6 +3,11 @@ import { skipUnlessE2E } from './helpers.js';
 import { clientAdminTest } from './nettoyageTest.js';
 
 test.describe('Limitation des tentatives de connexion patient', () => {
+  // Une reprise rejouerait jusqu'à 6 tentatives de connexion patient
+  // (/api/patient/session) sur le quota partagé par tout le run (5 tentatives
+  // / 15 min / IP, voir CLAUDE.md) : un échec de ce fichier doit se lire tel quel.
+  test.describe.configure({ retries: 0 });
+
   test.beforeEach(() => skipUnlessE2E());
 
   test('un code invalide répété déclenche une limitation (429)', async ({ request }) => {
