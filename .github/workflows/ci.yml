@@ -156,6 +156,14 @@ jobs:
       # Bloquant : un hook appelé après un retour anticipé fait planter l'écran
       # (PR #226, 27/11/2026). Voir eslint.hooks.config.js.
       - run: npm run lint:hooks
+      # Cliquet ESLint (audit externe de décembre 2026) : empêche toute nouvelle
+      # erreur ESLint sans exiger de corriger d'un coup les 213 existantes.
+      # `npm run lint` reste hors CI ; le cliquet compare le compte d'erreurs par
+      # (fichier, règle) à .claude/qualite/lint-reference.json et échoue sur
+      # toute hausse ou tout nouveau couple. Une baisse se consigne en local
+      # avec `node .claude/scripts/lint-cliquet.mjs --resserrer`.
+      - name: Aucune erreur ESLint nouvelle (cliquet)
+        run: npm run lint:cliquet
       - run: npm run build
       # Suivi du nettoyage (docs/NETTOYAGE.md) : poids du front affiché dans le
       # résumé du job.
