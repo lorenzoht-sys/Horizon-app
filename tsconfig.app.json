@@ -16,6 +16,8 @@
     "jsx": "react-jsx",
 
     /* Linting */
+    /* Strict activé le 2026-12-10 (lot Q-03) : le front passait déjà sans erreur. */
+    "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
