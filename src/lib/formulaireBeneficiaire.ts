@@ -3,7 +3,7 @@
 // sans migration, donc toutes les nouveautés vivent dans les jsonb existants
 // (`anamnese`, `objectifs_patient`, `antecedents_structures`).
 
-import type { AutonomieData } from '../types';
+import type { AnamneseData, AntecedentMedical, AutonomieData, Participant, RgpdConsent, TraitementPatient } from '../types';
 
 // ─── IMC ──────────────────────────────────────────────────────────────────────
 
@@ -88,4 +88,87 @@ export function deplacer<T>(liste: T[], i: number, sens: -1 | 1): T[] {
 /** Retire l'émoji de tête d'un libellé d'option (« 💪 Renforcement » → « Renforcement »). */
 export function sansEmoji(libelle: string): string {
   return libelle.replace(/^[^\p{L}\p{N}]+/u, '').trim() || libelle;
+}
+
+// ─── IBAN ─────────────────────────────────────────────────────────────────────
+
+export function validerIBAN(iban: string): boolean {
+  const clean = iban.replace(/\s/g, '').toUpperCase();
+  if (clean.length < 14 || clean.length > 34) return false;
+  if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/.test(clean)) return false;
+  const rearranged = clean.slice(4) + clean.slice(0, 4);
+  const numeric = rearranged.split('').map(c =>
+    isNaN(Number(c)) ? (c.charCodeAt(0) - 55).toString() : c
+  ).join('');
+  let rem = 0;
+  for (const d of numeric) rem = (rem * 10 + parseInt(d)) % 97;
+  return rem === 1;
+}
+
+export function formatIBAN(raw: string): string {
+  return raw.replace(/\s/g, '').replace(/(.{4})/g, '$1 ').trim();
+}
+
+// ─── Indicateur de complétion ─────────────────────────────────────────────────
+
+export function computeCompletion(
+  form: Record<string, string>,
+  anamnese: AnamneseData,
+  traitements: TraitementPatient[],
+  antecedents: AntecedentMedical[],
+  rgpd: RgpdConsent,
+  profilActivite: { modeDeplacementHabituel?: Participant['modeDeplacementHabituel']; objectifsPatient: string[]; activitesSouhaitees: string[] },
+): { filled: number; total: number } {
+  const champsTexte = [
+    form.prenom, form.nom, form.dateNaissance, form.dateCreation,
+    form.email, form.telephone,
+    form.nomNaissance, form.villeNaissance, form.codePostalNaissance,
+    form.adresseRue, form.adresseCodePostal, form.adresseVille,
+    form.taille, form.poids,
+    form.iban, form.bic, form.allergies,
+  ];
+  let filled = champsTexte.filter(v => v !== '' && v != null).length;
+  let total = champsTexte.length;
+
+  total += 6;
+  if (anamnese.douleurQuotidienne != null) filled++;
+  if (anamnese.fatigueQuotidienne != null) filled++;
+  if (anamnese.contreIndications != null) filled++;
+  if (anamnese.chutes?.aChutes != null) filled++;
+  if (traitements.length > 0) filled++;
+  if (antecedents.length > 0) filled++;
+
+  total += 15;
+  if (anamnese.autonomie?.situationVie != null) filled++;
+  if (anamnese.autonomie?.aideADomicile != null) filled++;
+  if (anamnese.autonomie?.aideMarche != null) filled++;
+  if (anamnese.autonomie?.gir?.niveau != null) filled++;
+  if (anamnese.habitudesVie?.nombreRepas != null) filled++;
+  if (anamnese.habitudesVie?.hydratation != null) filled++;
+  if (anamnese.habitudesVie?.qualiteSommeil != null) filled++;
+  if (anamnese.habitudesVie?.heuresSommeil != null) filled++;
+  if (anamnese.habitudesVie?.niveauAppetit != null) filled++;
+  if (anamnese.habitudesVie?.variationPoids != null) filled++;
+  if (anamnese.habitudesVie?.tabagisme != null) filled++;
+  if ((anamnese.activitePhysique?.activitesActuelles?.length ?? 0) > 0) filled++;
+  if ((anamnese.activitePhysique?.activitesPrecedentes?.length ?? 0) > 0) filled++;
+  if (anamnese.sedentariteScore != null) filled++;
+  if (anamnese.fatigueScore != null) filled++;
+
+  total += 1;
+  if (profilActivite.objectifsPatient.length > 0) filled++;
+
+  total += 3;
+  if (anamnese.cognition?.plaintesMemoire != null) filled++;
+  if (anamnese.cognition?.suiviPsy != null) filled++;
+  if (anamnese.cognition?.origineDemarche != null) filled++;
+
+  total += 2;
+  if ((anamnese.organisation?.joursDisponibles?.length ?? 0) > 0) filled++;
+  if (Object.keys(anamnese.organisation?.creneauxParJour ?? {}).length > 0) filled++;
+
+  total += 1;
+  if (rgpd.consentementObtenu) filled++;
+
+  return { filled, total };
 }
