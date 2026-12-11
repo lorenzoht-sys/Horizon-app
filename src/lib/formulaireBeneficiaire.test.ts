@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AnamneseData, AntecedentMedical, RgpdConsent } from '../types';
+import type { AnamneseData, AntecedentMedical, GIRData, RgpdConsent, TraitementPatient } from '../types';
 import { aidesMobiliteDepuis, calculerIMC, categorieIMC, computeCompletion, deplacer, formatIBAN, resumeAidesMobilite, sansEmoji, validerIBAN } from './formulaireBeneficiaire';
 
 describe('IMC', () => {
@@ -129,9 +129,15 @@ describe('formatIBAN', () => {
 });
 
 describe('computeCompletion', () => {
-  const RGPD_NON = { consentementObtenu: false } as RgpdConsent;
-  const RGPD_OUI = { consentementObtenu: true } as RgpdConsent;
-  const PROFIL_VIDE = { objectifsPatient: [] as string[], activitesSouhaitees: [] as string[] };
+  type ProfilActivite = Parameters<typeof computeCompletion>[5];
+
+  const RGPD_NON: RgpdConsent = {
+    consentementDate: '', consentementObtenu: false,
+    droitAcces: false, droitRectification: false, droitEffacement: false,
+    methodeConsentement: 'oral_note',
+  };
+  const RGPD_OUI: RgpdConsent = { ...RGPD_NON, consentementDate: '2026-12-11', consentementObtenu: true };
+  const PROFIL_VIDE: ProfilActivite = { objectifsPatient: [], activitesSouhaitees: [] };
 
   const CHAMPS_TEXTE = [
     'prenom', 'nom', 'dateNaissance', 'dateCreation', 'email', 'telephone',
@@ -142,31 +148,37 @@ describe('computeCompletion', () => {
   const formVide = (): Record<string, string> => Object.fromEntries(CHAMPS_TEXTE.map(c => [c, '']));
   const formComplet = (): Record<string, string> => Object.fromEntries(CHAMPS_TEXTE.map(c => [c, 'x']));
 
-  const ANAMNESE_COMPLETE = {
+  // GIR présent mais niveau non encore déterminé : `niveau: number | null`
+  // dans GIRData, cas distinct d'un GIR absent.
+  const GIR_SANS_NIVEAU: GIRData = { mode: 'direct', niveau: null, methode: 'direct', variables: {} };
+
+  const TRAITEMENT: TraitementPatient = { id: 't1', nom: 'x' };
+  const ANTECEDENT: AntecedentMedical = { id: 'a1', type: 'autre' };
+
+  const ANAMNESE_COMPLETE: AnamneseData = {
     douleurQuotidienne: 0,
     fatigueQuotidienne: 0,
     contreIndications: 'non',
-    chutes: { aChutes: false },
-    autonomie: { situationVie: 'Seul(e)', aideADomicile: false, aideMarche: 'Aucune', gir: { niveau: 6 } },
+    chutes: { aChutes: 'non' },
+    autonomie: { situationVie: 'Seul(e)', aideADomicile: 'non', aideMarche: 'Aucune', gir: { ...GIR_SANS_NIVEAU, niveau: 6 } },
     habitudesVie: {
       nombreRepas: '3', hydratation: '1 à 1,5L', qualiteSommeil: 3, heuresSommeil: 7,
-      niveauAppetit: 3, variationPoids: 'stable', tabagisme: 'non',
+      niveauAppetit: 3, variationPoids: 'non', tabagisme: 'non',
     },
     activitePhysique: { activitesActuelles: ['Marche'], activitesPrecedentes: [{ nom: 'Natation' }] },
     sedentariteScore: 0,
     fatigueScore: 0,
-    cognition: { plaintesMemoire: false, suiviPsy: false, origineDemarche: 'Autre' },
+    cognition: { plaintesMemoire: 'non', suiviPsy: 'non', origineDemarche: 'Autre' },
     organisation: { joursDisponibles: ['Lun'], creneauxParJour: { Lun: [] } },
-  } as unknown as AnamneseData;
+  };
 
   it('formulaire vide : 0 / 45', () => {
     expect(computeCompletion(formVide(), {}, [], [], RGPD_NON, PROFIL_VIDE)).toEqual({ filled: 0, total: 45 });
   });
 
-  it('formulaire complet : 45 / 45, les zéros et « false » comptent comme remplis', () => {
+  it('formulaire complet : 45 / 45, les zéros et « non » comptent comme remplis', () => {
     const r = computeCompletion(
-      formComplet(), ANAMNESE_COMPLETE,
-      [{ id: 't1', nom: 'x' }], [{ id: 'a1', type: 'autre' } as AntecedentMedical],
+      formComplet(), ANAMNESE_COMPLETE, [TRAITEMENT], [ANTECEDENT],
       RGPD_OUI, { objectifsPatient: ['x'], activitesSouhaitees: [] },
     );
     expect(r).toEqual({ filled: 45, total: 45 });
@@ -174,9 +186,9 @@ describe('computeCompletion', () => {
 
   it('formulaire partiel : identité de base + nouvelle fiche (date de création préremplie)', () => {
     // Le composant préremplit dateCreation à la date du jour : une fiche
-    // « vierge » affiche donc déjà 1 / 45.
+    // « vierge » affiche donc déjà 1 / 45. Le GIR sans niveau ne compte pas.
     const form = { ...formVide(), prenom: 'A', nom: 'B', dateCreation: '2026-12-11' };
-    const anamnese = { douleurQuotidienne: 4, autonomie: { gir: { niveau: null } } } as unknown as AnamneseData;
+    const anamnese: AnamneseData = { douleurQuotidienne: 4, autonomie: { gir: GIR_SANS_NIVEAU } };
     expect(computeCompletion(form, anamnese, [], [], RGPD_OUI, PROFIL_VIDE)).toEqual({ filled: 5, total: 45 });
   });
 
@@ -194,22 +206,26 @@ describe('computeCompletion', () => {
     expect(computeCompletion({ ...formVide(), prenom: '   ' }, {}, [], [], RGPD_NON, PROFIL_VIDE).filled).toBe(1);
   });
 
-  it('listes vides et objets vides ne comptent pas', () => {
-    const anamnese = {
+  it('listes vides, objets vides et valeurs null ne comptent pas', () => {
+    const anamnese: AnamneseData = {
+      douleurQuotidienne: null,
+      contreIndications: null,
+      chutes: { aChutes: null },
+      autonomie: { gir: null },
       activitePhysique: { activitesActuelles: [], activitesPrecedentes: [] },
       organisation: { joursDisponibles: [], creneauxParJour: {} },
-    } as unknown as AnamneseData;
+    };
     expect(computeCompletion(formVide(), anamnese, [], [], RGPD_NON, PROFIL_VIDE).filled).toBe(0);
   });
 
   it('un créneau déclaré sans plage compte comme rempli (seules les clés sont lues)', () => {
-    const anamnese = { organisation: { creneauxParJour: { Lun: [] } } } as unknown as AnamneseData;
+    const anamnese: AnamneseData = { organisation: { creneauxParJour: { Lun: [] } } };
     expect(computeCompletion(formVide(), anamnese, [], [], RGPD_NON, PROFIL_VIDE).filled).toBe(1);
   });
 
   it("ne lit que objectifsPatient dans le profil d'activité", () => {
     // activitesSouhaitees et modeDeplacementHabituel sont reçus mais ignorés.
-    const profil = { objectifsPatient: [], activitesSouhaitees: ['Marche'], modeDeplacementHabituel: 'voiture' } as unknown as Parameters<typeof computeCompletion>[5];
+    const profil: ProfilActivite = { objectifsPatient: [], activitesSouhaitees: ['Marche'], modeDeplacementHabituel: 'voiture' };
     expect(computeCompletion(formVide(), {}, [], [], RGPD_NON, profil).filled).toBe(0);
     expect(computeCompletion(formVide(), {}, [], [], RGPD_NON, { ...PROFIL_VIDE, objectifsPatient: [''] }).filled).toBe(1);
   });
@@ -217,8 +233,8 @@ describe('computeCompletion', () => {
   it("l'ancienne aide à la marche compte, la nouvelle liste seule non", () => {
     // aidesMobilite n'est pas lu : c'est aideMarche (réécrit par
     // resumeAidesMobilite à chaque saisie) qui porte la complétion.
-    const avecListe = { autonomie: { aidesMobilite: ['Rollator'] } } as unknown as AnamneseData;
-    const avecAncien = { autonomie: { aideMarche: 'Rollator' } } as unknown as AnamneseData;
+    const avecListe: AnamneseData = { autonomie: { aidesMobilite: ['Rollator'] } };
+    const avecAncien: AnamneseData = { autonomie: { aideMarche: 'Rollator' } };
     expect(computeCompletion(formVide(), avecListe, [], [], RGPD_NON, PROFIL_VIDE).filled).toBe(0);
     expect(computeCompletion(formVide(), avecAncien, [], [], RGPD_NON, PROFIL_VIDE).filled).toBe(1);
   });
