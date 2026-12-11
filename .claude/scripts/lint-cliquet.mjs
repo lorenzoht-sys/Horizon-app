@@ -16,14 +16,50 @@
 //   node .claude/scripts/lint-cliquet.mjs --resserrer  abaisse la référence aux comptes actuels
 //                                                      (refusé si un compte a monté)
 //   node .claude/scripts/lint-cliquet.mjs --initialiser crée la référence (première fois seulement)
+//
+// Arbre contrôlé (2026-12-11, lot Q-06) : la racine git du dossier COURANT, et
+// non celle du dépôt qui contient ce script. Lancé depuis le worktree d'un
+// agent avec le script du checkout principal, il lintait le checkout principal.
+// Hors d'un dépôt git, repli sur le dépôt qui contient le script. La référence
+// est celle de l'arbre contrôlé ; s'il n'en a pas (branche partie de main, sans
+// .claude/), celle rangée à côté du script sert, et la sortie le dit. Dans ce
+// cas --resserrer est refusé : il réécrirait la référence d'un autre arbre.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const racine = resolve(dirname(new URL(import.meta.url).pathname), '..', '..');
-const fichierRef = resolve(racine, '.claude/qualite/lint-reference.json');
+const dossierScript = dirname(fileURLToPath(import.meta.url));
+
+function racineGitCourante() {
+  try {
+    return execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
+const racineGit = racineGitCourante();
+const racine = racineGit ?? resolve(dossierScript, '..', '..');
+if (!racineGit) console.log(`Pas de dépôt git dans le dossier courant : repli sur ${racine}`);
+const refArbre = resolve(racine, '.claude/qualite/lint-reference.json');
+const refScript = resolve(dossierScript, '..', 'qualite/lint-reference.json');
 const mode = process.argv[2] ?? '';
+const refEmpruntee = mode !== '--initialiser' && !existsSync(refArbre) && existsSync(refScript);
+const fichierRef = refEmpruntee ? refScript : refArbre;
+
+console.log(`Arbre contrôlé : ${racine}`);
+if (refEmpruntee) {
+  console.log(`Pas de référence lint dans cet arbre : utilisation de celle à côté du script (${refScript}).`);
+  if (mode === '--resserrer') {
+    console.error('--resserrer refusé : la référence appartient à un autre arbre.');
+    process.exit(1);
+  }
+}
 
 function compterActuel() {
   let sortie;
