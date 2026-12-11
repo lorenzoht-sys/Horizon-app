@@ -209,7 +209,7 @@ export function useParticipants() {
   // Vue par défaut pour les écrans du quotidien (tournée, dashboard,
   // sélecteurs) : exclut les bénéficiaires archivés. `participants` reste
   // volontairement complet et inchangé — les écrans de stats/facturation
-  // (StatsPage.tsx, DossierPDF.tsx, useFactures.ts) doivent continuer à
+  // (StatsPage.tsx, DossierPDF.tsx) doivent continuer à
   // tout compter, archivage ou non.
   const { actifs: participantsActifs, archives: participantsArchives } = separerParArchivage(participants);
 
