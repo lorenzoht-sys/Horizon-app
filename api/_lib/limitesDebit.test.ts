@@ -25,6 +25,16 @@ interface Appel {
   delete?: unknown;
 }
 
+interface FauxBuilder extends PromiseLike<unknown> {
+  select(colonnes: string, options: unknown): FauxBuilder;
+  eq(col: string, val: unknown): FauxBuilder;
+  gte(col: string, val: unknown): FauxBuilder;
+  lt(col: string, val: unknown): FauxBuilder;
+  in(col: string, val: unknown): FauxBuilder;
+  delete(options: unknown): FauxBuilder;
+  insert(ligne: unknown): Promise<{ error: unknown }>;
+}
+
 // Faux client : enregistre la table, les filtres et la ligne insérée ; la
 // lecture renvoie `count` (ou une erreur), comme PostgREST en `head: true`.
 function fauxClient(reponse: { count?: number | null; error?: { code: string; message: string } | null } = {}) {
@@ -34,7 +44,7 @@ function fauxClient(reponse: { count?: number | null; error?: { code: string; me
       const appel: Appel = { table, filtres: [] };
       appels.push(appel);
       const resultat = { count: reponse.count ?? null, error: reponse.error ?? null, data: null };
-      const builder: any = {
+      const builder: FauxBuilder = {
         select(colonnes: string, options: unknown) { appel.select = { colonnes, options }; return builder; },
         eq(col: string, val: unknown) { appel.filtres.push(['eq', col, val]); return builder; },
         gte(col: string, val: unknown) { appel.filtres.push(['gte', col, val]); return builder; },
@@ -42,7 +52,7 @@ function fauxClient(reponse: { count?: number | null; error?: { code: string; me
         in(col: string, val: unknown) { appel.filtres.push(['in', col, val]); return builder; },
         delete(options: unknown) { appel.delete = options; return builder; },
         insert(ligne: unknown) { appel.insert = ligne; return Promise.resolve({ error: reponse.error ?? null }); },
-        then(ok: (r: unknown) => unknown, ko?: (e: unknown) => unknown) { return Promise.resolve(resultat).then(ok, ko); },
+        then(ok, ko) { return Promise.resolve(resultat).then(ok, ko); },
       };
       return builder;
     },
