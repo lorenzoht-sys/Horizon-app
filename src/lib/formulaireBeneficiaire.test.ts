@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AnamneseData, AntecedentMedical, GIRData, RgpdConsent, TraitementPatient } from '../types';
-import { aidesMobiliteDepuis, calculerIMC, categorieIMC, computeCompletion, deplacer, formatIBAN, resumeAidesMobilite, sansEmoji, validerIBAN } from './formulaireBeneficiaire';
+import { aidesMobiliteDepuis, calculerIMC, categorieIMC, computeCompletion, deplacer, formatIBAN, LONGUEURS_IBAN, resumeAidesMobilite, sansEmoji, validerIBAN } from './formulaireBeneficiaire';
 
 describe('IMC', () => {
   it('calcule au dixième et refuse les valeurs manquantes', () => {
@@ -57,11 +57,37 @@ describe('sansEmoji', () => {
 // ─── Lot Q-20 : logique sortie de ParticipantForm.tsx, figée telle quelle ────
 // Ces tests décrivent le comportement existant au moment de l'extraction
 // (décembre 2026), pas un comportement souhaité : les écarts douteux sont
-// marqués « BUG SUSPECT » et laissés en l'état.
+// marqués « BUG SUSPECT » et laissés en l'état. Le lot Q-25 a corrigé les
+// deux (longueur IBAN par pays, champ fait d'espaces) : voir plus bas.
 
 describe('validerIBAN', () => {
   // IBAN d'exemple publics (documentation bancaire), aucune donnée réelle.
   const FR_VALIDE = 'FR7630006000011234567890189';
+
+  /** Construit un IBAN dont la clé mod 97 est juste, quelle que soit sa longueur. */
+  const avecCle = (pays: string, bban: string): string => {
+    const numerique = (bban + pays + '00').toUpperCase().split('')
+      .map(c => (/[A-Z]/.test(c) ? (c.charCodeAt(0) - 55).toString() : c)).join('');
+    let reste = 0;
+    for (const d of numerique) reste = (reste * 10 + Number(d)) % 97;
+    return pays + String(98 - reste).padStart(2, '0') + bban;
+  };
+
+  const EXEMPLES_REGISTRE = [
+    'AD1200012030200359100100', 'AT611904300234573201', 'BE68539007547034',
+    'BG80BNBG96611020345678', 'CH9300762011623852957', 'CY17002001280000001200527600',
+    'CZ6508000000192000145399', 'DE89370400440532013000', 'DK5000400440116243',
+    'EE382200221020145685', 'ES9121000418450200051332', 'FI2112345600000785',
+    'FR1420041010050500013M02606', 'GB29NWBK60161331926819', 'GI75NWBK000000007099453',
+    'GR1601101250000000012300695', 'HR1210010051863000160', 'HU42117730161111101800000000',
+    'IE29AIBK93115212345678', 'IS140159260076545510730339', 'IT60X0542811101000000123456',
+    'LI21088100002324013AA', 'LT121000011101001000', 'LU280019400644750000',
+    'LV80BANK0000435195001', 'MC5811222000010123456789030', 'MT84MALT011000012345MTLCAST001S',
+    'NL91ABNA0417164300', 'NO9386011117947', 'PL61109010140000071219812874',
+    'PT50000201231234567890154', 'RO49AAAA1B31007593840000', 'SE4550000000058398257466',
+    'SI56263300012039086', 'SK3112000000198742637541', 'SM86U0322509800000000270100',
+    'VA59001123000012345678',
+  ];
 
   it('accepte un IBAN FR valide, compact ou avec espaces', () => {
     expect(validerIBAN(FR_VALIDE)).toBe(true);
@@ -99,10 +125,40 @@ describe('validerIBAN', () => {
     expect(validerIBAN('GB82WEST12345698765433')).toBe(false);
   });
 
-  it('ne vérifie pas la longueur propre au pays', () => {
-    // BUG SUSPECT : un IBAN « FR » de 15 caractères (au lieu de 27) passe dès
-    // que la clé mod 97 tombe juste. Seules les bornes 14-34 sont contrôlées.
-    expect(validerIBAN('FR9112345678901')).toBe(true);
+  // Lot Q-25 (décembre 2026) : corrige le « BUG SUSPECT » figé par Q-20. Un
+  // IBAN « FR » de 15 caractères passait dès que la clé mod 97 tombait juste.
+  it('vérifie la longueur propre au pays', () => {
+    expect(validerIBAN('FR9112345678901')).toBe(false); // FR de 15, clé mod 97 juste
+    expect(validerIBAN(FR_VALIDE)).toBe(true); // FR de 27
+    expect(validerIBAN('DE89370400440532013000')).toBe(true); // DE de 22
+    expect(validerIBAN('BE68539007547034')).toBe(true); // BE de 16
+    expect(validerIBAN('GB29NWBK60161331926819')).toBe(true); // GB de 22
+  });
+
+  it('refuse un IBAN à clé juste mais de longueur fausse pour son pays', () => {
+    // Clé recalculée pour chaque chaîne : seul le contrôle de longueur peut refuser.
+    expect(validerIBAN(avecCle('DE', '3704004405320130001'))).toBe(false); // DE de 23
+    expect(validerIBAN(avecCle('BE', '5390075470341'))).toBe(false); // BE de 17
+    expect(validerIBAN(avecCle('GB', 'NWBK6016133192681'))).toBe(false); // GB de 21
+    expect(validerIBAN(avecCle('FR', '30006000011234567890'))).toBe(false); // FR de 24
+  });
+
+  it('pays hors table : garde les seules bornes 14-34', () => {
+    // « XX » n'est attribué à aucun pays : la clé suffit entre 14 et 34.
+    expect(validerIBAN(avecCle('XX', '1234567890'))).toBe(true); // 14
+    expect(validerIBAN(avecCle('XX', '1'.repeat(30)))).toBe(true); // 34
+    expect(validerIBAN(avecCle('XX', '123456789'))).toBe(false); // 13
+    expect(validerIBAN(avecCle('XX', '1'.repeat(31)))).toBe(false); // 35
+  });
+
+  it("la table des longueurs concorde avec les IBAN d'exemple du registre SWIFT", () => {
+    // IBAN d'exemple publiés dans le registre SWIFT (ISO 13616), aucune
+    // donnée réelle. Chaque exemple doit être accepté : clé ET longueur.
+    for (const exemple of EXEMPLES_REGISTRE) {
+      expect(validerIBAN(exemple), exemple).toBe(true);
+      expect(LONGUEURS_IBAN[exemple.slice(0, 2)], exemple).toBe(exemple.length);
+    }
+    expect(Object.keys(LONGUEURS_IBAN).sort()).toEqual(EXEMPLES_REGISTRE.map(e => e.slice(0, 2)).sort());
   });
 });
 
@@ -201,9 +257,15 @@ describe('computeCompletion', () => {
     expect(computeCompletion({}, {}, [], [], RGPD_NON, PROFIL_VIDE).filled).toBe(0);
   });
 
-  it("compte un champ texte fait d'espaces comme rempli", () => {
-    // BUG SUSPECT : '   ' n'est ni '' ni null, il compte comme rempli.
-    expect(computeCompletion({ ...formVide(), prenom: '   ' }, {}, [], [], RGPD_NON, PROFIL_VIDE).filled).toBe(1);
+  // Lot Q-25 (décembre 2026) : corrige le « BUG SUSPECT » figé par Q-20,
+  // '   ' comptait comme rempli.
+  it("ne compte pas un champ texte fait d'espaces", () => {
+    expect(computeCompletion({ ...formVide(), prenom: '   ' }, {}, [], [], RGPD_NON, PROFIL_VIDE).filled).toBe(0);
+    expect(computeCompletion({ ...formVide(), allergies: ' \t\n ' }, {}, [], [], RGPD_NON, PROFIL_VIDE).filled).toBe(0);
+  });
+
+  it('compte un champ texte entouré d\'espaces', () => {
+    expect(computeCompletion({ ...formVide(), prenom: ' x ' }, {}, [], [], RGPD_NON, PROFIL_VIDE).filled).toBe(1);
   });
 
   it('listes vides, objets vides et valeurs null ne comptent pas', () => {

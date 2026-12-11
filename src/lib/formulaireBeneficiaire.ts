@@ -92,10 +92,34 @@ export function sansEmoji(libelle: string): string {
 
 // ─── IBAN ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Longueur totale de l'IBAN par code pays, pour les pays de la zone SEPA
+ * (UE, EEE, Suisse, Royaume-Uni, Monaco, Saint-Marin, Vatican, Andorre,
+ * Gibraltar). Source : registre IBAN de SWIFT (norme ISO 13616), colonne
+ * « IBAN length » ; chaque valeur est recoupée par l'IBAN d'exemple du
+ * registre dans formulaireBeneficiaire.test.ts.
+ *
+ * Lot Q-25 (décembre 2026) : avant, seules les bornes 14-34 étaient
+ * contrôlées, si bien qu'un IBAN « FR » de 15 caractères à clé juste
+ * s'affichait « IBAN valide ».
+ */
+export const LONGUEURS_IBAN: Readonly<Record<string, number>> = {
+  AD: 24, AT: 20, BE: 16, BG: 22, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18,
+  EE: 20, ES: 24, FI: 18, FR: 27, GB: 22, GI: 23, GR: 27, HR: 21, HU: 28,
+  IE: 22, IS: 26, IT: 27, LI: 21, LT: 20, LU: 20, LV: 21, MC: 27, MT: 31,
+  NL: 18, NO: 15, PL: 28, PT: 25, RO: 24, SE: 24, SI: 19, SK: 24, SM: 27,
+  VA: 22,
+};
+
 export function validerIBAN(iban: string): boolean {
   const clean = iban.replace(/\s/g, '').toUpperCase();
   if (clean.length < 14 || clean.length > 34) return false;
   if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/.test(clean)) return false;
+  // Pays hors table : on garde les seules bornes 14-34 de la norme plutôt que
+  // de refuser, pour ne pas bloquer un IBAN étranger légitime (hors SEPA ou
+  // territoire à code propre) faute d'entrée dans la table.
+  const longueurAttendue = LONGUEURS_IBAN[clean.slice(0, 2)];
+  if (longueurAttendue !== undefined && clean.length !== longueurAttendue) return false;
   const rearranged = clean.slice(4) + clean.slice(0, 4);
   const numeric = rearranged.split('').map(c =>
     isNaN(Number(c)) ? (c.charCodeAt(0) - 55).toString() : c
@@ -127,7 +151,11 @@ export function computeCompletion(
     form.taille, form.poids,
     form.iban, form.bic, form.allergies,
   ];
-  let filled = champsTexte.filter(v => v !== '' && v != null).length;
+  // Lot Q-25 (décembre 2026) : un champ fait d'espaces ne compte plus comme
+  // rempli. String() plutôt que v.trim() : le formulaire est réamorcé depuis
+  // un brouillon localStorage non typé, une valeur non textuelle ne doit pas
+  // faire planter l'indicateur.
+  let filled = champsTexte.filter(v => v != null && String(v).trim() !== '').length;
   let total = champsTexte.length;
 
   total += 6;
