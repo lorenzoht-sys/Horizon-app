@@ -420,6 +420,8 @@ Version complète (vraie ligne de remise, encadré sur le PDF) : migration et Ed
   Le code et la table sont conservés derrière l'interrupteur `EBAUCHE_FACTURATION_VISIBLE`
   (`src/lib/featuresFacturation.ts`). Le portail structure les affichait en lecture seule
   jusqu'au 2026-12-02 ; son onglet « Facturation » est retiré et la route n'envoie plus ces lignes.
+  **Retirée le 2026-12-11** (audit du jour) : code, interrupteur et table supprimés
+  (`20261211110000_retrait_factures_suivi.sql`, arrêt si la table contient une ligne).
 - **L'éligibilité au crédit d'impôt et l'agrément sont figés dans la facture** à la validation
   (`snapshot_destinataire.eligible_credit_impot`, `snapshot_emetteur.agrement_sap`) : décision du
   2026-10-05, à garder tel quel.

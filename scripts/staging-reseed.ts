@@ -88,7 +88,6 @@ const TABLE_COUNTS: [string, string][] = [
   ['seances (agenda)', `SELECT count(*) FROM seances WHERE praticien_id = $1`],
   ['comptes_rendus_seances', `SELECT count(*) FROM comptes_rendus_seances WHERE praticien_id = $1`],
   ['documents_patient', `SELECT count(*) FROM documents_patient WHERE praticien_id = $1`],
-  ['factures_suivi', `SELECT count(*) FROM factures_suivi WHERE praticien_id = $1`],
   ['assistant_logs', `SELECT count(*) FROM assistant_logs WHERE praticien_id = $1`],
   ['zones_geographiques', `SELECT count(*) FROM zones_geographiques WHERE praticien_id = $1`],
   ['indisponibilites', `SELECT count(*) FROM indisponibilites WHERE praticien_id = $1`],

@@ -183,7 +183,6 @@ BEGIN
   DELETE FROM bilans_brouillons WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM bilans WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM contrats WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
-  DELETE FROM factures_suivi WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM assistant_logs WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM evenements_agenda WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
   DELETE FROM indisponibilites WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
@@ -426,10 +425,6 @@ BEGIN
   VALUES (v_camille_id, v_praticien_id, 'Compte-rendu famille — démonstration',
           'Camille progresse bien sur les exercices d''équilibre. Séances bien tolérées.',
           'compte_rendu_famille');
-
-  -- ── factures_suivi ───────────────────────────────────────────────────
-  INSERT INTO factures_suivi (praticien_id, participant_id, structure_id, periode_mois, periode_annee, nb_seances, montant_total, statut)
-  VALUES (v_praticien_id, v_camille_id, NULL, EXTRACT(MONTH FROM CURRENT_DATE)::int, EXTRACT(YEAR FROM CURRENT_DATE)::int, 6, 270.00, 'a_envoyer');
 
   -- ── assistant_logs ───────────────────────────────────────────────────
   INSERT INTO assistant_logs (patient_id, praticien_id, question, reponse, action_type)

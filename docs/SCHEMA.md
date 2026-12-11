@@ -172,7 +172,7 @@ l'instant.
 
 | Migration | Contenu |
 |---|---|
-| `20261005100000_factures_suivi_index` | 6 index de `factures_suivi`, dont l'unique `idx_factures_unique` (bénéficiaire, année, mois). Table vide en production. |
+| `20261005100000_factures_suivi_index` | 6 index de `factures_suivi`, dont l'unique `idx_factures_unique` (bénéficiaire, année, mois). Table vide en production. Table supprimée par `20261211110000_retrait_factures_suivi` (2026-12-11). |
 | `20261005100100_assistant_logs_index` | 2 index. Pas de policy ajoutée : « praticien voit ses logs » (ALL) existe déjà en production. |
 | `20261005100200_participants_index_structure` | Index `idx_participants_structure`. |
 | `20261005100300_contrats_jours_fixe_non_vide` | Contrainte `jours_fixe` NULL ou non vide. **Corrigée** : l'ancienne (`array_length`) laissait passer `'{}'`, d'où `cardinality`. |
