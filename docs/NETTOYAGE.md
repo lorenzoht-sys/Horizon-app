@@ -80,7 +80,8 @@ l'instant.
   structures et organisations, journaux et limites de débit). Fusions
   possibles mais mineures : quatre tables de limite de débit
   (`claude_rate_limit`, `patient_activite_rate_limit`, `patient_login_attempts`,
-  `organisation_demande_attempts`) et deux d'abonnements push
+  `organisation_demande_attempts`) — les trois premières fusionnées en
+  `limites_debit` par le lot Q-8C2 (2026-12-11) — et deux d'abonnements push
   (`push_subscriptions`, `praticien_push_subscriptions`). Changements de schéma :
   après la bascule HDS seulement.
 

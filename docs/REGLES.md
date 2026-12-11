@@ -261,9 +261,9 @@ Requête à lancer dans le SQL Editor de production pour contrôler la présence
 des objets attendus (à étendre à chaque nouvelle migration) :
 
 ```sql
-SELECT 'claude_rate_limit (table)' AS objet,
+SELECT 'limites_debit (table, remplace claude_rate_limit depuis le lot Q-8C2)' AS objet,
        EXISTS (SELECT 1 FROM information_schema.tables
-               WHERE table_schema='public' AND table_name='claude_rate_limit') AS present
+               WHERE table_schema='public' AND table_name='limites_debit') AS present
 UNION ALL SELECT 'structures.expires_at (colonne)',
        EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema='public' AND table_name='structures' AND column_name='expires_at')

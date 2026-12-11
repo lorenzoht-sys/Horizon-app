@@ -13,7 +13,8 @@
 #
 # Sur la cible, la lecture se fait sous le rôle service_role : l'utilisateur de
 # l'add-on est propriétaire des tables mais reste soumis à la RLS forcée
-# (claude_rate_limit), qu'il verrait vide.
+# (limites_debit, qui remplace claude_rate_limit depuis le lot Q-8C2), qu'il
+# verrait vide.
 #
 # Usage : SOURCE_URI=… CIBLE_URI=… clevercloud/scripts/comparer-bases.sh
 # Code de sortie : 0 si tout est identique, 1 sinon.
