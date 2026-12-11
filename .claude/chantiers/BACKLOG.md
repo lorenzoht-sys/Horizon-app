@@ -74,7 +74,7 @@ dans `src/lib/`** et on la teste là.
 - Visibilité : aucune.
 
 ### Q-06 : outillage des agents utilisable depuis un worktree
-- Agent : `nettoyeur`. Statut : à faire.
+- Agent : `nettoyeur`. Statut : en revue (`claude/q-06-outillage-worktree`, 2026-12-11).
 - `.claude/scripts/verifier.sh` et `lint-cliquet.mjs` se placent à la racine
   du dépôt qui les contient, pas du dossier courant : lancés depuis un
   worktree, ils vérifient le checkout principal. Utiliser
