@@ -54,7 +54,7 @@ n=0
 for migration in "$RACINE"/supabase/migrations/*.sql; do
   nom="$(basename "$migration")"
   node "$RACINE/clevercloud/scripts/nettoyer-dump.mjs" "$migration" "$TMP/$nom" "$TMP/$nom.rapport.md" >/dev/null
-  if [ "$version" -lt 170000 ]; then sed -i -E 's/,MAINTAIN|MAINTAIN,//g' "$TMP/$nom"; fi
+  if [ "$version" -lt 170000 ]; then sed -i -E 's/,[[:space:]]*MAINTAIN|MAINTAIN[[:space:]]*,//g' "$TMP/$nom"; fi
   # check_function_bodies = off : comme pg_restore, les corps sont vérifiés à l'exécution.
   PGOPTIONS="-c check_function_bodies=off -c client_min_messages=warning" sql -f "$TMP/$nom" >/dev/null \
     || { echo "Échec sur $nom" >&2; exit 1; }

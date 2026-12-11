@@ -4,7 +4,7 @@
 -- Historique.
 -- - Le schéma de départ (20260528000000_baseline_schema_prod.sql) accorde ALL à authenticated sur
 --   46 tables de public, et la règle ALTER DEFAULT PRIVILEGES du rôle postgres en production accorde
---   ALL à authenticated sur toute table créée ensuite (docs/REGLES.md, « ÉCART STRUCTUREL », 2026-08-29).
+--   ALL à authenticated sur toute table créée ensuite (docs/archive/PLAN-BETA.md, « ÉCART STRUCTUREL », 2026-08-29).
 --   Les migrations de parité des 21 et 22 août ont recopié cet état sur staging.
 -- - Le harnais RLS en tenait le décompte : liste DETTE_PRIVILEGES_AUTHENTICATED de
 --   tests/security/rls.spec.ts, test [F-13] (40 tables sur staging au 2026-12-11, tm6_variantes portant
@@ -31,7 +31,7 @@
 -- Règle par défaut. La règle ALTER DEFAULT PRIVILEGES du rôle postgres (production) perd les mêmes
 -- privilèges pour anon et authenticated : une table créée plus tard ne les recevra plus. Elle garde
 -- SELECT, INSERT, UPDATE, DELETE pour authenticated : le retrait complet est le chantier distinct de
--- docs/REGLES.md (« CHANTIER PLANIFIÉ »), qui change le mode d'échec des migrations futures. La règle
+-- docs/archive/PLAN-BETA.md (« CHANTIER PLANIFIÉ »), qui change le mode d'échec des migrations futures. La règle
 -- REVOKE puis GRANT du 2026-08-29 reste donc obligatoire pour toute nouvelle table. Sur staging, sans
 -- règle par défaut, l'instruction est sans effet.
 --
