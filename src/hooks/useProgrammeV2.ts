@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { supabase } from '../lib/supabase';
+import {
+  enregistrerModificationProgramme, type ClientProgrammes, type ProgrammeAEnregistrer, type ResultatEnregistrement,
+} from '../lib/acces/programmesV2';
 import type {
   ProgrammeV2, ProgrammeSeanceV2, ProgrammeExerciceV2,
   ProgrammePlanningV2, TypeProgramme, JourProgramme,
@@ -62,6 +65,27 @@ function rowToProgrammeV2(
     objectifSeancesAutonomes: (row.objectif_seances_autonomes as number | null) ?? undefined,
   };
 }
+
+// Le client réel, vu par l'interface minimale de l'enregistrement, sans
+// transtypage. Une simple annotation (`const c: ClientProgrammes = supabase`)
+// fait échouer tsc (TS2589) : en comparant les signatures, TypeScript tente
+// d'inférer le paramètre générique de résultat de `select` (postgrest-js)
+// depuis le type attendu et s'enfonce dans son analyseur de requête. Lire le
+// résultat de `select` dans une variable locale coupe cette inférence.
+const clientProgrammes: ClientProgrammes = {
+  from: table => {
+    const requete = supabase.from(table);
+    return {
+      select: colonnes => {
+        const lecture = requete.select(colonnes);
+        return lecture;
+      },
+      insert: ligne => requete.insert(ligne),
+      update: valeurs => requete.update(valeurs),
+      delete: () => requete.delete(),
+    };
+  },
+};
 
 // ── Hook ─────────────────────────────────────────────────────────────────────
 
@@ -251,90 +275,13 @@ export function useProgrammeV2(participantId: string) {
 
   const updateProgramme = useCallback(async (
     id: string,
-    data: {
-      nom: string;
-      objectif?: string;
-      objectifSeancesAutonomes?: number;
-      messageMotivation?: string;
-      type: TypeProgramme;
-      seances: Array<{
-        tempId: string;
-        nom: string;
-        description?: string;
-        exercices: Array<{
-          nom: string;
-          categorie?: string;
-          description?: string;
-          conseilSecurite?: string;
-          series?: number;
-          repetitions?: number;
-          dureeSecondes?: number;
-        }>;
-      }>;
-      planning: Partial<Record<JourProgramme, string | null>>;
-    }
-  ): Promise<boolean> => {
-    // 1. Mettre à jour les infos du programme
-    const { error: progError } = await supabase.from('programmes').update({
-      nom: data.nom,
-      titre: data.nom,
-      objectif: data.objectif ?? null,
-      objectif_seances_autonomes: data.objectifSeancesAutonomes ?? null,
-      message_motivation: data.messageMotivation ?? null,
-      type: data.type,
-    }).eq('id', id);
-    if (progError) { console.error('Erreur update programme:', progError); return false; }
-
-    // 2. Récupérer les IDs des séances existantes pour supprimer leurs exercices
-    const { data: existingSeances } = await supabase
-      .from('programme_seances').select('id').eq('programme_id', id);
-    if (existingSeances && existingSeances.length > 0) {
-      await supabase.from('programme_exercices')
-        .delete().in('seance_id', existingSeances.map(s => s.id));
-    }
-
-    // 3. Supprimer planning et séances existants
-    await supabase.from('programme_planning').delete().eq('programme_id', id);
-    await supabase.from('programme_seances').delete().eq('programme_id', id);
-
-    // 4. Re-créer séances + exercices
-    const tempIdToRealId: Record<string, string> = {};
-    for (let i = 0; i < data.seances.length; i++) {
-      const seance = data.seances[i];
-      const seanceId = uuidv4();
-      tempIdToRealId[seance.tempId] = seanceId;
-
-      await supabase.from('programme_seances').insert({
-        id: seanceId, programme_id: id, nom: seance.nom,
-        description: seance.description ?? null, ordre: i + 1,
-      });
-
-      for (let j = 0; j < seance.exercices.length; j++) {
-        const ex = seance.exercices[j];
-        await supabase.from('programme_exercices').insert({
-          id: uuidv4(), seance_id: seanceId, nom: ex.nom,
-          categorie: ex.categorie ?? null, description: ex.description ?? null,
-          conseil_securite: ex.conseilSecurite ?? null,
-          series: ex.series ?? null, repetitions: ex.repetitions ?? null,
-          duree_secondes: ex.dureeSecondes ?? null, ordre: j + 1,
-        });
-      }
-    }
-
-    // 5. Re-créer le planning
-    const JOURS: JourProgramme[] = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-    for (const jour of JOURS) {
-      const tempId = data.planning[jour];
-      if (!tempId) continue;
-      const seanceId = tempIdToRealId[tempId];
-      if (!seanceId) continue;
-      await supabase.from('programme_planning').insert({
-        id: uuidv4(), programme_id: id, seance_id: seanceId, jour,
-      });
-    }
-
-    await load();
-    return true;
+    data: ProgrammeAEnregistrer,
+  ): Promise<ResultatEnregistrement> => {
+    const resultat = await enregistrerModificationProgramme(clientProgrammes, id, data, uuidv4);
+    // Échec après des écritures (lot Q-84b) : on recharge pour que la liste
+    // reflète la base, comme après un succès.
+    if (resultat.ok || resultat.partiel) await load();
+    return resultat;
   }, [load]);
 
   // ── Toggle actif ─────────────────────────────────────────────────────────────
