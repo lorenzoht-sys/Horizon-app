@@ -137,6 +137,28 @@ describe('enregistrerModificationProgramme : historique du bénéficiaire', () =
     expect(base.ids('seances_patient')).toEqual(['sp-1']);
     expect(base.ids('exercices_realises')).toEqual(['er-1', 'er-2']);
   });
+
+  it('refuse de retirer une séance sans historique dont un exercice a un exercice réalisé rattaché ailleurs', async () => {
+    // Inatteignable par l'application : api/patient/seance.ts n'accepte que
+    // des exercices de la séance validée, et aucun écran n'insère dans
+    // exercices_realises. Mais le schéma l'admet (seance_patient_id nullable,
+    // politique praticien_gere_exercices_realises en écriture, données
+    // anciennes) : ici « Marche » (séance B, jamais validée) est rattaché à la
+    // séance réalisée de la séance A.
+    const base = baseAvecHistorique();
+    base.tables.exercices_realises.push({ id: 'er-3', seance_patient_id: 'sp-1', exercice_id: 'e-b1', realise: true });
+    const payload = payloadInchange();
+    payload.seances = [payload.seances[0]];
+    payload.planning = { lundi: 's-a' };
+
+    const res = await enregistrerModificationProgramme(base.client, 'p1', payload, genererId);
+
+    expect(res).toMatchObject({ ok: false, partiel: false });
+    expect(res.ok === false && res.message).toContain('« Marche »');
+    expect(base.journal).toEqual([]);
+    expect(base.ids('programme_seances')).toEqual(['s-a', 's-b']);
+    expect(base.ids('exercices_realises')).toEqual(['er-1', 'er-2', 'er-3']);
+  });
 });
 
 describe('enregistrerModificationProgramme : erreurs', () => {
@@ -182,5 +204,18 @@ describe('enregistrerModificationProgramme : erreurs', () => {
     base.panne('programme_exercices', 'delete');
     const res = await enregistrerModificationProgramme(base.client, 'p1', payload, genererId);
     expect(res).toMatchObject({ ok: false, partiel: true });
+  });
+
+  it.each([
+    ['programme_seances'],
+    ['programme_exercices'],
+  ] as const)('signale l\'échec de la mise à jour en place d\'un élément existant (%s)', async table => {
+    const base = baseAvecHistorique();
+    base.panne(table, 'update');
+    const res = await enregistrerModificationProgramme(base.client, 'p1', payloadInchange(), genererId);
+    expect(res).toEqual({ ok: false, partiel: true, message: 'Erreur lors de la mise à jour' });
+    // L'arrêt a lieu avant toute suppression : l'historique est intact.
+    expect(base.journal.filter(op => op.startsWith('delete'))).toEqual([]);
+    expect(base.ids('seances_patient')).toEqual(['sp-1']);
   });
 });

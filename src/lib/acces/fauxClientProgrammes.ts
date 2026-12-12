@@ -19,7 +19,7 @@
 // NO ACTION est vérifié en fin d'instruction, comme Postgres : une ligne
 // d'exercices_realises supprimée par une cascade de la même instruction ne
 // bloque pas la suppression de son exercice.
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { ClientProgrammes, ReponseRequete, RequeteFiltrable, TableProgramme } from './programmesV2';
 
 export type Ligne = Record<string, unknown>;
 type Tables = Record<string, Ligne[]>;
@@ -61,8 +61,8 @@ export class FauxBase {
   /** La prochaine opération `op` sur `table` renverra une erreur. */
   panne(table: string, op: Operation) { this.pannes.push({ table, op }); }
 
-  get client(): SupabaseClient {
-    return { from: (table: string) => new Requete(this, table) } as unknown as SupabaseClient;
+  get client(): ClientProgrammes {
+    return { from: (table: string) => new Requete(this, table) };
   }
 
   ids(table: string): string[] { return this.tables[table].map(l => l.id as string); }
@@ -118,7 +118,7 @@ export class FauxBase {
   }
 }
 
-class Requete implements PromiseLike<{ data: Ligne[] | null; error: ErreurFausse | null }> {
+class Requete implements TableProgramme, RequeteFiltrable {
   private op: Operation = 'select';
   private valeur: unknown;
   private filtres: Array<(l: Ligne) => boolean> = [];
@@ -127,18 +127,17 @@ class Requete implements PromiseLike<{ data: Ligne[] | null; error: ErreurFausse
 
   constructor(base: FauxBase, table: string) { this.base = base; this.table = table; }
 
-  select() { return this; }
-  order() { return this; }
-  insert(v: unknown) { this.op = 'insert'; this.valeur = v; return this; }
-  update(v: unknown) { this.op = 'update'; this.valeur = v; return this; }
-  delete() { this.op = 'delete'; return this; }
-  eq(col: string, v: unknown) { this.filtres.push(l => l[col] === v); return this; }
-  in(col: string, vs: unknown[]) { this.filtres.push(l => vs.includes(l[col])); return this; }
+  select(): this { return this; }
+  insert(v: Record<string, unknown>): this { this.op = 'insert'; this.valeur = v; return this; }
+  update(v: Record<string, unknown>): this { this.op = 'update'; this.valeur = v; return this; }
+  delete(): this { this.op = 'delete'; return this; }
+  eq(col: string, v: string): this { this.filtres.push(l => l[col] === v); return this; }
+  in(col: string, vs: string[]): this { this.filtres.push(l => vs.includes(l[col] as string)); return this; }
 
-  then<R1 = { data: Ligne[] | null; error: ErreurFausse | null }, R2 = never>(
-    ok?: ((v: { data: Ligne[] | null; error: ErreurFausse | null }) => R1 | PromiseLike<R1>) | null,
+  then<R1 = ReponseRequete, R2 = never>(
+    ok?: ((v: ReponseRequete) => R1 | PromiseLike<R1>) | null,
     ko?: ((e: unknown) => R2 | PromiseLike<R2>) | null,
   ): PromiseLike<R1 | R2> {
-    return Promise.resolve(this.base.executer(this.table, this.op, this.filtres, this.valeur)).then(ok, ko);
+    return Promise.resolve<ReponseRequete>(this.base.executer(this.table, this.op, this.filtres, this.valeur)).then(ok, ko);
   }
 }

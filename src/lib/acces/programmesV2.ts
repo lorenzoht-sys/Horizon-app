@@ -19,7 +19,6 @@
 //     ferait diverger le programme de ce que le praticien a saisi, le
 //     supprimer effacerait l'historique) ;
 //   - chaque erreur arrête l'enregistrement et est renvoyée à l'appelant.
-import type { SupabaseClient } from '@supabase/supabase-js';
 import type { JourProgramme, TypeProgramme } from '../../types';
 import { planifierModification, type ElementExistant, type ExerciceExistant } from '../programmeModification';
 
@@ -52,6 +51,22 @@ export interface ProgrammeAEnregistrer {
   planning: Partial<Record<JourProgramme, string | null>>;
 }
 
+// Sous-ensemble du client Supabase réellement utilisé ici. Le faux client des
+// tests (fauxClientProgrammes.ts) l'implémente directement ; le client réel y
+// est relayé méthode par méthode, sans transtypage (useProgrammeV2.ts).
+export interface ReponseRequete { data: unknown; error: unknown }
+export interface RequeteFiltrable extends PromiseLike<ReponseRequete> {
+  eq(colonne: string, valeur: string): RequeteFiltrable;
+  in(colonne: string, valeurs: string[]): RequeteFiltrable;
+}
+export interface TableProgramme {
+  select(colonnes: string): RequeteFiltrable;
+  insert(ligne: Record<string, unknown>): PromiseLike<ReponseRequete>;
+  update(valeurs: Record<string, unknown>): RequeteFiltrable;
+  delete(): RequeteFiltrable;
+}
+export interface ClientProgrammes { from(table: string): TableProgramme }
+
 const JOURS: JourProgramme[] = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
 export const MESSAGE_ERREUR_MISE_A_JOUR = 'Erreur lors de la mise à jour';
@@ -72,7 +87,7 @@ function colonnesExercice(ex: ExerciceAEnregistrer, ordre: number) {
 }
 
 export async function enregistrerModificationProgramme(
-  client: SupabaseClient,
+  client: ClientProgrammes,
   id: string,
   data: ProgrammeAEnregistrer,
   genererId: () => string,

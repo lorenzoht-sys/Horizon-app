@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { supabase } from '../lib/supabase';
 import {
-  enregistrerModificationProgramme, type ProgrammeAEnregistrer, type ResultatEnregistrement,
+  enregistrerModificationProgramme, type ClientProgrammes, type ProgrammeAEnregistrer, type ResultatEnregistrement,
 } from '../lib/acces/programmesV2';
 import type {
   ProgrammeV2, ProgrammeSeanceV2, ProgrammeExerciceV2,
@@ -65,6 +65,27 @@ function rowToProgrammeV2(
     objectifSeancesAutonomes: (row.objectif_seances_autonomes as number | null) ?? undefined,
   };
 }
+
+// Le client réel, vu par l'interface minimale de l'enregistrement, sans
+// transtypage. Une simple annotation (`const c: ClientProgrammes = supabase`)
+// fait échouer tsc (TS2589) : en comparant les signatures, TypeScript tente
+// d'inférer le paramètre générique de résultat de `select` (postgrest-js)
+// depuis le type attendu et s'enfonce dans son analyseur de requête. Lire le
+// résultat de `select` dans une variable locale coupe cette inférence.
+const clientProgrammes: ClientProgrammes = {
+  from: table => {
+    const requete = supabase.from(table);
+    return {
+      select: colonnes => {
+        const lecture = requete.select(colonnes);
+        return lecture;
+      },
+      insert: ligne => requete.insert(ligne),
+      update: valeurs => requete.update(valeurs),
+      delete: () => requete.delete(),
+    };
+  },
+};
 
 // ── Hook ─────────────────────────────────────────────────────────────────────
 
@@ -256,7 +277,7 @@ export function useProgrammeV2(participantId: string) {
     id: string,
     data: ProgrammeAEnregistrer,
   ): Promise<ResultatEnregistrement> => {
-    const resultat = await enregistrerModificationProgramme(supabase, id, data, uuidv4);
+    const resultat = await enregistrerModificationProgramme(clientProgrammes, id, data, uuidv4);
     // Échec après des écritures (lot Q-84b) : on recharge pour que la liste
     // reflète la base, comme après un succès.
     if (resultat.ok || resultat.partiel) await load();
