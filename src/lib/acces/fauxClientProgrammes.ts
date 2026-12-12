@@ -21,7 +21,7 @@
 // bloque pas la suppression de son exercice.
 import type { ClientProgrammes, ReponseRequete, RequeteFiltrable, TableProgramme } from './programmesV2';
 
-export type Ligne = Record<string, unknown>;
+type Ligne = Record<string, unknown>;
 type Tables = Record<string, Ligne[]>;
 type Operation = 'select' | 'insert' | 'update' | 'delete';
 interface ErreurFausse { message: string; code?: string }
