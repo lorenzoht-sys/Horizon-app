@@ -1,8 +1,8 @@
 // Rate limiting pour /api/claude.ts (abus de coût sur ANTHROPIC_API_KEY,
 // partagée par tous les praticiens — voir docs/RAPPORT_SECURITE.md).
 // Même pattern que checkRateLimit/recordLoginAttempt dans
-// api/_lib/patientAuth.ts (patient_login_attempts), table dédiée
-// claude_rate_limit (supabase/migrations/20260817_securite_08_rate_limit_claude.sql).
+// api/_lib/patientAuth.ts. Table claude_rate_limit jusqu'au 2026-12-11, puis
+// limites_debit, portée 'assistant' (api/_lib/limitesDebit.ts, lot Q-8C2).
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -24,13 +24,14 @@ const CLAUDE_RATE_LIMIT_WINDOW_MINUTES = 60;
 export async function checkClaudeRateLimit(supabase: SupabaseClient, praticienId: string): Promise<boolean> {
   const since = new Date(Date.now() - CLAUDE_RATE_LIMIT_WINDOW_MINUTES * 60_000).toISOString();
   const { count } = await supabase
-    .from('claude_rate_limit')
+    .from('limites_debit')
     .select('id', { count: 'exact', head: true })
+    .eq('portee', 'assistant')
     .eq('praticien_id', praticienId)
     .gte('created_at', since);
   return (count ?? 0) < CLAUDE_RATE_LIMIT_MAX;
 }
 
 export async function recordClaudeRequest(supabase: SupabaseClient, praticienId: string): Promise<void> {
-  await supabase.from('claude_rate_limit').insert({ praticien_id: praticienId });
+  await supabase.from('limites_debit').insert({ portee: 'assistant', praticien_id: praticienId });
 }

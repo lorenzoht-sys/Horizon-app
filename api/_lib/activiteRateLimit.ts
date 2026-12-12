@@ -1,5 +1,6 @@
-// Rate limit générique pour les actions AUTHENTIFIÉES de /api/patient/activite
-// (table supabase/migrations/20260928_patient_activite_rate_limit.sql).
+// Rate limit générique pour les actions AUTHENTIFIÉES de /api/patient/activite.
+// Table patient_activite_rate_limit jusqu'au 2026-12-11, puis limites_debit,
+// portée 'activite_patient' (api/_lib/limitesDebit.ts, lot Q-8C2).
 //
 // Distinct de checkRateLimit/recordLoginAttempt (api/_lib/patientAuth.ts),
 // qui protègent la CONNEXION par IP, avant tout jeton. Celui-ci protège les
@@ -34,8 +35,9 @@ export async function checkActiviteRateLimit(
 ): Promise<boolean> {
   const since = new Date(Date.now() - seuil.fenetreMinutes * 60_000).toISOString();
   const { count, error } = await supabase
-    .from('patient_activite_rate_limit')
+    .from('limites_debit')
     .select('id', { count: 'exact', head: true })
+    .eq('portee', 'activite_patient')
     .eq('participant_id', participantId)
     .eq('type', type)
     .gte('created_at', since);
@@ -48,6 +50,6 @@ export async function recordActiviteAttempt(
   participantId: string,
   type: string,
 ): Promise<void> {
-  const { error } = await supabase.from('patient_activite_rate_limit').insert({ participant_id: participantId, type });
+  const { error } = await supabase.from('limites_debit').insert({ portee: 'activite_patient', participant_id: participantId, type });
   if (error) console.error('[activiteRateLimit] écriture impossible :', error.code, error.message);
 }

@@ -32,15 +32,27 @@ test.describe('Limitation des tentatives de connexion patient', () => {
 
       expect(limited).toBe(true);
     } finally {
-      // Nettoyage ciblé par horodatage : cette table (patient_login_attempts)
-      // ne contient QUE du bruit de rate-limit (ip + created_at, aucune
-      // donnée utilisateur) — épuiser volontairement son quota ici bloquerait
-      // sinon TOUT AUTRE test de connexion patient du même run CI pendant les
-      // 15 minutes suivantes (même IP de sortie du runner). Constaté :
+      // Nettoyage ciblé : les tentatives de connexion patient (ip +
+      // created_at, aucune donnée utilisateur) enregistrées pendant CE test —
+      // épuiser volontairement son quota ici bloquerait sinon TOUT AUTRE test
+      // de connexion patient du même run CI pendant les 15 minutes suivantes
+      // (même IP de sortie du runner). Constaté :
       // 32-signalement-absence-seance.spec.ts s'est fait bloquer par ce test
       // à répétition avant ce correctif.
+      // Depuis le lot Q-8C2 (2026-12-11), la table limites_debit porte aussi
+      // les limites de l'assistant et de l'activité patient : le filtre porte
+      // la portée ET une fenêtre de temps bornée des deux côtés. La borne
+      // haute garde une minute de marge : created_at vient de l'horloge de la
+      // base, `fin` de celle du runner, et une tentative laissée derrière
+      // suffirait à bloquer les tests suivants.
+      const fin = new Date(Date.now() + 60_000).toISOString();
       const admin = clientAdminTest();
-      if (admin) await admin.from('patient_login_attempts').delete().gte('created_at', debut);
+      if (admin) {
+        await admin.from('limites_debit').delete()
+          .eq('portee', 'connexion_patient')
+          .gte('created_at', debut)
+          .lte('created_at', fin);
+      }
     }
   });
 });

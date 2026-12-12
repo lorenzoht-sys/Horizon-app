@@ -103,21 +103,15 @@ const EXCLUDED_TABLES: Record<string, string> = {
   // générique. La mention « RLS non applicable » qui figurait ici était
   // fausse depuis le lot 8 : corrigée le 2026-08-27.
   tm6_variantes: 'catalogue partagé : lecture ouverte par design, écriture cloisonnée et couverte par le describe [F-01] dédié',
-  // Accessible uniquement en service_role (RLS bloque tout le reste par
-  // défaut, zéro policy) — pas de session anon/authenticated possible à tester.
-  patient_login_attempts: 'service_role only, aucune policy, testé indirectement via rate-limit.spec.ts',
-  // Même patron que patient_login_attempts : RLS activée, zéro policy,
-  // accès exclusivement par service_role depuis api/_lib/activiteRateLimit.ts.
-  // Créée par 20260928_patient_activite_rate_limit.sql (chantier
-  // signalement d'absence patient, lot 1).
-  patient_activite_rate_limit: 'service_role only, aucune policy, alimentée par api/_lib/activiteRateLimit.ts',
-  // Même patron que patient_login_attempts : RLS activée ET forcée, zéro
-  // policy, accès exclusivement par service_role depuis api/_lib/rateLimit.ts.
-  // Aucune session anon/authenticated ne peut donc l'atteindre — rien à
-  // tester en cloisonnement. Créée par le lot 6 (20260817_securite_08_rate_limit_claude.sql),
-  // et première table détectée par le test de couverture le jour où il a
-  // enfin pu s'exécuter.
-  claude_rate_limit: 'service_role only, RLS forcée sans aucune policy, alimentée par api/_lib/rateLimit.ts',
+  // Accessible uniquement en service_role (RLS activée ET forcée, zéro
+  // policy, aucun droit pour anon ni authenticated) — pas de session
+  // anon/authenticated possible à tester. Remplace depuis le lot Q-8C2
+  // (20261211120000 puis 20261211120100) les trois tables
+  // patient_login_attempts, claude_rate_limit et patient_activite_rate_limit,
+  // qui suivaient déjà ce patron. Écrite par api/_lib/patientAuth.ts,
+  // rateLimit.ts et activiteRateLimit.ts, purgée par le cron (limitesDebit.ts) ;
+  // droits exacts vérifiés par le contrôle final de la migration.
+  limites_debit: 'service_role only, RLS forcée sans aucune policy, alimentée par les trois limiteurs de api/_lib/ (voir limitesDebit.ts)',
   // Le cloisonnement de cette table n'est pas « praticien A vs praticien B
   // sur une colonne praticien_id » : c'est « chacun voit sa propre ligne, et
   // personne n'écrit ». Testée par le describe [RÔLES] dédié, plus trois
@@ -139,7 +133,7 @@ const EXCLUDED_TABLES: Record<string, string> = {
   factures: 'praticien_id direct, vide en staging (aucune interface) ; cloisonnement testé sur base locale par tests/db/facturation.spec.ts',
   lignes_facture: 'jointure vers factures, vide en staging ; cloisonnement testé sur base locale par tests/db/facturation.spec.ts',
   paiements: 'jointure vers factures, vide en staging ; immuable par trigger, cloisonnement testé sur base locale par tests/db/facturation.spec.ts',
-  // Même patron que patient_login_attempts : RLS activée, zéro policy, aucun privilège pour anon ni
+  // Même patron que limites_debit : RLS activée, zéro policy, aucun privilège pour anon ni
   // authenticated ; seule la fonction attribuer_numero_facture() (service_role / SECURITY DEFINER) la
   // touche. Rien à tester en cloisonnement ; l'absence de privilège est vérifiée par la migration et
   // par tests/db/facturation.spec.ts.
@@ -238,7 +232,6 @@ const DETTE_PRIVILEGES_AUTHENTICATED: Record<string, string> = {
   factures_suivi: 'REFERENCES,TRIGGER,TRUNCATE',
   indisponibilites: 'REFERENCES,TRIGGER,TRUNCATE',
   participants: 'REFERENCES,TRIGGER,TRUNCATE',
-  patient_login_attempts: 'REFERENCES,TRIGGER,TRUNCATE',
   praticiens: 'REFERENCES,TRIGGER,TRUNCATE',
   programme_exercices: 'REFERENCES,TRIGGER,TRUNCATE',
   programme_modele_exercices: 'REFERENCES,TRIGGER,TRUNCATE',
