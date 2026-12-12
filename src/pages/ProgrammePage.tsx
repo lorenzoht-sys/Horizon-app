@@ -531,6 +531,9 @@ export default function ProgrammePage() {
         tempId: s.tempId,
         nom: s.nom,
         exercices: s.exercices.map(ex => ({
+          // Identifiant en base d'un exercice existant (progV2ToWizard) : la
+          // modification le met à jour en place au lieu de le recréer (lot Q-84b).
+          tempId: ex.tempId,
           nom: ex.nom,
           categorie: ex.categorie || undefined,
           description: ex.description || undefined,
@@ -547,9 +550,10 @@ export default function ProgrammePage() {
 
     await handleSaveBase(async () => {
       if (editingProgId) {
-        const ok = await updateProgramme(editingProgId, payload);
-        toast[ok ? 'success' : 'error'](ok ? 'Programme mis à jour !' : 'Erreur lors de la mise à jour');
-        return ok;
+        const resultat = await updateProgramme(editingProgId, payload);
+        if (resultat.ok) toast.success('Programme mis à jour !');
+        else toast.error(resultat.message);
+        return resultat.ok;
       }
       const ok = await createProgramme(payload);
       toast[ok ? 'success' : 'error'](ok ? 'Programme créé et partagé avec le bénéficiaire !' : 'Erreur lors de la création du programme');

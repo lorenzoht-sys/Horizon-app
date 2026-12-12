@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { supabase } from '../lib/supabase';
-import { enregistrerModificationProgramme, type ProgrammeAEnregistrer } from '../lib/acces/programmesV2';
+import {
+  enregistrerModificationProgramme, type ProgrammeAEnregistrer, type ResultatEnregistrement,
+} from '../lib/acces/programmesV2';
 import type {
   ProgrammeV2, ProgrammeSeanceV2, ProgrammeExerciceV2,
   ProgrammePlanningV2, TypeProgramme, JourProgramme,
@@ -253,11 +255,12 @@ export function useProgrammeV2(participantId: string) {
   const updateProgramme = useCallback(async (
     id: string,
     data: ProgrammeAEnregistrer,
-  ): Promise<boolean> => {
-    const ok = await enregistrerModificationProgramme(supabase, id, data, uuidv4);
-    if (!ok) return false;
-    await load();
-    return true;
+  ): Promise<ResultatEnregistrement> => {
+    const resultat = await enregistrerModificationProgramme(supabase, id, data, uuidv4);
+    // Échec après des écritures (lot Q-84b) : on recharge pour que la liste
+    // reflète la base, comme après un succès.
+    if (resultat.ok || resultat.partiel) await load();
+    return resultat;
   }, [load]);
 
   // ── Toggle actif ─────────────────────────────────────────────────────────────
