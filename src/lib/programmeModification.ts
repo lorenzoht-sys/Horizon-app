@@ -15,12 +15,12 @@
 export interface ElementExistant { id: string; nom: string }
 export interface ExerciceExistant extends ElementExistant { seance_id: string }
 
-export interface SeanceSaisie {
+interface SeanceSaisie {
   tempId: string;
   exercices: Array<{ tempId?: string }>;
 }
 
-export interface PlanModification {
+interface PlanModification {
   /** Identifiants des séances existantes conservées (mises à jour en place). */
   seancesConservees: Set<string>;
   /** Identifiants des exercices existants conservés, dans leur séance d'origine. */

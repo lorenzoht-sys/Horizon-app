@@ -22,7 +22,7 @@
 import type { JourProgramme, TypeProgramme } from '../../types';
 import { planifierModification, type ElementExistant, type ExerciceExistant } from '../programmeModification';
 
-export interface ExerciceAEnregistrer {
+interface ExerciceAEnregistrer {
   /** Identifiant en base pour un exercice existant (voir progV2ToWizard). */
   tempId?: string;
   nom: string;
@@ -69,7 +69,7 @@ export interface ClientProgrammes { from(table: string): TableProgramme }
 
 const JOURS: JourProgramme[] = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
-export const MESSAGE_ERREUR_MISE_A_JOUR = 'Erreur lors de la mise à jour';
+const MESSAGE_ERREUR_MISE_A_JOUR = 'Erreur lors de la mise à jour';
 
 /** `partiel` : des écritures ont eu lieu avant l'échec (l'appelant recharge). */
 export type ResultatEnregistrement =
