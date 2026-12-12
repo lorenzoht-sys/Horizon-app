@@ -271,8 +271,9 @@ export async function reordonnerDossiersExercices(ordres: { id: string; ordre: n
 // ── Rattachement exercice ↔ dossier (base ou personnalisé) ─────────────────
 // Table dossier_exercice_membres (20260718_dossier_exercice_membres.sql).
 // Remplace deplacerExercicePersonnalise/reordonnerExercicesPersonnalises
-// (exercices_personnalises.dossier_id/ordre) — colonnes laissées en base
-// mais volontairement plus lues ni écrites ici. Multi-dossier assumé : un
+// (exercices_personnalises.dossier_id, colonne retirée le 2026-12-12 par
+// 20261212100000_retrait_colonnes_mortes.sql ; exercices_personnalises.ordre
+// reste, loadExercicesPraticien trie dessus). Multi-dossier assumé : un
 // exercice peut appartenir à plusieurs dossiers, ajouter n'en retire jamais
 // d'un autre.
 
