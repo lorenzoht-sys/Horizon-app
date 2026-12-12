@@ -235,7 +235,6 @@ const DETTE_PRIVILEGES_AUTHENTICATED: Record<string, string> = {
   exercices_libres_validations: 'REFERENCES,TRIGGER,TRUNCATE',
   exercices_personnalises: 'REFERENCES,TRIGGER,TRUNCATE',
   exercices_realises: 'REFERENCES,TRIGGER,TRUNCATE',
-  factures_suivi: 'REFERENCES,TRIGGER,TRUNCATE',
   indisponibilites: 'REFERENCES,TRIGGER,TRUNCATE',
   participants: 'REFERENCES,TRIGGER,TRUNCATE',
   patient_login_attempts: 'REFERENCES,TRIGGER,TRUNCATE',
@@ -270,7 +269,7 @@ const DETTE_PRIVILEGES_AUTHENTICATED: Record<string, string> = {
 const TABLES_PRATICIEN_DIRECT = [
   'praticiens', 'participants', 'bilans', 'contrats', 'seances',
   'programmes', 'zones_geographiques', 'indisponibilites', 'assistant_logs',
-  'comptes_rendus_seances', 'documents_patient', 'factures_suivi', 'structures',
+  'comptes_rendus_seances', 'documents_patient', 'structures',
   'bilans_brouillons', 'dossiers_exercices',
   'exercices_personnalises', 'programmes_modeles', 'evenements_agenda',
   'cours_collectifs',
