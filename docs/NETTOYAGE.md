@@ -147,3 +147,35 @@ recette Clever Cloud ; 4 et 5 après la bascule HDS.
   `rls-ecriture-cles` est retiré. La migration refuse de s'appliquer si
   `praticiens.adresse` contient une valeur. `exercices_personnalises.ordre`
   gardée (tri de la bibliothèque).
+
+## État au 14/12/2026
+
+Les PR #269 à #274 touchent au schéma ou aux dépendances et ont été vérifiées
+ensemble sur la branche d'intégration (#275) : 56 → 53 tables, 121 → 120
+règles d'accès (relevé de la CI, voir
+[`clevercloud/README.md`](../clevercloud/README.md)). Le 14/12, #273 puis #269,
+#270 et #274 ont été fusionnées ; les migrations de #269, #270, #274 et la
+première étape de #272 ont été appliquées en production par Lorenzo, avant les
+fusions. Restent en production : la seconde étape de #272 (au moins une heure
+après son déploiement) et le retrait de `factures_suivi` (#271), qui attend
+l'export puis la suppression de ses dernières lignes.
+
+- #269 `perf(schema)` : retire 3 index redondants et indexe les clés étrangères et les colonnes filtrées par les règles d'accès.
+- #270 `fix(schema)` : retire aux rôles client des privilèges dont aucun code n'a besoin (TRUNCATE, REFERENCES, TRIGGER).
+- #271 `refactor(facturation)` : retire l'ébauche `factures_suivi` (masquée depuis octobre) et sa table, environ 600 lignes en moins.
+- #272 `refactor(securite)` : une seule table de limites de débit, `limites_debit`, purgée chaque heure, au lieu de trois tables jamais purgées ; seuils inchangés.
+- #273 `fix(deps)` : corrige les 6 vulnérabilités signalées par `npm audit`.
+- #274 `refactor(schema)` : retire deux colonnes mortes, `praticiens.adresse` et `exercices_personnalises.dossier_id`.
+- #275 `chore` : vérification d'intégration des PR #269 à #274 ensemble ; **à ne pas fusionner**.
+- #276 `fix(programmes)` : la modification d'un programme n'efface plus l'historique du bénéficiaire (bug constaté en production).
+- #277 `chore(claude)` : outillage des agents (garde-fou, `verifier.sh`, backlog) utilisable depuis un worktree (Q-06).
+- #278 `test(couches)` : le test de couches repère aussi l'authentification, le stockage, les fonctions et les appels `fetch('/api/…')` dans les pages et composants (Q-01).
+- #279 `test(dates)` : test en cliquet contre toute nouvelle date du jour calculée en UTC (Q-02).
+- #280 `chore(typescript)` : mode strict déclaré dans la configuration du front, donc imposé par le build (Q-03).
+- #281 `ci(lint)` : la CI bloque toute nouvelle erreur ESLint par rapport à la référence (Q-04) ; à fusionner après #277.
+- #282 `test(e2e)` : plus de reprise pour les tests qui consomment une connexion patient (Q-05).
+- #283 `refactor(beneficiaire)` : validation IBAN et complétion du formulaire déplacées vers `src/lib`, comportement figé par des tests (Q-20).
+- #284 `fix(beneficiaire)` : longueur IBAN contrôlée par pays, champs faits d'espaces ignorés (Q-25) ; repose sur #283.
+- #285 `refactor(bilan)` : interprétation des tests physiques déplacée vers `src/lib`, seuils inchangés et figés par des tests (Q-21).
+
+État de la migration HDS : [`ETAT-HDS.md`](ETAT-HDS.md).
