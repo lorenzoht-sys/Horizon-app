@@ -59,20 +59,22 @@ export function getClientIp(req: { headers: Record<string, string | string[] | u
   return req.socket?.remoteAddress ?? 'unknown';
 }
 
-// Rate limiting : 5 tentatives / 15 min / IP
-// (table supabase/migrations/20260613_patient_login_rate_limit.sql).
+// Rate limiting : 5 tentatives / 15 min / IP. Table patient_login_attempts
+// jusqu'au 2026-12-11, puis limites_debit, portée 'connexion_patient'
+// (api/_lib/limitesDebit.ts, lot Q-8C2).
 export async function checkRateLimit(supabase: SupabaseClient, ip: string): Promise<boolean> {
   const since = new Date(Date.now() - RATE_LIMIT_WINDOW_MINUTES * 60_000).toISOString();
   const { count } = await supabase
-    .from('patient_login_attempts')
+    .from('limites_debit')
     .select('id', { count: 'exact', head: true })
+    .eq('portee', 'connexion_patient')
     .eq('ip', ip)
     .gte('created_at', since);
   return (count ?? 0) < RATE_LIMIT_MAX;
 }
 
 export async function recordLoginAttempt(supabase: SupabaseClient, ip: string): Promise<void> {
-  await supabase.from('patient_login_attempts').insert({ ip });
+  await supabase.from('limites_debit').insert({ portee: 'connexion_patient', ip });
 }
 
 export type AuditEventType =
