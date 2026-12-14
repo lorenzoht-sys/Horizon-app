@@ -23,6 +23,7 @@ Supabase tant que la bascule n'a pas été décidée. Inventaire de départ : do
 | `serveur/repriseFactures.mjs`, `sql/03_facture_pdf_sans_pg_net.sql` | génération des PDF de factures sans `pg_net` ni Vault : l'application reprend les factures validées sans PDF et appelle la fonction `facturation-pdf` | testés ; le SQL est rejoué par la répétition à blanc |
 | `scripts/transferer-base.sh`, `scripts/comparer-bases.sh`, `sql/04_apres_restauration.sql` | transfert de la base (structure, comptes réduits à l'identifiant et à l'e-mail, données, puis index, triggers et RLS) et comparaison des deux bases, table par table, en nombre de lignes et en contenu | rejoués par la CI vers une base sans superutilisateur ; jamais lancés contre Supabase |
 | `sql/05_service_role_sans_bypassrls.sql` | repli si `service_role` ne peut pas recevoir l'attribut `BYPASSRLS` : une politique réservée à ce rôle sur chaque table | testé en local (PostgreSQL 16) ; à n'utiliser que si le support refuse l'attribut |
+| `QUESTIONS-SUPPORT.md` | message prêt à envoyer au support Clever Cloud | à envoyer par Lorenzo |
 | `scripts/copier-factures.mjs` | copie des PDF de factures du stockage Supabase vers Cellar, contrôlée par empreinte SHA-256 ; sans `--executer`, compare sans rien écrire | testé contre de faux services, jamais lancé sur des données réelles |
 
 ## Répétition à blanc (rejouable, données fictives)
@@ -31,8 +32,22 @@ Supabase tant que la bascule n'a pas été décidée. Inventaire de départ : do
 
 1. rôles `anon`, `authenticated`, `service_role` ;
 2. `sql/01_compat_auth.sql` ;
-3. les 35 migrations de `supabase/migrations/`, nettoyées par `scripts/nettoyer-dump.mjs` : 62 tables, toutes avec RLS, 135 politiques (les 3 politiques du schéma `storage` sont retirées), 52 fonctions, 64 triggers (relevé du 12/11/2026) ;
+3. les migrations de `supabase/migrations/`, nettoyées par `scripts/nettoyer-dump.mjs` (les politiques du schéma `storage` sont retirées) ;
 4. `sql/02_controle_repetition.sql` : deux praticiens et deux bénéficiaires fictifs, puis 8 contrôles (cloisonnement en lecture et en écriture, usurpation d'identité refusée, garde-fou RGPD, rôle `anon` sans accès, rôle serveur, RLS sur toutes les tables).
+
+Bilan affiché par l'étape 5/5 du script, sur PostgreSQL 17 (job `repetition-cible` de la CI) :
+
+| État | Migrations | Tables (toutes avec RLS) | Politiques | Fonctions | Triggers |
+| --- | --- | --- | --- | --- | --- |
+| relevé du 12/11/2026 (ancien chiffre, pour mémoire) | 35 | 62 | 135 | 52 | 64 |
+| `main` au 14/12/2026 (commit `ac14828`) | 52 | 56 | 121 | 67 | 70 |
+| après les PR de nettoyage #269 à #276 (branche d'intégration `claude/integration-nettoyage`, PR #275, commit `8963caa` : elle réunit #269 à #274 ; #276 ne touche pas au schéma) | 58 | 53 | 120 | 67 | 70 |
+
+Les deux dernières lignes viennent des journaux de la CI (14/12/2026) ; elles concordent avec `docs/CARTOGRAPHIE-DONNEES.md` régénéré sur chacune des deux branches. Les fichiers `README.md` et `SETUP_STAGING.md` du dossier des migrations ne sont pas comptés. À relever de nouveau après la fusion de ces PR.
+
+**Nouvelle table `limites_debit` (PR #272).** Elle remplace les trois tables de limites de débit (connexion patient, assistant, activité patient). RLS activée et **forcée**, **aucune politique** : elle n'est accessible qu'à `service_role` (aucun droit pour `anon` ni `authenticated`). Sur la cible, si `service_role` n'a pas `BYPASSRLS`, rejouer `sql/05_service_role_sans_bypassrls.sql` **après** sa création, sinon le serveur ne pourrait pas s'en servir.
+
+La PR #272 se déploie en **deux étapes** (création de la table, puis, après déploiement du code et au moins une heure plus tard, retrait des anciennes tables). Les deux étapes doivent être appliquées en production **avant** le transfert final, pour que la base transférée ait le schéma du code déployé sur Clever Cloud.
 
 Le job `repetition-cible` de la CI la rejoue à chaque PR sur **PostgreSQL 17**, puis démarre PostgREST (même image que `postgrest/`) et vérifie le chemin complet du front praticien, serveur Node → `/rest/v1` → PostgREST → RLS, avec des jetons signés (`scripts/repetition-http.test.mjs`).
 
@@ -73,7 +88,7 @@ Le front, les routes `api/` et les Edge Functions gardent leur code. Le serveur 
 | Chemin | Rôle | Fichier | Activé par |
 | --- | --- | --- | --- |
 | `/api/*` | les 12 routes | `compatVercel.mjs` | toujours |
-| `/functions/v1/<nom>` | les 3 Edge Functions, lues en TypeScript par Node (>= 22.18) | `compatDeno.mjs`, `crochetsModules.mjs` | toujours |
+| `/functions/v1/<nom>` | les Edge Functions du dépôt (4 au 14/12/2026), lues en TypeScript par Node (>= 22.18) | `compatDeno.mjs`, `crochetsModules.mjs` | toujours |
 | `/rest/v1/*` | relais vers PostgREST, préfixe retiré | `relais.mjs` | `POSTGREST_URL` |
 | `/storage/v1/object/factures/*` | téléchargement d'une facture par le praticien, après contrôle par la RLS de `factures` | `relais.mjs` | `POSTGREST_URL` et Cellar |
 | `client.storage` côté serveur | écriture, lecture et URL présignée dans Cellar (S3, signature V4) | `stockageS3.mjs`, `clientCompat.mjs` | `CELLAR_ADDON_HOST`, `CELLAR_ADDON_KEY_ID`, `CELLAR_ADDON_KEY_SECRET` |
@@ -130,6 +145,8 @@ lui-même identifiants et secrets.
 
 ## Questions pour l'hébergeur
 
+Message prêt à envoyer au support, qui reprend et complète cette liste : [`QUESTIONS-SUPPORT.md`](QUESTIONS-SUPPORT.md). État d'ensemble de la migration, pour un lecteur non développeur : [`docs/ETAT-HDS.md`](../docs/ETAT-HDS.md).
+
 1. Versions de PostgreSQL disponibles en `parhds` (17 nécessaire) ; extensions `pgcrypto`, `uuid-ossp`, `pg_cron`, `pg_net`.
 2. Création des rôles `anon`, `authenticated`, `service_role` et `GRANT <rôle> TO <utilisateur de l'add-on>`. PostgREST change de rôle à chaque requête (`SET ROLE`). Attribut `BYPASSRLS` sur `service_role` : possible ? (Sinon, repli prévu : `sql/05_service_role_sans_bypassrls.sql`.) L'utilisateur de l'add-on peut-il créer les extensions `pgcrypto` et `uuid-ossp` et les schémas `auth` et `extensions` ?
 3. Peut-on servir une application sous un préfixe de chemin (`app.horizon-suivi.fr/rest/v1` → PostgREST) ? Le préfixe est-il retiré avant transmission ? (Facultatif depuis le relais de `serveur.mjs` : la réponse permettrait seulement d'éviter un saut.)
@@ -146,6 +163,7 @@ lui-même identifiants et secrets.
 - [ ] Rapport du nettoyeur relu sur le dump de **production** ; `sql/03_facture_pdf_sans_pg_net.sql` joué et `REPRISE_FACTURES_PDF=1` : une facture validée en recette obtient son PDF.
 - [ ] Praticiens importés dans Keycloak avec leurs UUID ; e-mail de réinitialisation du mot de passe prêt.
 - [ ] PDF de factures copiés vers Cellar, nombre de fichiers et sommes de contrôle identiques.
+- [ ] Migrations en attente appliquées en production, dont les **deux étapes** de la PR #272 (`limites_debit`) ; si `service_role` n'a pas `BYPASSRLS` sur la cible, `sql/05_service_role_sans_bypassrls.sql` rejoué ensuite.
 - [ ] Application en maintenance, puis `transferer-base.sh` : il se termine par « Transfert terminé sans écart » (nombre de lignes et contenu identiques, table par table). `comparer-bases.sh` relancé juste avant l'ouverture.
 - [ ] Job pg_cron Supabase arrêté **avant** `CRON_INTERNE=1` (sinon les rappels partent en double).
 - [ ] Décision prise pour Anthropic et Resend.
