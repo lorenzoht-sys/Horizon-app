@@ -133,6 +133,7 @@ export default function AgendaV2Page() {
   // uniquement l'affichage des zones de disponibilité en fond, comme dans
   // PlanningGrilleView.tsx (patientSelectionneId).
   const [participantSelectionneId, setParticipantSelectionneId] = useState<string | null>(null);
+
   const participantMap = useMemo(
     () => new Map(participants.map(p => [p.id, p])),
     [participants],
