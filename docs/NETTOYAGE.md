@@ -137,3 +137,12 @@ recette Clever Cloud ; 4 et 5 après la bascule HDS.
   touchée. La migration s'arrête si la table contient une ligne (56 → 55
   tables). Nouveau test `src/lib/tablesRetirees.test.ts` : plus aucun
   `.from()` vers une table supprimée.
+- 2026-12-12 : base de données, lot Q-88a (migration `20261212100000`) :
+  colonnes mortes `praticiens.adresse` (remplacée par `adresse_rue`,
+  `adresse_code_postal`, `adresse_ville`) et `exercices_personnalises.dossier_id`
+  (remplacée par `dossier_exercice_membres`) retirées. La règle
+  `praticien_gere_exercices_personnalises` est recréée avec sa portée d'origine,
+  sans la clause sur `dossier_id` ; le cas correspondant du harnais
+  `rls-ecriture-cles` est retiré. La migration refuse de s'appliquer si
+  `praticiens.adresse` contient une valeur. `exercices_personnalises.ordre`
+  gardée (tri de la bibliothèque).
