@@ -1,13 +1,13 @@
 # Cartographie des données d'Horizon (générée)
 
-Générée par `node scripts/cartographie.mjs` le 2026-12-11.
+Générée par `node scripts/cartographie.mjs` le 2026-12-14.
 Ne pas modifier à la main : relancer le script après chaque chantier.
 
 ## Chiffres clés
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 398 (73 681 lignes) |
+| Fichiers du front (hors tests) | 398 (73 682 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 4 |
 | Tables (schéma public) | 54 |

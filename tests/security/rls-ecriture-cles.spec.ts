@@ -213,8 +213,8 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
     // ── Portée plus faible ─────────────────────────────────────────────
     { table: 'dossier_exercice_membres', colonne: 'dossier_id', famille: 'faible', ecrivain: parPraticien,
       ligne: (p, c) => ({ praticien_id: p.praticien, dossier_id: c.dossier, exercice_ref: nonce(), type_exercice: 'base' }), valeur: c => c.dossier },
-    { table: 'exercices_personnalises', colonne: 'dossier_id', famille: 'faible', ecrivain: parPraticien,
-      ligne: (p, c) => ({ praticien_id: p.praticien, dossier_id: c.dossier, nom: 'RLS-Ecriture', categorie: 'equilibre', description: 'RLS-Ecriture', niveaux: {}, duree_estimee_minutes: 5 }), valeur: c => c.dossier },
+    // exercices_personnalises.dossier_id : colonne retirée le 2026-12-12 (lot Q-88a,
+    // 20261212100000_retrait_colonnes_mortes.sql), le rangement passe par dossier_exercice_membres.
     { table: 'cours_collectifs', colonne: 'programme_commun_id', famille: 'faible', ecrivain: parPraticien,
       ligne: (p, c) => ({ praticien_id: p.praticien, titre: 'RLS-Ecriture', date: '2099-02-05', heure_debut: '10:00', duree_minutes: 45, mode_facturation: 'individuel', programme_commun_id: c.modele }), valeur: c => c.modele },
     { table: 'participations_cours_collectifs', colonne: 'programme_individuel_id', famille: 'faible', ecrivain: parPraticien,

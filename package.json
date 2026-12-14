@@ -87,5 +87,10 @@
   "main": "eslint.config.js",
   "keywords": [],
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "overrides": {
+    "workbox-build": {
+      "glob": "^14.0.9"
+    }
+  }
 }
