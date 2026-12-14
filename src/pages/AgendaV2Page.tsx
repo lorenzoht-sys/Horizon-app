@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Calendar, dateFnsLocalizer, Views } from 'react-big-calendar';
 import * as DragAndDropAddon from 'react-big-calendar/lib/addons/dragAndDrop';
 import type { DragFromOutsideItemArgs } from 'react-big-calendar/lib/addons/dragAndDrop';
@@ -7,7 +7,6 @@ import { fr } from 'date-fns/locale';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import 'react-big-calendar/lib/addons/dragAndDrop/styles.css';
 import { toast } from 'sonner';
-import { ChevronDown } from 'lucide-react';
 import { useAgenda } from '../hooks/useAgenda';
 import { useParticipants } from '../hooks/useParticipants';
 import { useContrats } from '../hooks/useContrats';
@@ -22,7 +21,6 @@ import { useCoursCollectifs } from '../hooks/useCoursCollectifs';
 import { useStructures } from '../hooks/useStructures';
 import { useProgrammesModeles } from '../hooks/useProgrammesModeles';
 import { getOrganisation } from '../lib/anamnese';
-import BadgeSeancesRestantes from '../components/ui/BadgeSeancesRestantes';
 import PageWrapper from '../components/layout/PageWrapper';
 import ModalNouveauCoursCollectif from '../components/agenda/ModalNouveauCoursCollectif';
 import ModalPresenceCoursCollectif from '../components/agenda/ModalPresenceCoursCollectif';
@@ -32,13 +30,12 @@ import ModalEditSeance from '../components/agenda/ModalEditSeance';
 import ModalNouvelEvenement from '../components/agenda/ModalNouvelEvenement';
 import ModalEvenementAgenda from '../components/agenda/ModalEvenementAgenda';
 import ModalCreerSeanceManuelle from '../components/agenda/ModalCreerSeanceManuelle';
-import { calculerStatutSeancesSemaine } from '../utils/horaires';
 import type { CalEvent } from '../lib/agendaCommun';
 import {
-  filtrerBeneficiaires, libelleFiltreZones, construireEvenementsCalendrier, nomBeneficiaireDe,
-  evenementFantome, styleCreneau, styleEvenementCalendrier, contratDeSeance,
+  construireEvenementsCalendrier, nomBeneficiaireDe, evenementFantome, styleCreneau, styleEvenementCalendrier, contratDeSeance,
 } from '../lib/agendaV2';
 import { useActionsSeances } from './agenda-v2/useActionsSeances';
+import ColonneBeneficiaires from './agenda-v2/ColonneBeneficiaires';
 import type { Seance, Participant, EvenementAgenda, CoursCollectif, StatutCoursCollectif } from '../types';
 
 // ============================================================================
@@ -158,37 +155,11 @@ export default function AgendaV2Page() {
   // contrat actif (bilan initial d'un prospect, séance ponctuelle...).
   const [nouvelleSeanceOuverte, setNouvelleSeanceOuverte] = useState(false);
   const [slotInitialSeance, setSlotInitialSeance] = useState<{ date?: string; heureDebut?: string } | undefined>();
-  const [search, setSearch] = useState('');
   const [beneficiaireGlisse, setBeneficiaireGlisse] = useState<Participant | null>(null);
   // Bénéficiaire sélectionné par clic (distinct du glisser) — pilote
   // uniquement l'affichage des zones de disponibilité en fond, comme dans
   // PlanningGrilleView.tsx (patientSelectionneId).
   const [participantSelectionneId, setParticipantSelectionneId] = useState<string | null>(null);
-  // Filtre par zone (multi-sélection) — aucune case cochée = toutes les
-  // zones affichées (comportement par défaut, pas de filtrage).
-  const [zonesFiltreIds, setZonesFiltreIds] = useState<Set<string>>(new Set());
-  const [zoneDropdownOuvert, setZoneDropdownOuvert] = useState(false);
-  const zoneDropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!zoneDropdownOuvert) return;
-    function handleClickDehors(e: MouseEvent) {
-      if (zoneDropdownRef.current && !zoneDropdownRef.current.contains(e.target as Node)) {
-        setZoneDropdownOuvert(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickDehors);
-    return () => document.removeEventListener('mousedown', handleClickDehors);
-  }, [zoneDropdownOuvert]);
-
-  function toggleZoneFiltre(zoneId: string) {
-    setZonesFiltreIds(prev => {
-      const next = new Set(prev);
-      if (next.has(zoneId)) next.delete(zoneId); else next.add(zoneId);
-      return next;
-    });
-  }
-
   const participantMap = useMemo(
     () => new Map(participants.map(p => [p.id, p])),
     [participants],
@@ -205,11 +176,6 @@ export default function AgendaV2Page() {
   const orgSelectionne = useMemo(
     () => participantSelectionne ? getOrganisation(participantSelectionne) : null,
     [participantSelectionne],
-  );
-
-  const patientsFiltres = useMemo(
-    () => filtrerBeneficiaires(participantsActifs, search, zonesFiltreIds, zoneDePatient),
-    [participantsActifs, search, zonesFiltreIds, zoneDePatient],
   );
 
   const events: CalEvent[] = useMemo(
@@ -255,92 +221,16 @@ export default function AgendaV2Page() {
       </div>
 
       <div className="flex gap-4">
-        {/* Colonne bénéficiaires — équivalent de la colonne de PlanningGrilleView.tsx
-            (non exportée séparément là-bas, donc réécrite ici avec la même logique :
-            recherche, contrat actif, BadgeSeancesRestantes). */}
-        <div className="w-60 flex-shrink-0 flex flex-col gap-3">
-          <input
-            type="text" placeholder="Rechercher un bénéficiaire…" value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary" />
-
-          {/* Filtre par zone — multi-sélection, zones telles que définies par
-              le praticien dans l'onglet Zones (useZones), pas de liste figée.
-              Aucune case cochée = toutes les zones (comportement par défaut). */}
-          <div className="relative" ref={zoneDropdownRef}>
-            <button
-              type="button"
-              onClick={() => setZoneDropdownOuvert(o => !o)}
-              className="w-full flex items-center justify-between gap-2 border border-gray-200 rounded-xl px-3 py-2 text-sm text-left hover:border-primary/40 transition-colors focus:outline-none focus:border-primary"
-            >
-              <span className="truncate text-gray-700">
-                {libelleFiltreZones(zonesFiltreIds.size)}
-              </span>
-              <ChevronDown size={14} className={`flex-shrink-0 text-gray-400 transition-transform ${zoneDropdownOuvert ? 'rotate-180' : ''}`} />
-            </button>
-            {zoneDropdownOuvert && (
-              <div className="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg p-2 space-y-0.5 max-h-56 overflow-y-auto">
-                {zones.length === 0 ? (
-                  <p className="text-xs text-gray-400 px-2 py-1.5">Aucune zone définie (onglet Zones).</p>
-                ) : zones.map(z => (
-                  <label key={z.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-gray-50 cursor-pointer text-sm">
-                    <input
-                      type="checkbox"
-                      checked={zonesFiltreIds.has(z.id)}
-                      onChange={() => toggleZoneFiltre(z.id)}
-                      className="w-3.5 h-3.5 accent-primary flex-shrink-0"
-                    />
-                    <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: z.couleur }} />
-                    <span className="flex-1 truncate text-dark">{z.nom}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <p className="text-[11px] text-gray-400 px-1">
-            Glissez un bénéficiaire sur le calendrier pour planifier une séance. Cliquez sur sa fiche pour voir ses disponibilités en fond.
-          </p>
-          <div className="space-y-1.5 overflow-y-auto" style={{ maxHeight: 600 }}>
-            {patientsFiltres.map(p => {
-              const contratActifP = contratActifDeParticipant(p.id) ?? null;
-              const aContrat = contratActifP !== null;
-              const statutSeances = calculerStatutSeancesSemaine(contratActifP, seances);
-              const selectionne = participantSelectionneId === p.id;
-              return (
-                <div key={p.id}
-                  draggable={aContrat}
-                  onDragStart={e => {
-                    // Requis pour que le glisser-déposer HTML5 natif soit
-                    // valide côté navigateur (voir commentaire d'en-tête) —
-                    // sans setData/effectAllowed, le dépôt échoue toujours,
-                    // même si la cible gère bien dragover/preventDefault.
-                    e.dataTransfer.effectAllowed = 'copy';
-                    e.dataTransfer.setData('text/plain', `${p.prenom} ${p.nom}`);
-                    setBeneficiaireGlisse(p);
-                  }}
-                  onDragEnd={() => setBeneficiaireGlisse(null)}
-                  onClick={() => setParticipantSelectionneId(selectionne ? null : p.id)}
-                  className={`rounded-xl px-3 py-2.5 border transition-colors select-none ${
-                    aContrat ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
-                  } ${
-                    selectionne ? 'border-primary bg-primary/5' : 'border-gray-200 bg-white hover:border-primary/40 hover:bg-gray-50'
-                  } ${aContrat ? '' : 'opacity-60'}`}>
-                  <p className="text-sm font-medium text-dark truncate">{p.prenom} {p.nom}</p>
-                  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                    <p className={`text-xs ${aContrat ? 'text-green-600' : 'text-gray-400'}`}>
-                      {aContrat ? 'Contrat actif' : 'Sans contrat'}
-                    </p>
-                    <BadgeSeancesRestantes statut={statutSeances} />
-                  </div>
-                </div>
-              );
-            })}
-            {patientsFiltres.length === 0 && (
-              <p className="text-xs text-gray-400 text-center py-4">Aucun bénéficiaire trouvé</p>
-            )}
-          </div>
-        </div>
+        <ColonneBeneficiaires
+          participantsActifs={participantsActifs}
+          zones={zones}
+          zoneDePatient={zoneDePatient}
+          contratActifDeParticipant={contratActifDeParticipant}
+          seances={seances}
+          participantSelectionneId={participantSelectionneId}
+          setParticipantSelectionneId={setParticipantSelectionneId}
+          setBeneficiaireGlisse={setBeneficiaireGlisse}
+        />
 
         {/* Calendrier */}
         <div className="flex-1 min-w-0">
