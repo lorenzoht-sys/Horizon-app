@@ -48,7 +48,11 @@ d'`EXECUTE` (propriétaire exclu, `grantee = 0` rendu comme `PUBLIC`).
 **Pour un inventaire** — comparer dans les **deux sens** : rien d'inattendu en
 base, et rien de périmé dans la liste de référence. C'est ce que fait [F-13]
 avec `DETTE_PRIVILEGES_AUTHENTICATED` : sans le second sens, la liste pourrit
-en silence et le test reste vert sur une réalité qui a changé.
+en silence et le test reste vert sur une réalité qui a changé. (Mise à jour
+du 2026-12-11 : la liste a été vidée par
+`20261211130000_retrait_privileges_inutiles.sql` et supprimée ; [F-13] exige
+désormais un ensemble vide de privilèges hors DML pour `PUBLIC`, `anon` et
+`authenticated`.)
 
 ### Corollaire — prouver que le contrôle peut échouer
 
@@ -261,9 +265,9 @@ Requête à lancer dans le SQL Editor de production pour contrôler la présence
 des objets attendus (à étendre à chaque nouvelle migration) :
 
 ```sql
-SELECT 'claude_rate_limit (table)' AS objet,
+SELECT 'limites_debit (table, remplace claude_rate_limit depuis le lot Q-8C2)' AS objet,
        EXISTS (SELECT 1 FROM information_schema.tables
-               WHERE table_schema='public' AND table_name='claude_rate_limit') AS present
+               WHERE table_schema='public' AND table_name='limites_debit') AS present
 UNION ALL SELECT 'structures.expires_at (colonne)',
        EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema='public' AND table_name='structures' AND column_name='expires_at')

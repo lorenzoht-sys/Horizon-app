@@ -29,7 +29,7 @@ Selon le type du lot, lance un seul agent, avec dans son prompt : l'identifiant,
 
 ## 4. Vérifier, indépendamment de l'agent
 
-1. Lance toi-même `bash .claude/scripts/verifier.sh` sur la branche. En cas d'échec, renvoie le résultat à l'agent (une seule reprise). S'il échoue encore, arrête-toi et rends compte.
+1. Lance toi-même `bash .claude/scripts/verifier.sh` **depuis le worktree du lot** (ou un checkout de sa branche) : le script vérifie l'arbre git du dossier courant, qu'il affiche en tête ; lancé depuis le checkout principal, il vérifierait le checkout principal, pas la branche. En cas d'échec, renvoie le résultat à l'agent (une seule reprise). S'il échoue encore, arrête-toi et rends compte.
 2. Lance l'agent `relecteur` sur `main...<branche>`.
 3. Si le diff touche `api/`, `supabase/`, `src/lib/acces/`, `src/lib/session.ts` ou un contrôle d'accès, lance aussi `gardien-securite`.
 4. Si le relecteur rend `REFUSÉ` ou le gardien `BLOQUANT`, renvoie les points bloquants à l'agent d'implémentation (au plus deux allers-retours), puis refais toute l'étape 4. Au-delà, arrête et rends compte.
