@@ -2,8 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
-import { ArrowLeft, Pencil, FileText, TrendingUp, Download, Trash2, Dumbbell, MapPin, RefreshCw, ClipboardList, Mic, ExternalLink, Archive, ArchiveRestore, Bot, Phone, Navigation, ChevronDown, Mail, ShieldCheck, Clock, Building2, Eye } from 'lucide-react';
-import { echeanceBilan } from '../lib/tableauDeBord';
+import { ArrowLeft } from 'lucide-react';
 import { useParticipants } from '../hooks/useParticipants';
 import { useProgramme } from '../hooks/useProgramme';
 import { useProgrammeV2 } from '../hooks/useProgrammeV2';
@@ -34,12 +33,10 @@ import DicteePostSeance from '../components/DicteePostSeance';
 import ModalEspacePatient from '../components/participant/ModalEspacePatient';
 import AppliquerModeleModal from '../components/programme/AppliquerModeleModal';
 import { exportDossierPraticien } from '../utils/pdfALaDemande';
-import { TAG_CONFIG } from '../data/profiles';
 import { toast } from 'sonner';
 import { getAuthHeader } from '../lib/supabase';
 import { chargerRetoursSeance, chargerSeancesStats, ressentisPreoccupants, type RetourSeance, type SeancePatientStat } from '../lib/suiviBeneficiaire';
 import { patientAccesPraticien } from '../lib/patientApi';
-import type { ProfilHandicap } from '../types';
 import { getContreIndications } from '../lib/anamnese';
 import { libelleAge } from '../lib/age';
 import { CarteDisponibilites } from './fiche-beneficiaire/CarteDisponibilites';
@@ -52,24 +49,15 @@ import { SectionRappelsPatient } from './fiche-beneficiaire/SectionRappelsPatien
 import { TabsSection } from './fiche-beneficiaire/TabsSection';
 import { type TabId } from './fiche-beneficiaire/communs';
 import { progressionContrat } from '../lib/progressionContrat';
-import { ongletFicheInitial, couleurAvatar, calculerImc, prochaineSeanceDe, formatDateLongue } from '../lib/ficheBeneficiaire';
+import { ongletFicheInitial, couleurAvatar, calculerImc, prochaineSeanceDe } from '../lib/ficheBeneficiaire';
 import { OngletAssiduite } from './fiche-beneficiaire/OngletAssiduite';
 import { OngletBilans } from './fiche-beneficiaire/OngletBilans';
 import { CarteProgramme } from './fiche-beneficiaire/CarteProgramme';
 import { ModalSupprimerProgramme, ModalSupprimerBeneficiaire } from './fiche-beneficiaire/ModalesSuppression';
 import { payloadCreationProgramme, dernierBilanDe, libelleObjectifIA, texteReponsesIA } from '../lib/creationProgramme';
-
-const METHODE_LABEL: Record<string, string> = {
-  oral_note: 'oral noté', ecrit: 'écrit', numerique: 'numérique', declare_import: "déclaré à l'import",
-};
-
-const PROFILS_HANDICAP: { id: ProfilHandicap; label: string; emoji: string }[] = [
-  { id: 'fauteuil_roulant', label: 'Fauteuil roulant',    emoji: '♿' },
-  { id: 'avc_hemiplegie',   label: 'AVC / Hémiplégie',    emoji: '🧠' },
-  { id: 'parkinson',        label: 'Parkinson',            emoji: '🫸' },
-  { id: 'sep',              label: 'Sclérose en plaques',  emoji: '🎗️' },
-];
-
+import { IdentiteBeneficiaire } from './fiche-beneficiaire/IdentiteBeneficiaire';
+import { MenusFiche } from './fiche-beneficiaire/MenusFiche';
+import { BarreActionsFiche } from './fiche-beneficiaire/BarreActionsFiche';
 
 export default function ParticipantProfile() {
   const { id } = useParams<{ id: string }>();
@@ -100,7 +88,6 @@ export default function ParticipantProfile() {
   const settings = chargerSettingsPraticien();
 
   const [menuOuvert, setMenuOuvert]         = useState(false);
-  const [plusOuvert, setPlusOuvert]         = useState(false);
   const [confirmDelete, setConfirmDelete]   = useState(false);
   const [confirmArchivage, setConfirmArchivage] = useState(false);
   const [archivageEnCours, setArchivageEnCours] = useState(false);
@@ -112,9 +99,7 @@ export default function ParticipantProfile() {
   useEffect(() => {
     if ((location.state as { ouvrir?: string } | null)?.ouvrir === 'dictee') navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
-  const [geocoding, setGeocoding]           = useState(false);
   const [exportingDossier, setExportingDossier] = useState(false);
-  const [showProfilPicker, setShowProfilPicker] = useState(false);
   const [showEspacePatient, setShowEspacePatient] = useState(false);
   const [ouvertureEspacePatient, setOuvertureEspacePatient] = useState(false);
   const [showModeleModal, setShowModeleModal] = useState(false);
@@ -330,22 +315,6 @@ export default function ParticipantProfile() {
     toast.success('Export téléchargé');
   }
 
-  function handleGeocode() {
-    setGeocoding(true);
-    geocodeParticipant(participant!.id);
-    setTimeout(() => setGeocoding(false), 4000);
-  }
-
-  const MENU_ACTIONS = [
-    { Icon: Pencil,     label: 'Modifier le bénéficiaire',    action: 'modifier' },
-    { Icon: TrendingUp, label: "Rapport d'évolution",    action: 'evolution', disabled: participant.bilans.length < 2 },
-    { Icon: Download,   label: 'Mes données (JSON)',      action: 'export' },
-    participant.archive
-      ? { Icon: ArchiveRestore, label: 'Désarchiver', action: 'desarchiver' }
-      : { Icon: Archive,        label: 'Archiver',    action: 'archiver' },
-    { Icon: Trash2,     label: 'Supprimer',               action: 'supprimer', danger: true },
-  ];
-
   const TABS: { id: TabId; label: string; count?: number }[] = [
     { id: 'bilans',    label: 'Historique bilans',   count: participant.bilans.length },
     { id: 'contrats',  label: 'Contrats de suivi',   count: contratsCount },
@@ -361,11 +330,9 @@ export default function ParticipantProfile() {
         <ArrowLeft size={14} /> Tableau de bord
       </Link>
 
-      {/* ── HEADER BLANC ───────────────────────────────────────── */}
       <div className="bg-white rounded-[20px] shadow-sm mb-4" style={{ border: '1px solid #E2EEEE' }}>
         <div className="px-4 sm:px-5 pt-5 pb-4">
 
-          {/* Ligne 1 : avatar + nom + badges + menu */}
           <div className="flex items-start gap-3.5">
             <div
               className="w-[52px] h-[52px] rounded-full flex items-center justify-center text-white font-bold text-[18px] flex-shrink-0"
@@ -374,354 +341,43 @@ export default function ParticipantProfile() {
               {participant.prenom[0]}{participant.nom[0]}
             </div>
 
-            <div className="flex-1 min-w-0">
-              {/* Nom + badges */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-heading font-bold text-gray-900 text-xl leading-tight">
-                  {participant.prenom} {participant.nom}
-                </h1>
-                {/* Badge Sénior */}
-                {participant.tags?.includes('senior') && (
-                  <span className="text-[12px] font-medium px-2.5 py-0.5 rounded-full" style={{ background: '#E6F1FB', color: '#185FA5' }}>
-                    Sénior
-                  </span>
-                )}
-                {/* Badge pathologie */}
-                {participant.tags?.includes('chronique') && (
-                  <span className="text-[12px] font-medium px-2.5 py-0.5 rounded-full" style={{ background: '#E1F5EE', color: '#0F6E56' }}>
-                    Pathologie chronique
-                  </span>
-                )}
-                {/* Autres tags */}
-                {participant.tags?.filter(t => t in TAG_CONFIG && t !== 'senior' && t !== 'chronique').map(tag => (
-                  <span key={tag}
-                    className="text-[12px] font-medium px-2.5 py-0.5 rounded-full text-white"
-                    style={{ background: TAG_CONFIG[tag].color }}
-                  >
-                    {TAG_CONFIG[tag].emoji} {TAG_CONFIG[tag].label}
-                  </span>
-                ))}
-                {/* Badge contre-indications */}
-                {contreIndicationsTexte && (
-                  <span className="inline-flex items-center gap-1 text-[12px] font-medium px-2.5 py-0.5 rounded-full" style={{ background: '#FCEBEB', color: '#A32D2D' }}>
-                    ⚠️ CI active
-                  </span>
-                )}
-                {/* Profil handicap */}
-                {participant.profilHandicap && (() => {
-                  const ph = PROFILS_HANDICAP.find(x => x.id === participant.profilHandicap);
-                  return ph ? (
-                    <span className="text-[12px] font-medium px-2.5 py-0.5 rounded-full" style={{ background: '#F0F4F4', color: '#0D5050' }}>
-                      {ph.emoji} {ph.label}
-                    </span>
-                  ) : null;
-                })()}
-                {/* RGPD manquant */}
-                {!participant.rgpd?.consentementObtenu && (
-                  <button
-                    onClick={() => handleAction('rgpd')}
-                    className="inline-flex items-center gap-0.5 text-[11px] font-bold px-2 py-0.5 rounded-full border transition-colors hover:bg-red-light"
-                    style={{ borderColor: '#E24B4A', color: '#E24B4A' }}
-                  >
-                    RGPD ⚠
-                  </button>
-                )}
-              </div>
-
-              {/* Ligne secondaire : infos */}
-              <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[13px] text-gray-500">
-                <span>
-                  {age} · né(e) le {new Date(participant.dateNaissance).toLocaleDateString('fr-FR')}
-                </span>
-                {participant.taille && <><span className="text-gray-300">·</span><span>{participant.taille} cm</span></>}
-                {participant.poids && <><span className="text-gray-300">·</span><span>{participant.poids} kg</span></>}
-                {imc && <><span className="text-gray-300">·</span><span>IMC {imc}</span></>}
-                {participant.telephone && (
-                  <>
-                    <span className="text-gray-300">·</span>
-                    <a
-                      href={`tel:${participant.telephone}`}
-                      className="hover:text-gray-800 transition-colors"
-                      style={{ whiteSpace: 'nowrap', display: 'inline-block', maxWidth: '100%' }}
-                    >
-                      <Phone size={12} className="inline -mt-0.5 mr-1" style={{ color: 'var(--color-teal)' }} aria-hidden="true" />{participant.telephone}
-                    </a>
-                  </>
-                )}
-                {participant.email && (
-                  <>
-                    <span className="text-gray-300">·</span>
-                    <span className="inline-flex items-center gap-1"><Mail size={12} style={{ color: 'var(--color-teal)' }} aria-hidden="true" />{participant.email}</span>
-                  </>
-                )}
-                {hasAddress && (
-                  <>
-                    <span className="text-gray-300">·</span>
-                    <a
-                      href={`https://maps.google.com/?q=${encodeURIComponent(`${participant.adresseRue}, ${participant.adresseCodePostal} ${participant.adresseVille}`)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-gray-800 transition-colors inline-flex items-center gap-1"
-                    >
-                      <MapPin size={12} style={{ color: 'var(--color-teal)' }} aria-hidden="true" />{participant.adresseRue}, {participant.adresseCodePostal} {participant.adresseVille}
-                      {participant.coordonnees
-                        ? <MapPin size={10} className="text-green-500" />
-                        : !geocoding
-                          ? <button onClick={e => { e.preventDefault(); handleGeocode(); }} className="text-[#2BBFBF] underline text-[11px]">Localiser</button>
-                          : <RefreshCw size={10} className="animate-spin" style={{ color: 'var(--color-teal)' }} />
-                      }
-                    </a>
-                  </>
-                )}
-                {participant.rgpd?.consentementObtenu && (
-                  <><span className="text-gray-300">·</span>
-                  <span className="text-[12px] inline-flex items-center gap-1" style={{ color: '#0F6E56' }}>
-                    <ShieldCheck size={12} aria-hidden="true" /> Consentement {METHODE_LABEL[participant.rgpd.methodeConsentement] ?? ''}
-                  </span></>
-                )}
-              </div>
-
-              {/* Échéances (refonte du 23/11/2026) : bilan à prévoir et bilan commencé, sur une
-                  ligne et dans les mêmes pastilles. Même règle que le tableau de bord (useContextesBilans). */}
-              {(() => {
-                const echeance = echeanceBilan(participant.bilans, today, contextesBilans.get(participant.id));
-                const aPrevoir = echeance.etat === 'retard' || echeance.etat === 'initial' || echeance.etat === 'bientot';
-                if (!aPrevoir && !brouillon && !latestBilan) return null;
-                return (
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {aPrevoir ? (
-                      <button
-                        onClick={() => navigate('/agenda-v2')}
-                        className="inline-flex items-center gap-2 text-[12px] font-bold px-3 py-1.5 rounded-[10px] hover:opacity-90 transition-opacity"
-                        style={echeance.etat === 'bientot' ? { background: '#E6F5F1', color: '#147A64' } : { background: '#FEF5E7', color: '#8A5300' }}
-                      >
-                        <Clock size={13} aria-hidden="true" />
-                        {echeance.etat === 'initial' ? 'Bilan initial à faire' : `Prochain bilan : ${echeance.libelle.toLowerCase()}`}
-                      </button>
-                    ) : latestBilan && (
-                      <span className="inline-flex items-center gap-2 text-[12px] font-semibold px-3 py-1.5 rounded-[10px]" style={{ background: '#F5F9FB', color: 'var(--color-ink-2)' }}>
-                        <Clock size={13} aria-hidden="true" />
-                        Dernier bilan : {formatDateLongue(latestBilan.date)}{echeance.etat === 'aucun' ? '' : ` · prochain ${echeance.libelle.toLowerCase()}`}
-                      </span>
-                    )}
-                    {brouillon && (
-                      <button
-                        onClick={() => handleAction('nouveau_bilan')}
-                        className="inline-flex items-center gap-2.5 text-[12px] font-bold px-3 py-1.5 rounded-[10px] hover:opacity-90 transition-opacity"
-                        style={{ background: '#F5F9FB', color: 'var(--color-ink)' }}
-                      >
-                        <span className="w-[60px] h-1.5 rounded-full overflow-hidden" style={{ background: '#E2EEEE' }} aria-hidden="true">
-                          <span className="h-full rounded-full block" style={{ width: `${Math.max(brouillon.completionPct, 8)}%`, background: 'var(--color-teal)' }} />
-                        </span>
-                        Bilan commencé, étape {brouillon.etapeActuelle + 1} · Reprendre →
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* Structure de rattachement */}
-              {participant.structureId && (() => {
-                const str = structures.find(s => s.id === participant.structureId);
-                return str ? (
-                  <div className="mt-1.5">
-                    <Link
-                      to={`/structures/${str.id}`}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full hover:opacity-80 transition-opacity"
-                      style={{ background: '#EEF2FF', color: '#4F46E5' }}
-                    >
-                      <Building2 size={11} aria-hidden="true" /> {str.nom}
-                    </Link>
-                  </div>
-                ) : null;
-              })()}
-
-              {/* Contexte clinique */}
-              {participant.contexteClinic && (
-                <p className="mt-1 text-[12px] text-gray-400 italic">"{participant.contexteClinic}"</p>
-              )}
-
-              {/* Contre-indications détaillées */}
-              {contreIndicationsTexte && (
-                <div className="mt-2 flex items-start gap-2 rounded-lg px-3 py-2" style={{ background: '#FCEBEB' }}>
-                  <span className="flex-shrink-0 text-sm">⚠️</span>
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wide" style={{ color: '#A32D2D' }}>Contre-indications à l'effort</span>
-                    <p className="text-[12px] mt-0.5 leading-relaxed" style={{ color: '#A32D2D' }}>{contreIndicationsTexte}</p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Menu ··· */}
-            <div className="relative flex-shrink-0">
-              {/* Profil handicap button (top right) */}
-              <div className="flex items-center gap-2 mb-1.5 justify-end">
-                <div className="relative">
-                  <button
-                    onClick={() => setShowProfilPicker(v => !v)}
-                    className="text-[12px] font-medium px-2.5 py-1 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors"
-                  >
-                    {/* Libellé masqué sur téléphone : il écrasait le nom du bénéficiaire. */}
-                    ♿<span className="hidden sm:inline"> {participant.profilHandicap ? 'Modifier profil' : '+ Profil handicap'}</span>
-                  </button>
-                  {showProfilPicker && (
-                    <>
-                      <div className="fixed inset-0 z-50" onClick={() => setShowProfilPicker(false)} />
-                      <div className="absolute right-0 top-full mt-1 bg-white rounded-xl shadow-xl z-50 py-1 min-w-[210px] border border-gray-100">
-                        {participant.profilHandicap && (
-                          <button
-                            onClick={() => { updateParticipant(id!, { profilHandicap: undefined }).catch(err => { console.error('Erreur retrait profil:', err); toast.error('Erreur lors de la sauvegarde, réessayez'); }); setShowProfilPicker(false); }}
-                            className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-light flex items-center gap-2"
-                          >
-                            ✕ Retirer le profil
-                          </button>
-                        )}
-                        {PROFILS_HANDICAP.map(p => (
-                          <button
-                            key={p.id}
-                            onClick={() => { updateParticipant(id!, { profilHandicap: p.id }).catch(err => { console.error('Erreur changement profil:', err); toast.error('Erreur lors de la sauvegarde, réessayez'); }); setShowProfilPicker(false); }}
-                            className={`w-full text-left px-4 py-2 text-sm flex items-center gap-2 transition-colors ${participant.profilHandicap === p.id ? 'bg-teal-50 text-teal-800 font-semibold' : 'text-gray-700 hover:bg-gray-50'}`}
-                          >
-                            {p.emoji} {p.label}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-              <div className="flex justify-end">
-                <button
-                  onClick={() => setMenuOuvert(v => !v)}
-                  className="text-gray-400 hover:text-gray-700 hover:bg-gray-100 px-3 py-2 rounded-lg font-bold text-lg transition-colors"
-                >
-                  ···
-                </button>
-              </div>
-              {menuOuvert && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setMenuOuvert(false)} />
-                  <div className="absolute right-0 top-full mt-2 bg-white rounded-xl shadow-xl z-50 py-2 w-52 border border-gray-100">
-                    {MENU_ACTIONS.map(item => (
-                      <button
-                        key={item.action}
-                        onClick={() => !item.disabled && handleAction(item.action)}
-                        disabled={item.disabled}
-                        className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium transition-colors text-left
-                          ${item.danger ? 'text-red-500 hover:bg-red-light' : 'text-gray-700 hover:bg-gray-50'}
-                          ${item.disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
-                      >
-                        <item.Icon size={13} />
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
+            <IdentiteBeneficiaire
+              participant={participant}
+              age={age}
+              imc={imc}
+              hasAddress={hasAddress}
+              contreIndicationsTexte={contreIndicationsTexte}
+              structures={structures}
+              today={today}
+              contexteBilan={contextesBilans.get(participant.id)}
+              brouillon={brouillon}
+              latestBilan={latestBilan}
+              geocodeParticipant={geocodeParticipant}
+              onRgpd={() => handleAction('rgpd')}
+              onNouveauBilan={() => handleAction('nouveau_bilan')}
+            />
+            <MenusFiche
+              participant={participant}
+              updateParticipant={updateParticipant}
+              menuOuvert={menuOuvert}
+              setMenuOuvert={setMenuOuvert}
+              onAction={handleAction}
+            />
           </div>
         </div>
 
-        {/* Actions (refonte du 23/11/2026) : trois actions du quotidien en avant, le reste dans
-            « Autres actions ». Avant : huit boutons de même poids sur une ligne. Appeler et Itinéraire
-            restent visibles sur téléphone, où l'on part en visite. */}
-        <div className="px-4 sm:px-5 py-3" style={{ borderTop: '1px solid #EEF4F4' }}>
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={() => handleAction('nouveau_bilan')}
-              className="flex items-center gap-1.5 text-white text-[13px] font-bold px-4 py-2 rounded-[10px] transition-colors hover:opacity-90"
-              style={{ background: 'var(--color-teal)', boxShadow: '0 4px 14px rgba(43,184,154,0.28)' }}
-            >
-              + Nouveau bilan
-            </button>
-            <button
-              onClick={() => setShowDictee(true)}
-              className="flex items-center gap-1.5 bg-white text-[13px] font-semibold px-3.5 py-2 rounded-[10px] hover:bg-gray-50 transition-colors"
-              style={{ border: '1.5px solid #E2EEEE' }}
-            >
-              <Mic size={14} style={{ color: 'var(--color-teal)' }} aria-hidden="true" /> Dicter une séance
-            </button>
-            <button
-              onClick={() => handleAction('programme')}
-              className="flex items-center gap-1.5 bg-white text-[13px] font-semibold px-3.5 py-2 rounded-[10px] hover:bg-gray-50 transition-colors"
-              style={{ border: '1.5px solid #E2EEEE' }}
-            >
-              <Dumbbell size={14} style={{ color: 'var(--color-teal)' }} aria-hidden="true" /> Programme
-            </button>
-            {participant.telephone && (
-              <a
-                href={`tel:${participant.telephone}`}
-                className="md:hidden flex items-center gap-1.5 bg-white text-[13px] font-semibold px-3.5 py-2 rounded-[10px]"
-                style={{ border: '1.5px solid #E2EEEE' }}
-              >
-                <Phone size={14} style={{ color: 'var(--color-teal)' }} aria-hidden="true" /> Appeler
-              </a>
-            )}
-            {hasAddress && (
-              <a
-                href={`https://maps.google.com/?q=${encodeURIComponent(`${participant.adresseRue}, ${participant.adresseCodePostal} ${participant.adresseVille}`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="md:hidden flex items-center gap-1.5 bg-white text-[13px] font-semibold px-3.5 py-2 rounded-[10px]"
-                style={{ border: '1.5px solid #E2EEEE' }}
-              >
-                <Navigation size={14} style={{ color: 'var(--color-teal)' }} aria-hidden="true" /> Itinéraire
-              </a>
-            )}
-
-            <div className="relative" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setPlusOuvert(false); }}>
-              <button
-                type="button"
-                onClick={() => setPlusOuvert(v => !v)}
-                onKeyDown={e => { if (e.key === 'Escape') setPlusOuvert(false); }}
-                aria-expanded={plusOuvert}
-                aria-haspopup="menu"
-                className="flex items-center gap-1 bg-white text-[13px] font-semibold px-3.5 py-2 rounded-[10px] hover:bg-gray-50 transition-colors"
-                style={{ border: '1.5px solid #E2EEEE' }}
-              >
-                {/* « Autres actions » et non « Plus » : la barre de navigation mobile a déjà un bouton « Plus ». */}
-                Autres actions <ChevronDown size={14} aria-hidden="true" />
-              </button>
-              {plusOuvert && (
-                <div role="menu" className="absolute left-0 top-full mt-1.5 bg-white rounded-xl shadow-xl z-50 py-1.5 w-64 border border-gray-100">
-                  {/* Assistant : ordinateur seulement (retiré du périmètre mobile). */}
-                  <button role="menuitem" type="button"
-                    onClick={() => { setPlusOuvert(false); navigate(`/assistant?beneficiaire=${encodeURIComponent(participant.id)}`, { state: { patientId: participant.id } }); }}
-                    className="hidden md:flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 text-left">
-                    <Bot size={14} aria-hidden="true" /> Assistant
-                  </button>
-                  {participant.bilans.length >= 2 && (
-                    <button role="menuitem" type="button" onClick={() => { setPlusOuvert(false); handleAction('evolution'); }}
-                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 text-left">
-                      <TrendingUp size={14} aria-hidden="true" /> Évolution
-                    </button>
-                  )}
-                  {/* Désactivé tant que les cours se chargent : le dossier sortirait SANS les cours. */}
-                  <button role="menuitem" type="button" disabled={exportingDossier || chargementCours}
-                    onClick={() => { setPlusOuvert(false); void handleExportDossier(); }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 text-left disabled:opacity-50">
-                    <FileText size={14} aria-hidden="true" /> {exportingDossier ? 'Dossier PDF…' : 'Dossier PDF'}
-                  </button>
-                  <button role="menuitem" type="button" onClick={() => { setPlusOuvert(false); handleAction('nouveau_contrat'); }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 text-left">
-                    <ClipboardList size={14} aria-hidden="true" /> Contrat
-                  </button>
-                  <button role="menuitem" type="button" onClick={() => { setPlusOuvert(false); setShowEspacePatient(true); }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 text-left">
-                    <Eye size={14} aria-hidden="true" /> Espace bénéficiaire (code d’accès)
-                  </button>
-                  <button role="menuitem" type="button" disabled={ouvertureEspacePatient}
-                    title="Ouvrir l'espace bénéficiaire de ce participant dans un nouvel onglet"
-                    onClick={() => { setPlusOuvert(false); void handleVoirEspacePatient(); }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 text-left disabled:opacity-50">
-                    <ExternalLink size={14} aria-hidden="true" /> {ouvertureEspacePatient ? 'Ouverture…' : "Voir l'espace bénéficiaire"}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <BarreActionsFiche
+          participant={participant}
+          hasAddress={hasAddress}
+          exportingDossier={exportingDossier}
+          chargementCours={chargementCours}
+          ouvertureEspacePatient={ouvertureEspacePatient}
+          onAction={handleAction}
+          onDicter={() => setShowDictee(true)}
+          onExportDossier={() => { void handleExportDossier(); }}
+          onEspacePatient={() => setShowEspacePatient(true)}
+          onVoirEspacePatient={() => { void handleVoirEspacePatient(); }}
+        />
       </div>
 
       {/* ── GRILLE 2 COLONNES ──────────────────────────────────── */}
