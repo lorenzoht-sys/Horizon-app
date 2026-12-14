@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AnimatePresence } from 'framer-motion';
 import { PageTransition } from './components/ui/PageTransition';
 import { supabase, typeLienAuth, erreurLienAuth } from './lib/supabase';
+import { lireSession, ecouterSession, deconnecter } from './lib/auth';
 import { hydraterSettingsPraticien } from './lib/settingsPraticien';
 import { setCurrentUserId, loadAllBrouillonsFromSupabase } from './hooks/useBrouillonBilan';
 import { useDevice } from './hooks/useDevice';
@@ -288,13 +289,12 @@ export default function App() {
 
     const checkSession = async () => {
       try {
-        const result = await Promise.race([
-          supabase.auth.getSession(),
+        const session = await Promise.race([
+          lireSession(),
           new Promise<never>((_, reject) =>
             setTimeout(() => reject(new Error('timeout')), 4500)
           ),
         ]);
-        const session = (result as { data: { session: import('@supabase/supabase-js').Session | null } }).data.session;
         // Course volontairement tranchée ici : `getSession()` renvoie la
         // session de récupération comme n'importe quelle autre, et
         // arriverait à la connecter avant même que l'événement
@@ -319,7 +319,7 @@ export default function App() {
     void checkSession();
 
     // Écoute des changements d'auth (callback synchrone pour éviter les races)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const seDesabonner = ecouterSession((event, session) => {
       // Pour un lien de récupération ou d'invitation, auth-js n'émet QUE
       // PASSWORD_RECOVERY, jamais SIGNED_IN (GoTrueClient : `redirectType
       // === 'recovery' ? 'PASSWORD_RECOVERY' : 'SIGNED_IN'`). Ne traiter que
@@ -355,7 +355,7 @@ export default function App() {
       }
     });
 
-    return () => subscription.unsubscribe();
+    return seDesabonner;
   }, []);
 
   // Appelé par LoginPage après une connexion réussie.
@@ -367,7 +367,7 @@ export default function App() {
     // Ne pas effacer les brouillons : ils sont isolés par userId (brouillon_bilan_{userId}_*)
     // et seront restaurés depuis Supabase à la prochaine connexion.
     effacerTousEtatsSession();
-    void supabase.auth.signOut();
+    void deconnecter();
     setIsLoggedIn(false);
     setShowOnboarding(false);
   }
@@ -377,7 +377,7 @@ export default function App() {
   // révoquerait aussi la session du téléphone que le praticien utilise ailleurs.
   function deconnecterPourInactivite() {
     effacerTousEtatsSession();
-    void supabase.auth.signOut({ scope: 'local' });
+    void deconnecter({ scope: 'local' });
     setIsLoggedIn(false);
     setShowOnboarding(false);
   }
@@ -474,10 +474,10 @@ export default function App() {
                 // fois `isLoggedIn` et `showOnboarding` établis : plus tôt, le
                 // catch-all verrait `isLoggedIn` encore faux et renverrait sur
                 // /login — un aller-retour visible juste après un succès.
-                const { data } = await supabase.auth.getSession();
-                if (data.session) {
-                  setCurrentUserId(data.session.user.id);
-                  setShowOnboarding(await needsOnboarding(data.session.user.id));
+                const session = await lireSession();
+                if (session) {
+                  setCurrentUserId(session.user.id);
+                  setShowOnboarding(await needsOnboarding(session.user.id));
                   setIsLoggedIn(true);
                 }
                 // Si la session a disparu entre-temps, le catch-all enverra

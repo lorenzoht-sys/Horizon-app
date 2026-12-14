@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
+import { connecterParMotDePasse } from '../lib/auth';
+import { FOURNISSEUR_AUTH } from '../lib/auth/configAuth';
+import { ConnexionKeycloak } from './auth-keycloak/EcransKeycloak';
 import AuthLeftPanel from '../components/layout/AuthLeftPanel';
 import LegalFooterLinks from '../components/legal/LegalFooterLinks';
 import './LoginPage.css';
@@ -9,7 +11,14 @@ interface Props {
   onLogin: () => void;
 }
 
-export default function LoginPage({ onLogin }: Props) {
+// Fournisseur Keycloak (VITE_AUTH_FOURNISSEUR=keycloak, éteint par défaut) :
+// la saisie du mot de passe se fait chez Keycloak, voir EcransKeycloak.tsx.
+// Sinon, le formulaire Supabase d'origine.
+export default function LoginPage(props: Props) {
+  return FOURNISSEUR_AUTH === 'keycloak' ? <ConnexionKeycloak /> : <ConnexionMotDePasse {...props} />;
+}
+
+function ConnexionMotDePasse({ onLogin }: Props) {
   const [email, setEmail]               = useState('');
   const [password, setPassword]         = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -23,7 +32,7 @@ export default function LoginPage({ onLogin }: Props) {
     if (!email || !password) { setError('Veuillez remplir tous les champs'); return; }
     setLoading(true);
 
-    const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
+    const { error: authError } = await connecterParMotDePasse(email, password);
     if (!authError) {
       onLogin();
       navigate('/');
