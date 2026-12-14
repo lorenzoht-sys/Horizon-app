@@ -6,7 +6,13 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // .claude/worktrees : copies du dépôt que les agents créent pour travailler
+  // isolés. Sans cette exclusion, le cliquet lint lancé depuis le checkout
+  // principal comptait aussi les fichiers de chaque worktree et échouait à tort
+  // (constaté le 2026-12-11, lot Q-06 de .claude/chantiers/BACKLOG.md) : 5 916
+  // erreurs au lieu de 213, dont des erreurs d'analyse sur les fichiers du
+  // checkout lui-même (typescript-eslint voit plusieurs tsconfigRootDir).
+  globalIgnores(['dist', '.claude/worktrees']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

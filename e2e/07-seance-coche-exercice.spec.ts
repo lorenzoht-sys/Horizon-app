@@ -3,6 +3,11 @@ import { skipUnlessE2E, env } from './helpers.js';
 import { clientAdminTest } from './nettoyageTest.js';
 
 test.describe('Séance du jour — coche d\'exercice', () => {
+  // Une reprise rejouerait la connexion patient (/api/patient/session) sur le
+  // quota partagé par tout le run (5 tentatives / 15 min / IP, voir CLAUDE.md) :
+  // un échec de ce fichier doit se lire tel quel.
+  test.describe.configure({ retries: 0 });
+
   test.beforeEach(() => skipUnlessE2E());
 
   test('un patient peut faire sa séance du jour et l\'enregistrer', async ({ page }) => {

@@ -10,8 +10,10 @@ const JOUR_FORM_TO_DB: Record<string, JourSemaine> = {
   lun: 'lun', mar: 'mar', mer: 'mer', jeu: 'jeu', ven: 'ven', sam: 'sam',
 };
 
-function orgToDisponibilites(org: any): DisponibilitesPatient | undefined {
-  if (!org || typeof org !== 'object') return undefined;
+function orgToDisponibilites(brut: unknown): DisponibilitesPatient | undefined {
+  if (!brut || typeof brut !== 'object') return undefined;
+  // JSON libre de l'anamnèse : chaque champ est revérifié ci-dessous avant usage.
+  const org = brut as Record<string, unknown>;
 
   // Jours disponibles — au moins un requis, sinon undefined
   const rawJours = Array.isArray(org.joursDisponibles) ? org.joursDisponibles : [];
@@ -22,7 +24,9 @@ function orgToDisponibilites(org: any): DisponibilitesPatient | undefined {
 
   // Créneaux préférence dérivés des plages horaires saisies par jour
   const creneauxParJour: Record<string, { debut: string; fin: string }[]> =
-    org.creneauxParJour && typeof org.creneauxParJour === 'object' ? org.creneauxParJour : {};
+    org.creneauxParJour && typeof org.creneauxParJour === 'object'
+      ? (org.creneauxParJour as Record<string, { debut: string; fin: string }[]>)
+      : {};
   const plages = new Set<CreneauPreference>();
   for (const slots of Object.values(creneauxParJour)) {
     if (!Array.isArray(slots)) continue;

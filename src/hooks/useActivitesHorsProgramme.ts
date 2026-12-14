@@ -54,20 +54,23 @@ export function useActivitesHorsProgramme(participantId: string) {
     ]);
 
     const actMap: Record<string, boolean> = {};
-    for (const row of testsActRes.data ?? []) actMap[(row as any).test_id] = (row as any).actif;
+    for (const row of (testsActRes.data ?? []) as { test_id: string; actif: boolean }[]) actMap[row.test_id] = row.actif;
     setTestsActivations(actMap);
 
-    setTestsResultats((testsResRes.data ?? []).map((r: any) => ({
+    setTestsResultats((testsResRes.data ?? []).map((r: { test_id: string; valeur: number; date_test: string }) => ({
       testId: r.test_id, valeur: r.valeur, dateTest: r.date_test,
     })));
 
-    setExercicesActivations((exActRes.data ?? []).map((r: any) => ({
+    setExercicesActivations((exActRes.data ?? []).map((r: {
+      id: string; exercice_id: string; nom: string; description: string | null;
+      consigne_securite: string | null; categorie: string | null; actif: boolean;
+    }) => ({
       id: r.id, exerciceId: r.exercice_id, nom: r.nom,
       description: r.description, consigneSecurite: r.consigne_securite,
       categorie: r.categorie, actif: r.actif,
     })));
 
-    setExercicesValidations((exValRes.data ?? []).map((r: any) => ({
+    setExercicesValidations((exValRes.data ?? []).map((r: { exercice_id: string; date: string; fait: boolean }) => ({
       exerciceId: r.exercice_id, date: r.date, fait: r.fait,
     })));
 

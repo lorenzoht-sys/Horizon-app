@@ -355,3 +355,34 @@ describe('structureMiseAJourToDb — mise à jour partielle (2026-12-14)', () =>
     expect(structureMiseAJourToDb({})).toEqual({});
   });
 });
+
+// Fige la conversion anamnese.organisation → disponibilites (décembre 2026),
+// avant le retypage de orgToDisponibilites (any → unknown).
+describe('dbToParticipant — disponibilités lues dans anamnese.organisation', () => {
+  const avecOrganisation = (organisation: unknown) =>
+    dbToParticipant({ id: 'p1', nom: 'X', prenom: 'Y', anamnese: { organisation } }).disponibilites;
+
+  it('convertit les jours (deux graphies) et classe les créneaux par plage horaire', () => {
+    expect(avecOrganisation({
+      joursDisponibles: ['Lun', 'mer', 'Dim', 42],
+      creneauxParJour: {
+        Lun: [{ debut: '09:00', fin: '10:00' }, { debut: '12:30', fin: '13:00' }],
+        mer: [{ debut: '14:00', fin: '15:00' }, { debut: '18:30', fin: '19:00' }, null, { debut: 9 }],
+        Ven: 'pas un tableau',
+      },
+    })).toEqual({ joursDisponibles: ['lun', 'mer'], creneauxPreference: ['matin', 'apres-midi', 'soiree'], dureeSeanceMinutes: 45 });
+  });
+
+  it('sans créneaux exploitables : jours seuls, aucune préférence', () => {
+    expect(avecOrganisation({ joursDisponibles: ['Sam'], creneauxParJour: 'x' }))
+      .toEqual({ joursDisponibles: ['sam'], creneauxPreference: [], dureeSeanceMinutes: 45 });
+  });
+
+  it('undefined si organisation absente, non objet, ou sans jour reconnu', () => {
+    expect(avecOrganisation(undefined)).toBeUndefined();
+    expect(avecOrganisation('texte')).toBeUndefined();
+    expect(avecOrganisation({ joursDisponibles: 'Lun' })).toBeUndefined();
+    expect(avecOrganisation({ joursDisponibles: ['Dim'] })).toBeUndefined();
+    expect(dbToParticipant({ id: 'p1', nom: 'X', prenom: 'Y' }).disponibilites).toBeUndefined();
+  });
+});

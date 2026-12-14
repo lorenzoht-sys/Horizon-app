@@ -33,9 +33,9 @@ test.describe('Structures — onglet desktop de Dashboard.tsx (extraction CarteS
       structureUrl = page.url();
 
       // Détail : la carte Facturation est MASQUÉE sur desktop depuis le 2026-10-05 (ancienne
-      // ébauche factures_suivi, sans mentions légales — voir lib/featuresFacturation.ts). Elle
-      // était visible ici auparavant ; mobile/29 attend déjà son absence sous 768px. Ce test
-      // garde le masquage : il échoue si la carte réapparaît sans décision explicite.
+      // ébauche factures_suivi, sans mentions légales), puis retirée du code avec sa table le
+      // 2026-12-11 (20261211110000). Elle était visible ici auparavant ; mobile/29 attend déjà son
+      // absence sous 768px. Ce test garde le retrait : il échoue si la carte réapparaît.
       await expect(page.getByText('💶 Facturation')).toHaveCount(0);
       await expect(page.getByText('⚙️ Informations')).toBeVisible();
 

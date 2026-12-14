@@ -353,8 +353,8 @@ export interface DossierExercice {
 
 // ── Rattachement exercice ↔ dossier (base ou personnalisé) ─────────────────
 // Table dossier_exercice_membres (20260718_dossier_exercice_membres.sql) —
-// remplace exercices_personnalises.dossier_id/ordre (colonnes laissées en
-// base mais plus lues/écrites côté code). exerciceRef est l'id EXERCICES_BASE
+// remplace l'ancien rangement par exercices_personnalises.dossier_id (colonne
+// retirée le 2026-12-12, 20261212100000_retrait_colonnes_mortes.sql). exerciceRef est l'id EXERCICES_BASE
 // (ex. 'eq-unipodal') ou l'uuid exercices_personnalises.id selon typeExercice.
 // Un même exercice peut appartenir à plusieurs dossiers (multi-dossier assumé).
 

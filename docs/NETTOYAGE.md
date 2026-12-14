@@ -80,7 +80,8 @@ l'instant.
   structures et organisations, journaux et limites de débit). Fusions
   possibles mais mineures : quatre tables de limite de débit
   (`claude_rate_limit`, `patient_activite_rate_limit`, `patient_login_attempts`,
-  `organisation_demande_attempts`) et deux d'abonnements push
+  `organisation_demande_attempts`) — les trois premières fusionnées en
+  `limites_debit` par le lot Q-8C2 (2026-12-11) — et deux d'abonnements push
   (`push_subscriptions`, `praticien_push_subscriptions`). Changements de schéma :
   après la bascule HDS seulement.
 
@@ -129,3 +130,20 @@ recette Clever Cloud ; 4 et 5 après la bascule HDS.
   (`templates_structure`) retirés, 0 ligne en production pour les deux
   (58 → 56 tables, 127 → 121 règles d'accès). Gardés sur décision de Lorenzo :
   `tm6_variantes` et `documents_partages` (partage avec le portail structure).
+- 2026-12-11 : base de données, lot Q-87 (migration `20261211110000`) :
+  ancienne ébauche de facturation retirée (`factures_suivi`, masquée depuis le
+  2026-10-05 ; hook `useFactures`, interrupteur `EBAUCHE_FACTURATION_VISIBLE`,
+  section « Factures à envoyer » des stats et carte « Facturation » de la fiche
+  structure, jamais affichées). La facturation réelle (`factures`…) n'est pas
+  touchée. La migration s'arrête si la table contient une ligne (56 → 55
+  tables). Nouveau test `src/lib/tablesRetirees.test.ts` : plus aucun
+  `.from()` vers une table supprimée.
+- 2026-12-12 : base de données, lot Q-88a (migration `20261212100000`) :
+  colonnes mortes `praticiens.adresse` (remplacée par `adresse_rue`,
+  `adresse_code_postal`, `adresse_ville`) et `exercices_personnalises.dossier_id`
+  (remplacée par `dossier_exercice_membres`) retirées. La règle
+  `praticien_gere_exercices_personnalises` est recréée avec sa portée d'origine,
+  sans la clause sur `dossier_id` ; le cas correspondant du harnais
+  `rls-ecriture-cles` est retiré. La migration refuse de s'appliquer si
+  `praticiens.adresse` contient une valeur. `exercices_personnalises.ordre`
+  gardée (tri de la bibliothèque).
