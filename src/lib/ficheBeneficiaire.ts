@@ -3,7 +3,7 @@
 // rendu. Les règles sont reprises telles quelles : toute évolution se fait ici.
 import type { ExerciceProgramme, ProgrammeV2, Seance } from '../types';
 
-export type OngletFiche = 'bilans' | 'contrats' | 'cours' | 'assiduite' | 'documents' | 'rappels';
+type OngletFiche = 'bilans' | 'contrats' | 'cours' | 'assiduite' | 'documents' | 'rappels';
 
 const ONGLETS_FICHE: OngletFiche[] = ['bilans', 'contrats', 'cours', 'assiduite', 'documents', 'rappels'];
 
@@ -39,7 +39,7 @@ export function formatDateLongue(date: string): string {
   });
 }
 
-export interface ExerciceAffiche {
+interface ExerciceAffiche {
   id: string; nom: string; series?: number; repetitions?: number;
   dureeSecondes?: number; notes?: string; seanceNom?: string;
 }

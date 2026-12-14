@@ -38,13 +38,13 @@ export function couleurTaux(taux: number | null): string {
   return taux !== null && taux >= 70 ? '#16A34A' : taux !== null && taux >= 50 ? '#EA580C' : '#DC2626';
 }
 
-export interface PointRessenti {
+interface PointRessenti {
   date: string;
   Effort: number;
   'Bien-être': number;
 }
 
-export interface StatsAssiduite {
+interface StatsAssiduite {
   seances30: number;
   totalRealises30: number;
   totalEx30: number;
