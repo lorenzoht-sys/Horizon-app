@@ -221,7 +221,7 @@ const OWNER_COLUMN_OVERRIDES: Record<string, string> = {
 const TABLES_PRATICIEN_DIRECT = [
   'praticiens', 'participants', 'bilans', 'contrats', 'seances',
   'programmes', 'zones_geographiques', 'indisponibilites', 'assistant_logs',
-  'comptes_rendus_seances', 'documents_patient', 'factures_suivi', 'structures',
+  'comptes_rendus_seances', 'documents_patient', 'structures',
   'bilans_brouillons', 'dossiers_exercices',
   'exercices_personnalises', 'programmes_modeles', 'evenements_agenda',
   'cours_collectifs',

@@ -11,8 +11,10 @@ import type { CoursCollectif, ParticipationCoursCollectif, StatutPresenceCours }
  * présent, cours réalisés (jamais planifié ni annulé) dans la période
  * donnée. Chaque date résultante se résout ensuite via
  * trouverTarifApplicable, exactement comme une séance classique — c'est à
- * l'appelant (StatsPage.tsx) de faire la somme avec ses propres séances et
- * de résoudre le tarif.
+ * l'appelant de faire la somme avec ses propres séances et de résoudre le
+ * tarif. Son seul appelant, l'ancienne ébauche de facturation (StatsPage,
+ * table factures_suivi), a été retiré le 2026-12-11 : règle gardée, testée,
+ * pour la facturation des cours collectifs.
  */
 export function datesCoursCollectifsIndividuelFacturables(
   cours: CoursCollectif[],
@@ -45,7 +47,8 @@ export function datesCoursCollectifsIndividuelFacturables(
  * dans la période. Chaque cours compte pour UNE unité au tarif forfaitaire
  * de la structure, quel que soit le nombre de participants présents — la
  * facturation structure ne génère jamais de facture individuelle par
- * bénéficiaire (voir StructureDetail.tsx, genererFactureMois).
+ * bénéficiaire. Son seul appelant (StructureDetail.tsx, genererFactureMois,
+ * ébauche factures_suivi) a été retiré le 2026-12-11 : règle gardée, testée.
  */
 export function coursCollectifsStructureFacturables(
   cours: CoursCollectif[],

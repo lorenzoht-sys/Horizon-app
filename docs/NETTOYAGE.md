@@ -130,6 +130,14 @@ recette Clever Cloud ; 4 et 5 après la bascule HDS.
   (`templates_structure`) retirés, 0 ligne en production pour les deux
   (58 → 56 tables, 127 → 121 règles d'accès). Gardés sur décision de Lorenzo :
   `tm6_variantes` et `documents_partages` (partage avec le portail structure).
+- 2026-12-11 : base de données, lot Q-87 (migration `20261211110000`) :
+  ancienne ébauche de facturation retirée (`factures_suivi`, masquée depuis le
+  2026-10-05 ; hook `useFactures`, interrupteur `EBAUCHE_FACTURATION_VISIBLE`,
+  section « Factures à envoyer » des stats et carte « Facturation » de la fiche
+  structure, jamais affichées). La facturation réelle (`factures`…) n'est pas
+  touchée. La migration s'arrête si la table contient une ligne (56 → 55
+  tables). Nouveau test `src/lib/tablesRetirees.test.ts` : plus aucun
+  `.from()` vers une table supprimée.
 - 2026-12-12 : base de données, lot Q-88a (migration `20261212100000`) :
   colonnes mortes `praticiens.adresse` (remplacée par `adresse_rue`,
   `adresse_code_postal`, `adresse_ville`) et `exercices_personnalises.dossier_id`

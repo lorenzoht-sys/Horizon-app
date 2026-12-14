@@ -1,13 +1,8 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { useParams, useLocation, Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Copy, Mail, RefreshCw, Check, Trash2, FileText } from 'lucide-react';
+import { ArrowLeft, Copy, Mail, RefreshCw, Trash2, FileText } from 'lucide-react';
 import { useStructures } from '../hooks/useStructures';
 import { useParticipants } from '../hooks/useParticipants';
-import { useAgenda } from '../hooks/useAgenda';
-import { useFactures } from '../hooks/useFactures';
-import { EBAUCHE_FACTURATION_VISIBLE } from '../lib/featuresFacturation';
-import { useCoursCollectifs } from '../hooks/useCoursCollectifs';
-import { coursCollectifsStructureFacturables } from '../lib/coursCollectifs';
 import { lireStructure } from '../lib/acces/structures';
 import { getAppHost } from '../lib/config';
 import { dbToStructure } from '../lib/mappers';
@@ -15,16 +10,6 @@ import PageWrapper from '../components/layout/PageWrapper';
 import ParticipantCard from '../components/participant/ParticipantCard';
 import { toast } from 'sonner';
 import type { Participant, Structure } from '../types';
-import jsPDF from 'jspdf';
-import { cleanTextPdf } from '../utils/pdfText';
-
-const MOIS_LONGS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
-
-function nomMois(m: number, y: number) { return `${MOIS_LONGS[m - 1]} ${y}`; }
-
-function premierJour(y: number, m: number) { return `${y}-${String(m).padStart(2, '0')}-01`; }
-function dernierJour(y: number, m: number) { const d = new Date(y, m, 0); return d.toISOString().slice(0, 10); }
-function moisPrec(y: number, m: number) { return m === 1 ? { y: y - 1, m: 12 } : { y, m: m - 1 }; }
 
 // Chargement différé : pdf-lib est lourd, à ne charger
 // que si Pierre clique réellement sur "Générer un compte rendu".
@@ -36,9 +21,6 @@ export default function StructureDetail() {
   const navigate = useNavigate();
   const { structures, mettreAJour, supprimerStructure, regenererToken } = useStructures();
   const { participants } = useParticipants();
-  const { seances } = useAgenda();
-  const { factures, creerOuMettreAJourStructure, marquerEnvoyee } = useFactures();
-  const { coursCollectifs } = useCoursCollectifs();
 
   // Structure depuis le hook ou location.state ou fetch direct
   const [structureFetchee, setStructureFetchee] = useState<Structure | null>(null);
@@ -60,83 +42,9 @@ export default function StructureDetail() {
     nom: '', contactNom: '', contactEmail: '', contactTelephone: '', adresse: '',
     tarifSeance: 45, frequenceFacturation: 'mensuelle' as Structure['frequenceFacturation'],
   });
-  const [genLoading, setGenLoading] = useState(false);
-  const [modalEnvoi, setModalEnvoi] = useState<string | null>(null);
-  const [dateEnvoi, setDateEnvoi] = useState(new Date().toISOString().slice(0, 10));
   const [crPatient, setCrPatient] = useState<Participant | null>(null);
 
   const patientsStr = participants.filter(p => p.structureId === id);
-
-  // Factures de cette structure
-  const facturesStr = factures.filter(f => f.structureId === id);
-  const factEnRetard = facturesStr.filter(f => f.statut === 'en_retard');
-  const factAEnvoyer = facturesStr.filter(f => f.statut === 'a_envoyer');
-  const factEnvoyees = facturesStr.filter(f => f.statut === 'envoyee');
-
-  // Auto-génération mois précédent
-  const now = new Date();
-  const { y: yPrec, m: mPrec } = moisPrec(now.getFullYear(), now.getMonth() + 1);
-
-  async function genererFactureMois(annee: number, mois: number) {
-    if (!structure) return;
-    setGenLoading(true);
-    const debut = premierJour(annee, mois);
-    const fin   = dernierJour(annee, mois);
-    const echeance = premierJour(now.getFullYear(), now.getMonth() + 1);
-    const seancesMois = seances.filter(s =>
-      patientsStr.some(p => p.id === s.participantId) &&
-      s.statut === 'realisee' && s.date >= debut && s.date <= fin
-    );
-    // Cours collectifs facturés à la structure (mode_facturation =
-    // 'structure') : chaque cours réalisé compte pour UNE unité au tarif
-    // forfaitaire de la structure, indépendamment du nombre de présents —
-    // pas de facture individuelle générée pour ces cours (voir
-    // StatsPage.tsx pour le mode individuel, distinct).
-    const coursStructureMois = coursCollectifsStructureFacturables(coursCollectifs, structure.id, debut, fin);
-    const nbUnites = seancesMois.length + coursStructureMois.length;
-    if (nbUnites === 0) { toast('Aucune séance ce mois pour cette structure'); setGenLoading(false); return; }
-    const tarif = structure.tarifSeance;
-    const result = await creerOuMettreAJourStructure({
-      structureId: structure.id,
-      periodeMois: mois, periodeAnnee: annee,
-      nbSeances: nbUnites,
-      montantTotal: nbUnites * tarif,
-      dateEcheance: echeance,
-    });
-    if (result) toast.success(`Facture générée : ${nbUnites} séances × ${tarif}€`);
-    else toast.error('Erreur lors de la génération');
-    setGenLoading(false);
-  }
-
-  function genererPDFFacture(f: typeof factures[0]) {
-    if (!structure) return;
-    const doc = new jsPDF('p', 'mm', 'a4');
-    let y = 25;
-    doc.setFontSize(22); doc.setTextColor(13, 43, 43); doc.text('FACTURE', 20, y); y += 8;
-    doc.setFontSize(10); doc.setTextColor(100, 100, 100);
-    doc.text(`Émise le : ${new Date().toLocaleDateString('fr-FR')}`, 20, y); y += 16;
-    doc.setFontSize(11); doc.setTextColor(13, 43, 43); doc.text('Structure facturée :', 20, y); y += 6;
-    doc.setFontSize(10); doc.setTextColor(60, 60, 60);
-    doc.text(cleanTextPdf(structure.nom), 20, y); y += 5;
-    if (structure.contactEmail) { doc.text(cleanTextPdf(structure.contactEmail), 20, y); y += 5; }
-    y += 12;
-    doc.setFontSize(12); doc.setTextColor(13, 43, 43);
-    doc.text(`Séances APA — ${nomMois(f.periodeMois, f.periodeAnnee)}`, 20, y); y += 10;
-    doc.setFontSize(10); doc.setTextColor(60, 60, 60);
-    doc.text(`Nombre de séances réalisées : ${f.nbSeances}`, 20, y); y += 7;
-    doc.text(`Tarif par séance : ${structure.tarifSeance.toFixed(2)} €`, 20, y); y += 12;
-    doc.setDrawColor(200); doc.line(20, y, 190, y); y += 8;
-    doc.setFontSize(14); doc.setTextColor(43, 191, 191);
-    doc.text(`TOTAL : ${f.montantTotal.toFixed(2)} €`, 20, y);
-    doc.save(`Facture_${structure.nom.replace(/\s+/g, '_')}_${nomMois(f.periodeMois, f.periodeAnnee)}.pdf`);
-  }
-
-  function envoyerRappelEmail(f: typeof factures[0]) {
-    if (!structure?.contactEmail) { toast.error('Aucun email de contact'); return; }
-    const periode = nomMois(f.periodeMois, f.periodeAnnee);
-    const body = encodeURIComponent(`Bonjour,\n\nVeuillez trouver ci-joint notre facture pour les séances APA du mois de ${periode}.\nMontant : ${f.montantTotal.toFixed(2)} €\n\nCordialement`);
-    window.open(`mailto:${structure.contactEmail}?subject=${encodeURIComponent(`Facture APA - ${periode}`)}&body=${body}`);
-  }
 
   if (!structure) return (
     <PageWrapper>
@@ -190,84 +98,6 @@ export default function StructureDetail() {
               </div>
             )}
           </div>
-
-          {/* Facturation structure — desktop seulement (Phase 4, hors périmètre
-              de la fusion mobile : génération/suivi de factures, pas encore
-              conçu pour un écran de 390px).
-              Masquée le 2026-10-05 avec l'ancienne ébauche (voir lib/featuresFacturation.ts) :
-              même table factures_suivi, même PDF sans mentions légales. */}
-          {EBAUCHE_FACTURATION_VISIBLE && (
-          <div className="hidden md:block bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div className="text-sm font-bold text-gray-800">
-                💶 Facturation — {structure.nom}
-              </div>
-              <button
-                onClick={() => genererFactureMois(yPrec, mPrec)}
-                disabled={genLoading}
-                className="text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 flex items-center gap-1.5 disabled:opacity-50"
-              >
-                <RefreshCw size={12} className={genLoading ? 'animate-spin' : ''} />
-                Générer {nomMois(mPrec, yPrec)}
-              </button>
-            </div>
-
-            {facturesStr.length === 0 ? (
-              <div className="text-center py-6 text-sm text-gray-400">
-                Aucune facture générée.
-                <br />Cliquez sur "Générer" pour créer la facture du mois précédent.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {[...factEnRetard, ...factAEnvoyer, ...factEnvoyees].map(f => (
-                  <div key={f.id} className={`border rounded-xl p-4 ${
-                    f.statut === 'en_retard' ? 'border-red-200 bg-red-light' :
-                    f.statut === 'envoyee' ? 'border-emerald-200 bg-emerald-50/50' :
-                    'border-gray-200 bg-white'
-                  }`}>
-                    <div className="flex justify-between items-start mb-2">
-                      <div>
-                        <div className="text-sm font-semibold text-gray-900">
-                          {nomMois(f.periodeMois, f.periodeAnnee)}
-                        </div>
-                        <div className="text-xs text-gray-500 mt-0.5">
-                          {f.nbSeances} séance{f.nbSeances !== 1 ? 's' : ''} × {structure.tarifSeance}€
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-base font-bold text-gray-900">{f.montantTotal.toFixed(0)} €</div>
-                        <div className={`text-xs mt-0.5 font-medium ${
-                          f.statut === 'envoyee' ? 'text-emerald-600' :
-                          f.statut === 'en_retard' ? 'text-red-600' : 'text-amber-600'
-                        }`}>
-                          {f.statut === 'envoyee' ? `✅ Facturée le ${f.dateEnvoi ? new Date(f.dateEnvoi + 'T12:00').toLocaleDateString('fr-FR') : '—'}` :
-                           f.statut === 'en_retard' ? '⚠️ En retard' : '📅 À envoyer'}
-                        </div>
-                      </div>
-                    </div>
-                    {f.statut !== 'envoyee' && (
-                      <div className="flex gap-2 flex-wrap">
-                        <button
-                          onClick={() => setModalEnvoi(f.id)}
-                          className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-500 text-white hover:bg-emerald-600"
-                        >
-                          ✅ Marquer envoyée
-                        </button>
-                        <button onClick={() => genererPDFFacture(f)} className="text-xs px-2.5 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">📄 PDF</button>
-                        {f.statut === 'en_retard' && (
-                          <button onClick={() => envoyerRappelEmail(f)} className="text-xs px-2.5 py-1.5 rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-50">📧 Rappel</button>
-                        )}
-                      </div>
-                    )}
-                    {f.statut === 'envoyee' && (
-                      <button onClick={() => genererPDFFacture(f)} className="text-xs px-2.5 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">📄 Télécharger PDF</button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          )}
         </div>
 
         {/* Colonne droite */}
@@ -434,30 +264,6 @@ export default function StructureDetail() {
           </div>
         </div>
       </div>
-
-      {/* Modal confirmation envoi — z-[1100], pas z-50 : même défaut de
-          recouvrement par BarreNavigationMobile que le chantier Bibliothèque
-          (z-index 100, App.tsx). Non déclenchable sur mobile aujourd'hui
-          (bouton dans la carte Facturation, masquée sous 768px), mais gardé
-          cohérent avec le reste du fichier. */}
-      {modalEnvoi && (
-        <div className="fixed inset-0 bg-black/40 z-[1100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-            <div className="text-base font-bold text-gray-900 mb-4">Confirmer l'envoi de la facture</div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Date d'envoi</label>
-            <input type="date" value={dateEnvoi} onChange={e => setDateEnvoi(e.target.value)} className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm mb-4 focus:outline-none focus:border-primary" />
-            <div className="flex gap-3">
-              <button
-                onClick={async () => { await marquerEnvoyee(modalEnvoi, dateEnvoi); toast.success('Facture marquée envoyée'); setModalEnvoi(null); }}
-                className="flex-1 bg-emerald-500 text-white rounded-xl py-2.5 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-emerald-600"
-              >
-                <Check size={14} /> Confirmer
-              </button>
-              <button onClick={() => setModalEnvoi(null)} className="px-4 border border-gray-200 rounded-xl text-gray-600 text-sm">Annuler</button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {crPatient && structure && (
         <Suspense fallback={null}>

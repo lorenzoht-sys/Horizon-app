@@ -8,8 +8,9 @@ import { dateCivileParis, jourPrecedent, messageErreurTarif, planChangementTarif
 /**
  * Charge les versions de tarif d'un contrat, triées de la plus récente à la
  * plus ancienne. Fonction autonome (pas seulement interne au hook) : c'est
- * aussi ce que StatsPage.tsx appelle pour résoudre le tarif de chaque
- * séance via trouverTarifApplicable (src/lib/tarifsContrats.ts) — une seule
+ * aussi ce que useReleveMois.ts appelle (texte de facture à coller dans un
+ * autre logiciel ; l'ancien appelant, l'ébauche factures_suivi de
+ * StatsPage.tsx, a été retiré le 2026-12-11) — une seule
  * fonction de lecture, jamais deux requêtes différentes maintenues en
  * parallèle.
  */
