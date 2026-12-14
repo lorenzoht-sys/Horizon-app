@@ -28,7 +28,8 @@ import {
 import { ProgrammeWizardModal } from '../components/programme/ProgrammeWizard';
 import { btnPrimary, btnSecondary, JOUR_COURT } from '../components/programme/wizard/communs';
 import type { WizardData, FormSeance } from '../lib/programmeWizard';
-import { ConfigIAModal, PreviewIAModal, OBJECTIFS_IA } from '../components/programme/ProgrammeIA';
+import { ConfigIAModal, PreviewIAModal } from '../components/programme/ProgrammeIA';
+import { OBJECTIFS_IA } from '../lib/configProgrammeIA';
 
 function progV2ToWizard(prog: ProgrammeV2): WizardData {
   const seances: FormSeance[] = prog.seances
