@@ -1,0 +1,273 @@
+// tests/db/programme-enregistrement.spec.ts
+//
+// Enregistrement atomique d'un programme modifié (migration 20261214100000, lot Q-51) contre une VRAIE pile
+// Supabase locale. L'appel est celui de l'écran : enregistrerModificationProgramme (src/lib/acces/
+// programmesV2.ts) avec le client et le jeton du praticien.
+//   - séances et exercices conservés gardent leur identifiant : l'historique du bénéficiaire reste ;
+//   - retirer une séance ou un exercice déjà réalisé est refusé, avec le message de l'écran, sans rien écrire ;
+//   - une erreur en cours de route annule tout (plus d'état « partiel ») ;
+//   - un autre praticien ne peut rien ;
+//   - concurrence : une validation du bénéficiaire en cours pendant l'enregistrement n'est jamais effacée.
+//
+// ⚠️ BASE LOCALE UNIQUEMENT (voir fixtures-facturation.ts).
+//   supabase start && supabase db reset && npm run test:db
+
+import { randomUUID } from 'node:crypto';
+import { Client } from 'pg';
+import { createClient } from '@supabase/supabase-js';
+import { describe, expect, it } from 'vitest';
+import {
+  enregistrerModificationProgramme, type ClientProgrammes, type ProgrammeAEnregistrer,
+} from '../../src/lib/acces/programmesV2.js';
+import { API_URL, DB_URL, clesLocales, creerPraticien, pg, pileDisponible, type Praticien } from './fixtures-facturation.js';
+
+const DISPONIBLE = await pileDisponible();
+const decrire = describe.skipIf(!DISPONIBLE);
+
+interface Programme { id: string; participantId: string; sA: string; sB: string; eA1: string; eA2: string; eB1: string; spA: string }
+
+decrire('Enregistrement atomique d\'un programme (enregistrer_programme)', () => {
+  const { service, anon } = clesLocales() ?? { service: 'absente', anon: 'absente' };
+  const serviceClient = createClient(API_URL, service, { auth: { persistSession: false }, realtime: { transport: class {} as unknown as typeof WebSocket } });
+  const pro = () => creerPraticien(serviceClient, anon, true);
+
+  const clientDe = (p: Praticien): ClientProgrammes => ({
+    rpc: async (fonction, args) => {
+      const { data, error } = await p.client.rpc(fonction, args);
+      return { data, error };
+    },
+  });
+  const enregistrer = (p: Praticien, id: string, data: ProgrammeAEnregistrer) =>
+    enregistrerModificationProgramme(clientDe(p), id, data);
+
+  /** Programme de deux séances ; le bénéficiaire a réalisé la séance A (deux exercices) et laissé un retour. */
+  async function programmeAvecHistorique(p: Praticien): Promise<Programme> {
+    const r: Programme = {
+      id: randomUUID(), participantId: randomUUID(), sA: randomUUID(), sB: randomUUID(),
+      eA1: randomUUID(), eA2: randomUUID(), eB1: randomUUID(), spA: randomUUID(),
+    };
+    await pg(async c => {
+      await c.query(`INSERT INTO public.participants (id, praticien_id, nom, prenom, rgpd) VALUES ($1, $2, 'BenefProg', 'Alice', '{"consentementObtenu": true}'::jsonb)`, [r.participantId, p.id]);
+      await c.query(`INSERT INTO public.programmes (id, participant_id, praticien_id, nom, titre, type, date_debut) VALUES ($1, $2, $3, 'Programme', 'Programme', 'domicile', CURRENT_DATE)`, [r.id, r.participantId, p.id]);
+      await c.query(`INSERT INTO public.programme_seances (id, programme_id, nom, ordre) VALUES ($1, $3, 'Séance A', 1), ($2, $3, 'Séance B', 2)`, [r.sA, r.sB, r.id]);
+      await c.query(`INSERT INTO public.programme_exercices (id, seance_id, nom, ordre) VALUES ($1, $4, 'Squat', 1), ($2, $4, 'Fente', 2), ($3, $5, 'Marche', 1)`, [r.eA1, r.eA2, r.eB1, r.sA, r.sB]);
+      await c.query(`INSERT INTO public.programme_planning (programme_id, seance_id, jour) VALUES ($1, $2, 'lundi'), ($1, $3, 'jeudi')`, [r.id, r.sA, r.sB]);
+      await c.query(`INSERT INTO public.seances_patient (id, participant_id, programme_id, seance_id, statut) VALUES ($1, $2, $3, $4, 'terminee')`, [r.spA, r.participantId, r.id, r.sA]);
+      await c.query(`INSERT INTO public.exercices_realises (seance_patient_id, exercice_id, realise) VALUES ($1, $2, true), ($1, $3, false)`, [r.spA, r.eA1, r.eA2]);
+      await c.query(`INSERT INTO public.retours_seance (participant_id, seance_id, praticien_id, date, borg_rpe, bien_etre) VALUES ($1, $2, $3, CURRENT_DATE, 5, 4)`, [r.participantId, r.spA, p.id]);
+    });
+    return r;
+  }
+
+  /** Payload tel que ProgrammePage le construit depuis le programme chargé (tempId = identifiant en base). */
+  const payloadInchange = (r: Programme): ProgrammeAEnregistrer => ({
+    nom: 'Programme',
+    type: 'domicile',
+    seances: [
+      { tempId: r.sA, nom: 'Séance A', exercices: [
+        { tempId: r.eA1, nom: 'Squat', series: 3, repetitions: 10 },
+        { tempId: r.eA2, nom: 'Fente', series: 3, repetitions: 10 },
+      ] },
+      { tempId: r.sB, nom: 'Séance B', exercices: [{ tempId: r.eB1, nom: 'Marche', dureeSecondes: 600 }] },
+    ],
+    planning: { lundi: r.sA, jeudi: r.sB },
+  });
+
+  /** Photographie de tout ce que l'enregistrement peut toucher. */
+  const etat = (r: Programme) => pg(async c => {
+    const q = async (sql: string) => (await c.query(sql, [r.id])).rows;
+    return {
+      programme: (await q(`SELECT nom, titre, objectif FROM public.programmes WHERE id = $1`))[0],
+      seances: await q(`SELECT id, nom, ordre FROM public.programme_seances WHERE programme_id = $1 ORDER BY ordre, id`),
+      exercices: await q(`SELECT pe.id, pe.seance_id, pe.nom, pe.ordre, pe.series, pe.repetitions, pe.duree_secondes
+                            FROM public.programme_exercices pe JOIN public.programme_seances ps ON ps.id = pe.seance_id
+                           WHERE ps.programme_id = $1 ORDER BY ps.ordre, pe.ordre, pe.id`),
+      planning: await q(`SELECT jour, seance_id FROM public.programme_planning WHERE programme_id = $1 ORDER BY jour`),
+      seancesPatient: await q(`SELECT id, seance_id FROM public.seances_patient WHERE programme_id = $1 ORDER BY id`),
+      exercicesRealises: await q(`SELECT er.exercice_id FROM public.exercices_realises er JOIN public.seances_patient sp ON sp.id = er.seance_patient_id
+                                   WHERE sp.programme_id = $1 ORDER BY er.exercice_id`),
+      retours: await q(`SELECT rs.seance_id FROM public.retours_seance rs JOIN public.seances_patient sp ON sp.id = rs.seance_id WHERE sp.programme_id = $1`),
+    };
+  });
+
+  it('modifier une séance réalisée conserve identifiants, séances réalisées, exercices réalisés et retours', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    const avant = await etat(r);
+    const payload = payloadInchange(r);
+    payload.seances[0].nom = 'Séance A bis';
+    payload.seances[0].exercices[0].repetitions = 12;
+
+    expect(await enregistrer(p, r.id, payload)).toEqual({ ok: true });
+
+    const apres = await etat(r);
+    expect(apres.seances.map(s => s.id)).toEqual([r.sA, r.sB]);
+    expect(apres.exercices.map(e => e.id)).toEqual([r.eA1, r.eA2, r.eB1]);
+    expect(apres.seances[0]).toMatchObject({ nom: 'Séance A bis', ordre: 1 });
+    expect(apres.exercices[0]).toMatchObject({ repetitions: 12, series: 3, ordre: 1 });
+    expect(apres.exercices[2]).toMatchObject({ duree_secondes: 600, series: null });
+    expect(apres.seancesPatient).toEqual(avant.seancesPatient);
+    expect(apres.exercicesRealises).toEqual(avant.exercicesRealises);
+    expect(apres.retours).toEqual([{ seance_id: r.spA }]);
+  });
+
+  it('refuse de retirer une séance déjà réalisée, avec le message de l\'écran, sans rien écrire', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    const avant = await etat(r);
+    const payload = payloadInchange(r);
+    payload.nom = 'Nouveau nom';
+    payload.seances = [payload.seances[1]];
+    payload.planning = { jeudi: r.sB };
+
+    expect(await enregistrer(p, r.id, payload)).toEqual({
+      ok: false,
+      message: 'La séance « Séance A » a déjà été réalisée par le bénéficiaire : elle ne peut pas être retirée du programme.',
+    });
+    expect(await etat(r)).toEqual(avant);
+  });
+
+  it('refuse de retirer un exercice déjà réalisé, sans rien écrire', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    const avant = await etat(r);
+    const payload = payloadInchange(r);
+    payload.seances[0].exercices = [payload.seances[0].exercices[1]];
+
+    expect(await enregistrer(p, r.id, payload)).toEqual({
+      ok: false,
+      message: 'L\'exercice « Squat » a déjà été réalisé par le bénéficiaire : il ne peut pas être retiré du programme.',
+    });
+    expect(await etat(r)).toEqual(avant);
+  });
+
+  it('retire séance et exercice sans historique, ajoute les nouveaux, recrée le planning', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    const payload = payloadInchange(r);
+    payload.seances[1] = { tempId: 'tmp-c', nom: 'Séance C', exercices: [{ tempId: 'tmp-x', nom: 'Gainage' }] };
+    payload.seances[0].exercices.push({ tempId: 'tmp-y', nom: 'Pont' });
+    payload.planning = { lundi: r.sA, vendredi: 'tmp-c' };
+
+    expect(await enregistrer(p, r.id, payload)).toEqual({ ok: true });
+
+    const apres = await etat(r);
+    expect(apres.seances.map(s => s.nom)).toEqual(['Séance A', 'Séance C']);
+    expect(apres.seances[0].id).toBe(r.sA);
+    const sC = apres.seances[1].id as string;
+    expect(apres.exercices.map(e => [e.nom, e.seance_id, e.ordre])).toEqual([
+      ['Squat', r.sA, 1], ['Fente', r.sA, 2], ['Pont', r.sA, 3], ['Gainage', sC, 1],
+    ]);
+    expect(apres.exercices.slice(0, 2).map(e => e.id)).toEqual([r.eA1, r.eA2]);
+    expect(apres.planning).toEqual([{ jour: 'lundi', seance_id: r.sA }, { jour: 'vendredi', seance_id: sC }]);
+    expect(apres.seancesPatient.map(s => s.id)).toEqual([r.spA]);
+  });
+
+  it('une erreur en cours de route annule tout : aucun état partiel', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    const avant = await etat(r);
+    const payload = payloadInchange(r);
+    payload.nom = 'Nouveau nom';
+    payload.seances[0].nom = 'Séance A bis';
+    payload.seances[1].exercices = [];   // l'exercice Marche, sans historique, serait supprimé
+    // Dernier exercice sans nom (NOT NULL) : l'échec arrive après les premières écritures.
+    payload.seances.push({ tempId: 'tmp-d', nom: 'Séance D', exercices: [{ nom: null as unknown as string }] });
+
+    expect(await enregistrer(p, r.id, payload)).toEqual({ ok: false, message: 'Erreur lors de la mise à jour' });
+    expect(await etat(r)).toEqual(avant);
+  });
+
+  it('un autre praticien ne peut ni modifier ni vider le programme', async () => {
+    const p = await pro();
+    const autre = await pro();
+    const r = await programmeAvecHistorique(p);
+    const avant = await etat(r);
+    const payload = payloadInchange(r);
+    payload.nom = 'Pris par un autre';
+    payload.seances = [];
+
+    expect(await enregistrer(autre, r.id, payload)).toEqual({ ok: false, message: 'Erreur lors de la mise à jour' });
+    const { error } = await autre.client.rpc('enregistrer_programme', { p_programme_id: r.id, p_contenu: { nom: 'x', type: 'domicile', seances: [], planning: {} } });
+    expect(error?.message).toBe('Programme introuvable');
+    expect(await etat(r)).toEqual(avant);
+  });
+
+  it('anon ne peut pas appeler la fonction', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    const anonyme = createClient(API_URL, anon, { auth: { persistSession: false }, realtime: { transport: class {} as unknown as typeof WebSocket } });
+    const { error } = await anonyme.rpc('enregistrer_programme', { p_programme_id: r.id, p_contenu: { nom: 'x', type: 'domicile', seances: [], planning: {} } });
+    expect(error?.message).toMatch(/permission denied/);
+    expect((await etat(r)).seances).toHaveLength(2);
+  });
+
+  it('concurrence : une validation en cours de la séance retirée est attendue, puis bloque le retrait', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    const payload = payloadInchange(r);
+    payload.seances = [payload.seances[0]];
+    payload.planning = { lundi: r.sA };
+
+    // Le bénéficiaire valide la séance B (api/patient/seance.ts), transaction pas encore validée.
+    const patient = new Client({ connectionString: DB_URL });
+    await patient.connect();
+    try {
+      await patient.query('BEGIN');
+      await patient.query(`INSERT INTO public.seances_patient (participant_id, programme_id, seance_id, statut) VALUES ($1, $2, $3, 'terminee')`, [r.participantId, r.id, r.sB]);
+
+      let fini = false;
+      const enCours = enregistrer(p, r.id, payload).then(res => { fini = true; return res; });
+      await new Promise(attente => setTimeout(attente, 800));
+      expect(fini).toBe(false);   // l'enregistrement attend le verrou
+
+      await patient.query('COMMIT');
+      expect(await enCours).toEqual({
+        ok: false,
+        message: 'La séance « Séance B » a déjà été réalisée par le bénéficiaire : elle ne peut pas être retirée du programme.',
+      });
+    } finally {
+      await patient.end();
+    }
+    expect((await etat(r)).seancesPatient.map(s => s.seance_id).sort()).toEqual([r.sA, r.sB].sort());
+  });
+
+  it('concurrence : une validation qui arrive pendant l\'enregistrement attend, puis est refusée, jamais effacée en silence', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+
+    // L'enregistrement du praticien, ouvert et pas encore validé (même appel, même rôle que PostgREST).
+    const praticien = new Client({ connectionString: DB_URL });
+    const patient = new Client({ connectionString: DB_URL });
+    await praticien.connect();
+    await patient.connect();
+    try {
+      await praticien.query('BEGIN');
+      await praticien.query('SET LOCAL ROLE authenticated');
+      await praticien.query(`SELECT set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: p.id, role: 'authenticated' })]);
+      const { rows } = await praticien.query(`SELECT public.enregistrer_programme($1, $2::jsonb) AS r`, [r.id, JSON.stringify({
+        nom: 'Programme', type: 'domicile', planning: { lundi: r.sA },
+        seances: [{ ref: r.sA, nom: 'Séance A', exercices: [{ ref: r.eA1, nom: 'Squat' }, { ref: r.eA2, nom: 'Fente' }] }],
+      })]);
+      expect(rows).toHaveLength(1);
+
+      const suivi: { issue?: Error | null } = {};
+      const validation = patient.query(
+        `INSERT INTO public.seances_patient (participant_id, programme_id, seance_id, statut) VALUES ($1, $2, $3, 'terminee')`,
+        [r.participantId, r.id, r.sB],
+      ).then(() => { suivi.issue = null; }, (e: Error) => { suivi.issue = e; });
+      await new Promise(attente => setTimeout(attente, 800));
+      expect(suivi.issue).toBeUndefined();   // la validation attend la fin de l'enregistrement
+
+      await praticien.query('COMMIT');
+      await validation;
+      expect(suivi.issue?.message).toMatch(/foreign key/);   // refusée : la séance n'existe plus
+    } finally {
+      await praticien.end();
+      await patient.end();
+    }
+    const apres = await etat(r);
+    expect(apres.seances.map(s => s.id)).toEqual([r.sA]);
+    expect(apres.seancesPatient.map(s => s.id)).toEqual([r.spA]);   // l'historique d'avant est intact
+  });
+});
