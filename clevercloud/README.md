@@ -35,15 +35,15 @@ Supabase tant que la bascule n'a pas été décidée. Inventaire de départ : do
 3. les migrations de `supabase/migrations/`, nettoyées par `scripts/nettoyer-dump.mjs` (les politiques du schéma `storage` sont retirées) ;
 4. `sql/02_controle_repetition.sql` : deux praticiens et deux bénéficiaires fictifs, puis 8 contrôles (cloisonnement en lecture et en écriture, usurpation d'identité refusée, garde-fou RGPD, rôle `anon` sans accès, rôle serveur, RLS sur toutes les tables).
 
-Bilan affiché par l'étape 5/5 du script, sur PostgreSQL 17 (job `repetition-cible` de la CI) :
+Bilan affiché par le script (migrations : étape 3/5 ; tables, politiques, fonctions et triggers : étape 5/5), sur PostgreSQL 17 (job `repetition-cible` de la CI) :
 
 | État | Migrations | Tables (toutes avec RLS) | Politiques | Fonctions | Triggers |
 | --- | --- | --- | --- | --- | --- |
 | relevé du 12/11/2026 (ancien chiffre, pour mémoire) | 35 | 62 | 135 | 52 | 64 |
 | `main` au 14/12/2026 (commit `ac14828`) | 52 | 56 | 121 | 67 | 70 |
-| après les PR de nettoyage #269 à #276 (branche d'intégration `claude/integration-nettoyage`, PR #275, commit `8963caa` : elle réunit #269 à #274 ; #276 ne touche pas au schéma) | 58 | 53 | 120 | 67 | 70 |
+| après les PR de nettoyage #269 à #276 (branche d'intégration `claude/integration-nettoyage`, PR #275, commit `8963caa` : elle réunit #269 à #274 et #276, qui ne touche pas au schéma) | 58 | 53 | 120 | 67 | 70 |
 
-Les deux dernières lignes viennent des journaux de la CI (14/12/2026) ; elles concordent avec `docs/CARTOGRAPHIE-DONNEES.md` régénéré sur chacune des deux branches. Les fichiers `README.md` et `SETUP_STAGING.md` du dossier des migrations ne sont pas comptés. À relever de nouveau après la fusion de ces PR.
+Les deux dernières lignes ont été relevées le 14/12/2026 dans les journaux de la CI (runs du 05/12 sur `main` et du 12/12 sur l'intégration) ; elles concordent avec `docs/CARTOGRAPHIE-DONNEES.md` régénéré sur chacune des deux branches. Les fichiers `README.md` et `SETUP_STAGING.md` du dossier des migrations ne sont pas comptés. À relever de nouveau après la fusion de ces PR.
 
 **Nouvelle table `limites_debit` (PR #272).** Elle remplace les trois tables de limites de débit (connexion patient, assistant, activité patient). RLS activée et **forcée**, **aucune politique** : elle n'est accessible qu'à `service_role` (aucun droit pour `anon` ni `authenticated`). Sur la cible, si `service_role` n'a pas `BYPASSRLS`, rejouer `sql/05_service_role_sans_bypassrls.sql` **après** sa création, sinon le serveur ne pourrait pas s'en servir.
 

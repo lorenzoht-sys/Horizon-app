@@ -32,7 +32,7 @@ jetable, remplie de données **fictives** :
 | PDF des factures | générés par l'application elle-même, sans les outils propres à Supabase | oui (tests), recette à faire sur Clever Cloud |
 | Copie des PDF de factures | script de copie vers le stockage Clever Cloud (Cellar), contrôlé fichier par fichier | testé sur de faux services, jamais lancé sur les vraies factures |
 
-Chiffres de la base, relevés par la CI le 14/12/2026 : 56 tables sur `main`,
+Chiffres de la base, relevés le 14/12/2026 dans les journaux de la CI (runs du 05/12 et du 12/12) : 56 tables sur `main`,
 53 une fois fusionnées les PR de nettoyage #269 à #276 (voir
 [`NETTOYAGE.md`](NETTOYAGE.md)). Toutes ont leurs règles d'accès activées.
 
