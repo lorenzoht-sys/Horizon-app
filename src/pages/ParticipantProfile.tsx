@@ -26,9 +26,6 @@ import SectionSuiviBilans from '../components/participant/SectionSuiviBilans';
 import { useCompteRenduSeance } from '../hooks/useCompteRenduSeance';
 import { getBrouillon } from '../hooks/useBrouillonBilan';
 import PageWrapper from '../components/layout/PageWrapper';
-import RadarChart from '../components/charts/RadarChart';
-import BilanEvolutionCharts from '../components/charts/BilanEvolutionCharts';
-import BilanTimeline from '../components/bilan/BilanTimeline';
 import ContratsTab from '../components/participant/ContratsTab';
 import CoursCollectifsTab from '../components/participant/CoursCollectifsTab';
 import DocumentsTab from '../components/participant/DocumentsTab';
@@ -61,6 +58,7 @@ import {
   exercicesAffichesProgramme, detailExercice, pourcentageObjectif,
 } from '../lib/ficheBeneficiaire';
 import { OngletAssiduite } from './fiche-beneficiaire/OngletAssiduite';
+import { OngletBilans } from './fiche-beneficiaire/OngletBilans';
 import { payloadCreationProgramme, dernierBilanDe, libelleObjectifIA, texteReponsesIA } from '../lib/creationProgramme';
 
 const METHODE_LABEL: Record<string, string> = {
@@ -914,30 +912,12 @@ export default function ParticipantProfile() {
       {/* ── TABS ───────────────────────────────────────────────── */}
       <TabsSection activeTab={activeTab} setActiveTab={setActiveTab} tabs={TABS}>
         {activeTab === 'bilans' && (
-          <div>
-            <BilanTimeline
-              bilans={participant.bilans}
-              participantId={participant.id}
-              onDelete={(bilanId) => deleteBilan(participant.id, bilanId)}
-            />
-            {sortedBilans.length >= 1 && (
-              <div className="mt-5 pt-5 border-t border-gray-100">
-                <BilanEvolutionCharts bilans={sortedBilans} />
-              </div>
-            )}
-            {latestBilan && (
-              <div className="mt-5 pt-5 border-t border-gray-100">
-                <div className="text-[12px] font-semibold text-gray-500 mb-3">Radar fonctionnel</div>
-                <div className="max-w-sm">
-                  <RadarChart
-                    initial={sortedBilans.length > 1 ? sortedBilans[0] : null}
-                    current={latestBilan}
-                    testsActifs={participant.testsActifs}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
+          <OngletBilans
+            participant={participant}
+            sortedBilans={sortedBilans}
+            latestBilan={latestBilan}
+            onSupprimerBilan={(bilanId) => deleteBilan(participant.id, bilanId)}
+          />
         )}
         {activeTab === 'contrats' && (
           <ContratsTab participantId={participant.id} />
