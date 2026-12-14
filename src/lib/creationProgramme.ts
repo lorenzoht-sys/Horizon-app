@@ -1,0 +1,87 @@
+// Construction des données d'une création de programme (wizard et génération IA)
+// depuis la fiche bénéficiaire en mobile. Sorti de ParticipantProfile.tsx lors
+// de son découpage (lots Q-11 / Q-71, 2026-12). ProgrammePage.tsx garde pour
+// l'instant sa propre copie, identique (hors périmètre de ce lot).
+import type { Bilan, JourProgramme, TypeProgramme } from '../types';
+
+// Forme structurelle du WizardData de components/programme/ProgrammeWizard.tsx :
+// lib/ ne dépend pas des composants.
+interface DonneesWizard {
+  nom: string;
+  type: TypeProgramme;
+  objectif: string;
+  objectifSeancesAutonomes: string;
+  messageMotivation: string;
+  seances: {
+    tempId: string;
+    nom: string;
+    exercices: {
+      nom: string;
+      categorie: string;
+      description: string;
+      conseilSecurite: string;
+      mode: 'reps' | 'duree' | 'total';
+      series: number;
+      repetitions: number;
+      dureeSecondes: number;
+      exerciceId?: string;
+      niveau?: '1' | '2' | '3';
+    }[];
+  }[];
+  planning: Partial<Record<JourProgramme, string | null>>;
+}
+
+/** Payload de useProgrammeV2.createProgramme : champs vides omis, séries/répétitions/durée selon le mode. */
+export function payloadCreationProgramme(donnees: DonneesWizard) {
+  const objectifSeancesAutonomes = donnees.objectifSeancesAutonomes.trim()
+    ? Number(donnees.objectifSeancesAutonomes)
+    : undefined;
+  return {
+    nom: donnees.nom,
+    objectif: donnees.objectif || undefined,
+    objectifSeancesAutonomes: objectifSeancesAutonomes != null && objectifSeancesAutonomes > 0 ? objectifSeancesAutonomes : undefined,
+    messageMotivation: donnees.messageMotivation || undefined,
+    type: donnees.type,
+    seances: donnees.seances.map(s => ({
+      tempId: s.tempId,
+      nom: s.nom,
+      exercices: s.exercices.map(ex => ({
+        nom: ex.nom,
+        categorie: ex.categorie || undefined,
+        description: ex.description || undefined,
+        conseilSecurite: ex.conseilSecurite || undefined,
+        series: ex.mode !== 'total' ? ex.series : undefined,
+        repetitions: ex.mode === 'reps' ? ex.repetitions : undefined,
+        dureeSecondes: (ex.mode === 'duree' || ex.mode === 'total') ? ex.dureeSecondes : undefined,
+        exerciceId: ex.exerciceId || undefined,
+        niveau: ex.niveau || undefined,
+      })),
+    })),
+    planning: donnees.planning,
+  };
+}
+
+/** Bilan le plus récent (par date), ou null. */
+export function dernierBilanDe<B extends Pick<Bilan, 'date'>>(bilans: readonly B[]): B | null {
+  return bilans.length
+    ? [...bilans].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0]
+    : null;
+}
+
+/** Libellé de l'objectif transmis à l'IA : texte libre si « personnalisé », sinon le libellé de la liste. */
+export function libelleObjectifIA(
+  config: { objectif: string; objectifPersonnalise: string },
+  objectifs: readonly { value: string; label: string }[],
+): string {
+  return config.objectif === 'personnalise'
+    ? (config.objectifPersonnalise || 'objectif personnalisé du patient')
+    : objectifs.find(o => o.value === config.objectif)?.label ?? config.objectif;
+}
+
+/** Questions de clarification ayant reçu une réponse, au format attendu par le prompt. */
+export function texteReponsesIA(questions: readonly string[], reponses: readonly string[]): string {
+  return questions
+    .map((q, i) => (reponses[i]?.trim() ? `- ${q}\n  Réponse : ${reponses[i].trim()}` : null))
+    .filter(Boolean)
+    .join('\n');
+}
