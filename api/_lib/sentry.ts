@@ -96,12 +96,18 @@ export async function captureMessage(
   }
 }
 
-type Handler = (req: any, res: any) => unknown | Promise<unknown>;
+// withSentry ne lit que ces champs : il reste générique pour que chaque route
+// garde ses propres types de requête et de réponse (api/_lib/http.ts).
+type RequeteObservee = { url?: string };
+type ReponseObservee = { headersSent?: boolean; status(code: number): { json(corps: unknown): unknown } };
+type Handler<Req, Res> = (req: Req, res: Res) => unknown | Promise<unknown>;
 
 // Capture toute exception non gérée par un handler /api/*, la journalise
 // dans Sentry (si configuré), puis répond 500. N'altère pas le comportement
 // des handlers qui gèrent déjà leurs propres erreurs.
-export function withSentry(handler: Handler): Handler {
+export function withSentry<Req extends RequeteObservee, Res extends ReponseObservee>(
+  handler: Handler<Req, Res>
+): Handler<Req, Res> {
   return async (req, res) => {
     initSentry();
     try {

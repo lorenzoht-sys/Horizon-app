@@ -9,10 +9,11 @@
 import { getServiceClient, getClientIp } from '../_lib/patientAuth.js';
 import { validateStructureToken, logStructureAccess, getStructureToken, checkStructureRateLimit } from '../_lib/structureAuth.js';
 import { withSentry } from '../_lib/sentry.js';
+import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import { COLONNES_SEANCE_EXPOSEE } from '../_lib/colonnesSeancesExposees.js';
 import { COLONNES_BILAN_PROFIL, bilanPourPortail, type BilanBrut } from '../../src/lib/profilPortail.js';
 
-export default withSentry(async function handler(req: any, res: any) {
+export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -107,8 +108,8 @@ export default withSentry(async function handler(req: any, res: any) {
   }));
   const ids = participants.map(p => p.id);
 
-  let seances: any[] = [];
-  let documents: any[] = [];
+  let seances: unknown[] = [];
+  let documents: unknown[] = [];
   let cours: { id: string }[] = [];
   let presences: unknown[] = [];
   let suiviBilans: unknown[] = [];
