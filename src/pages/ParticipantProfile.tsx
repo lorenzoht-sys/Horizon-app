@@ -1,18 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
 import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
-import { v4 as uuidv4 } from 'uuid';
 import { ArrowLeft } from 'lucide-react';
 import { useParticipants } from '../hooks/useParticipants';
 import { useProgramme } from '../hooks/useProgramme';
 import { useProgrammeV2 } from '../hooks/useProgrammeV2';
-import { useProgrammeWizard } from '../hooks/useProgrammeWizard';
-import { useProgrammeIA } from '../hooks/useProgrammeIA';
 import { useDevice } from '../hooks/useDevice';
-import { ProgrammeWizardModal } from '../components/programme/ProgrammeWizard';
-import { ConfigIAModal, PreviewIAModal, OBJECTIFS_IA } from '../components/programme/ProgrammeIA';
-import { genererProgrammeStructure, versPayloadCreateProgramme, type ProgrammeIA } from '../utils/genererProgrammeIA';
-import { loadExercicesPraticien } from '../lib/bibliothequeExercices';
 import { useContrats } from '../hooks/useContrats';
 import { useStructures } from '../hooks/useStructures';
 import { useAgenda } from '../hooks/useAgenda';
@@ -54,10 +47,11 @@ import { OngletAssiduite } from './fiche-beneficiaire/OngletAssiduite';
 import { OngletBilans } from './fiche-beneficiaire/OngletBilans';
 import { CarteProgramme } from './fiche-beneficiaire/CarteProgramme';
 import { ModalSupprimerProgramme, ModalSupprimerBeneficiaire } from './fiche-beneficiaire/ModalesSuppression';
-import { payloadCreationProgramme, dernierBilanDe, libelleObjectifIA, texteReponsesIA } from '../lib/creationProgramme';
 import { IdentiteBeneficiaire } from './fiche-beneficiaire/IdentiteBeneficiaire';
 import { MenusFiche } from './fiche-beneficiaire/MenusFiche';
 import { BarreActionsFiche } from './fiche-beneficiaire/BarreActionsFiche';
+import { ModalesCreationProgramme } from './fiche-beneficiaire/ModalesCreationProgramme';
+import { useCreationProgrammeFiche } from '../hooks/useCreationProgrammeFiche';
 
 export default function ParticipantProfile() {
   const { id } = useParams<{ id: string }>();
@@ -65,21 +59,6 @@ export default function ParticipantProfile() {
   const { programmeActif, deleteProgramme, reload: reloadProgrammeActif } = useProgramme(id ?? '');
   const { programmes: programmesV2, seancesAutonomesStats, loading: chargementProgrammesV2, reload: reloadProgrammesV2, createProgramme } = useProgrammeV2(id ?? '');
   const { isMobile } = useDevice();
-  const {
-    showWizard: showWizardCreation, step: stepWizardCreation, setStep: setStepWizardCreation,
-    wizardData: wizardDataCreation, saving: savingWizardCreation,
-    updateWizard: updateWizardCreation, openWizard: openWizardCreation,
-    closeWizard: closeWizardCreation, handleSave: handleSaveWizardCreationBase,
-  } = useProgrammeWizard();
-  const {
-    showConfigIA, configIA, generatingIA, errorIA, savingIA,
-    questionsIA, reponsesIA, chargementQuestionsIA, precisionsLibresIA,
-    showPreviewIA, programmePreview, setProgrammePreview,
-    updateConfigIA, updateReponseIA, setPrecisionsLibresIA, setErrorIA,
-    ouvrirConfigIA: ouvrirConfigIABase, fermerConfigIA, genererProgramme,
-    fermerPreviewIA, modifierConfigDepuisPreview, regenererIA: regenererIABase,
-    handleValiderEtCreerIA: handleValiderEtCreerIABase,
-  } = useProgrammeIA();
   const { contrats } = useContrats();
   const { structures } = useStructures();
   const { seances } = useAgenda();
@@ -126,6 +105,10 @@ export default function ParticipantProfile() {
   const alerteRessentis = useMemo(() => ressentisPreoccupants(retours), [retours]);
 
   const participant = participants.find(p => p.id === id);
+  const creationProgramme = useCreationProgrammeFiche(
+    participant, programmesV2, createProgramme,
+    () => Promise.all([reloadProgrammeActif(), reloadProgrammesV2()]),
+  );
   const { compteRendus, ajouterCompteRendu } = useCompteRenduSeance(participant?.id ?? '');
   // Avant le retour anticipé ci-dessous : un hook ne peut pas être appelé après un `return`.
   const entreesCours = useMemo(
@@ -187,83 +170,13 @@ export default function ParticipantProfile() {
         // Mobile : cette route n'a pas d'équivalent mobile (routesMobile.ts la
         // fait retomber sur l'invitation "tournez votre téléphone") — ouvre le
         // wizard directement ici, sur la fiche déjà affichée sous 768 px.
-        if (isMobile) openWizardCreation();
+        if (isMobile) creationProgramme.wizard.openWizard();
         else navigate(`/participant/${id}/programme`);
         break;
       case 'nouveau_bilan':   navigate(`/participant/${id}/bilan/new`); break;
       case 'nouveau_contrat': navigate(`/participant/${id}/contrat/nouveau`); break;
       case 'rgpd':            navigate(`/participants/${id}/modifier`); break;
     }
-  }
-
-  // Sauvegarde du wizard ouvert depuis le mobile (voir handleAction, case
-  // 'programme') — même construction de payload que ProgrammePage.tsx
-  // (handleSave), CREATION seulement : pas d'édition mobile pour l'instant,
-  // l'entrée mobile ne s'ouvre que quand il n'y a pas encore de programme
-  // actif (voir la carte "Programme" plus bas dans ce fichier).
-  async function handleSaveWizardCreation() {
-    const payload = payloadCreationProgramme(wizardDataCreation);
-
-    const ok = await handleSaveWizardCreationBase(async () => {
-      const created = await createProgramme(payload);
-      toast[created ? 'success' : 'error'](created ? 'Programme créé et partagé avec le bénéficiaire !' : 'Erreur lors de la création du programme');
-      return created;
-    });
-    if (ok) await Promise.all([reloadProgrammeActif(), reloadProgrammesV2()]);
-  }
-
-  // Génération IA — mobile uniquement (voir handleAction, case 'programme_ia'
-  // ci-dessous), même construction que ProgrammePage.tsx (genererProgrammeIA
-  // sans réponses de clarification préexistantes puisqu'on repart d'un état
-  // vierge à chaque ouverture, comme sur desktop).
-  function ouvrirConfigIA() {
-    if (participant) ouvrirConfigIABase(participant);
-  }
-
-  async function construireProgrammeIA(): Promise<ProgrammeIA> {
-    if (!participant) throw new Error('Participant introuvable');
-
-    const dernierBilan = dernierBilanDe(participant.bilans ?? []);
-    const objectifLabel = libelleObjectifIA(configIA, OBJECTIFS_IA);
-    const reponsesTexte = texteReponsesIA(questionsIA, reponsesIA);
-
-    const catalogue = await loadExercicesPraticien();
-
-    return genererProgrammeStructure(
-      participant,
-      { objectif: objectifLabel, frequence: configIA.frequence, duree: configIA.duree, niveau: configIA.niveau },
-      reponsesTexte,
-      catalogue,
-      dernierBilan,
-      programmesV2,
-      precisionsLibresIA,
-    );
-  }
-
-  function genererProgrammeIA() {
-    // Vérifié ici, AVANT genererProgramme() (qui passe generatingIA à true) :
-    // une validation qui échoue doit rester instantanée, sans faire
-    // apparaître même brièvement l'écran "L'IA génère le programme…".
-    if (configIA.objectif === 'personnalise' && !configIA.objectifPersonnalise.trim()) {
-      setErrorIA("Précisez l'objectif personnalisé.");
-      return;
-    }
-    genererProgramme(construireProgrammeIA);
-  }
-
-  function regenererIA() {
-    regenererIABase(construireProgrammeIA);
-  }
-
-  async function handleValiderEtCreerIA() {
-    const ok = await handleValiderEtCreerIABase(async () => {
-      if (!programmePreview) return false;
-      const payload = versPayloadCreateProgramme(programmePreview, 'domicile', uuidv4);
-      const created = await createProgramme(payload);
-      toast[created ? 'success' : 'error'](created ? 'Programme généré et créé avec succès 🎉' : 'Erreur lors de la création du programme');
-      return created;
-    });
-    if (ok) await Promise.all([reloadProgrammeActif(), reloadProgrammesV2()]);
   }
 
   async function handleExportDossier() {
@@ -419,7 +332,7 @@ export default function ParticipantProfile() {
         onSupprimer={() => setConfirmDeleteProg(true)}
         onCreer={() => handleAction('programme')}
         onUtiliserModele={() => setShowModeleModal(true)}
-        onGenererIA={ouvrirConfigIA}
+        onGenererIA={creationProgramme.ouvrirConfigIA}
       />
 
       {/* ── TABS ───────────────────────────────────────────────── */}
@@ -528,53 +441,7 @@ export default function ParticipantProfile() {
         />
       )}
 
-      {/* Wizard de création — mobile uniquement (voir handleAction, case
-          'programme'). Desktop garde ProgrammePage.tsx inchangée. */}
-      {showWizardCreation && (
-        <ProgrammeWizardModal
-          step={stepWizardCreation}
-          onStepChange={setStepWizardCreation}
-          data={wizardDataCreation}
-          onChange={updateWizardCreation}
-          onClose={closeWizardCreation}
-          onSave={handleSaveWizardCreation}
-          saving={savingWizardCreation}
-          isEditing={false}
-          participant={participant}
-        />
-      )}
-
-      {/* Génération IA — mobile uniquement (bouton ci-dessus, gate isMobile
-          au rendu). Desktop garde ProgrammePage.tsx inchangée. */}
-      {showConfigIA && participant && (
-        <ConfigIAModal
-          participant={participant}
-          config={configIA}
-          onChange={updateConfigIA}
-          onGenerer={genererProgrammeIA}
-          onClose={fermerConfigIA}
-          generating={generatingIA}
-          error={errorIA}
-          questions={questionsIA}
-          chargementQuestions={chargementQuestionsIA}
-          reponses={reponsesIA}
-          onReponseChange={updateReponseIA}
-          precisionsLibres={precisionsLibresIA}
-          onPrecisionsLibresChange={setPrecisionsLibresIA}
-        />
-      )}
-
-      {showPreviewIA && programmePreview && (
-        <PreviewIAModal
-          programme={programmePreview}
-          onChange={setProgrammePreview}
-          onValider={handleValiderEtCreerIA}
-          onRegenerer={regenererIA}
-          onModifierConfig={modifierConfigDepuisPreview}
-          onClose={fermerPreviewIA}
-          saving={savingIA}
-        />
-      )}
+      <ModalesCreationProgramme participant={participant} creation={creationProgramme} />
 
     </PageWrapper>
   );
