@@ -1,5 +1,7 @@
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { FOURNISSEUR_AUTH } from './auth/configAuth';
+import { utilisateurKeycloak } from './auth/keycloak';
 
 /**
  * Praticien connecté, ou null (pas de session).
@@ -16,8 +18,13 @@ import { supabase } from './supabase';
  *
  * Tout nouveau code qui a besoin de l'identité du praticien passe par ici,
  * jamais par `supabase.auth.getUser()`.
+ *
+ * Fournisseur Keycloak (2026-12-14, VITE_AUTH_FOURNISSEUR=keycloak) : l'id
+ * est le `sub` du jeton, qui doit être l'UUID du praticien en base. Seuls
+ * `id` et `email` sont fournis, les deux champs que lit le front.
  */
-export async function utilisateurCourant(): Promise<User | null> {
+export async function utilisateurCourant(): Promise<Pick<User, 'id' | 'email'> | null> {
+  if (FOURNISSEUR_AUTH === 'keycloak') return utilisateurKeycloak();
   const { data: { user } } = await supabase.auth.getUser();
   return user;
 }

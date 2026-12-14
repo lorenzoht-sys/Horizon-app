@@ -84,10 +84,33 @@ Sans ces variables, rien ne change : le stockage Supabase reste utilisé, ce qui
 
 ## Ce qui reste à faire (PR suivantes, chacune derrière un interrupteur)
 
-1. **Front praticien → Keycloak** : remplacer les appels `supabase.auth.*` (connexion, session, mot de passe oublié, invitation) par OIDC, et transmettre le jeton Keycloak à `supabase-js` pour PostgREST. Côté serveur, six points vérifient le jeton du praticien par `supabase.auth.getUser` (`api/claude.ts`, `api/_lib/adminAuth.ts`, `api/_lib/patientSession.ts`, `api/seances/supprimer-planifiees.ts`, et les fonctions `analyser-seance` et `facturation-envoi`) : **traité** par `serveur/jetonPraticien.mjs`, qui vérifie le jeton localement derrière le même appel (`AUTH_JWKS_URL` pour Keycloak, ou `AUTH_JWT_SECRET` pour une connexion gérée par l'application ; `AUTH_ISSUER` et `AUTH_AUDIENCE` conseillés). Ces six points gardent leur code, quel que soit le fournisseur retenu. Reste côté serveur : `api/admin.ts`, qui utilise l'API d'administration des comptes (liste, invitation, mise à jour) et répond par un refus explicite sur la cible tant qu'elle n'est pas branchée sur le fournisseur.
+1. **Front praticien → Keycloak** : **préparé derrière l'interrupteur de build `VITE_AUTH_FOURNISSEUR=keycloak`** (éteint par défaut, voir « Connexion des praticiens par Keycloak » plus bas). Tous les appels `supabase.auth.*` du front passent par `src/lib/auth/` (fournisseur `supabase` : appels d'origine ; fournisseur `keycloak` : OIDC, code d'autorisation + PKCE, `oidc-client-ts`), et le jeton Keycloak est transmis à `supabase-js` par son option `accessToken`. Reste : la recette contre un vrai Keycloak (jamais fait), et l'import des praticiens avec leurs UUID. Côté serveur, six points vérifient le jeton du praticien par `supabase.auth.getUser` (`api/claude.ts`, `api/_lib/adminAuth.ts`, `api/_lib/patientSession.ts`, `api/seances/supprimer-planifiees.ts`, et les fonctions `analyser-seance` et `facturation-envoi`) : **traité** par `serveur/jetonPraticien.mjs`, qui vérifie le jeton localement derrière le même appel (`AUTH_JWKS_URL` pour Keycloak, ou `AUTH_JWT_SECRET` pour une connexion gérée par l'application ; `AUTH_ISSUER` et `AUTH_AUDIENCE` conseillés). Ces six points gardent leur code, quel que soit le fournisseur retenu. Reste côté serveur : `api/admin.ts`, qui utilise l'API d'administration des comptes (liste, invitation, mise à jour) et répond par un refus explicite sur la cible tant qu'elle n'est pas branchée sur le fournisseur. À y faire : lister les comptes et inviter par l'API d'administration de Keycloak (`/admin/realms/<realm>/users`, puis `execute-actions-email` avec `UPDATE_PASSWORD` pour l'invitation), en créant l'utilisateur Keycloak avec l'UUID déjà attribué en base, sous un compte de service au rôle `manage-users` limité au realm.
 2. **`public.declencher_pdf_facture`** : seule fonction qui utilisait `pg_net` et Vault. Traité sans dépendre de l'add-on : `sql/03_facture_pdf_sans_pg_net.sql` neutralise le corps de la fonction sur la cible, et `REPRISE_FACTURES_PDF=1` fait générer les PDF par l'application (passage toutes les 15 s, instance 0, nouvel essai en cas d'échec). Reste la recette sur la cible : valider une facture, vérifier que son PDF arrive dans Cellar.
 3. **Copie des PDF** du bucket Supabase vers Cellar : le script existe (`scripts/copier-factures.mjs`, liste tirée de `factures.pdf_path`, relecture et empreinte de chaque fichier, aucun écrasement). Reste à le lancer en recette, puis à la bascule, par Lorenzo.
 4. **Services externes** : décision sur Anthropic et Resend, qui reçoivent des données de santé.
+
+## Connexion des praticiens par Keycloak (front)
+
+Interrupteur de build : `VITE_AUTH_FOURNISSEUR=keycloak`. Sans lui, le front reste sur Supabase Auth et fait les mêmes appels qu'avant (vérifié par `src/lib/auth/index.test.ts`). Avec lui :
+
+- **Connexion** : `/login` affiche un bouton qui envoie sur la page de connexion Keycloak (code d'autorisation + PKCE). Le retour se fait sur `/login?code=…&state=…`, traité pendant l'écran de chargement ; la session (jetons) est gardée en `localStorage`, comme celle de Supabase, et renouvelée par le jeton de rafraîchissement.
+- **Jeton pour PostgREST** : le jeton d'**accès** Keycloak est passé à `supabase-js` par l'option `accessToken` (`src/lib/supabase.ts`) ; il part en `Authorization: Bearer` vers `/rest/v1`, `/functions/v1`, `/storage/v1`, et vers les routes `api/` par `getAuthHeader()`. Avec cette option, `supabase.auth` lève une erreur : aucun appel n'y reste hors de `src/lib/auth/` et de `utilisateurCourant()`.
+- **Mot de passe oublié** : `/forgot-password` renvoie vers `…/realms/<realm>/login-actions/reset-credentials` (option « Forgot password » du realm à activer). **Invitation** : e-mail « Update Password » envoyé par Keycloak (voir `api/admin.ts` plus haut) ; il ne passe plus par `/reset-password`. **Changement de mot de passe** : console du compte, `…/realms/<realm>/account`.
+- **Déconnexion** : ferme la session Keycloak de ce navigateur (`end_session_endpoint`), y compris après une heure d'inactivité. Il n'y a pas d'équivalent front à la déconnexion de tous les appareils de Supabase.
+
+Configuration du client dans le realm :
+
+- client **public** (« Client authentication » désactivé), flux standard seul (« Direct access grants » et flux implicite désactivés), PKCE `S256` exigé ;
+- « Valid redirect URIs » et « Valid post logout redirect URIs » : `https://<domaine>/login` exactement ; « Web origins » : `https://<domaine>` ;
+- **audience** : un mappeur « Audience » ajoute au jeton d'accès la valeur de `AUTH_AUDIENCE` (et de `PGRST_JWT_AUD`) ; l'émetteur est `https://<keycloak>/realms/<realm>` = `AUTH_ISSUER` ;
+- **`sub`** = UUID du praticien en base : les comptes sont importés en conservant leur identifiant, sinon `auth.uid()` ne reconnaît personne ;
+- claim **`role: authenticated`** dans le jeton d'accès (mappeur « Hardcoded claim »), que PostgREST lit pour choisir le rôle de la requête ; `email` dans le jeton d'identité (portée `email`) ;
+- jetons d'accès courts (5 min par défaut), puisque le serveur ne peut pas les révoquer avant expiration.
+- **rotation du jeton de rafraîchissement** : « Revoke Refresh Token » activé, « Refresh Token Max Reuse » à 0 (un jeton de rafraîchissement volé et rejoué invalide la session) ;
+- **« SSO Session Idle »** au plus égal au délai de déconnexion pour inactivité de l'application (une heure, `DELAI_INACTIVITE_MS` de `src/lib/inactivite.ts`) : la session Keycloak ne doit pas survivre plus longtemps que celle de l'application ;
+- **CSP** : au moment de la bascule, ajouter le domaine Keycloak **exact** (sans joker) à `connect-src` dans `vercel.json`, et donc dans la CSP servie par le serveur Clever Cloud, qui reprend les en-têtes de ce fichier. Sans lui, l'échange du code et le renouvellement des jetons sont bloqués par le navigateur.
+
+Recette, en plus des e2e : vérifier que les Edge Functions (`analyser-seance`, `facturation-envoi`, `facturation-pdf`) acceptent le jeton Keycloak, et observer le délai de démarrage. `App.tsx` attend la session au plus 4,5 s, et ce délai couvre le chargement d'`oidc-client-ts` et l'échange du code. S'il est dépassé, l'événement `SIGNED_IN` rattrape la connexion, mais l'écran de connexion apparaît un instant.
 
 ## Ressources prévues
 
@@ -111,6 +134,7 @@ Pas de Redis : Horizon n'a pas de file de travaux.
 | `PATIENT_SESSION_SECRET`, `CRON_SECRET`, `VAPID_*`, `ANTHROPIC_API_KEY`, `APP_URL`, `SENTRY_DSN` | inchangées (nouvelles valeurs pour staging) |
 | `RESEND_API_KEY`, `FACTURES_EXPEDITEUR`, `ORIGINES_AUTORISEES`, `FACTURATION_WEBHOOK_SECRET` | variables de l'application qui accueillera les Edge Functions |
 | job pg_cron + `pg_net` | `CRON_INTERNE=1` (instance 0), **après** arrêt du job pg_cron |
+| Supabase Auth, côté front (connexion des praticiens) | `VITE_AUTH_FOURNISSEUR=keycloak`, `VITE_KEYCLOAK_URL` (sans `/realms`), `VITE_KEYCLOAK_REALM`, `VITE_KEYCLOAK_CLIENT_ID` : arguments de build de l'image. Absente ou toute autre valeur que `keycloak` : Supabase Auth |
 | Supabase Auth, côté serveur (`auth.getUser`) | `AUTH_JWKS_URL` avec `AUTH_ISSUER` et `AUTH_AUDIENCE` (obligatoires), ou `AUTH_JWT_SECRET` : voir « Clés des jetons » |
 | trigger `pg_net` + secrets Vault (`facturation_pdf_url`, `facturation_webhook_secret`) | `REPRISE_FACTURES_PDF=1` (instance 0), avec `POSTGREST_URL`, `SUPABASE_SERVICE_ROLE_KEY` et `FACTURATION_WEBHOOK_SECRET` ; `sql/03_facture_pdf_sans_pg_net.sql` joué sur la base |
 | — | `PORT` / `CC_DOCKER_EXPOSED_HTTP_PORT` (8080), `CC_DOCKERFILE` |
@@ -142,6 +166,7 @@ lui-même identifiants et secrets.
 ## Liste de vérification avant bascule
 
 - [ ] Staging Clever Cloud : e2e et harnais RLS verts, recette manuelle des trois espaces.
+- [ ] Connexion Keycloak : Edge Functions acceptant le jeton Keycloak, délai de démarrage sous 4,5 s au retour de connexion, domaine Keycloak exact dans `connect-src`.
 - [ ] Contrat HDS signé ; chiffrement au repos vérifié sur PostgreSQL et Cellar.
 - [ ] Rapport du nettoyeur relu sur le dump de **production** ; `sql/03_facture_pdf_sans_pg_net.sql` joué et `REPRISE_FACTURES_PDF=1` : une facture validée en recette obtient son PDF.
 - [ ] Praticiens importés dans Keycloak avec leurs UUID ; e-mail de réinitialisation du mot de passe prêt.

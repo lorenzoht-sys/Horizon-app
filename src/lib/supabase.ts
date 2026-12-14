@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config';
+import { FOURNISSEUR_AUTH } from './auth/configAuth';
+import { jetonKeycloak } from './auth/keycloak';
 
 // Type du lien d'authentification par lequel la page a été ouverte :
 // 'recovery' (mot de passe oublié), 'invite' (invitation), ou null.
@@ -98,13 +100,21 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   throw new Error('VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY sont obligatoires (voir .env.example).');
 }
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Fournisseur Keycloak (2026-12-14, migration HDS, éteint par défaut) :
+// supabase-js reçoit le jeton Keycloak par son option `accessToken` et
+// l'envoie en `Authorization: Bearer` à PostgREST, aux fonctions et au
+// stockage. Avec cette option, `supabase.auth` devient inutilisable : tout
+// passe par src/lib/auth/.
+export const supabase = FOURNISSEUR_AUTH === 'keycloak'
+  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { accessToken: jetonKeycloak })
+  : createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // En-tête Authorization à ajouter aux appels /api/claude (T6 — sécurisation
 // Horizon) : le proxy IA vérifie cette session praticien avant d'utiliser
 // la clé Anthropic. Objet vide si aucune session (le serveur renverra 401).
 export async function getAuthHeader(): Promise<Record<string, string>> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
+  const token = FOURNISSEUR_AUTH === 'keycloak'
+    ? await jetonKeycloak()
+    : (await supabase.auth.getSession()).data.session?.access_token;
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
