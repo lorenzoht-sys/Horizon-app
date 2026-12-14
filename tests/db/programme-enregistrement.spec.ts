@@ -171,11 +171,53 @@ decrire('Enregistrement atomique d\'un programme (enregistrer_programme)', () =>
     payload.nom = 'Nouveau nom';
     payload.seances[0].nom = 'Séance A bis';
     payload.seances[1].exercices = [];   // l'exercice Marche, sans historique, serait supprimé
-    // Dernier exercice sans nom (NOT NULL) : l'échec arrive après les premières écritures.
-    payload.seances.push({ tempId: 'tmp-d', nom: 'Séance D', exercices: [{ nom: null as unknown as string }] });
+    // Dernier exercice avec un nombre de séries non entier : '1.5'::integer échoue dans la fonction, après
+    // les premières écritures (programme, séances A et B, séance D).
+    payload.seances.push({ tempId: 'tmp-d', nom: 'Séance D', exercices: [{ nom: 'Gainage', series: 1.5 }] });
 
     expect(await enregistrer(p, r.id, payload)).toEqual({ ok: false, message: 'Erreur lors de la mise à jour' });
     expect(await etat(r)).toEqual(avant);
+  });
+
+  it('des identifiants d\'un autre programme (du même praticien ou d\'un autre) deviennent de nouvelles lignes', async () => {
+    // F-13/F-14 : les `ref` viennent du navigateur. Une séance ou un exercice d'un autre programme ne doit être
+    // ni modifié, ni déplacé, ni supprimé : seul ce qui appartient au programme enregistré est conservé.
+    const p = await pro();
+    const autre = await pro();
+    const r = await programmeAvecHistorique(p);
+    const memePraticien = await programmeAvecHistorique(p);
+    const autrePraticien = await programmeAvecHistorique(autre);
+    const avantMeme = await etat(memePraticien);
+    const avantAutre = await etat(autrePraticien);
+    const payload = payloadInchange(r);
+    // Exercice d'un autre programme glissé dans une séance conservée.
+    payload.seances[0].exercices.push({ tempId: memePraticien.eB1, nom: 'Intrus exercice même praticien' });
+    // Séances d'autres programmes, dont l'une porte un exercice d'un autre praticien.
+    payload.seances.push(
+      { tempId: memePraticien.sB, nom: 'Intrus séance même praticien', exercices: [{ tempId: autrePraticien.eB1, nom: 'Intrus exercice autre praticien' }] },
+      { tempId: autrePraticien.sB, nom: 'Intrus séance autre praticien', exercices: [] },
+    );
+    payload.planning = { lundi: r.sA, jeudi: r.sB, vendredi: autrePraticien.sB };
+
+    expect(await enregistrer(p, r.id, payload)).toEqual({ ok: true });
+
+    // Les autres programmes sont strictement intacts (rien de modifié, déplacé ni supprimé).
+    expect(await etat(memePraticien)).toEqual(avantMeme);
+    expect(await etat(autrePraticien)).toEqual(avantAutre);
+
+    const apres = await etat(r);
+    const idsEtrangers = [memePraticien.sB, memePraticien.eB1, autrePraticien.sB, autrePraticien.eB1];
+    expect(apres.seances.map(s => s.nom)).toEqual(['Séance A', 'Séance B', 'Intrus séance même praticien', 'Intrus séance autre praticien']);
+    expect(apres.seances.slice(0, 2).map(s => s.id)).toEqual([r.sA, r.sB]);
+    const nouvellesSeances = apres.seances.slice(2).map(s => s.id as string);
+    const nouveauxExercices = apres.exercices.filter(e => String(e.nom).startsWith('Intrus')).map(e => e.id as string);
+    expect(nouveauxExercices).toHaveLength(2);
+    for (const id of [...nouvellesSeances, ...nouveauxExercices]) expect(idsEtrangers).not.toContain(id);
+    expect(apres.exercices.find(e => e.nom === 'Intrus exercice même praticien')?.seance_id).toBe(r.sA);
+    expect(apres.exercices.find(e => e.nom === 'Intrus exercice autre praticien')?.seance_id).toBe(nouvellesSeances[0]);
+    expect(apres.planning).toEqual([
+      { jour: 'jeudi', seance_id: r.sB }, { jour: 'lundi', seance_id: r.sA }, { jour: 'vendredi', seance_id: nouvellesSeances[1] },
+    ]);
   });
 
   it('un autre praticien ne peut ni modifier ni vider le programme', async () => {

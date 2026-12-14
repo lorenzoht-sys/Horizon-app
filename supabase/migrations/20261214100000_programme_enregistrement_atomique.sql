@@ -21,7 +21,13 @@
 --      l'enregistrement et échoue sur la clé étrangère si la séance a été retirée : le bénéficiaire reçoit
 --      une erreur au lieu de voir sa validation effacée en silence. (Le verrou du programme a le même effet
 --      tant que seances_patient.programme_id est renseigné, ce que fait api/patient/seance.ts ; le verrou des
---      séances ne dépend pas de cette colonne, qui est nullable.) ;
+--      séances ne dépend pas de cette colonne, qui est nullable.)
+--      Interblocage possible : la validation prend ses FOR KEY SHARE sur la séance et sur le programme dans
+--      l'ordre de ses triggers de clé étrangère, la fonction verrouille le programme puis la séance. Si la
+--      validation prenait la séance en premier, Postgres détecterait l'interblocage et annulerait l'une des
+--      deux transactions : le praticien (message générique) ou le bénéficiaire verrait une erreur, aucune
+--      donnée n'est effacée en silence. Improbable avec l'ordre de la baseline, où la clé programme_id de
+--      seances_patient est créée avant la clé seance_id ;
 --   4. contrôle l'historique (seances_patient, exercices_realises) des éléments retirés : refus si l'un
 --      d'eux a déjà été réalisé, avec le message que le client affichait déjà ;
 --   5. met à jour le programme, met à jour ou insère séances et exercices, supprime les exercices retirés,
