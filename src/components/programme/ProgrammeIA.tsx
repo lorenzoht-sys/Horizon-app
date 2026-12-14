@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { Bot, X, ChevronLeft, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
 import type { Participant, JourProgramme } from '../../types';
 import type { ProgrammeIA } from '../../utils/genererProgrammeIA';
-import { inputStyle, labelStyle, btnPrimary, btnSecondary, NIVEAU_STYLE, JOUR_COURT } from './ProgrammeWizard';
+import { inputStyle, labelStyle, btnPrimary, btnSecondary, NIVEAU_STYLE, JOUR_COURT } from './wizard/communs';
 import { libelleAge } from '../../lib/age';
 import { useDevice } from '../../hooks/useDevice';
 

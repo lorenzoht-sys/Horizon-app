@@ -33,7 +33,10 @@
 // Supabase. C'est l'affichage qui mentait, pas l'authentification.
 
 import { useState, type FormEvent, type CSSProperties, type ReactNode } from 'react';
-import { supabase, type ErreurLienAuth } from '../lib/supabase';
+import type { ErreurLienAuth } from '../lib/supabase';
+import { definirMotDePasse } from '../lib/auth';
+import { FOURNISSEUR_AUTH } from '../lib/auth/configAuth';
+import { MotDePasseKeycloak } from './auth-keycloak/EcransKeycloak';
 import AuthLeftPanel from '../components/layout/AuthLeftPanel';
 import './LoginPage.css';
 
@@ -106,7 +109,14 @@ type Props = {
   onMotDePasseDefini: () => void;
 };
 
-export default function ResetPasswordPage({ typeLien, erreurLien, onMotDePasseDefini }: Props) {
+// Fournisseur Keycloak (éteint par défaut) : invitation et changement de mot
+// de passe se font chez Keycloak, voir EcransKeycloak.tsx. Cette page n'y est
+// atteinte que par un ancien lien Supabase. Sinon, le formulaire d'origine.
+export default function ResetPasswordPage(props: Props) {
+  return FOURNISSEUR_AUTH === 'keycloak' ? <MotDePasseKeycloak page="compte" /> : <DefinitionMotDePasseSupabase {...props} />;
+}
+
+function DefinitionMotDePasseSupabase({ typeLien, erreurLien, onMotDePasseDefini }: Props) {
   const [motDePasse, setMotDePasse] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [erreur, setErreur] = useState<string | null>(null);
@@ -142,7 +152,7 @@ export default function ResetPasswordPage({ typeLien, erreurLien, onMotDePasseDe
     }
 
     setEnCours(true);
-    const { error } = await supabase.auth.updateUser({ password: motDePasse });
+    const { error } = await definirMotDePasse(motDePasse);
 
     if (error) {
       setEnCours(false);

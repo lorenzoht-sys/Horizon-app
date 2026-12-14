@@ -25,10 +25,9 @@ import {
   genererProgrammeStructure, versPayloadCreateProgramme,
   type ProgrammeIA,
 } from '../utils/genererProgrammeIA';
-import {
-  ProgrammeWizardModal, btnPrimary, btnSecondary, JOUR_COURT,
-  type WizardData, type FormSeance,
-} from '../components/programme/ProgrammeWizard';
+import { ProgrammeWizardModal } from '../components/programme/ProgrammeWizard';
+import { btnPrimary, btnSecondary, JOUR_COURT } from '../components/programme/wizard/communs';
+import type { WizardData, FormSeance } from '../lib/programmeWizard';
 import { ConfigIAModal, PreviewIAModal, OBJECTIFS_IA } from '../components/programme/ProgrammeIA';
 
 function progV2ToWizard(prog: ProgrammeV2): WizardData {

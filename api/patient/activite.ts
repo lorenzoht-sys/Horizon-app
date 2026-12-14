@@ -21,6 +21,7 @@
 
 import { getServiceClient, verifyPatientToken, extractBearerToken, getClientIp, logAuditEvent, type AuditEventType } from '../_lib/patientAuth.js';
 import { withSentry } from '../_lib/sentry.js';
+import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import {
   validerCorpsCoursPresence, evaluerReponse, rendezVousVisibles, reponseValide, MESSAGES_REFUS,
 } from '../_lib/presenceAnnoncee.js';
@@ -37,6 +38,13 @@ import { dateCivileValide, texteDansLaBorne, MESSAGE_TEXTE_TROP_LONG } from '../
 const TYPES_VALIDES = ['test-etalon', 'exercice-libre', 'cours-presence', 'seance-absence', 'facture-pdf'] as const;
 type TypeActivite = (typeof TYPES_VALIDES)[number];
 
+// Même test qu'un `TYPES_VALIDES.includes(type)` : le prédicat sert seulement
+// au typage, pour que `type` (lu dans un corps non validé) soit connu comme
+// valide après la vérification.
+function estTypeActivite(v: unknown): v is TypeActivite {
+  return (TYPES_VALIDES as readonly unknown[]).includes(v);
+}
+
 // Un événement d'audit par type, utilisé pour le refus par rate limit (avant
 // même de savoir si l'action elle-même aurait réussi) et repris tel quel
 // dans chaque branche pour ses propres refus/succès.
@@ -48,7 +56,7 @@ const EVENEMENT_PAR_TYPE: Record<TypeActivite, AuditEventType> = {
   'facture-pdf': 'patient_facture_pdf',
 };
 
-export default withSentry(async function handler(req: any, res: any) {
+export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   const token = extractBearerToken(req);
@@ -64,7 +72,7 @@ export default withSentry(async function handler(req: any, res: any) {
   const body = req.body ?? {};
   const { type } = body;
 
-  if (!TYPES_VALIDES.includes(type)) {
+  if (!estTypeActivite(type)) {
     return res.status(400).json({ error: `type requis : ${TYPES_VALIDES.map(t => `"${t}"`).join(', ')}` });
   }
 
@@ -85,7 +93,7 @@ export default withSentry(async function handler(req: any, res: any) {
   // c'est le NOMBRE de requêtes qu'on borne, pas leur issue.
   const ipRateLimit = getClientIp(req);
   if (!(await checkActiviteRateLimit(supabase, participantId, type))) {
-    await logAuditEvent(supabase, EVENEMENT_PAR_TYPE[type as TypeActivite], participantId, ipRateLimit, false, { motif: 'rate_limit' });
+    await logAuditEvent(supabase, EVENEMENT_PAR_TYPE[type], participantId, ipRateLimit, false, { motif: 'rate_limit' });
     return res.status(429).json({ error: 'Trop de requêtes. Réessayez dans quelques minutes.' });
   }
   await recordActiviteAttempt(supabase, participantId, type);

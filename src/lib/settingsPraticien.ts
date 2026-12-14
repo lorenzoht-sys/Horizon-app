@@ -26,6 +26,7 @@
 // écraser une modification plus récente.
 
 import { supabase } from './supabase';
+import { lireSession } from './auth';
 
 const CLE_SETTINGS_PRATICIEN = 'settings_praticien';
 
@@ -183,7 +184,7 @@ type ResultatHydratation =
  */
 export async function hydraterSettingsPraticien(): Promise<ResultatHydratation> {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
+    const session = await lireSession();
     if (!session) return { ok: false, echec: 'session-absente' };
 
     const { data, error } = await supabase

@@ -28,6 +28,8 @@ lib/                    logique métier pure, testée à côté (*.test.ts)
         │
 lib/supabase.ts         client unique
 lib/session.ts          identité du praticien connecté (utilisateurCourant)
+lib/auth/               session, connexion, déconnexion du praticien : Supabase Auth,
+                        ou Keycloak avec VITE_AUTH_FOURNISSEUR=keycloak (clevercloud/README.md)
 lib/patientApi.ts, lib/structureApi.ts    appels aux routes api/
 ```
 

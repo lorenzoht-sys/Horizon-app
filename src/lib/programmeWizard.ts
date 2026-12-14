@@ -1,0 +1,221 @@
+import { v4 as uuidv4 } from 'uuid';
+import type { TypeProgramme, JourProgramme, Participant, Bilan, Exercice, NiveauConfig, CategorieExercice } from '../types';
+import { JOURS_PROGRAMME as JP } from '../types';
+
+// Logique pure du wizard de programme (ProgrammeWizard.tsx), sortie du
+// composant en décembre 2026 (lots Q-11/Q-71) pour être testée : copie exacte
+// des calculs, aucun changement de comportement.
+
+export interface FormExercice {
+  tempId: string;
+  nom: string;
+  categorie: string;
+  description: string;
+  conseilSecurite: string;
+  mode: 'reps' | 'duree' | 'total';
+  series: number;
+  repetitions: number;
+  dureeSecondes: number;
+  exerciceId?: string;
+  niveau?: '1' | '2' | '3';
+}
+
+export interface FormSeance {
+  tempId: string;
+  nom: string;
+  exercices: FormExercice[];
+}
+
+export interface WizardData {
+  nom: string;
+  type: TypeProgramme;
+  objectif: string;
+  objectifSeancesAutonomes: string;
+  messageMotivation: string;
+  seances: FormSeance[];
+  planning: Partial<Record<JourProgramme, string | null>>;
+}
+
+export const EMPTY_WIZARD: WizardData = {
+  nom: '',
+  type: 'domicile',
+  objectif: '',
+  objectifSeancesAutonomes: '',
+  messageMotivation: '',
+  seances: [],
+  planning: {},
+};
+
+export function newExercice(): FormExercice {
+  return {
+    tempId: uuidv4(),
+    nom: '',
+    categorie: 'Équilibre',
+    description: '',
+    conseilSecurite: '',
+    mode: 'reps',
+    series: 3,
+    repetitions: 10,
+    dureeSecondes: 30,
+  };
+}
+
+function newSeance(label: string): FormSeance {
+  return { tempId: uuidv4(), nom: label, exercices: [] };
+}
+
+// ── Bibliothèque ──────────────────────────────────────────────────────────────
+
+export const CAT_DB_TO_LABEL: Record<string, string> = {
+  equilibre: 'Équilibre', force: 'Force', mobilite: 'Souplesse',
+  souplesse: 'Souplesse', endurance: 'Endurance', memoire: 'Coordination',
+};
+
+const CAT_TO_DB: Record<string, string[]> = {
+  'Équilibre':    ['equilibre'],
+  'Force':        ['force'],
+  'Endurance':    ['endurance'],
+  'Souplesse':    ['souplesse', 'mobilite'],
+  'Coordination': ['memoire'],
+};
+
+/** Mode de quantité déduit de la configuration d'un niveau de la bibliothèque. */
+export function modeDepuisNiveau(cfg: Pick<NiveauConfig, 'series' | 'repetitions'>): 'reps' | 'duree' | 'total' {
+  return cfg.repetitions != null ? 'reps' :
+    cfg.series > 1 ? 'duree' : 'total';
+}
+
+export function defaultsFromLibrary(ex: Exercice, niveau: '1' | '2' | '3' = '2'): Omit<FormExercice, 'tempId'> {
+  const c = ex.categorie;
+  const cfg = ex.niveau_config?.[niveau];
+  if (cfg) {
+    const mode = modeDepuisNiveau(cfg);
+    return {
+      nom: ex.nom,
+      categorie: CAT_DB_TO_LABEL[c] ?? 'Équilibre',
+      description: ex.description ?? '',
+      conseilSecurite: ex.consigneSecurite ?? '',
+      mode,
+      series: cfg.series,
+      repetitions: cfg.repetitions ?? 10,
+      dureeSecondes: cfg.duree_secondes ?? 30,
+      exerciceId: ex.id,
+      niveau,
+    };
+  }
+  const isTotal = c === 'endurance' || c === 'memoire';
+  const isDuree = c === 'equilibre' || c === 'souplesse' || c === 'mobilite';
+  return {
+    nom: ex.nom,
+    categorie: CAT_DB_TO_LABEL[c] ?? 'Équilibre',
+    description: ex.description ?? '',
+    conseilSecurite: ex.consigneSecurite ?? '',
+    mode: isTotal ? 'total' : isDuree ? 'duree' : 'reps',
+    series: isTotal ? 1 : 3,
+    repetitions: 10,
+    dureeSecondes: isDuree ? 30 : 60,
+    exerciceId: ex.id,
+    niveau,
+  };
+}
+
+type ParticipantPourNiveau = Pick<Participant, 'profilHandicap'> & { bilans?: Pick<Bilan, 'date' | 'tug3m'>[] };
+
+export function defaultNiveauForPatient(participant?: ParticipantPourNiveau): '1' | '2' | '3' {
+  if (!participant) return '2';
+  const bilansSorted = [...(participant.bilans ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+  const latestTug = bilansSorted.find(b => b.tug3m != null)?.tug3m;
+  if (latestTug != null && latestTug > 20) return '1';
+  if (participant.profilHandicap === 'fauteuil_roulant' || participant.profilHandicap === 'avc_hemiplegie') return '1';
+  return '2';
+}
+
+export function filtrerExercices(exercices: Exercice[], search: string, catFilter: string, profileFilter: string): Exercice[] {
+  return exercices.filter(ex => {
+    if (search) {
+      const q = search.toLowerCase();
+      if (!ex.nom.toLowerCase().includes(q) && !(ex.description ?? '').toLowerCase().includes(q)) return false;
+    }
+    if (catFilter !== 'Tous') {
+      const allowed = CAT_TO_DB[catFilter] ?? [];
+      if (!allowed.includes(ex.categorie)) return false;
+    }
+    if (profileFilter !== 'tous') {
+      if (ex.profilsCompatibles && ex.profilsCompatibles.length > 0) {
+        if (!ex.profilsCompatibles.includes(profileFilter as 'fauteuil_roulant' | 'avc_hemiplegie' | 'parkinson' | 'sep')) return false;
+      }
+    }
+    return true;
+  });
+}
+
+/** Catégorie de la base à partir du libellé du formulaire ('equilibre' à défaut). */
+export function categorieDbDepuisLibelle(libelle: string): CategorieExercice {
+  return (Object.keys(CAT_DB_TO_LABEL).find(k => CAT_DB_TO_LABEL[k] === libelle) ?? 'equilibre') as CategorieExercice;
+}
+
+// ── Étape 2 : blocs de séance et exercices ────────────────────────────────────
+// Chaque fonction renvoie le patch transmis à onChange, comme le faisait Step2.
+
+export function patchMajSeance(data: WizardData, idx: number, patch: Partial<FormSeance>): Partial<WizardData> {
+  const seances = data.seances.map((s, i) => i === idx ? { ...s, ...patch } : s);
+  return { seances };
+}
+
+export function patchAjouterSeance(data: WizardData): Partial<WizardData> {
+  const label = `Séance ${String.fromCharCode(65 + data.seances.length)}`;
+  return { seances: [...data.seances, newSeance(label)] };
+}
+
+// Un jour planifié sur le bloc supprimé repasse en repos.
+export function patchSupprimerSeance(data: WizardData, idx: number): Partial<WizardData> {
+  const seances = data.seances.filter((_, i) => i !== idx);
+  const removedTempId = data.seances[idx].tempId;
+  const planning = { ...data.planning };
+  for (const jour of JP) {
+    if (planning[jour] === removedTempId) planning[jour] = null;
+  }
+  return { seances, planning };
+}
+
+export function patchAjouterExercice(data: WizardData, seanceIdx: number, ex: FormExercice): Partial<WizardData> {
+  const seances = data.seances.map((s, i) =>
+    i === seanceIdx ? { ...s, exercices: [...s.exercices, ex] } : s
+  );
+  return { seances };
+}
+
+export function patchMajExercice(data: WizardData, seanceIdx: number, exIdx: number, patch: Partial<FormExercice>): Partial<WizardData> {
+  const seances = data.seances.map((s, i) => {
+    if (i !== seanceIdx) return s;
+    return { ...s, exercices: s.exercices.map((e, j) => j === exIdx ? { ...e, ...patch } : e) };
+  });
+  return { seances };
+}
+
+export function patchSupprimerExercice(data: WizardData, seanceIdx: number, exIdx: number): Partial<WizardData> {
+  const seances = data.seances.map((s, i) => {
+    if (i !== seanceIdx) return s;
+    return { ...s, exercices: s.exercices.filter((_, j) => j !== exIdx) };
+  });
+  return { seances };
+}
+
+// ── Navigation et récapitulatif ───────────────────────────────────────────────
+
+/** Message bloquant le passage à l'étape suivante, ou null. */
+export function erreurEtape(step: number, data: WizardData, estModele?: boolean): string | null {
+  if (step === 1 && !data.nom.trim()) {
+    return estModele ? 'Donnez un nom au modèle' : 'Donnez un nom au programme';
+  }
+  if (step === 2 && data.seances.some(s => !s.nom.trim())) {
+    return 'Donnez un nom à chaque bloc de séance';
+  }
+  return null;
+}
+
+export function libelleQuantite(ex: Pick<FormExercice, 'mode' | 'series' | 'repetitions' | 'dureeSecondes'>): string {
+  return ex.mode === 'reps' ? `${ex.series} × ${ex.repetitions} rép.` :
+    ex.mode === 'duree' ? `${ex.series} × ${ex.dureeSecondes}s` :
+    `${ex.dureeSecondes}s`;
+}

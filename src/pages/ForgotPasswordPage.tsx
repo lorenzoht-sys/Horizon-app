@@ -1,6 +1,8 @@
 import { useState, type FormEvent, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
+import { envoyerLienReinitialisation } from '../lib/auth';
+import { FOURNISSEUR_AUTH } from '../lib/auth/configAuth';
+import { MotDePasseKeycloak } from './auth-keycloak/EcransKeycloak';
 import AuthLeftPanel from '../components/layout/AuthLeftPanel';
 import './LoginPage.css';
 import { IconArrowLeft, IconSend } from '@tabler/icons-react';
@@ -59,7 +61,13 @@ function SuccessScreen({ email }: { email: string }) {
   );
 }
 
+// Fournisseur Keycloak (éteint par défaut) : la réinitialisation se fait chez
+// Keycloak, voir EcransKeycloak.tsx. Sinon, le formulaire Supabase d'origine.
 export default function ForgotPasswordPage() {
+  return FOURNISSEUR_AUTH === 'keycloak' ? <MotDePasseKeycloak page="oubli" /> : <OubliMotDePasseSupabase />;
+}
+
+function OubliMotDePasseSupabase() {
   const [email, setEmail]     = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState('');
@@ -75,9 +83,10 @@ export default function ForgotPasswordPage() {
     }
 
     setLoading(true);
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
+    const { error: resetError } = await envoyerLienReinitialisation(
+      email,
+      `${window.location.origin}/reset-password`,
+    );
 
     if (resetError) {
       setError('Une erreur est survenue. Vérifiez votre adresse email.');

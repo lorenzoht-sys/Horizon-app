@@ -10,10 +10,9 @@ import { JOURS_PROGRAMME as JP } from '../types';
 import CatalogueModelesMouvApa from '../components/programme/CatalogueModelesMouvApa';
 import { MODELES_MOUVAPA, versDonneesModele } from '../data/modelesMouvApa';
 import { EXERCICES_BASE } from '../data/exercices';
-import {
-  ProgrammeWizardModal, JOUR_COURT, btnPrimary,
-  type WizardData, type FormSeance,
-} from '../components/programme/ProgrammeWizard';
+import { ProgrammeWizardModal } from '../components/programme/ProgrammeWizard';
+import { JOUR_COURT, btnPrimary } from '../components/programme/wizard/communs';
+import type { WizardData, FormSeance } from '../lib/programmeWizard';
 
 // Miroir de progV2ToWizard (ProgrammePage.tsx) — même wizard partagé, source
 // différente. ModeleExercice n'a pas de exerciceId/niveau (colonnes absentes

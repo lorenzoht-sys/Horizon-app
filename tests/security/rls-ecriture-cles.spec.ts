@@ -55,7 +55,8 @@ const CLES_EN_FUITE_BENEFICIAIRE: string[] = [];
 // (PR #167), plus le rattachement à une organisation et le portail de
 // structure. Fermées par 20261104100000_rls_ecriture_structure_verifiee.sql
 // (lot K2), sauf factures_suivi.structure_id, fermée par le lot K1 (même
-// policy que factures_suivi.participant_id).
+// policy que factures_suivi.participant_id ; table supprimée le 2026-12-11,
+// 20261211110000, ses deux cas retirés ci-dessous).
 const CLES_EN_FUITE_STRUCTURE: string[] = [];
 
 // Historique : 6 clés de faible portée en fuite le 2026-10-27 (PR #167).
@@ -193,8 +194,6 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
       ligne: (p, c) => ({ praticien_id: p.praticien, participant_id: c.participant, date_seance: '2099-02-01', observations: 'RLS-Ecriture' }), valeur: c => c.participant },
     { table: 'bilans_brouillons', colonne: 'participant_id', famille: 'beneficiaire', ecrivain: parPraticien,
       ligne: (p, c) => ({ praticien_id: p.praticien, participant_id: c.participant }), valeur: c => c.participant },
-    { table: 'factures_suivi', colonne: 'participant_id', famille: 'beneficiaire', ecrivain: parPraticien,
-      ligne: (p, c) => ({ praticien_id: p.praticien, participant_id: c.participant }), valeur: c => c.participant },
     { table: 'assistant_logs', colonne: 'patient_id', famille: 'beneficiaire', ecrivain: parPraticien,
       ligne: (p, c) => ({ praticien_id: p.praticien, patient_id: c.participant, question: 'RLS-Ecriture', reponse: 'RLS-Ecriture' }), valeur: c => c.participant },
     { table: 'seances', colonne: 'contrat_id', famille: 'beneficiaire', ecrivain: parPraticien,
@@ -207,14 +206,12 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
       ligne: (p, c) => ({ participant_id: p.participant, structure_id: c.structure, type_document: 'compte_rendu', contenu: 'RLS-Ecriture', date_document: '2099-02-01' }), valeur: c => c.structure },
     { table: 'cours_collectifs', colonne: 'structure_id', famille: 'structure', ecrivain: parPraticien,
       ligne: (p, c) => ({ praticien_id: p.praticien, titre: 'RLS-Ecriture', date: '2099-02-04', heure_debut: '10:00', duree_minutes: 45, mode_facturation: 'structure', structure_id: c.structure }), valeur: c => c.structure },
-    { table: 'factures_suivi', colonne: 'structure_id', famille: 'structure', ecrivain: parPraticien,
-      ligne: (p, c) => ({ praticien_id: p.praticien, structure_id: c.structure }), valeur: c => c.structure },
 
     // ── Portée plus faible ─────────────────────────────────────────────
     { table: 'dossier_exercice_membres', colonne: 'dossier_id', famille: 'faible', ecrivain: parPraticien,
       ligne: (p, c) => ({ praticien_id: p.praticien, dossier_id: c.dossier, exercice_ref: nonce(), type_exercice: 'base' }), valeur: c => c.dossier },
-    { table: 'exercices_personnalises', colonne: 'dossier_id', famille: 'faible', ecrivain: parPraticien,
-      ligne: (p, c) => ({ praticien_id: p.praticien, dossier_id: c.dossier, nom: 'RLS-Ecriture', categorie: 'equilibre', description: 'RLS-Ecriture', niveaux: {}, duree_estimee_minutes: 5 }), valeur: c => c.dossier },
+    // exercices_personnalises.dossier_id : colonne retirée le 2026-12-12 (lot Q-88a,
+    // 20261212100000_retrait_colonnes_mortes.sql), le rangement passe par dossier_exercice_membres.
     { table: 'cours_collectifs', colonne: 'programme_commun_id', famille: 'faible', ecrivain: parPraticien,
       ligne: (p, c) => ({ praticien_id: p.praticien, titre: 'RLS-Ecriture', date: '2099-02-05', heure_debut: '10:00', duree_minutes: 45, mode_facturation: 'individuel', programme_commun_id: c.modele }), valeur: c => c.modele },
     { table: 'participations_cours_collectifs', colonne: 'programme_individuel_id', famille: 'faible', ecrivain: parPraticien,

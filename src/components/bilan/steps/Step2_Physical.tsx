@@ -16,11 +16,14 @@ import {
   POSITIONS_APLEY, apleyEnNiveaux, ecartCmApley, formaterCmApley, sensCmApley,
   type CoteApley, type NiveauApley, type CleCmApley,
 } from '../../../lib/apley';
+import {
+  b, bInv, type BadgeCouleur, type BadgeInfo,
+  PALIERS_EQUILIBRE, PALIERS_CHAIR_STAND, PALIERS_HAND_GRIP, PALIERS_TUG,
+  PALIERS_SOUPLESSE, PALIERS_APLEY, PALIERS_TINETTI, PALIERS_EVA, PALIERS_BERG,
+  PALIERS_MARCHE_10M, PALIERS_ADL,
+} from '../../../lib/interpretationTestsPhysiques';
 
 // ── Badge résultat unifié ─────────────────────────────────────────────────────
-type BadgeCouleur = 'vert' | 'orange' | 'rouge';
-interface BadgeInfo { couleur: BadgeCouleur; label: string }
-
 function BadgeResultat({ couleur, label }: BadgeInfo) {
   const styles: Record<BadgeCouleur, string> = {
     vert:   'bg-green-50 text-green-700 border-green-200',
@@ -330,22 +333,6 @@ function ApleyTest({ value, onChange }: { value: ApleyVal | undefined; onChange:
   );
 }
 
-// ─── Badge helpers ────────────────────────────────────────────────────────────
-function b(val: number | null, pairs: [number, string, BadgeCouleur][]): BadgeInfo | null {
-  if (val === null) return null;
-  for (const [threshold, label, couleur] of pairs) {
-    if (val >= threshold) return { couleur, label };
-  }
-  return null;
-}
-function bInv(val: number | null, pairs: [number, string, BadgeCouleur][]): BadgeInfo | null {
-  if (val === null) return null;
-  for (const [threshold, label, couleur] of pairs) {
-    if (val <= threshold) return { couleur, label };
-  }
-  return null;
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function Step2_Physical({ form, update, previous, testsActifs, beneficiaireNom, dateNaissance }: Props) {
@@ -365,46 +352,39 @@ export default function Step2_Physical({ form, update, previous, testsActifs, be
   // Calcul des badges
   const equBest = Math.max(form.equilibre.droite ?? 0, form.equilibre.gauche ?? 0);
   const badgeEquilibre = (form.equilibre.droite !== null || form.equilibre.gauche !== null)
-    ? b(equBest, [[20, 'Bon équilibre', 'vert'], [10, 'Équilibre réduit', 'orange'], [0, 'Risque de chute', 'rouge']]) : null;
+    ? b(equBest, PALIERS_EQUILIBRE) : null;
 
-  const badgeChairStand = b(form.chairStand30,
-    [[15, 'Force normale', 'vert'], [11, 'Force réduite', 'orange'], [0, 'Force insuffisante', 'rouge']]);
+  const badgeChairStand = b(form.chairStand30, PALIERS_CHAIR_STAND);
 
   const gripBest = Math.max(form.handGrip.droite ?? 0, form.handGrip.gauche ?? 0);
   const badgeHandGrip = (form.handGrip.droite !== null || form.handGrip.gauche !== null)
-    ? b(gripBest, [[25, 'Force normale', 'vert'], [20, 'Force réduite', 'orange'], [0, 'Sarcopénie probable', 'rouge']]) : null;
+    ? b(gripBest, PALIERS_HAND_GRIP) : null;
 
-  const badgeTug = bInv(form.tug3m,
-    [[10, 'Mobilité normale', 'vert'], [14, 'Risque modéré', 'orange'], [999, 'Risque élevé', 'rouge']]);
+  const badgeTug = bInv(form.tug3m, PALIERS_TUG);
 
-  const badgeSouplesse = b(form.souplesse.valeur,
-    [[0, 'Bonne souplesse', 'vert'], [-10, 'Souplesse réduite', 'orange'], [-100, 'Très réduite', 'rouge']]);
+  const badgeSouplesse = b(form.souplesse.valeur, PALIERS_SOUPLESSE);
 
-  const badgeApley = b(form.apley?.score ?? null,
-    [[3.5, 'Amplitude normale', 'vert'], [2.5, 'Légèrement limité', 'orange'], [0, 'Très limité', 'rouge']]);
+  const badgeApley = b(form.apley?.score ?? null, PALIERS_APLEY);
 
   const tinettiScores = computeTinettiScores(form.tinetti);
   const badgeTinetti = tinettiScores?.complet
-    ? b(tinettiScores.scoreTotal, [[24, 'Risque faible', 'vert'], [19, 'Risque modéré', 'orange'], [0, 'Risque élevé', 'rouge']]) : null;
+    ? b(tinettiScores.scoreTotal, PALIERS_TINETTI) : null;
 
   const badgeEva = (form.douleurEva !== null && form.douleurEva !== undefined)
-    ? bInv(form.douleurEva, [[3, 'Douleur faible', 'vert'], [6, 'Douleur modérée', 'orange'], [10, 'Douleur forte', 'rouge']]) : null;
+    ? bInv(form.douleurEva, PALIERS_EVA) : null;
 
   const bergScore = computeBergScore(form.berg);
-  const badgeBerg = b(bergScore,
-    [[49, 'Risque faible', 'vert'], [45, 'Risque modéré', 'orange'], [0, 'Risque élevé', 'rouge']]);
+  const badgeBerg = b(bergScore, PALIERS_BERG);
 
   const marche10mVitesse = (form.marche10m?.habituel && form.marche10m.habituel > 0)
     ? 10 / form.marche10m.habituel : null;
-  const badgeMarche10m = b(marche10mVitesse,
-    [[1.0, 'Vitesse normale', 'vert'], [0.8, 'Vitesse limite', 'orange'], [0, 'Risque de chute', 'rouge']]);
+  const badgeMarche10m = b(marche10mVitesse, PALIERS_MARCHE_10M);
 
   const adlTotal = form.adl || form.iadl
     ? (form.adl ? Object.values(form.adl).filter(Boolean).length : 0)
       + (form.iadl ? Object.values(form.iadl).filter(Boolean).length : 0)
     : null;
-  const badgeAdl = b(adlTotal,
-    [[12, 'Autonomie préservée', 'vert'], [8, 'Dépendance partielle', 'orange'], [0, 'Dépendance importante', 'rouge']]);
+  const badgeAdl = b(adlTotal, PALIERS_ADL);
 
   return (
     <div className="space-y-4">

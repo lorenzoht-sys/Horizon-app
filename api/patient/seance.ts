@@ -5,12 +5,14 @@
 
 import { getServiceClient, verifyPatientToken, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
 import { withSentry } from '../_lib/sentry.js';
+import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import {
   dateCivileValide, texteDansLaBorne, MESSAGE_TEXTE_TROP_LONG,
   EXERCICES_PAR_SEANCE_MAX, DUREE_SEANCE_MAX_MINUTES,
 } from '../_lib/saisiePatient.js';
 
-const STATUTS_VALIDES = ['terminee', 'partielle', 'en_cours'];
+// Typée `unknown[]` parce qu'on y cherche une valeur du corps non encore validée.
+const STATUTS_VALIDES: readonly unknown[] = ['terminee', 'partielle', 'en_cours'];
 
 // Comparaison d'ENSEMBLES, pas de cardinalités — règle de méthode de
 // docs/archive/PLAN-BETA.md (« un contrôle compare un ensemble exact »). Compter les
@@ -22,7 +24,7 @@ export function tousExercicesAutorises(idsRecus: string[], idsAutorises: string[
   return idsRecus.every(id => autorises.has(id));
 }
 
-export default withSentry(async function handler(req: any, res: any) {
+export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }

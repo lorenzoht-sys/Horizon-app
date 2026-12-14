@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EMPTY_WIZARD, type WizardData } from '../components/programme/ProgrammeWizard';
+import { EMPTY_WIZARD, type WizardData } from '../lib/programmeWizard';
 
 // Orchestration du wizard programme (ProgrammeWizardModal), dupliquée à
 // l'identique entre ProgrammePage.tsx (programme réel) et
