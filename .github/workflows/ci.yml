@@ -13,13 +13,15 @@ permissions:
 
 jobs:
   # Vérifications statiques : toujours exécutées, ne dépendent d'aucun
-  # environnement de staging. Volontairement SANS `npm run lint` (erreurs
-  # de lint pré-existantes, hors périmètre de la consolidation — voir
-  # docs/archive/AUDIT.md et docs/archive/PLAN-BETA.md).
+  # environnement de staging. Volontairement SANS `npm run lint` complet
+  # (erreurs de lint pré-existantes, hors périmètre de la consolidation — voir
+  # docs/archive/AUDIT.md et docs/archive/PLAN-BETA.md) : seul `lint:hooks`
+  # est bloquant, dans le job `build`. Le cliquet lint des agents
+  # (.claude/scripts/lint-cliquet.mjs) ne figure pas encore dans ce workflow.
   # Serveur de la cible Clever Cloud (clevercloud/serveur) : il exécute les
-  # routes api/ et les Edge Functions sans les modifier. Job à part, en Node 22 :
-  # le serveur lit directement le TypeScript des fonctions (Node >= 22.18), ce
-  # que le Node 20 du job `build` ne sait pas faire. `npm ci` est nécessaire pour
+  # routes api/ et les Edge Functions sans les modifier. Job à part, en Node 22
+  # comme le job `build` : le serveur lit directement le TypeScript des
+  # fonctions (Node >= 22.18). `npm ci` est nécessaire pour
   # charger les trois vraies fonctions et composer un PDF de facture.
   serveur-clevercloud:
     runs-on: ubuntu-latest
