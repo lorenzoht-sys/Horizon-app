@@ -293,9 +293,7 @@ export default function ParticipantProfile() {
         />
       </div>
 
-      {/* ── GRILLE 2 COLONNES ──────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-4 mb-4">
-        {/* Colonne gauche */}
         <div className="flex flex-col gap-3">
           <CarteSante participant={participant} bilanInitial={bilanInitial} onModifier={() => navigate(`/participants/${id}/modifier`)} />
           <CarteAutonomieObjectifs participant={participant} onModifier={() => navigate(`/participants/${id}/modifier`)} />
@@ -311,7 +309,6 @@ export default function ParticipantProfile() {
             <SectionBilansAuto key={versionSuiviBilans} participant={participant} />
           )}
         </div>
-        {/* Colonne droite */}
         <div className="flex flex-col gap-3">
           {latestBilan && <CarteProfilFonctionnel participant={participant} bilans={participant.bilans} />}
           <CarteJournalFusion
@@ -335,7 +332,6 @@ export default function ParticipantProfile() {
         onGenererIA={creationProgramme.ouvrirConfigIA}
       />
 
-      {/* ── TABS ───────────────────────────────────────────────── */}
       <TabsSection activeTab={activeTab} setActiveTab={setActiveTab} tabs={TABS}>
         {activeTab === 'bilans' && (
           <OngletBilans
