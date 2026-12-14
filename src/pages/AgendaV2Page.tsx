@@ -1,9 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Calendar, dateFnsLocalizer, Views } from 'react-big-calendar';
-import * as DragAndDropAddon from 'react-big-calendar/lib/addons/dragAndDrop';
 import type { DragFromOutsideItemArgs } from 'react-big-calendar/lib/addons/dragAndDrop';
-import { format, parse, startOfWeek, getDay } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { format } from 'date-fns';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import 'react-big-calendar/lib/addons/dragAndDrop/styles.css';
 import { toast } from 'sonner';
@@ -32,10 +29,11 @@ import ModalEvenementAgenda from '../components/agenda/ModalEvenementAgenda';
 import ModalCreerSeanceManuelle from '../components/agenda/ModalCreerSeanceManuelle';
 import type { CalEvent } from '../lib/agendaCommun';
 import {
-  construireEvenementsCalendrier, nomBeneficiaireDe, evenementFantome, styleCreneau, styleEvenementCalendrier, contratDeSeance,
+  construireEvenementsCalendrier, nomBeneficiaireDe, evenementFantome, styleCreneau, contratDeSeance,
 } from '../lib/agendaV2';
 import { useActionsSeances } from './agenda-v2/useActionsSeances';
 import ColonneBeneficiaires from './agenda-v2/ColonneBeneficiaires';
+import CalendrierAgenda from './agenda-v2/CalendrierAgenda';
 import type { Seance, Participant, EvenementAgenda, CoursCollectif, StatutCoursCollectif } from '../types';
 
 // ============================================================================
@@ -93,31 +91,6 @@ import type { Seance, Participant, EvenementAgenda, CoursCollectif, StatutCoursC
 // distinct du glisser) est nouvelle sur cet écran — reprend le pattern déjà
 // en place dans PlanningGrilleView (patientSelectionneId).
 // ============================================================================
-
-// L'import profond 'react-big-calendar/lib/addons/dragAndDrop' est un module
-// CommonJS : selon les bundlers, l'interop ESM place la fonction réelle sur
-// .default (dev) ou double-imbriquée sur .default.default (build de prod
-// observé sur ce projet, esbuild/Rolldown) — on résout les deux cas plutôt
-// que de dépendre d'un seul niveau d'interop.
-const withDragAndDrop = (() => {
-  const ns = DragAndDropAddon as unknown as { default: unknown };
-  const candidate = ns.default as { default?: unknown } | undefined;
-  if (typeof candidate === 'function') return candidate as typeof DragAndDropAddon.default;
-  if (typeof candidate?.default === 'function') return candidate.default as typeof DragAndDropAddon.default;
-  throw new Error("Impossible de résoudre l'export par défaut de react-big-calendar/addons/dragAndDrop");
-})();
-
-const DnDCalendar = withDragAndDrop<CalEvent>(Calendar);
-
-const localizer = dateFnsLocalizer({
-  format,
-  parse,
-  startOfWeek: (date: Date) => startOfWeek(date, { weekStartsOn: 1 }),
-  getDay,
-  locales: { fr },
-});
-
-// ── Page principale ────────────────────────────────────────────────────────────
 
 export default function AgendaV2Page() {
   const { seances, bulkCreerSeances, modifierSeance, supprimerSeance, creerSeance, detecterConflits } = useAgenda();
@@ -232,122 +205,34 @@ export default function AgendaV2Page() {
           setBeneficiaireGlisse={setBeneficiaireGlisse}
         />
 
-        {/* Calendrier */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between mb-3">
-            {/* Légende couleurs — identique à AgendaPage.tsx */}
-            <div className="flex flex-wrap gap-3 text-xs text-gray-500">
-              {[
-                { couleur: '#1A5F9E', label: "Aujourd'hui" },
-                { couleur: '#5B9BD5', label: 'Planifiée' },
-                { couleur: '#3B6D11', label: 'Réalisée' },
-                { couleur: '#EF4444', label: 'Annulée' },
-                { couleur: '#8B5CF6', label: 'Bilan' },
-              ].map(({ couleur, label }) => (
-                <div key={label} className="flex items-center gap-1.5">
-                  <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: couleur }} />
-                  {label}
-                </div>
-              ))}
-              <div className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: 'rgba(13, 148, 136, 0.16)', border: '1px solid rgba(13, 148, 136, 0.4)' }} />
-                Dispo bénéficiaire sélectionné
-              </div>
-              <div className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ background: 'repeating-linear-gradient(45deg,#fee2e2,#fee2e2 3px,#fef2f2 3px,#fef2f2 9px)' }} />
-                Mes indisponibilités
-              </div>
-              <div className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: '#0d9488' }} />
-                Séance du bénéficiaire sélectionné
-              </div>
-              <div className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: '#6B7280', border: '1px dashed rgba(0,0,0,0.45)' }} />
-                Événement d'agenda — couleur libre, bordure en tirets (ni une séance ni un vrai bénéficiaire)
-              </div>
-              <div className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: '#DB2777' }} />
-                Cours collectif
-              </div>
-            </div>
-
-            <div className="flex-shrink-0 flex gap-2">
-              <button
-                type="button"
-                onClick={() => { setSlotInitialSeance(undefined); setNouvelleSeanceOuverte(true); }}
-                className="bg-primary text-white text-xs font-semibold rounded-xl px-3 py-2 hover:bg-dark transition-colors"
-              >
-                + Nouvelle séance
-              </button>
-              <button
-                type="button"
-                onClick={() => setNouveauCoursCollectifOuvert(true)}
-                className="text-white text-xs font-semibold rounded-xl px-3 py-2 hover:opacity-90 transition-opacity"
-                style={{ backgroundColor: '#DB2777' }}
-              >
-                + Nouveau cours collectif
-              </button>
-              <button
-                type="button"
-                onClick={() => setNouvelEvenementOuvert(true)}
-                className="bg-dark text-white text-xs font-semibold rounded-xl px-3 py-2 hover:opacity-90 transition-opacity"
-              >
-                + Ajouter un événement
-              </button>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm" style={{ height: 660 }}>
-            <DnDCalendar
-              localizer={localizer}
-              events={events}
-              defaultView={Views.WEEK}
-              views={[Views.MONTH, Views.WEEK, Views.DAY]}
-              culture="fr"
-              messages={{
-                next: 'Suivant', previous: 'Précédent', today: "Aujourd'hui",
-                month: 'Mois', week: 'Semaine', day: 'Jour',
-                showMore: (n: number) => `+${n} de plus`,
-              }}
-              eventPropGetter={(event: CalEvent) => styleEvenementCalendrier(event, participantSelectionne, categories)}
-              onSelectEvent={(event: CalEvent) => {
-                if (event.kind === 'evenement') { setEvenementEdite(event.resource); return; }
-                if (event.kind === 'cours_collectif') {
-                  // Les bénéficiaires répondent depuis leur espace, pendant que l'agenda est ouvert :
-                  // on relit avant d'ouvrir le cours pour ne pas montrer des réponses périmées.
-                  void rechargerCoursCollectifs();
-                  setCoursCollectifSelectionne(event.resource);
-                  return;
-                }
-                setSeanceEditee(event.resource);
-              }}
-              onDropFromOutside={onDropFromOutside}
-              dragFromOutsideItem={dragFromOutsideItem}
-              onEventDrop={handleEventDrop}
-              draggableAccessor={(event: CalEvent) => event.kind === 'seance'}
-              resizable={false}
-              // Clic (ou clic-glisser) sur un créneau vide → création manuelle
-              // (bouton "Nouvelle séance"), avec date/heure pré-remplies —
-              // équivalent de handleSelectSlot dans l'ancien /agenda. Chemin
-              // indépendant du glisser-déposer externe (onDropFromOutside),
-              // qui reste réservé aux bénéficiaires sous contrat actif.
-              selectable
-              onSelectSlot={(slotInfo: { start: Date }) => {
-                setSlotInitialSeance({ date: format(slotInfo.start, 'yyyy-MM-dd'), heureDebut: format(slotInfo.start, 'HH:mm') });
-                setNouvelleSeanceOuverte(true);
-              }}
-              slotPropGetter={slotPropGetter}
-              step={15}
-              timeslots={4}
-              min={new Date(0, 0, 0, 7, 0)}
-              max={new Date(0, 0, 0, 21, 0)}
-              formats={{
-                dayHeaderFormat: (date: Date) => date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
-              }}
-              popup
-            />
-          </div>
-        </div>
+        <CalendrierAgenda
+          events={events}
+          participantSelectionne={participantSelectionne}
+          categories={categories}
+          onNouvelleSeance={() => { setSlotInitialSeance(undefined); setNouvelleSeanceOuverte(true); }}
+          onNouveauCoursCollectif={() => setNouveauCoursCollectifOuvert(true)}
+          onNouvelEvenement={() => setNouvelEvenementOuvert(true)}
+          onSelectEvent={(event: CalEvent) => {
+            if (event.kind === 'evenement') { setEvenementEdite(event.resource); return; }
+            if (event.kind === 'cours_collectif') {
+              // Les bénéficiaires répondent depuis leur espace, pendant que l'agenda est ouvert :
+              // on relit avant d'ouvrir le cours pour ne pas montrer des réponses périmées.
+              void rechargerCoursCollectifs();
+              setCoursCollectifSelectionne(event.resource);
+              return;
+            }
+            setSeanceEditee(event.resource);
+          }}
+          onDropFromOutside={onDropFromOutside}
+          dragFromOutsideItem={dragFromOutsideItem}
+          onEventDrop={handleEventDrop}
+          // Créneau vide cliqué : création manuelle pré-remplie (voir CalendrierAgenda).
+          onSelectSlot={(slotInfo: { start: Date }) => {
+            setSlotInitialSeance({ date: format(slotInfo.start, 'yyyy-MM-dd'), heureDebut: format(slotInfo.start, 'HH:mm') });
+            setNouvelleSeanceOuverte(true);
+          }}
+          slotPropGetter={slotPropGetter}
+        />
       </div>
 
       {seanceEditee && (() => {
