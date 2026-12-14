@@ -6,6 +6,7 @@
 
 import { getServiceClient, verifyPatientToken, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
 import { withSentry } from '../_lib/sentry.js';
+import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import { COLONNES_SEANCE_EXPOSEE } from '../_lib/colonnesSeancesExposees.js';
 import { lireLignesCoursPatient, construireCoursPatient } from '../_lib/coursPatient.js';
 import { captureMessage } from '../_lib/sentry.js';
@@ -120,7 +121,9 @@ export function filtrerBilan(bilan: any, sedentariteVisible: boolean, fatigueVis
   return bilan;
 }
 
-export default withSentry(async function handler(req: any, res: any) {
+type LigneBrute = { id: string } & Record<string, unknown>;
+
+export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -229,7 +232,7 @@ export default withSentry(async function handler(req: any, res: any) {
   }
 
   const bilans = visibilite.bilans
-    ? (bilansRes.data ?? []).map((b: any) => filtrerBilan(b, sedentariteVisible, fatigueVisible))
+    ? (bilansRes.data ?? []).map((b) => filtrerBilan(b, sedentariteVisible, fatigueVisible))
     : [];
   const seances = visibilite.rdv ? (seancesRes.data ?? []) : [];
   // Les cours suivent le réglage « rendez-vous ». Une erreur sur CETTE lecture ne doit
@@ -241,11 +244,14 @@ export default withSentry(async function handler(req: any, res: any) {
   const coursCollectifs = visibilite.rdv && !coursRes.error ? construireCoursPatient(coursRes.data ?? []) : [];
 
   const programmes = visibilite.programme ? (programmesRes.data ?? []) : [];
-  const v2ProgrammeIds = programmes.filter((p: any) => p.type != null).map((p: any) => p.id);
+  const v2ProgrammeIds = programmes
+    .filter((p: { type: string | null }) => p.type != null)
+    .map((p: { id: string }) => p.id);
 
-  let programmeSeances: any[] = [];
-  let programmePlanning: any[] = [];
-  let programmeExercices: any[] = [];
+  // Lignes select('*') renvoyées telles quelles au front : seul `id` est lu ici.
+  let programmeSeances: LigneBrute[] = [];
+  let programmePlanning: LigneBrute[] = [];
+  let programmeExercices: LigneBrute[] = [];
 
   if (v2ProgrammeIds.length > 0) {
     const [seancesV2Res, planningRes] = await Promise.all([
@@ -255,7 +261,7 @@ export default withSentry(async function handler(req: any, res: any) {
     programmeSeances = seancesV2Res.data ?? [];
     programmePlanning = planningRes.data ?? [];
 
-    const seanceIds = programmeSeances.map((s: any) => s.id);
+    const seanceIds = programmeSeances.map((s) => s.id);
     if (seanceIds.length > 0) {
       const exRes = await supabase
         .from('programme_exercices')
@@ -274,13 +280,13 @@ export default withSentry(async function handler(req: any, res: any) {
     .limit(15);
 
   const seancesPatient = spRes.data ?? [];
-  let exercicesRealises: any[] = [];
+  let exercicesRealises: { seance_patient_id: string | null; realise: boolean | null }[] = [];
 
   if (seancesPatient.length > 0) {
     const erRes = await supabase
       .from('exercices_realises')
       .select('seance_patient_id, realise')
-      .in('seance_patient_id', seancesPatient.map((s: any) => s.id));
+      .in('seance_patient_id', seancesPatient.map((s: { id: string }) => s.id));
     exercicesRealises = erRes.data ?? [];
   }
 
@@ -294,7 +300,7 @@ export default withSentry(async function handler(req: any, res: any) {
 
   const seancesAutonomesCount: Record<string, number> = {};
   for (const row of allSpRes.data ?? []) {
-    const progId = (row as any).programme_id as string;
+    const progId = (row as { programme_id: string | null }).programme_id as string;
     seancesAutonomesCount[progId] = (seancesAutonomesCount[progId] ?? 0) + 1;
   }
 
@@ -314,7 +320,7 @@ export default withSentry(async function handler(req: any, res: any) {
     seancesPatient,
     exercicesRealises,
     seancesAutonomesCount,
-    testsEtalonsActifs: (testsActifsRes.data ?? []).map((r: any) => r.test_id as string),
+    testsEtalonsActifs: (testsActifsRes.data ?? []).map((r: { test_id: string }) => r.test_id),
     testsEtalonsResultats: testsResultatsRes.data ?? [],
     exercicesLibresActifs: exLibresActifsRes.data ?? [],
     exercicesLibresValidations: exLibresValidationsRes.data ?? [],
