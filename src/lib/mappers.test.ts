@@ -4,6 +4,7 @@ import {
   dbToParticipationCoursCollectif, participationCoursCollectifToDb,
   dbToSeance, seanceToDb,
   dbToParticipant, participantToDb,
+  structureMiseAJourToDb,
 } from './mappers';
 import { ALL_TESTS } from '../data/profiles';
 import type { Bilan, TestKey } from '../types';
@@ -328,6 +329,30 @@ describe('dbToParticipant / participantToDb — beneficiaireSap (décision 3 du 
   it('« Hors SAP » par défaut : ligne sans la colonne, fiche sans le champ (restauration d\'une ancienne sauvegarde)', () => {
     expect(dbToParticipant({ id: 'p1', nom: 'X', prenom: 'Y' }).beneficiaireSap).toBe(false);
     expect(participantToDb({ id: 'p1', nom: 'X', prenom: 'Y' } as never).beneficiaire_sap).toBe(false);
+  });
+});
+
+describe('structureMiseAJourToDb — mise à jour partielle (2026-12-14)', () => {
+  it("n'écrit pas le type ni l'état actif quand le formulaire ne les envoie pas", () => {
+    // Formulaire de la fiche structure : ni « type » ni « actif ».
+    const colonnes = structureMiseAJourToDb({
+      nom: 'Structure X', contactEmail: 'x@example.com', tarifSeance: 50, frequenceFacturation: 'mensuelle',
+      contactNom: undefined, contactTelephone: undefined, adresse: undefined,
+    });
+    expect(colonnes).not.toHaveProperty('type');
+    expect(colonnes).not.toHaveProperty('actif');
+    expect(colonnes).toEqual({
+      nom: 'Structure X', contact_email: 'x@example.com', tarif_seance: 50, frequence_facturation: 'mensuelle',
+      contact_nom: null, contact_telephone: null, adresse: null,
+    });
+  });
+
+  it('écrit les champs présents, y compris type et actif', () => {
+    expect(structureMiseAJourToDb({ type: 'ehpad', actif: false })).toEqual({ type: 'ehpad', actif: false });
+  });
+
+  it('un objet vide ne produit aucune colonne', () => {
+    expect(structureMiseAJourToDb({})).toEqual({});
   });
 });
 
