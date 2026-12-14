@@ -73,7 +73,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
 
   // ── (b) Affichage ou décision : mauvais jour affiché, borne de champ ou
   // statut calculé la nuit (lot Q-32).
-  { fichier: 'hooks/useFactures.ts', categorie: 'b: affichage ou décision', occurrences: 3, pourquoi: 'bascule en_retard (:62, :91, :142)' },
   { fichier: 'pages/ParticipantProfile.tsx', categorie: 'b: affichage ou décision', occurrences: 2, pourquoi: 'contexte des bilans et « today » (:196, :218)' },
   { fichier: 'components/participant/ParticipantCard.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'aujourdhui (:60)' },
   { fichier: 'components/map/MapView.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'bilanAFaire (:58)' },
@@ -87,8 +86,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
   { fichier: 'components/participant/ContratsTab.tsx', categorie: 'b: affichage ou décision', occurrences: 2, pourquoi: 'borne min (:169) et today (:229)' },
   { fichier: 'pages/ContratNouveauPage.tsx', categorie: 'b: affichage ou décision', occurrences: 2, pourquoi: 'dates initiales du formulaire de contrat (:55, :59)' },
   { fichier: 'components/agenda/ModalNouveauCoursCollectif.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'date initiale du formulaire (:34)' },
-  { fichier: 'pages/StatsPage.tsx', categorie: 'b: affichage ou décision', occurrences: 3, pourquoi: 'dernierJourMois = new Date(a, m, 0), faux à toute heure (:100, code dormant derrière EBAUCHE_FACTURATION_VISIBLE) ; date d\'envoi initiale (:204, :336)' },
-  { fichier: 'pages/StructureDetail.tsx', categorie: 'b: affichage ou décision', occurrences: 2, pourquoi: 'dernierJour = new Date(y, m, 0), faux à toute heure (:26, même drapeau) ; date d\'envoi initiale (:65)' },
   { fichier: 'components/participant/ModalGenerationContrat.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'date de signature affichée (:49)' },
   { fichier: 'lib/agendaCommun.ts', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'constante TODAY figée au chargement du module, en UTC (:9)' },
   { fichier: 'hooks/useProgramme.ts', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: "getMondayISO garde l'heure courante (:12)" },
@@ -216,9 +213,11 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     expect(aResserrer).toEqual([]);
   });
 
-  it('le total gelé au 2026-12-10 est de 64 occurrences', () => {
+  it('le total gelé est de 56 occurrences (64 au 2026-12-10)', () => {
     // Ce compte ne doit que baisser : le mettre à jour avec la liste blanche.
+    // 64 → 56 le 2026-12-14 : le retrait de l'ébauche factures_suivi (#271) a
+    // supprimé les 8 occurrences de useFactures, StatsPage et StructureDetail.
     const total = LISTE_BLANCHE.reduce((s, e) => s + e.occurrences, 0);
-    expect(total).toBe(64);
+    expect(total).toBe(56);
   });
 });
