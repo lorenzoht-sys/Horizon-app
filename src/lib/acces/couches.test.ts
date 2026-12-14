@@ -112,9 +112,9 @@ function verifierListeBlanche(constatees: string[], listeBlanche: readonly strin
 // (src/lib/session.ts, src/lib/acces/, src/hooks/).
 // ---------------------------------------------------------------------------
 
-// Pourquoi : les pages d'authentification appellent Supabase Auth en direct
-// au lieu de passer par src/lib/session.ts (ARCHITECTURE.md : « changer de
-// fournisseur d'authentification se fait dans une couche connue »).
+// Vide depuis le 2026-12-14 : les pages de connexion passent par src/lib/auth
+// (#290, Keycloak). ARCHITECTURE.md : « changer de fournisseur
+// d'authentification se fait dans une couche connue » ; ne pas rouvrir.
 const LISTE_BLANCHE_AUTH = [
 ] as const;
 
