@@ -453,10 +453,10 @@ BEGIN
   VALUES (v_dossier_id, v_praticien_id, 'Dossier Démo', 1);
 
   INSERT INTO exercices_personnalises (
-    praticien_id, dossier_id, ordre, nom, categorie, description,
+    praticien_id, ordre, nom, categorie, description,
     consigne_securite, niveaux, duree_estimee_minutes
   ) VALUES (
-    v_praticien_id, v_dossier_id, 1, 'Exercice personnalisé démo', 'renforcement',
+    v_praticien_id, 1, 'Exercice personnalisé démo', 'renforcement',
     'Description de démonstration de l''exercice personnalisé.',
     'Consigne de sécurité de démonstration.', '{"niveau1": "facile"}'::jsonb, 10
   );

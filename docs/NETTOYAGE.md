@@ -129,15 +129,27 @@ recette Clever Cloud ; 4 et 5 après la bascule HDS.
   (`templates_structure`) retirés, 0 ligne en production pour les deux
   (58 → 56 tables, 127 → 121 règles d'accès). Gardés sur décision de Lorenzo :
   `tm6_variantes` et `documents_partages` (partage avec le portail structure).
+- 2026-12-12 : base de données, lot Q-88a (migration `20261212100000`) :
+  colonnes mortes `praticiens.adresse` (remplacée par `adresse_rue`,
+  `adresse_code_postal`, `adresse_ville`) et `exercices_personnalises.dossier_id`
+  (remplacée par `dossier_exercice_membres`) retirées. La règle
+  `praticien_gere_exercices_personnalises` est recréée avec sa portée d'origine,
+  sans la clause sur `dossier_id` ; le cas correspondant du harnais
+  `rls-ecriture-cles` est retiré. La migration refuse de s'appliquer si
+  `praticiens.adresse` contient une valeur. `exercices_personnalises.ordre`
+  gardée (tri de la bibliothèque).
 
 ## État au 14/12/2026
 
-Dix-sept PR ouvertes, aucune fusionnée à cette date. Les PR #269 à #274
-touchent au schéma ou aux dépendances et ont été vérifiées ensemble sur la
-branche d'intégration (#275) : 56 → 53 tables, 121 → 120 règles d'accès
-(relevé de la CI, voir [`clevercloud/README.md`](../clevercloud/README.md)).
-Les migrations ne seront appliquées en staging puis en production qu'avec
-l'accord de Lorenzo ; la #272 se fait en deux étapes.
+Les PR #269 à #274 touchent au schéma ou aux dépendances et ont été vérifiées
+ensemble sur la branche d'intégration (#275) : 56 → 53 tables, 121 → 120
+règles d'accès (relevé de la CI, voir
+[`clevercloud/README.md`](../clevercloud/README.md)). Le 14/12, #273 puis #269,
+#270 et #274 ont été fusionnées ; les migrations de #269, #270, #274 et la
+première étape de #272 ont été appliquées en production par Lorenzo, avant les
+fusions. Restent en production : la seconde étape de #272 (au moins une heure
+après son déploiement) et le retrait de `factures_suivi` (#271), qui attend
+l'export puis la suppression de ses dernières lignes.
 
 - #269 `perf(schema)` : retire 3 index redondants et indexe les clés étrangères et les colonnes filtrées par les règles d'accès.
 - #270 `fix(schema)` : retire aux rôles client des privilèges dont aucun code n'a besoin (TRUNCATE, REFERENCES, TRIGGER).
