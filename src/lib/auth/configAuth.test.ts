@@ -6,6 +6,7 @@ import {
   FOURNISSEUR_AUTH,
   choisirFournisseur,
   estRetourConnexion,
+  estRetourDeconnexion,
   lireConfigKeycloak,
   urlCompte,
   urlEmetteur,
@@ -81,5 +82,18 @@ describe('estRetourConnexion', () => {
     expect(estRetourConnexion('/', '?code=abc&state=xyz')).toBe(false);
     // Les liens Supabase de /reset-password ne doivent jamais être pris pour un retour Keycloak.
     expect(estRetourConnexion('/reset-password', '?error=access_denied&state=xyz')).toBe(false);
+  });
+});
+
+describe('estRetourDeconnexion', () => {
+  it('reconnaît /login avec le seul state', () => {
+    expect(estRetourDeconnexion('/login', '?state=xyz')).toBe(true);
+  });
+
+  it('ne confond pas avec un retour de connexion ni une autre adresse', () => {
+    expect(estRetourDeconnexion('/login', '?code=abc&state=xyz')).toBe(false);
+    expect(estRetourDeconnexion('/login', '?error=access_denied&state=xyz')).toBe(false);
+    expect(estRetourDeconnexion('/login', '')).toBe(false);
+    expect(estRetourDeconnexion('/', '?state=xyz')).toBe(false);
   });
 });

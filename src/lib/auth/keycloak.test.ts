@@ -9,6 +9,7 @@ const mgr = {
   signinRedirectCallback: vi.fn(),
   signinSilent: vi.fn(),
   signoutRedirect: vi.fn(),
+  signoutRedirectCallback: vi.fn(),
   removeUser: vi.fn(),
   events: {
     addUserUnloaded: vi.fn(),
@@ -55,7 +56,7 @@ beforeEach(() => {
   poserFenetre();
   parametresRecus = null;
   for (const f of [mgr.getUser, mgr.signinRedirect, mgr.signinRedirectCallback, mgr.signinSilent,
-    mgr.signoutRedirect, mgr.removeUser, mgr.events.addUserUnloaded, mgr.events.addSilentRenewError, replaceState]) {
+    mgr.signoutRedirect, mgr.signoutRedirectCallback, mgr.removeUser, mgr.events.addUserUnloaded, mgr.events.addSilentRenewError, replaceState]) {
     f.mockReset();
   }
 });
@@ -162,11 +163,32 @@ describe('sessionKeycloak', () => {
     expect(replaceState).toHaveBeenCalledTimes(1);
   });
 
+  it('retour de déconnexion (/login?state=…) : état consommé, state retiré de l’adresse', async () => {
+    poserFenetre('/login', '?state=xyz');
+    mgr.getUser.mockResolvedValue(null);
+    const { sessionKeycloak } = await charger();
+    expect(await sessionKeycloak()).toBeNull();
+    expect(mgr.signoutRedirectCallback).toHaveBeenCalledTimes(1);
+    expect(mgr.signinRedirectCallback).not.toHaveBeenCalled();
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/login');
+  });
+
+  it('retour de déconnexion à l’état inconnu : state retiré quand même, sans lever', async () => {
+    poserFenetre('/login', '?state=xyz');
+    mgr.signoutRedirectCallback.mockRejectedValue(new Error('No matching state'));
+    mgr.getUser.mockResolvedValue(null);
+    const { sessionKeycloak } = await charger();
+    expect(await sessionKeycloak()).toBeNull();
+    expect(replaceState).toHaveBeenCalledTimes(1);
+  });
+
   it('chargement ordinaire : pas d’échange de code', async () => {
     mgr.getUser.mockResolvedValue(utilisateur());
     const { sessionKeycloak } = await charger();
     expect((await sessionKeycloak())?.access_token).toBe('jeton-acces');
     expect(mgr.signinRedirectCallback).not.toHaveBeenCalled();
+    expect(mgr.signoutRedirectCallback).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
   });
 });
 

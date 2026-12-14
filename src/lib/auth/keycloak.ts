@@ -22,6 +22,7 @@ import type { UserManager, UserManagerSettings, User } from 'oidc-client-ts';
 import {
   type ConfigKeycloak,
   estRetourConnexion,
+  estRetourDeconnexion,
   lireConfigKeycloak,
   urlCompte,
   urlEmetteur,
@@ -121,6 +122,16 @@ export async function sessionKeycloak(): Promise<SessionPraticien | null> {
       queueMicrotask(() => prevenir('SIGNED_IN'));
     } catch (err) {
       console.error('[auth] Retour Keycloak refusé :', err instanceof Error ? err.message : 'erreur inconnue');
+    } finally {
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+    }
+  } else if (estRetourDeconnexion(window.location.pathname, window.location.search)) {
+    // Retour de déconnexion (/login?state=…) : on consomme l'état gardé par le
+    // client OIDC, puis on retire `state` de l'adresse, comme pour la connexion.
+    try {
+      await mgr.signoutRedirectCallback();
+    } catch {
+      // État inconnu ou déjà consommé (onglet rechargé) : rien à faire de plus.
     } finally {
       window.history.replaceState(window.history.state, '', window.location.pathname);
     }

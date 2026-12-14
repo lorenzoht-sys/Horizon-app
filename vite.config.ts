@@ -49,6 +49,10 @@ export default defineConfig({
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Fragment chargé seulement avec VITE_AUTH_FOURNISSEUR=keycloak (src/lib/auth/keycloak.ts,
+        // 2026-12-14). Interrupteur éteint, le précacher ferait télécharger ~67 Ko inutiles à
+        // chaque praticien et patient ; allumé, il est chargé à la demande à la connexion.
+        globIgnores: ['**/oidc-client-ts-*.js'],
         // Ajoute la gestion des notifications push (rappels-patients) au
         // service worker généré, sans toucher à la stratégie de cache
         // existante — voir public/push-sw.js.

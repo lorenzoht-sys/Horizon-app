@@ -106,6 +106,11 @@ Configuration du client dans le realm :
 - **`sub`** = UUID du praticien en base : les comptes sont importés en conservant leur identifiant, sinon `auth.uid()` ne reconnaît personne ;
 - claim **`role: authenticated`** dans le jeton d'accès (mappeur « Hardcoded claim »), que PostgREST lit pour choisir le rôle de la requête ; `email` dans le jeton d'identité (portée `email`) ;
 - jetons d'accès courts (5 min par défaut), puisque le serveur ne peut pas les révoquer avant expiration.
+- **rotation du jeton de rafraîchissement** : « Revoke Refresh Token » activé, « Refresh Token Max Reuse » à 0 (un jeton de rafraîchissement volé et rejoué invalide la session) ;
+- **« SSO Session Idle »** au plus égal au délai de déconnexion pour inactivité de l'application (une heure, `DELAI_INACTIVITE_MS` de `src/lib/inactivite.ts`) : la session Keycloak ne doit pas survivre plus longtemps que celle de l'application ;
+- **CSP** : au moment de la bascule, ajouter le domaine Keycloak **exact** (sans joker) à `connect-src` dans `vercel.json`, et donc dans la CSP servie par le serveur Clever Cloud, qui reprend les en-têtes de ce fichier. Sans lui, l'échange du code et le renouvellement des jetons sont bloqués par le navigateur.
+
+Recette, en plus des e2e : vérifier que les Edge Functions (`analyser-seance`, `facturation-envoi`, `facturation-pdf`) acceptent le jeton Keycloak, et observer le délai de démarrage. `App.tsx` attend la session au plus 4,5 s, et ce délai couvre le chargement d'`oidc-client-ts` et l'échange du code. S'il est dépassé, l'événement `SIGNED_IN` rattrape la connexion, mais l'écran de connexion apparaît un instant.
 
 ## Ressources prévues
 
@@ -161,6 +166,7 @@ lui-même identifiants et secrets.
 ## Liste de vérification avant bascule
 
 - [ ] Staging Clever Cloud : e2e et harnais RLS verts, recette manuelle des trois espaces.
+- [ ] Connexion Keycloak : Edge Functions acceptant le jeton Keycloak, délai de démarrage sous 4,5 s au retour de connexion, domaine Keycloak exact dans `connect-src`.
 - [ ] Contrat HDS signé ; chiffrement au repos vérifié sur PostgreSQL et Cellar.
 - [ ] Rapport du nettoyeur relu sur le dump de **production** ; `sql/03_facture_pdf_sans_pg_net.sql` joué et `REPRISE_FACTURES_PDF=1` : une facture validée en recette obtient son PDF.
 - [ ] Praticiens importés dans Keycloak avec leurs UUID ; e-mail de réinitialisation du mot de passe prêt.

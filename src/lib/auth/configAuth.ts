@@ -87,3 +87,13 @@ export function estRetourConnexion(chemin: string, requete: string): boolean {
   const p = new URLSearchParams(requete.replace(/^\?/, ''));
   return p.has('state') && (p.has('code') || p.has('error'));
 }
+
+/**
+ * Vrai si l'adresse courante est un retour de Keycloak après DÉCONNEXION :
+ * Keycloak renvoie sur /login avec le seul `state` (ni `code`, ni `error`).
+ */
+export function estRetourDeconnexion(chemin: string, requete: string): boolean {
+  if (chemin.replace(/\/+$/, '') !== '/login') return false;
+  const p = new URLSearchParams(requete.replace(/^\?/, ''));
+  return p.has('state') && !p.has('code') && !p.has('error');
+}
