@@ -57,15 +57,16 @@ import { SectionRappelsPatient } from './fiche-beneficiaire/SectionRappelsPatien
 import { TabsSection } from './fiche-beneficiaire/TabsSection';
 import { type TabId } from './fiche-beneficiaire/communs';
 import { progressionContrat } from '../lib/progressionContrat';
+import {
+  ongletFicheInitial, couleurAvatar, calculerImc, prochaineSeanceDe, formatDateLongue,
+  exercicesAffichesProgramme, detailExercice, pourcentageObjectif,
+} from '../lib/ficheBeneficiaire';
+import { labelBorg, labelBienEtre, labelBorgPraticien, retourDuJour, couleurTaux, statsAssiduite } from '../lib/assiduiteBeneficiaire';
+import { payloadCreationProgramme, dernierBilanDe, libelleObjectifIA, texteReponsesIA } from '../lib/creationProgramme';
 
 const METHODE_LABEL: Record<string, string> = {
   oral_note: 'oral noté', ecrit: 'écrit', numerique: 'numérique', declare_import: "déclaré à l'import",
 };
-
-const AVATAR_COLORS = ['#1A5F9E', 'var(--color-teal)', '#8B5CF6', '#F59E0B', '#EF4444', '#EC4899'];
-function avatarColor(id: string): string {
-  return AVATAR_COLORS[id.charCodeAt(0) % AVATAR_COLORS.length];
-}
 
 const PROFILS_HANDICAP: { id: ProfilHandicap; label: string; emoji: string }[] = [
   { id: 'fauteuil_roulant', label: 'Fauteuil roulant',    emoji: '♿' },
@@ -74,41 +75,6 @@ const PROFILS_HANDICAP: { id: ProfilHandicap; label: string; emoji: string }[] =
   { id: 'sep',              label: 'Sclérose en plaques',  emoji: '🎗️' },
 ];
 
-function formatDate(date: string): string {
-  return new Date(date + 'T12:00').toLocaleDateString('fr-FR', {
-    day: 'numeric', month: 'long', year: 'numeric',
-  });
-}
-
-// ── Types ressentis ───────────────────────────────────────────────────────────
-
-// RetourSeance : voir src/lib/suiviBeneficiaire.ts
-
-// Libellés Borg RPE simplifié (valeurs utilisées : 2/4/6/8/10)
-const BORG_LABEL: Record<number, string> = {
-  2: 'Très facile', 4: 'Facile', 6: 'Modéré', 8: 'Difficile', 10: 'Très difficile',
-};
-const BIEN_ETRE_LABEL: Record<number, string> = {
-  1: 'Très bien', 2: 'Bien', 3: 'Correct', 4: 'Fatigué', 5: 'Épuisé',
-};
-
-function labelBorg(v: number): string { return BORG_LABEL[v] ?? `${v}`; }
-function labelBienEtre(v: number): string { return BIEN_ETRE_LABEL[v] ?? `${v}`; }
-
-// Libellé Borg côté praticien (carte de séance, onglet Assiduité) — distinct du
-// libellé simplifié utilisé pour le graphique ci-dessus.
-const BORG_LABEL_PRATICIEN: Record<number, string> = {
-  2: 'Borg 2 — Très léger', 4: 'Borg 4 — Léger', 6: 'Borg 6 — Modéré', 8: 'Borg 8 — Intense', 10: 'Borg 10 — Très intense',
-};
-function labelBorgPraticien(v: number): string { return BORG_LABEL_PRATICIEN[v] ?? `Borg ${v}`; }
-
-// Normalise une date Supabase ("YYYY-MM-DD" pour une colonne DATE, mais
-// potentiellement "YYYY-MM-DDTHH:mm:ss+00:00" pour une colonne TIMESTAMP) en
-// "YYYY-MM-DD" — seances_patient ayant été créée hors migration (Studio), son
-// type de colonne réel n'est pas garanti identique à celui de retours_seance.
-function dateOnly(s: string): string { return s.slice(0, 10); }
-
-// ── Main ──────────────────────────────────────────────────────────────────────
 
 export default function ParticipantProfile() {
   const { id } = useParams<{ id: string }>();
@@ -162,8 +128,7 @@ export default function ParticipantProfile() {
   // ?onglet=contrats : accès direct depuis le contrôle de la facturation (2026-11-19).
   const [params] = useSearchParams();
   const ongletDemande = params.get('onglet');
-  const [activeTab, setActiveTab]           = useState<TabId>(
-    (['bilans', 'contrats', 'cours', 'assiduite', 'documents', 'rappels'] as TabId[]).includes(ongletDemande as TabId) ? ongletDemande as TabId : 'bilans');
+  const [activeTab, setActiveTab]           = useState<TabId>(ongletFicheInitial(ongletDemande));
   const [seancesStats, setSeancesStats]     = useState<SeancePatientStat[]>([]);
   const [retours, setRetours]               = useState<RetourSeance[]>([]);
 
@@ -213,62 +178,17 @@ export default function ParticipantProfile() {
   const latestBilan    = sortedBilans[sortedBilans.length - 1] ?? null;
   const contratActif   = contrats.find(c => c.participantId === participant.id && c.statut === 'actif') ?? null;
   const contratsCount  = contrats.filter(c => c.participantId === participant.id).length;
-  const color          = avatarColor(participant.id);
+  const color          = couleurAvatar(participant.id);
   const age            = libelleAge(participant.dateNaissance);
   const today          = new Date().toISOString().slice(0, 10);
-  const imc            = participant.taille && participant.poids
-    ? Math.round((participant.poids / ((participant.taille / 100) ** 2)) * 10) / 10 : null;
-  const prochaineSeance = seances
-    .filter(s => s.participantId === participant.id && s.statut === 'planifiee' && s.date >= today)
-    .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
+  const imc            = calculerImc(participant.taille, participant.poids);
+  const prochaineSeance = prochaineSeanceDe(seances, participant.id, today);
   const hasAddress     = Boolean(participant.adresseRue?.trim() && participant.adresseVille?.trim());
   const brouillon      = getBrouillon(participant.id);
 
-  // Programme affiché sur la fiche : programmeActif (useProgramme, V1) lit une colonne
-  // JSON `exercices` sur la table `programmes`, laissée VIDE par toute création récente
-  // (useProgrammeV2.createProgramme insère `exercices: []` — les exercices vivent dans
-  // programme_seances/programme_exercices depuis la V2, seul chemin de création restant
-  // dans ProgrammePage.tsx). Résultat avant ce chantier : la carte ci-dessous n'affichait
-  // ni compte ni liste d'exercices pour tout programme créé aujourd'hui — pas seulement
-  // "limité à 4", comme le diagnostic initial du chantier le supposait (vérifié en lisant
-  // useProgramme.ts, useProgrammeV2.ts et dbToProgramme, lib/mappers.ts).
-  // titre/dateCreation/objectif restent lisibles via programmeActif (V1) même pour une
-  // ligne V2 : createProgramme (V2) les écrit aussi sur les colonnes historiques
-  // (titre/date_creation/objectif — "backward compat", useProgrammeV2.ts) pour ne pas
-  // casser ce composant. Seuls exercices/count doivent donc être re-sourcés depuis V2.
+  // Exercices re-sourcés depuis la V2 quand elle existe : voir lib/ficheBeneficiaire.ts.
   const activeProgV2 = programmesV2.find(p => p.actif) ?? null;
-  type ExerciceAffiche = {
-    id: string; nom: string; series?: number; repetitions?: number;
-    dureeSecondes?: number; notes?: string; seanceNom?: string;
-  };
-  const exercicesAffiches: ExerciceAffiche[] = activeProgV2
-    ? [...activeProgV2.seances]
-        .sort((a, b) => a.ordre - b.ordre)
-        .flatMap(s => [...s.exercices]
-          .sort((a, b) => a.ordre - b.ordre)
-          .map(e => ({
-            id: e.id,
-            nom: e.nom,
-            series: e.series,
-            repetitions: e.repetitions,
-            dureeSecondes: e.dureeSecondes,
-            notes: e.description || e.conseilSecurite || undefined,
-            // Regroupement affiché seulement si le programme a plusieurs
-            // séances distinctes (ex. "Séance A" / "Séance B") — inutile de
-            // le répéter s'il n'y en a qu'une.
-            seanceNom: activeProgV2.seances.length > 1 ? s.nom : undefined,
-          })))
-    // Repli V1 : programme légacy jamais migré vers V2 (plus créé par l'UI
-    // actuelle, voir commentaire ci-dessus) — exerciceId brut faute de
-    // catalogue chargé ici, comportement inchangé par rapport à avant.
-    : (programmeActif?.exercices ?? []).map(e => ({
-        id: e.exerciceId,
-        nom: e.exerciceId.replace(/-/g, ' '),
-        series: e.series,
-        repetitions: e.repetitions,
-        dureeSecondes: e.dureeSecondes,
-        notes: e.notePersonnalisee,
-      }));
+  const exercicesAffiches = exercicesAffichesProgramme(activeProgV2, programmeActif?.exercices ?? []);
 
   // PDF du programme en cours, sans passer par la page Programme. Même export que
   // ProgrammePage / EspacePatient (exportProgrammePDF normalise V1 et V2). La version V2
@@ -330,32 +250,7 @@ export default function ParticipantProfile() {
   // l'entrée mobile ne s'ouvre que quand il n'y a pas encore de programme
   // actif (voir la carte "Programme" plus bas dans ce fichier).
   async function handleSaveWizardCreation() {
-    const objectifSeancesAutonomes = wizardDataCreation.objectifSeancesAutonomes.trim()
-      ? Number(wizardDataCreation.objectifSeancesAutonomes)
-      : undefined;
-    const payload = {
-      nom: wizardDataCreation.nom,
-      objectif: wizardDataCreation.objectif || undefined,
-      objectifSeancesAutonomes: objectifSeancesAutonomes != null && objectifSeancesAutonomes > 0 ? objectifSeancesAutonomes : undefined,
-      messageMotivation: wizardDataCreation.messageMotivation || undefined,
-      type: wizardDataCreation.type,
-      seances: wizardDataCreation.seances.map(s => ({
-        tempId: s.tempId,
-        nom: s.nom,
-        exercices: s.exercices.map(ex => ({
-          nom: ex.nom,
-          categorie: ex.categorie || undefined,
-          description: ex.description || undefined,
-          conseilSecurite: ex.conseilSecurite || undefined,
-          series: ex.mode !== 'total' ? ex.series : undefined,
-          repetitions: ex.mode === 'reps' ? ex.repetitions : undefined,
-          dureeSecondes: (ex.mode === 'duree' || ex.mode === 'total') ? ex.dureeSecondes : undefined,
-          exerciceId: ex.exerciceId || undefined,
-          niveau: ex.niveau || undefined,
-        })),
-      })),
-      planning: wizardDataCreation.planning,
-    };
+    const payload = payloadCreationProgramme(wizardDataCreation);
 
     const ok = await handleSaveWizardCreationBase(async () => {
       const created = await createProgramme(payload);
@@ -376,19 +271,9 @@ export default function ParticipantProfile() {
   async function construireProgrammeIA(): Promise<ProgrammeIA> {
     if (!participant) throw new Error('Participant introuvable');
 
-    const bilans = participant.bilans ?? [];
-    const dernierBilan = bilans.length
-      ? [...bilans].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0]
-      : null;
-
-    const objectifLabel = configIA.objectif === 'personnalise'
-      ? (configIA.objectifPersonnalise || 'objectif personnalisé du patient')
-      : OBJECTIFS_IA.find(o => o.value === configIA.objectif)?.label ?? configIA.objectif;
-
-    const reponsesTexte = questionsIA
-      .map((q, i) => (reponsesIA[i]?.trim() ? `- ${q}\n  Réponse : ${reponsesIA[i].trim()}` : null))
-      .filter(Boolean)
-      .join('\n');
+    const dernierBilan = dernierBilanDe(participant.bilans ?? []);
+    const objectifLabel = libelleObjectifIA(configIA, OBJECTIFS_IA);
+    const reponsesTexte = texteReponsesIA(questionsIA, reponsesIA);
 
     const catalogue = await loadExercicesPraticien();
 
@@ -649,7 +534,7 @@ export default function ParticipantProfile() {
                     ) : latestBilan && (
                       <span className="inline-flex items-center gap-2 text-[12px] font-semibold px-3 py-1.5 rounded-[10px]" style={{ background: '#F5F9FB', color: 'var(--color-ink-2)' }}>
                         <Clock size={13} aria-hidden="true" />
-                        Dernier bilan : {formatDate(latestBilan.date)}{echeance.etat === 'aucun' ? '' : ` · prochain ${echeance.libelle.toLowerCase()}`}
+                        Dernier bilan : {formatDateLongue(latestBilan.date)}{echeance.etat === 'aucun' ? '' : ` · prochain ${echeance.libelle.toLowerCase()}`}
                       </span>
                     )}
                     {brouillon && (
@@ -916,7 +801,7 @@ export default function ParticipantProfile() {
                 const objectif = activeProgV2?.objectifSeancesAutonomes;
                 if (!objectif) return null;
                 const nb = seancesAutonomesStats[activeProgV2!.id]?.count ?? 0;
-                const pct = Math.min(100, Math.round((nb / objectif) * 100));
+                const pct = pourcentageObjectif(nb, objectif);
                 return (
                   <div className="mt-2 flex items-center gap-2">
                     <span className="text-[11px] font-medium text-gray-500 whitespace-nowrap">🏃 Séances autonomes : {nb}/{objectif}</span>
@@ -959,11 +844,7 @@ export default function ParticipantProfile() {
                 {liste.map(ex => {
                   const enteteSeance = ex.seanceNom && ex.seanceNom !== derniereSeance;
                   if (enteteSeance) derniereSeance = ex.seanceNom;
-                  const detail = [
-                    ex.series != null && ex.repetitions != null ? `${ex.series} × ${ex.repetitions}` : null,
-                    ex.series != null && ex.repetitions == null && ex.dureeSecondes != null ? `${ex.series} × ${ex.dureeSecondes}s` : null,
-                    ex.series == null && ex.dureeSecondes != null ? `${ex.dureeSecondes}s` : null,
-                  ].filter(Boolean).join(' · ');
+                  const detail = detailExercice(ex);
                   return (
                     <div key={ex.id}>
                       {enteteSeance && (
@@ -1077,42 +958,10 @@ export default function ParticipantProfile() {
             </div>
           );
 
-          const now = new Date();
-          const j30 = new Date(now); j30.setDate(j30.getDate() - 30);
-          const j14 = new Date(now); j14.setDate(j14.getDate() - 14);
-          const j7  = new Date(now); j7.setDate(j7.getDate() - 7);
-
-          const s30 = seancesStats.filter(s => new Date(s.dateSeance) >= j30);
-          const s14 = seancesStats.filter(s => new Date(s.dateSeance) >= j14);
-
-          const totalRealises30 = s30.reduce((a, s) => a + s.nbRealises, 0);
-          const totalEx30       = s30.reduce((a, s) => a + s.nbTotal, 0);
-          const taux30          = totalEx30 > 0 ? Math.round((totalRealises30 / totalEx30) * 100) : null;
-
-          const totalRealises14 = s14.reduce((a, s) => a + s.nbRealises, 0);
-          const totalEx14       = s14.reduce((a, s) => a + s.nbTotal, 0);
-          const taux14          = totalEx14 > 0 ? Math.round((totalRealises14 / totalEx14) * 100) : null;
-
-          const derniereSeance  = seancesStats[0];
-          const joursInactivite = derniereSeance
-            ? Math.floor((now.getTime() - new Date(derniereSeance.dateSeance).getTime()) / 86400000)
-            : null;
-
-          const alerteDouleur = seancesStats.slice(0, 5).find(s =>
-            s.commentairePatient?.toLowerCase().match(/douleur|mal|fait mal|douloureux/)
-          );
-
-          // Ressentis post-séance (Borg RPE + bien-être) : alerte si 3 dernières séances dégradées
-          const last3 = retours.slice(0, 3);
-          const alerteEffort = retours.length >= 3 && last3.every(r => r.borgRpe >= 8);
-          const alerteBienEtre = retours.length >= 3 && last3.every(r => r.bienEtre >= 4);
-
-          // Données graphique (chronologique, anciens→récents)
-          const chartData = [...retours].reverse().slice(-20).map(r => ({
-            date: new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }),
-            Effort: r.borgRpe,
-            'Bien-être': r.bienEtre,
-          }));
+          const {
+            seances30, totalRealises30, totalEx30, taux30, taux14, joursInactivite,
+            alerteDouleur, alerteEffort, alerteBienEtre, chartData,
+          } = statsAssiduite(seancesStats, retours, new Date());
 
           return (
             <div className="space-y-5">
@@ -1163,13 +1012,13 @@ export default function ParticipantProfile() {
                 <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400 mb-3">Statistiques</div>
                 <div className="grid grid-cols-3 gap-3">
                   <div className="rounded-xl border border-gray-200/70 p-3 text-center">
-                    <div className="text-2xl font-bold" style={{ color: taux30 !== null && taux30 >= 70 ? '#16A34A' : taux30 !== null && taux30 >= 50 ? '#EA580C' : '#DC2626' }}>
+                    <div className="text-2xl font-bold" style={{ color: couleurTaux(taux30) }}>
                       {taux30 !== null ? `${taux30}%` : '—'}
                     </div>
                     <div className="text-[11px] text-gray-400 mt-0.5">Taux 30j</div>
                   </div>
                   <div className="rounded-xl border border-gray-200/70 p-3 text-center">
-                    <div className="text-2xl font-bold text-gray-800">{s30.length}</div>
+                    <div className="text-2xl font-bold text-gray-800">{seances30}</div>
                     <div className="text-[11px] text-gray-400 mt-0.5">Séances 30j</div>
                   </div>
                   <div className="rounded-xl border border-gray-200/70 p-3 text-center">
@@ -1184,7 +1033,7 @@ export default function ParticipantProfile() {
                         className="h-full rounded-full transition-all"
                         style={{
                           width: `${taux30}%`,
-                          background: taux30 >= 70 ? '#16A34A' : taux30 >= 50 ? '#EA580C' : '#DC2626',
+                          background: couleurTaux(taux30),
                         }}
                       />
                     </div>
@@ -1269,7 +1118,7 @@ export default function ParticipantProfile() {
                     const dateLabel = new Date(sp.dateSeance + 'T12:00').toLocaleDateString('fr-FR', {
                       weekday: 'short', day: 'numeric', month: 'short',
                     });
-                    const retour = retours.find(r => dateOnly(r.date) === dateOnly(sp.dateSeance));
+                    const retour = retourDuJour(retours, sp.dateSeance);
                     return (
                       <div key={sp.id} className="flex items-start gap-2.5 rounded-lg border border-gray-100 px-3 py-2.5">
                         <span className="text-sm flex-shrink-0 mt-0.5">{emoji}</span>
