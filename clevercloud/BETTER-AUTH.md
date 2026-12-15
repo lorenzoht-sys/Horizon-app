@@ -91,7 +91,7 @@ traiter au moment du code :
    remplacer `supabase.auth.admin.*` par l'API d'administration de Better Auth
    (greffon `admin`) ou par des requêtes sur son schéma. Invitation = compte
    créé sans mot de passe, puis e-mail « définir mon mot de passe ».
-6. **E-mails** (mot de passe oublié, invitation) : par Resend, qui envoie déjà
+6. **E-mails** (mot de passe oublié, invitation) : par Resend, dont le code envoie déjà
    les liens de facture. L'e-mail ne contient qu'un lien, aucune donnée de
    santé.
 
