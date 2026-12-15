@@ -42,7 +42,7 @@ import { SectionRappelsPatient } from './fiche-beneficiaire/SectionRappelsPatien
 import { TabsSection } from './fiche-beneficiaire/TabsSection';
 import { type TabId } from './fiche-beneficiaire/communs';
 import { progressionContrat } from '../lib/progressionContrat';
-import { ongletFicheInitial, couleurAvatar, calculerImc, prochaineSeanceDe } from '../lib/ficheBeneficiaire';
+import { ongletFicheInitial, vueFicheInitiale, type VueFiche, couleurAvatar, calculerImc, prochaineSeanceDe } from '../lib/ficheBeneficiaire';
 import { OngletAssiduite } from './fiche-beneficiaire/OngletAssiduite';
 import { OngletBilans } from './fiche-beneficiaire/OngletBilans';
 import { CarteProgramme } from './fiche-beneficiaire/CarteProgramme';
@@ -50,6 +50,10 @@ import { ModalSupprimerProgramme, ModalSupprimerBeneficiaire } from './fiche-ben
 import { IdentiteBeneficiaire } from './fiche-beneficiaire/IdentiteBeneficiaire';
 import { MenusFiche } from './fiche-beneficiaire/MenusFiche';
 import { BarreActionsFiche } from './fiche-beneficiaire/BarreActionsFiche';
+import { FicheMobile } from './fiche-beneficiaire/mobile/FicheMobile';
+import { EnTeteFicheMobile } from './fiche-beneficiaire/mobile/EnTeteFicheMobile';
+import { FeuilleActions } from './fiche-beneficiaire/mobile/FeuilleActions';
+import { CarteCoordonnees, CarteReperes } from './fiche-beneficiaire/mobile/CartesMobile';
 import { ModalesCreationProgramme } from './fiche-beneficiaire/ModalesCreationProgramme';
 import { useCreationProgrammeFiche } from '../hooks/useCreationProgrammeFiche';
 
@@ -86,6 +90,7 @@ export default function ParticipantProfile() {
   const [params] = useSearchParams();
   const ongletDemande = params.get('onglet');
   const [activeTab, setActiveTab]           = useState<TabId>(ongletFicheInitial(ongletDemande));
+  const [vueMobile, setVueMobile]           = useState<VueFiche>(vueFicheInitiale(ongletDemande));
   const [seancesStats, setSeancesStats]     = useState<SeancePatientStat[]>([]);
   const [retours, setRetours]               = useState<RetourSeance[]>([]);
 
@@ -237,7 +242,162 @@ export default function ParticipantProfile() {
     { id: 'rappels',   label: 'Rappels' },
   ];
 
-  return (
+  // Cartes communes aux deux mises en page.
+  const carteSante = (
+    <CarteSante participant={participant} bilanInitial={bilanInitial} onModifier={() => navigate(`/participants/${id}/modifier`)} />
+  );
+  const carteAutonomie = (
+    <CarteAutonomieObjectifs participant={participant} onModifier={() => navigate(`/participants/${id}/modifier`)} />
+  );
+  const carteDisponibilites = (
+    <CarteDisponibilites
+      participant={participant}
+      onSave={data => updateParticipant(id!, data)}
+    />
+  );
+  const carteStats = (
+    <CarteStats participant={participant} contratActif={contratActif} prochaineSeance={prochaineSeance} seances={seances} />
+  );
+  const carteSuiviBilans = (
+    <SectionSuiviBilans participant={participant} onChange={() => setVersionSuiviBilans(v => v + 1)} />
+  );
+  const carteProfil = latestBilan && <CarteProfilFonctionnel participant={participant} bilans={participant.bilans} />;
+  const carteJournal = (
+    <CarteJournalFusion
+      compteRendus={compteRendus}
+      coursRealises={entreesCours.filter(e => e.cours.statut === 'realise')}
+      onDicter={() => setShowDictee(true)}
+    />
+  );
+  const carteProgramme = (
+    <CarteProgramme
+      participant={participant}
+      programmeActif={programmeActif}
+      programmesV2={programmesV2}
+      seancesAutonomesStats={seancesAutonomesStats}
+      chargementProgrammesV2={chargementProgrammesV2}
+      isMobile={isMobile}
+      onSupprimer={() => setConfirmDeleteProg(true)}
+      onCreer={() => handleAction('programme')}
+      onUtiliserModele={() => setShowModeleModal(true)}
+      onGenererIA={creationProgramme.ouvrirConfigIA}
+    />
+  );
+  // Pose automatique dans l'agenda : bilans réguliers seulement. Remontée (key) après un
+  // changement de suivi, pour relire la fréquence enregistrée.
+  const carteBilansAuto = (contextesBilans.get(participant.id)?.suivi ?? 'regulier') === 'regulier' && (
+    <SectionBilansAuto key={versionSuiviBilans} participant={participant} />
+  );
+  const ongletBilans = (
+    <OngletBilans
+      participant={participant}
+      sortedBilans={sortedBilans}
+      latestBilan={latestBilan}
+      onSupprimerBilan={(bilanId) => deleteBilan(participant.id, bilanId)}
+    />
+  );
+  const contenuSuivi = (onglet: TabId) => (
+    <>
+      {onglet === 'contrats' && (
+        <ContratsTab participantId={participant.id} />
+      )}
+      {onglet === 'cours' && (
+        <CoursCollectifsTab entrees={entreesCours} aujourdhui={new Date().toLocaleDateString('sv-SE')} />
+      )}
+      {onglet === 'documents' && (
+        <DocumentsTab participantId={participant.id} />
+      )}
+      {onglet === 'assiduite' && <OngletAssiduite seancesStats={seancesStats} retours={retours} />}
+      {onglet === 'rappels' && (
+        <SectionRappelsPatient participantId={participant.id} />
+      )}
+    </>
+  );
+
+  // Téléphone : les mêmes cartes, réparties en quatre vues (15/12/2026). L'état (onglet, modales,
+  // données) reste dans cette page : il survit au passage d'une mise en page à l'autre.
+  const ongletSuivi: TabId = activeTab === 'bilans' ? 'contrats' : activeTab;
+  const ficheMobile = (
+    <FicheMobile
+      vue={vueMobile}
+      onChangerVue={setVueMobile}
+      enTete={
+        <EnTeteFicheMobile
+          participant={participant}
+          age={age}
+          structures={structures}
+          today={today}
+          bilanInitial={bilanInitial}
+          contexteBilan={contextesBilans.get(participant.id)}
+          brouillon={brouillon}
+          prochaineSeance={prochaineSeance}
+          onAction={handleAction}
+          onDicter={() => setShowDictee(true)}
+          onOuvrirActions={() => setMenuOuvert(true)}
+          onVoirBilans={() => {
+            setVueMobile('bilans');
+            // Les rubriques sont sous l'en-tête : sans défilement, le changement passerait inaperçu.
+            document.getElementById('fiche-rubriques')?.scrollIntoView();
+          }}
+        />
+      }
+    >
+      {vueMobile === 'resume' && (
+        <>
+          {carteStats}
+          {carteProgramme}
+          {carteJournal}
+          <CarteCoordonnees participant={participant} geocodeParticipant={geocodeParticipant} />
+        </>
+      )}
+      {vueMobile === 'sante' && (
+        <>
+          {carteSante}
+          {carteAutonomie}
+          <CarteReperes participant={participant} imc={imc} />
+          <button type="button" onClick={() => handleAction('modifier')} className="h-12 rounded-[12px] bg-white text-sm font-bold"
+            style={{ border: '1.5px solid #B5DDD2', color: 'var(--encre)' }}>
+            Compléter ou modifier la fiche
+          </button>
+        </>
+      )}
+      {vueMobile === 'bilans' && (
+        <>
+          {carteProfil}
+          <section className="carte-fiche bg-white" aria-labelledby="f-historique">
+            <h2 id="f-historique" className="titre-fiche mb-3">Historique des bilans</h2>
+            {ongletBilans}
+          </section>
+          {carteSuiviBilans}
+          {carteBilansAuto}
+        </>
+      )}
+      {vueMobile === 'suivi' && (
+        <>
+          <TabsSection activeTab={ongletSuivi} setActiveTab={setActiveTab} tabs={TABS.filter(t => t.id !== 'bilans')}>
+            {contenuSuivi(ongletSuivi)}
+          </TabsSection>
+          {carteDisponibilites}
+        </>
+      )}
+      {menuOuvert && (
+        <FeuilleActions
+          participant={participant}
+          updateParticipant={updateParticipant}
+          exportingDossier={exportingDossier}
+          chargementCours={chargementCours}
+          ouvertureEspacePatient={ouvertureEspacePatient}
+          onFermer={() => setMenuOuvert(false)}
+          onAction={handleAction}
+          onExportDossier={() => { void handleExportDossier(); }}
+          onEspacePatient={() => setShowEspacePatient(true)}
+          onVoirEspacePatient={() => { void handleVoirEspacePatient(); }}
+        />
+      )}
+    </FicheMobile>
+  );
+
+  const ficheOrdinateur = (
     <PageWrapper>
       <Link to="/" className="inline-flex items-center gap-1.5 text-[13px] text-gray-400 hover:text-gray-700 mb-4 transition-colors">
         <ArrowLeft size={14} /> Tableau de bord
@@ -295,66 +455,31 @@ export default function ParticipantProfile() {
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-4 mb-4">
         <div className="flex flex-col gap-3">
-          <CarteSante participant={participant} bilanInitial={bilanInitial} onModifier={() => navigate(`/participants/${id}/modifier`)} />
-          <CarteAutonomieObjectifs participant={participant} onModifier={() => navigate(`/participants/${id}/modifier`)} />
-          <CarteDisponibilites
-            participant={participant}
-            onSave={data => updateParticipant(id!, data)}
-          />
-          <CarteStats participant={participant} contratActif={contratActif} prochaineSeance={prochaineSeance} seances={seances} />
-          <SectionSuiviBilans participant={participant} onChange={() => setVersionSuiviBilans(v => v + 1)} />
-          {/* Pose automatique dans l'agenda : bilans réguliers seulement. Remontée (key) après un
-              changement de suivi, pour relire la fréquence enregistrée. */}
-          {(contextesBilans.get(participant.id)?.suivi ?? 'regulier') === 'regulier' && (
-            <SectionBilansAuto key={versionSuiviBilans} participant={participant} />
-          )}
+          {carteSante}
+          {carteAutonomie}
+          {carteDisponibilites}
+          {carteStats}
+          {carteSuiviBilans}
+          {carteBilansAuto}
         </div>
         <div className="flex flex-col gap-3">
-          {latestBilan && <CarteProfilFonctionnel participant={participant} bilans={participant.bilans} />}
-          <CarteJournalFusion
-            compteRendus={compteRendus}
-            coursRealises={entreesCours.filter(e => e.cours.statut === 'realise')}
-            onDicter={() => setShowDictee(true)}
-          />
+          {carteProfil}
+          {carteJournal}
         </div>
       </div>
 
-      <CarteProgramme
-        participant={participant}
-        programmeActif={programmeActif}
-        programmesV2={programmesV2}
-        seancesAutonomesStats={seancesAutonomesStats}
-        chargementProgrammesV2={chargementProgrammesV2}
-        isMobile={isMobile}
-        onSupprimer={() => setConfirmDeleteProg(true)}
-        onCreer={() => handleAction('programme')}
-        onUtiliserModele={() => setShowModeleModal(true)}
-        onGenererIA={creationProgramme.ouvrirConfigIA}
-      />
+      {carteProgramme}
 
       <TabsSection activeTab={activeTab} setActiveTab={setActiveTab} tabs={TABS}>
-        {activeTab === 'bilans' && (
-          <OngletBilans
-            participant={participant}
-            sortedBilans={sortedBilans}
-            latestBilan={latestBilan}
-            onSupprimerBilan={(bilanId) => deleteBilan(participant.id, bilanId)}
-          />
-        )}
-        {activeTab === 'contrats' && (
-          <ContratsTab participantId={participant.id} />
-        )}
-        {activeTab === 'cours' && (
-          <CoursCollectifsTab entrees={entreesCours} aujourdhui={new Date().toLocaleDateString('sv-SE')} />
-        )}
-        {activeTab === 'documents' && (
-          <DocumentsTab participantId={participant.id} />
-        )}
-        {activeTab === 'assiduite' && <OngletAssiduite seancesStats={seancesStats} retours={retours} />}
-        {activeTab === 'rappels' && (
-          <SectionRappelsPatient participantId={participant.id} />
-        )}
+        {activeTab === 'bilans' && ongletBilans}
+        {contenuSuivi(activeTab)}
       </TabsSection>
+    </PageWrapper>
+  );
+
+  return (
+    <>
+      {isMobile ? ficheMobile : ficheOrdinateur}
 
       {confirmDeleteProg && programmeActif && (
         <ModalSupprimerProgramme
@@ -438,7 +563,6 @@ export default function ParticipantProfile() {
       )}
 
       <ModalesCreationProgramme participant={participant} creation={creationProgramme} />
-
-    </PageWrapper>
+    </>
   );
 }

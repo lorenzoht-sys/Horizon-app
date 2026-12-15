@@ -195,6 +195,7 @@ test.describe.serial('Agenda mobile — catégories, objectif, bilans automatiqu
 
     await loginPraticien(page);
     await page.goto(`/participant/${participantId}`);
+    await page.getByRole('tab', { name: 'Bilans' }).click();
     const interrupteur = page.getByRole('switch', { name: 'Bilans automatiques' });
     await interrupteur.scrollIntoViewIfNeeded();
     await expect(interrupteur).toHaveAttribute('aria-checked', 'false');

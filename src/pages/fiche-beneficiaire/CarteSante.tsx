@@ -48,9 +48,9 @@ export function CarteSante({ participant, bilanInitial, onModifier }: {
   if (!hasContent) return null;
 
   return (
-    <div className="bg-white rounded-[18px] p-4 sm:p-5 shadow-sm" style={{ border: '1px solid #E2EEEE' }}>
+    <div className="carte-fiche bg-white rounded-[18px] p-4 sm:p-5 shadow-sm" style={{ border: '1px solid #E2EEEE' }}>
       <div className="flex items-center justify-between mb-3">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.08em]" style={{ color: 'var(--color-ink-2)' }}>Profil de santé</div>
+        <div className="titre-fiche text-[11px] font-semibold uppercase tracking-[0.08em]" style={{ color: 'var(--color-ink-2)' }}>Profil de santé</div>
         <button
           onClick={onModifier}
           className="text-[12px] font-semibold hover:text-primary flex items-center gap-1 transition-colors"
@@ -65,7 +65,7 @@ export function CarteSante({ participant, bilanInitial, onModifier }: {
         <div className="space-y-2 mb-4">
           {lignes.map((l, i) => (
             // Libellé écrit au lieu d'un émoji (23/11/2026) : plus lisible, et pareil sur tous les téléphones.
-            <div key={i} className="flex gap-2 text-[13px] leading-relaxed" style={{ color: '#3D4C5A' }}>
+            <div key={i} className="ligne-fiche flex gap-2 text-[13px] leading-relaxed" style={{ color: '#3D4C5A' }}>
               <span className="flex-shrink-0 font-bold" style={{ color: 'var(--color-ink)' }}>{l.icon}</span>
               <span>{l.texte}</span>
             </div>
@@ -81,13 +81,13 @@ export function CarteSante({ participant, bilanInitial, onModifier }: {
             <div className="space-y-1.5 mb-2">
               {traitementsActifs.map(t => (
                 <div key={t.id} className="flex items-center gap-2 text-[13px] flex-wrap">
-                  <span className="flex-shrink-0">💊</span>
+                  <span className="emoji-fiche flex-shrink-0">💊</span>
                   <span className="font-medium text-gray-700">{t.nom || '—'}</span>
                   {t.dose && <span className="text-gray-400">· {t.dose}</span>}
                   {t.frequence && <span className="text-gray-400">· {t.frequence}</span>}
                   {(t.moments?.length ?? 0) > 0 && <span className="text-gray-400">· {formatMomentsTraitement(t.moments)}</span>}
                   {t.effetSecondaire && <span className="text-gray-400 text-[12px]">— {t.effetSecondaire}</span>}
-                  <span className="ml-auto text-[10px] font-semibold text-green-600 bg-green-50 border border-green-200 px-1.5 py-0.5 rounded-full whitespace-nowrap">En cours ✅</span>
+                  <span className="emoji-fiche ml-auto text-[10px] font-semibold text-green-600 bg-green-50 border border-green-200 px-1.5 py-0.5 rounded-full whitespace-nowrap">En cours ✅</span>
                 </div>
               ))}
             </div>
@@ -107,7 +107,7 @@ export function CarteSante({ participant, bilanInitial, onModifier }: {
                 <div className="space-y-1 border border-gray-100 rounded-lg p-2">
                   {traitementsArretes.map(t => (
                     <div key={t.id} className="flex items-center gap-2 text-[12px] text-gray-400">
-                      <span>💊</span>
+                      <span className="emoji-fiche">💊</span>
                       <span className="line-through">{t.nom}</span>
                       {t.dose && <span>· {t.dose}</span>}
                       <span className="ml-auto text-[10px] bg-gray-100 border border-gray-200 px-1.5 py-0.5 rounded-full whitespace-nowrap">
@@ -130,7 +130,7 @@ export function CarteSante({ participant, bilanInitial, onModifier }: {
             {antecedents.map(a => (
               <div key={a.id}>
                 <div className="flex items-center gap-2 text-[13px]">
-                  <span className="flex-shrink-0">{getAntecedentIcon(a)}</span>
+                  <span className="emoji-fiche flex-shrink-0">{getAntecedentIcon(a)}</span>
                   <span className="font-medium text-gray-700">{getAntecedentTitre(a)}</span>
                   {a.douleur === 'oui' && (
                     <span className="text-[10px] text-orange-600 bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded-full">Douleur liée</span>
@@ -162,17 +162,17 @@ export function CarteSante({ participant, bilanInitial, onModifier }: {
             {contactsSante.map((c, i) => (
               <div key={i}>
                 <div className="flex items-center gap-2 text-[13px] flex-wrap">
-                  <span className="flex-shrink-0">🩺</span>
+                  <span className="emoji-fiche flex-shrink-0">🩺</span>
                   <span className="font-medium text-gray-700">{[c.prenom, c.nom].filter(Boolean).join(' ') || '—'}</span>
                   {c.profession && <span className="text-gray-400">· {c.profession}</span>}
                   {c.telephone && (
-                    <a href={`tel:${c.telephone}`} className="text-gray-500 hover:text-gray-800 transition-colors">
-                      📞 {c.telephone}
+                    <a href={`tel:${c.telephone}`} className="lien-fiche text-gray-500 hover:text-gray-800 transition-colors">
+                      <span className="emoji-fiche">📞 </span>{c.telephone}
                     </a>
                   )}
                   {c.email && (
-                    <a href={`mailto:${c.email}`} className="text-gray-500 hover:text-gray-800 transition-colors">
-                      ✉️ {c.email}
+                    <a href={`mailto:${c.email}`} className="lien-fiche text-gray-500 hover:text-gray-800 transition-colors">
+                      <span className="emoji-fiche">✉️ </span>{c.email}
                     </a>
                   )}
                 </div>

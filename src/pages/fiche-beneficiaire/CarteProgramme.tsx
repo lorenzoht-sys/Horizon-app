@@ -54,10 +54,10 @@ export function CarteProgramme({
   }
 
   return programmeActif ? (
-      <div className="bg-white rounded-xl border border-gray-200/50 shadow-sm mb-4 p-5">
+      <div className="carte-fiche bg-white rounded-xl border border-gray-200/50 shadow-sm mb-4 p-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400 mb-1">Programme en cours</div>
+            <div className="titre-fiche text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400 mb-1">Programme en cours</div>
             <div className="font-heading font-semibold text-dark text-[15px]">{programmeActif.titre}</div>
             <div className="text-[12px] text-gray-400 mt-0.5">
               Généré le {new Date(programmeActif.dateCreation).toLocaleDateString('fr-FR')}
@@ -70,7 +70,7 @@ export function CarteProgramme({
               const pct = pourcentageObjectif(nb, objectif);
               return (
                 <div className="mt-2 flex items-center gap-2">
-                  <span className="text-[11px] font-medium text-gray-500 whitespace-nowrap">🏃 Séances autonomes : {nb}/{objectif}</span>
+                  <span className="text-[11px] font-medium text-gray-500 whitespace-nowrap"><span className="emoji-fiche">🏃 </span>Séances autonomes : {nb}/{objectif}</span>
                   <div className="h-1.5 w-20 bg-gray-100 rounded-full overflow-hidden">
                     <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
                   </div>
@@ -87,12 +87,16 @@ export function CarteProgramme({
             >
               <Download size={12} /> {pdfProgrammeEnCours ? 'Génération…' : 'PDF'}
             </button>
-            <button
-              onClick={() => navigate(`/participant/${participant.id}/programme`)}
-              className="text-xs font-medium text-primary border border-primary/30 hover:bg-primary/5 px-3 py-1.5 rounded-lg transition-colors"
-            >
-              Voir complet →
-            </button>
+            {/* Pas sur téléphone : la page Programme n'y existe pas (« Bientôt en version mobile ») ;
+                « Voir tout » déplie les exercices ici (15/12/2026). */}
+            {!isMobile && (
+              <button
+                onClick={() => navigate(`/participant/${participant.id}/programme`)}
+                className="text-xs font-medium text-primary border border-primary/30 hover:bg-primary/5 px-3 py-1.5 rounded-lg transition-colors"
+              >
+                Voir complet →
+              </button>
+            )}
             <button
               onClick={onSupprimer}
               className="text-xs text-red-400 hover:text-red-600 border border-red-200 hover:border-red-400 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1"
@@ -144,8 +148,8 @@ export function CarteProgramme({
         )}
       </div>
     ) : (
-      <div className="bg-white rounded-xl border border-gray-200/50 shadow-sm mb-4 p-5">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400 mb-1">Programme</div>
+      <div className="carte-fiche bg-white rounded-xl border border-gray-200/50 shadow-sm mb-4 p-5">
+        <div className="titre-fiche text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400 mb-1">Programme</div>
         <div className="text-[13px] text-gray-500 mb-3">Aucun programme en cours pour ce bénéficiaire.</div>
         <div className="flex flex-wrap items-center gap-2">
           <button

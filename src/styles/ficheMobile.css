@@ -1,0 +1,111 @@
+/*
+ * Fiche bénéficiaire sur téléphone (15/12/2026, demande de Lorenzo). Portée limitée à .fiche-mobile,
+ * que seule la mise en page téléphone pose (src/pages/fiche-beneficiaire/mobile/FicheMobile.tsx) :
+ * l'ordinateur ne change pas.
+ *
+ * Les cartes sont communes aux deux écrans et écrivent leurs classes à la main (rayons de 12 à 26 px,
+ * titres gris de 11 px en capitales, boutons de 28 px de haut). Ces règles les mettent d'accord avec
+ * l'accueil mobile et « Mes bénéficiaires », sans dupliquer les cartes ; même principe que
+ * charteFormulaire.css. Importé après les utilitaires Tailwind dans index.css.
+ */
+
+.fiche-mobile {
+  --rgb-primary: 26 154 127; /* #1A9A7F, vert des boutons de l'accueil mobile */
+  color: var(--encre);
+}
+
+/* ── Cartes ── */
+.fiche-mobile .carte-fiche,
+.fiche-mobile .onglets-fiche {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--trait);
+  border-radius: 20px;
+  box-shadow: none;
+}
+/* !important : certaines cartes fixent leur gris dans un attribut style. */
+.fiche-mobile .titre-fiche {
+  color: var(--encre) !important;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-transform: none;
+}
+/* Titres de sous-parties : mot normal plutôt que petites capitales grises. */
+.fiche-mobile .uppercase:not(.titre-fiche) {
+  color: var(--encre-2);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ── Textes : lisibles à bout de bras, contraste d'au moins 4,5:1 ── */
+.fiche-mobile :is(.text-gray-300, .text-gray-400, .text-gray-500) { color: var(--encre-2); }
+.fiche-mobile :is(.text-primary, .text-secondary) { color: var(--vert-action); }
+.fiche-mobile :is([class*='text-[10px]'], [class*='text-[11px]']):not(.titre-fiche):not(.uppercase) { font-size: 12px; }
+.fiche-mobile :is([class*='text-[12px]'], .text-xs) { font-size: 13px; }
+.fiche-mobile [class*='text-[13px]']:not(.titre-fiche):not(.uppercase) { font-size: 14px; }
+.fiche-mobile .text-red-400 { color: #B42318; }
+.fiche-mobile .emoji-fiche { display: none; }
+.fiche-mobile .ml-5 { margin-left: 0; }
+
+/* Libellé au-dessus de sa valeur : les longues valeurs ne s'alignaient sur rien. */
+.fiche-mobile .ligne-fiche { display: grid; grid-template-columns: 104px 1fr; gap: 10px; }
+.fiche-mobile .ligne-fiche > :first-child { color: var(--encre-2) !important; font-weight: 500; }
+.fiche-mobile .ligne-fiche > :last-child { color: var(--encre); overflow-wrap: anywhere; }
+.fiche-mobile .lien-fiche { display: inline-flex; align-items: center; min-height: 44px; color: var(--vert-action); font-weight: 700; }
+
+/* ── Boutons : 44 px, la taille d'un doigt ── */
+.fiche-mobile :is(.carte-fiche, .onglets-fiche) button:not([role='switch']) { min-height: 44px; }
+.fiche-mobile :is(.carte-fiche, .contenu-onglet) button.border,
+.fiche-mobile :is(.carte-fiche, .contenu-onglet) :is(button, a).bg-primary { min-height: 44px; border-radius: 12px; }
+.fiche-mobile .carte-fiche :is(select, input[type='date'], input[type='time'], input[type='number']),
+.fiche-mobile .contenu-onglet :is(select, input[type='date'], input[type='time'], input[type='number']) {
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 16px; /* en dessous, iOS zoome sur la page */
+}
+.fiche-mobile :is(input[type='radio'], input[type='checkbox']) { width: 20px; height: 20px; accent-color: var(--vert-action); }
+.fiche-mobile :is(button, a):focus-visible,
+.feuille-actions button:focus-visible { outline: 2px solid var(--vert-action); outline-offset: 2px; }
+
+/* Filets entre les lignes d'une même carte. */
+.ligne-info + .ligne-info,
+.groupe-actions > button + button { border-top: 1px solid #EEF4F4; }
+
+/* ── Cartes particulières ── */
+.fiche-mobile .prochain-rdv-fiche { display: none; } /* déjà en tête de fiche */
+
+.fiche-mobile .tuiles-tests { grid-template-columns: 1fr 1fr; }
+.fiche-mobile .tuile-test { min-width: 0; padding: 12px; }
+.fiche-mobile .tuile-test > :first-child { flex-direction: column; gap: 6px; }
+
+/* Historique : la frise mangeait la largeur et empilait les résultats un par ligne. */
+.fiche-mobile .frise-bilans { display: none; }
+.fiche-mobile .ligne-bilan { flex-wrap: wrap; gap: 10px; border-color: var(--trait); border-radius: 14px; }
+.fiche-mobile .ligne-bilan > :nth-child(2) { flex-basis: calc(100% - 60px); }
+.fiche-mobile .actions-bilan { width: 100%; border-top: 1px solid #EEF4F4; padding-top: 4px; margin-bottom: -8px; }
+.fiche-mobile .actions-bilan > * { min-width: 44px; min-height: 44px; justify-content: center; display: inline-flex; align-items: center; }
+.fiche-mobile .actions-bilan > a { margin-right: auto; color: var(--vert-action); font-size: 14px; font-weight: 700; }
+
+/* Carte de chaleur : le nom du test passe à la ligne, pour que « Dernier » tienne à l'écran. */
+.fiche-mobile .carte-fiche table td:first-child { white-space: normal; padding-right: 6px; }
+.fiche-mobile .carte-fiche table th { min-width: 0; padding-left: 3px; padding-right: 3px; }
+.fiche-mobile .carte-fiche table td { padding-left: 3px; padding-right: 3px; }
+
+/* ── Rubriques du suivi : pastilles à faire défiler, comme les filtres de « Mes bénéficiaires » ── */
+.fiche-mobile .onglets-fiche { padding: 14px 0 0; overflow: hidden; }
+.fiche-mobile .barre-onglets { gap: 8px; padding: 0 16px 14px; border-color: #EEF4F4; }
+.fiche-mobile .barre-onglets button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--trait);
+  border-radius: 999px;
+  color: var(--encre);
+  font-weight: 700;
+}
+.fiche-mobile .barre-onglets button[aria-pressed='true'] { background: #E3F4EF; border-color: #C6E8DE; color: var(--vert-action); }
+.fiche-mobile .trait-onglet { display: none; }
+.fiche-mobile .contenu-onglet { padding: 16px; }

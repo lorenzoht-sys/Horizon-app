@@ -1,7 +1,7 @@
 // Calculs de la fiche bénéficiaire (ParticipantProfile.tsx), sortis de la page
 // lors de son découpage (lots Q-11 / Q-71, 2026-12) pour être testés sans
 // rendu. Les règles sont reprises telles quelles : toute évolution se fait ici.
-import type { ExerciceProgramme, ProgrammeV2, Seance } from '../types';
+import type { ExerciceProgramme, Participant, ProgrammeV2, Seance } from '../types';
 
 type OngletFiche = 'bilans' | 'contrats' | 'cours' | 'assiduite' | 'documents' | 'rappels';
 
@@ -10,6 +10,35 @@ const ONGLETS_FICHE: OngletFiche[] = ['bilans', 'contrats', 'cours', 'assiduite'
 /** Onglet ouvert à l'arrivée : `?onglet=` s'il est connu (accès direct depuis le contrôle de la facturation, 2026-11-19), sinon l'historique des bilans. */
 export function ongletFicheInitial(demande: string | null): OngletFiche {
   return ONGLETS_FICHE.includes(demande as OngletFiche) ? demande as OngletFiche : 'bilans';
+}
+
+/** Recueil du consentement RGPD, en clair. */
+export const METHODE_LABEL: Record<string, string> = {
+  oral_note: 'oral noté', ecrit: 'écrit', numerique: 'numérique', declare_import: "déclaré à l'import",
+};
+
+/** Vues de la fiche sur téléphone (15/12/2026). */
+export type VueFiche = 'resume' | 'sante' | 'bilans' | 'suivi';
+
+/** Vue ouverte à l'arrivée sur téléphone : les liens `?onglet=` existants (contrôle de la facturation) y mènent aussi. */
+export function vueFicheInitiale(demande: string | null): VueFiche {
+  if (!ONGLETS_FICHE.includes(demande as OngletFiche)) return 'resume';
+  return demande === 'bilans' ? 'bilans' : 'suivi';
+}
+
+/** Lien Google Maps vers l'adresse, ou null si la rue ou la ville manque. */
+export function lienItineraire(p: Pick<Participant, 'adresseRue' | 'adresseCodePostal' | 'adresseVille'>): string | null {
+  if (!p.adresseRue?.trim() || !p.adresseVille?.trim()) return null;
+  const ville = [p.adresseCodePostal, p.adresseVille].filter(Boolean).join(' ');
+  return `https://maps.google.com/?q=${encodeURIComponent(`${p.adresseRue}, ${ville}`)}`;
+}
+
+// Téléphone : mêmes couleurs que l'accueil et « Mes bénéficiaires », pour qu'une personne garde la
+// sienne en passant de la liste à sa fiche.
+const AVATAR_COLORS_MOBILE = ['#2BB89A', '#1D9E9E', '#7D3C98', '#E67E22', '#C2187A', '#1A7F5A'];
+
+export function couleurAvatarMobile(id: string): string {
+  return AVATAR_COLORS_MOBILE[id.charCodeAt(0) % AVATAR_COLORS_MOBILE.length];
 }
 
 const AVATAR_COLORS = ['#1A5F9E', 'var(--color-teal)', '#8B5CF6', '#F59E0B', '#EF4444', '#EC4899'];

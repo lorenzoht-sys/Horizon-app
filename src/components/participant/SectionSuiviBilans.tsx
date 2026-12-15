@@ -45,8 +45,8 @@ export default function SectionSuiviBilans({ participant, onChange }: { particip
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm" data-testid="section-suivi-bilans">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400">Suivi des bilans</p>
+    <div className="carte-fiche bg-white rounded-2xl border border-gray-100 p-4 shadow-sm" data-testid="section-suivi-bilans">
+      <p className="titre-fiche text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400">Suivi des bilans</p>
       <fieldset className="mt-2 space-y-2" disabled={enCours}>
         <legend className="sr-only">Suivi des bilans de {participant.prenom} {participant.nom}</legend>
         {CHOIX.map(c => (

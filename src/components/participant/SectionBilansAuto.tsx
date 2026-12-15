@@ -113,10 +113,10 @@ export default function SectionBilansAuto({ participant }: { participant: Partic
   if (!charge) return null;
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 p-4 shadow-sm" data-testid="section-bilans-auto">
+    <div className="carte-fiche bg-white rounded-2xl border border-gray-100 p-4 shadow-sm" data-testid="section-bilans-auto">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400">Bilans automatiques</p>
+          <p className="titre-fiche text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400">Bilans automatiques</p>
           <p className="text-xs text-gray-500 mt-0.5">Le bilan prend la place de la séance habituelle de la semaine prévue.</p>
         </div>
         <button

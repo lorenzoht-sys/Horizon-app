@@ -11,15 +11,16 @@ export function TabsSection({ activeTab, setActiveTab, tabs, children }: {
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-200/60 shadow-sm">
+    <div className="onglets-fiche bg-white rounded-xl border border-gray-200/60 shadow-sm">
       {/* Tab bar */}
       {/* Défilement horizontal sur téléphone : les quatre onglets n'y tiennent pas. */}
-      <div className="flex border-b border-gray-200/60 px-2 sm:px-4 overflow-x-auto scrollbar-hide">
+      <div className="barre-onglets flex border-b border-gray-200/60 px-2 sm:px-4 overflow-x-auto scrollbar-hide">
         {tabs.map(tab => {
           const active = activeTab === tab.id;
           return (
             <button
               key={tab.id}
+              aria-pressed={active}
               onClick={() => setActiveTab(tab.id)}
               className={`relative flex flex-shrink-0 items-center gap-2 px-3 py-3.5 text-[13px] font-medium whitespace-nowrap transition-colors ${
                 active ? 'text-[#2BBFBF]' : 'text-gray-500 hover:text-gray-700'
@@ -32,14 +33,14 @@ export function TabsSection({ activeTab, setActiveTab, tabs, children }: {
                 </span>
               )}
               {active && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full" style={{ background: 'var(--color-teal)' }} />
+                <span className="trait-onglet absolute bottom-0 left-0 right-0 h-0.5 rounded-full" style={{ background: 'var(--color-teal)' }} />
               )}
             </button>
           );
         })}
       </div>
       {/* Tab content */}
-      <div className="p-3 sm:p-5">
+      <div className="contenu-onglet p-3 sm:p-5">
         {children}
       </div>
     </div>

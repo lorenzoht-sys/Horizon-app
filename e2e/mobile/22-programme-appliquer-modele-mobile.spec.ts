@@ -121,11 +121,11 @@ test.describe('Programme — appliquer un modèle depuis la fiche mobile (390×8
       await page.setViewportSize({ width: 390, height: 844 }).catch(() => {});
       await page.goto(participantUrl).catch(() => {});
       await page.waitForLoadState('networkidle').catch(() => {});
-      await page.getByRole('button', { name: '···' }).click().catch(() => {});
+      await page.getByRole('button', { name: 'Autres actions' }).click().catch(() => {});
       // Deux boutons "Supprimer" une fois le menu ouvert : celui du menu
-      // (participant) et celui de la carte programme — scoper au menu via
-      // sa classe Tailwind distinctive (w-52, ParticipantProfile.tsx).
-      await page.locator('div.w-52').getByRole('button', { name: 'Supprimer', exact: true }).click().catch(() => {});
+      // (participant) et celui de la carte programme — scoper à la
+      // feuille « Autres actions » (fiche-beneficiaire/mobile/FeuilleActions.tsx).
+      await page.getByRole('dialog', { name: 'Autres actions' }).getByRole('button', { name: 'Supprimer', exact: true }).click().catch(() => {});
       await page.getByRole('button', { name: 'Supprimer définitivement' }).click().catch(() => {});
       await page.waitForURL(/\/($|\?)/, { timeout: 10000 }).catch(() => {});
 

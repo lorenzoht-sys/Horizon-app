@@ -3,7 +3,7 @@ import { skipUnlessPraticien, loginPraticien, ouvrirFicheParticipant, env } from
 
 // Chantier « comparaison / évolution » : /participant/:id/comparaison
 // rejoint estRouteInterfaceUnique (src/lib/routesMobile.ts), atteignable
-// depuis la fiche (menu « ··· » → « Rapport d'évolution », désactivé sous 2
+// depuis la fiche (menu « Autres actions » → « Rapport d'évolution », désactivé sous 2
 // bilans — ParticipantProfile.tsx) et depuis le détail de bilan (bouton de
 // même nom, BilanDetail.tsx), tous deux déjà fusionnés.
 //
