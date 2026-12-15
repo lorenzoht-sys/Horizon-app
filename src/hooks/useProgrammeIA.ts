@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EMPTY_CONFIG_IA, type ConfigIA } from '../components/programme/ProgrammeIA';
+import { EMPTY_CONFIG_IA, type ConfigIA } from '../lib/configProgrammeIA';
 import type { ProgrammeIA } from '../utils/genererProgrammeIA';
 import type { Participant } from '../types';
 import { genererQuestionsClarification } from '../utils/genererProgrammeIA';
