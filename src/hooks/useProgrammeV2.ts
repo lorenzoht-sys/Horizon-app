@@ -66,24 +66,13 @@ function rowToProgrammeV2(
   };
 }
 
-// Le client réel, vu par l'interface minimale de l'enregistrement, sans
-// transtypage. Une simple annotation (`const c: ClientProgrammes = supabase`)
-// fait échouer tsc (TS2589) : en comparant les signatures, TypeScript tente
-// d'inférer le paramètre générique de résultat de `select` (postgrest-js)
-// depuis le type attendu et s'enfonce dans son analyseur de requête. Lire le
-// résultat de `select` dans une variable locale coupe cette inférence.
+// Le client réel, vu par l'interface minimale de l'enregistrement. Relayé
+// plutôt qu'annoté (`const c: ClientProgrammes = supabase`) : comparer les
+// signatures génériques de postgrest-js fait échouer tsc (TS2589).
 const clientProgrammes: ClientProgrammes = {
-  from: table => {
-    const requete = supabase.from(table);
-    return {
-      select: colonnes => {
-        const lecture = requete.select(colonnes);
-        return lecture;
-      },
-      insert: ligne => requete.insert(ligne),
-      update: valeurs => requete.update(valeurs),
-      delete: () => requete.delete(),
-    };
+  rpc: async (fonction, args) => {
+    const { data, error } = await supabase.rpc(fonction, args);
+    return { data, error };
   },
 };
 
@@ -277,10 +266,10 @@ export function useProgrammeV2(participantId: string) {
     id: string,
     data: ProgrammeAEnregistrer,
   ): Promise<ResultatEnregistrement> => {
-    const resultat = await enregistrerModificationProgramme(clientProgrammes, id, data, uuidv4);
-    // Échec après des écritures (lot Q-84b) : on recharge pour que la liste
-    // reflète la base, comme après un succès.
-    if (resultat.ok || resultat.partiel) await load();
+    const resultat = await enregistrerModificationProgramme(clientProgrammes, id, data);
+    // Transactionnel depuis le lot Q-51 : un échec n'a rien écrit, la liste
+    // affichée reste celle de la base.
+    if (resultat.ok) await load();
     return resultat;
   }, [load]);
 
