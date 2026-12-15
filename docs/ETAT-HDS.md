@@ -60,15 +60,20 @@ jetable, remplie de données **fictives** :
 Chiffres de la base, relevés le 15/12/2026 dans les journaux de la CI sur
 `main` (commit `5cd6072`) : 61 migrations, 53 tables (toutes avec leurs règles
 d'accès), 114 règles d'accès, 69 fonctions, 70 triggers. Le nettoyage (PR #269
-à #276, puis #298 et la suite) a retiré 3 tables et 7 règles d'accès depuis le
+à #274 et #276, puis les correctifs suivants) a retiré 3 tables et 7 règles d'accès depuis le
 14/12.
 
 ## 2. Ce qui a avancé depuis le 14/12
 
-- **Resend** ne reçoit plus le PDF des factures depuis le 03/12/2026 : l'e-mail
-  porte un lien personnel valable 30 jours. Le point « réduire ce que reçoit
-  Resend » est réglé.
-- PR de nettoyage #269 à #276 fusionnées. La table `factures_suivi` a été
+- **Resend** : depuis le 03/12/2026 (PR #259), le code n'envoie plus le PDF
+  des factures, mais un lien personnel valable 30 jours. Le déploiement des
+  fonctions `facturation-envoi` et `facture-lien` en production est manuel et
+  reste à confirmer. L'e-mail transmet encore à Resend l'adresse du
+  destinataire, le nom du praticien, le montant, la période et la mention
+  d'un suivi en activité physique adaptée : la décision sur Resend reste
+  ouverte.
+- PR de nettoyage #269 à #274 et #276 fusionnées (#275 n'était qu'une branche
+  d'intégration, à ne pas fusionner). La table `factures_suivi` a été
   retirée de la production. Les deux étapes de la #272 (`limites_debit`, puis
   retrait des trois anciennes tables) sont appliquées en production.
 - Écritures du praticien rendues atomiques pour les programmes et les modèles
@@ -82,6 +87,7 @@ d'accès), 114 règles d'accès, 69 fonctions, 70 triggers. Le nettoyage (PR #26
 | **Connexion des praticiens** | option Keycloak préparée derrière un interrupteur, éteinte. Option Better Auth cadrée dans `clevercloud/BETTER-AUTH.md`, rien de codé : serveur, écran de connexion (inchangé pour le praticien), administration des comptes, reprise des comptes | décision avec le prestataire, puis développement |
 | **Administration des comptes** (`api/admin.ts` : liste, invitation, désactivation des praticiens) | sur Clever Cloud, répond pour l'instant « non disponible » ; à brancher sur l'option retenue | développement |
 | **Anthropic** (assistant) | reçoit des données de santé et n'est pas HDS : le garder, le remplacer ou réduire ce qu'il reçoit | décision de Lorenzo |
+| **Resend** (e-mails des factures) | n'envoie plus le PDF (déploiement à confirmer) ; reçoit encore les éléments listés plus haut | décision de Lorenzo |
 
 ## 4. Ce qui reste côté exploitation (à faire par Lorenzo)
 
@@ -110,7 +116,7 @@ Liste de vérification (reprise de `clevercloud/README.md`) :
 6. Migrations en attente appliquées en production.
 7. Application en maintenance, puis transfert de la base : il doit se terminer sans aucun écart. Comparaison relancée juste avant la réouverture.
 8. Tâche planifiée de Supabase (job `rappels-patients-horaire`, créé à la main, absent des migrations : voir `docs/SCHEMA.md`) arrêtée **avant** d'activer celle de Clever Cloud, sinon les rappels partiraient en double.
-9. Décision prise pour Anthropic.
+9. Décision prise pour Anthropic et Resend ; envoi par lien confirmé en production.
 10. DNS basculé.
 11. Plan de retour arrière écrit.
 12. Toutes les écritures en production faites par Lorenzo seul.

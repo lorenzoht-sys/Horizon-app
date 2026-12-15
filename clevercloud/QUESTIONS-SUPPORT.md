@@ -28,7 +28,7 @@ L'architecture visée est la suivante :
 - PostgREST, qui expose la base en HTTP (application à part, ou dans la même image que l'application : voir question 16) ;
 - un add-on PostgreSQL ;
 - un add-on Cellar (stockage des factures en PDF, bucket privé) ;
-- la connexion des professionnels gérée par l'application elle-même (Better Auth), comptes dans l'add-on PostgreSQL. C'est l'option évoquée lors de notre rendez-vous de décembre 2026 ; elle remplace l'add-on Keycloak envisagé au départ.
+- la connexion des professionnels gérée par l'application elle-même (Better Auth), comptes dans l'add-on PostgreSQL. C'est l'option que nous privilégions à la suite de notre rendez-vous de décembre 2026, à la place de l'add-on Keycloak envisagé au départ (choix à confirmer avec notre prestataire).
 
 Le tout en zone `parhds`, dans une seule organisation.
 
@@ -40,7 +40,7 @@ suivantes, que nous préférons vous poser avant de créer les ressources.
 
 1. Quelles versions de PostgreSQL proposez-vous dans la zone `parhds` ? Nous avons besoin de la version 17.
 2. Quelles extensions sont disponibles, et l'utilisateur de l'add-on peut-il les créer lui-même : `pgcrypto` et `uuid-ossp` (indispensables), `pg_cron` et `pg_net` (facultatives : nous avons prévu de nous en passer) ?
-3. L'utilisateur de l'add-on peut-il créer des schémas supplémentaires (`auth`, `extensions`) ?
+3. L'utilisateur de l'add-on peut-il créer des schémas supplémentaires (`auth`, `extensions`, et `better_auth` pour les comptes des professionnels) ?
 
 **2. Rôles et droits**
 

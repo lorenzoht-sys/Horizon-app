@@ -33,6 +33,24 @@ Retour de l'hébergeur après le rendez-vous de décembre 2026 :
 redirection vers une page externe, pas de console de compte séparée, pas de
 domaine supplémentaire dans la CSP.
 
+## Changement de principe : des secrets d'authentification dans la base
+
+Jusqu'ici, le dépôt pose que **les mots de passe ne vivent jamais dans la base
+de santé** : `sql/01_compat_auth.sql` ne crée qu'un identifiant et un e-mail,
+et `scripts/transferer-base.sh` ne sort de `auth.users` que l'identifiant,
+l'e-mail et la date de création. Avec Better Auth, la base HDS contient en
+plus les empreintes des mots de passe, les sessions et les clés privées qui
+signent les jetons. C'est le prix d'un environnement unifié. Conséquences, à
+traiter au moment du code :
+
+- `scripts/nettoyer-dump.mjs`, `scripts/transferer-base.sh` et `scripts/comparer-bases.sh` excluent le
+  schéma de Better Auth, ou le traitent explicitement ;
+- une copie vers le staging n'emporte **jamais** ces tables ;
+- les sauvegardes de la base contiennent désormais des secrets
+  d'authentification ;
+- le commentaire de `sql/01_compat_auth.sql` et le tableau « Contenu » de
+  `README.md` sont mis à jour.
+
 ## Ce qu'il reste à coder
 
 1. **Monter Better Auth dans le serveur** (`serveur/serveur.mjs`), sous un
@@ -87,8 +105,8 @@ domaine supplémentaire dans la CSP.
 
 ## PostgREST : séparé ou dans la même image
 
-Le serveur parle déjà à PostgREST par une adresse (`POSTGREST_URL`, voir
-`serveur/relais.mjs`). Les deux montages fonctionnent donc sans toucher au
+Le serveur parle déjà à PostgREST par une adresse (`POSTGREST_URL`, lue par
+`serveur/serveur.mjs`). Les deux montages fonctionnent donc sans toucher au
 code de l'application :
 
 - **séparé** (prévu jusqu'ici) : une deuxième application Clever Cloud, avec
@@ -97,7 +115,8 @@ code de l'application :
   (ou par un petit superviseur) et écoute sur `127.0.0.1`. Dans ce cas,
   `POSTGREST_URL=http://127.0.0.1:<port>` : une seule application, PostgREST
   n'est pas joignable de l'extérieur, et le relais `/rest/v1` du serveur reste
-  le seul point d'entrée. Il reste à vérifier deux choses : le partage du pool
+  le seul point d'entrée. Travail : ajouter le binaire PostgREST à
+  `Dockerfile.app` et le lancer avec le serveur. Il reste à vérifier deux choses : le partage du pool
   de connexions (plan PostgreSQL) et le redémarrage de PostgREST s'il s'arrête.
 
 Si Clever Cloud propose PostgREST comme service géré dans la zone HDS, c'est
@@ -116,5 +135,8 @@ une troisième voie : seule l'adresse change.
   compte, avec les comptes de démonstration ;
 - un jeton expiré, mal signé, ou émis pour une autre audience est refusé par
   le serveur **et** par PostgREST ;
+- `PGRST_JWT_AUD` égal à `AUTH_AUDIENCE`. `PGRST_JWT_SECRET` est un jeu de
+  clés figé : une rotation des clés de Better Auth impose de le mettre à jour,
+  sinon PostgREST refuse les nouveaux jetons ;
 - `anon` et `authenticated` n'ont aucun accès au schéma de Better Auth ;
 - e2e et harnais RLS verts sur l'adresse de staging.
