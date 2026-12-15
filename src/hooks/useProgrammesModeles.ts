@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { v4 as uuidv4 } from 'uuid';
 import { supabase } from '../lib/supabase';
+import { enregistrerModele, type ClientModeles, type ModeleAEnregistrer } from '../lib/acces/modelesProgramme';
 import type {
   ProgrammeModele, ModeleSeance, ModeleExercice,
   ModelePlanning, TypeProgramme, JourProgramme,
@@ -63,28 +63,16 @@ function rowToProgrammeModele(
 
 // ── Hook ─────────────────────────────────────────────────────────────────────
 
-export interface ProgrammeModeleFormData {
-  nom: string;
-  objectif?: string;
-  objectifSeancesAutonomes?: number;
-  messageMotivation?: string;
-  type: TypeProgramme;
-  seances: Array<{
-    tempId: string;
-    nom: string;
-    description?: string;
-    exercices: Array<{
-      nom: string;
-      categorie?: string;
-      description?: string;
-      conseilSecurite?: string;
-      series?: number;
-      repetitions?: number;
-      dureeSecondes?: number;
-    }>;
-  }>;
-  planning: Partial<Record<JourProgramme, string | null>>;
-}
+/** Données du formulaire de modèle (ModelesProgrammePage, AppliquerModeleModal). */
+export type ProgrammeModeleFormData = ModeleAEnregistrer;
+
+// Relais du client réel vers l'interface minimale de modelesProgramme.ts.
+const clientModeles: ClientModeles = {
+  rpc: async (fonction, args) => {
+    const { data, error } = await supabase.rpc(fonction, args);
+    return { data, error };
+  },
+};
 
 export function useProgrammesModeles() {
   const [modeles, setModeles] = useState<ProgrammeModele[]>([]);
@@ -140,142 +128,22 @@ export function useProgrammesModeles() {
 
   useEffect(() => { void load(); }, [load]);
 
-  // ── Create ──────────────────────────────────────────────────────────────────
+  // ── Create / Update ─────────────────────────────────────────────────────────
+  // Une seule fonction SQL, une transaction (lot Q-51, second volet) : le modèle est écrit en entier ou pas
+  // du tout. Avant, une erreur en cours de route laissait un modèle vidé ou incomplet.
 
-  // Renvoie l'identifiant du modèle créé (null en cas d'échec). Une séance ou un exercice qui échoue
-  // à l'insertion n'est plus ignoré en silence : le modèle incomplet est supprimé (par son identifiant,
-  // les séances, exercices et planning suivent par ON DELETE CASCADE) et l'appelant reçoit null.
+  // Renvoie l'identifiant du modèle créé, ou null en cas d'échec (rien n'est créé).
   const createModele = useCallback(async (data: ProgrammeModeleFormData): Promise<string | null> => {
-    let echecs = 0;
-
-    const modeleId = uuidv4();
-
-    const { error: modeleError } = await supabase.from('programmes_modeles').insert({
-      id: modeleId,
-      nom: data.nom,
-      objectif: data.objectif ?? null,
-      objectif_seances_autonomes: data.objectifSeancesAutonomes ?? null,
-      message_motivation: data.messageMotivation ?? null,
-      type: data.type,
-    });
-    if (modeleError) { console.error('Erreur création modèle:', modeleError); return null; }
-
-    const tempIdToRealId: Record<string, string> = {};
-    for (let i = 0; i < data.seances.length; i++) {
-      const seance = data.seances[i];
-      const seanceId = uuidv4();
-      tempIdToRealId[seance.tempId] = seanceId;
-
-      const { error: seanceError } = await supabase.from('programme_modele_seances').insert({
-        id: seanceId,
-        modele_id: modeleId,
-        nom: seance.nom,
-        description: seance.description ?? null,
-        ordre: i + 1,
-      });
-      if (seanceError) { console.error('Erreur création séance modèle:', seanceError); echecs++; continue; }
-
-      for (let j = 0; j < seance.exercices.length; j++) {
-        const ex = seance.exercices[j];
-        const { error: exError } = await supabase.from('programme_modele_exercices').insert({
-          id: uuidv4(),
-          seance_id: seanceId,
-          nom: ex.nom,
-          categorie: ex.categorie ?? null,
-          description: ex.description ?? null,
-          conseil_securite: ex.conseilSecurite ?? null,
-          series: ex.series ?? null,
-          repetitions: ex.repetitions ?? null,
-          duree_secondes: ex.dureeSecondes ?? null,
-          ordre: j + 1,
-        });
-        if (exError) { console.error('Erreur création exercice modèle:', exError); echecs++; }
-      }
-    }
-
-    const JOURS: JourProgramme[] = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-    for (const jour of JOURS) {
-      const tempId = data.planning[jour];
-      if (!tempId) continue;
-      const seanceId = tempIdToRealId[tempId];
-      if (!seanceId) continue;
-      const { error: planError } = await supabase.from('programme_modele_planning').insert({
-        id: uuidv4(),
-        modele_id: modeleId,
-        seance_id: seanceId,
-        jour,
-      });
-      if (planError) { console.error('Erreur création planning modèle:', planError); echecs++; }
-    }
-
-    if (echecs > 0) {
-      await supabase.from('programmes_modeles').delete().eq('id', modeleId);
-      await load();
-      return null;
-    }
-
+    const modeleId = await enregistrerModele(clientModeles, null, data);
     await load();
     return modeleId;
   }, [load]);
 
-  // ── Update ───────────────────────────────────────────────────────────────────
-
+  // Renvoie false en cas d'échec : le modèle est alors inchangé.
   const updateModele = useCallback(async (id: string, data: ProgrammeModeleFormData): Promise<boolean> => {
-    const { error: modeleError } = await supabase.from('programmes_modeles').update({
-      nom: data.nom,
-      objectif: data.objectif ?? null,
-      objectif_seances_autonomes: data.objectifSeancesAutonomes ?? null,
-      message_motivation: data.messageMotivation ?? null,
-      type: data.type,
-    }).eq('id', id);
-    if (modeleError) { console.error('Erreur update modèle:', modeleError); return false; }
-
-    const { data: existingSeances } = await supabase
-      .from('programme_modele_seances').select('id').eq('modele_id', id);
-    if (existingSeances && existingSeances.length > 0) {
-      await supabase.from('programme_modele_exercices')
-        .delete().in('seance_id', existingSeances.map(s => s.id));
-    }
-
-    await supabase.from('programme_modele_planning').delete().eq('modele_id', id);
-    await supabase.from('programme_modele_seances').delete().eq('modele_id', id);
-
-    const tempIdToRealId: Record<string, string> = {};
-    for (let i = 0; i < data.seances.length; i++) {
-      const seance = data.seances[i];
-      const seanceId = uuidv4();
-      tempIdToRealId[seance.tempId] = seanceId;
-
-      await supabase.from('programme_modele_seances').insert({
-        id: seanceId, modele_id: id, nom: seance.nom,
-        description: seance.description ?? null, ordre: i + 1,
-      });
-
-      for (let j = 0; j < seance.exercices.length; j++) {
-        const ex = seance.exercices[j];
-        await supabase.from('programme_modele_exercices').insert({
-          id: uuidv4(), seance_id: seanceId, nom: ex.nom,
-          categorie: ex.categorie ?? null, description: ex.description ?? null,
-          conseil_securite: ex.conseilSecurite ?? null,
-          series: ex.series ?? null, repetitions: ex.repetitions ?? null,
-          duree_secondes: ex.dureeSecondes ?? null, ordre: j + 1,
-        });
-      }
-    }
-
-    const JOURS: JourProgramme[] = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-    for (const jour of JOURS) {
-      const tempId = data.planning[jour];
-      if (!tempId) continue;
-      const seanceId = tempIdToRealId[tempId];
-      if (!seanceId) continue;
-      await supabase.from('programme_modele_planning').insert({
-        id: uuidv4(), modele_id: id, seance_id: seanceId, jour,
-      });
-    }
-
+    const modeleId = await enregistrerModele(clientModeles, id, data);
     await load();
-    return true;
+    return modeleId !== null;
   }, [load]);
 
   // ── Delete ───────────────────────────────────────────────────────────────────

@@ -212,6 +212,9 @@ Visibilité de l'étape : aucune.
   « jamais de select suivi de delete ». RPC transactionnelle via agent
   `redacteur-migration`.
 - **Accord requis** (migration). Visibilité : aucune en nominal.
+- Fait : programmes par `enregistrer_programme` (PR #289, migration
+  20261214100000) ; modèles par `enregistrer_modele` (migration
+  20261216100000, `src/lib/acces/modelesProgramme.ts`).
 
 ### Q-52 : zones
 - `useZones.ts` : filtre explicite par praticien et par identifiants,
