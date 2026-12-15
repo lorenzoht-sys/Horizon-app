@@ -5,12 +5,8 @@ import type { Bilan, Participant, Structure } from '../../types';
 import type { BrouillonBilan } from '../../hooks/useBrouillonBilan';
 import { TAG_CONFIG } from '../../data/profiles';
 import { echeanceBilan, type ContexteBilan } from '../../lib/tableauDeBord';
-import { formatDateLongue } from '../../lib/ficheBeneficiaire';
+import { formatDateLongue, METHODE_LABEL } from '../../lib/ficheBeneficiaire';
 import { PROFILS_HANDICAP } from './profilsHandicap';
-
-const METHODE_LABEL: Record<string, string> = {
-  oral_note: 'oral noté', ecrit: 'écrit', numerique: 'numérique', declare_import: "déclaré à l'import",
-};
 
 // Nom, badges, coordonnées, échéances et contre-indications, en tête de fiche.
 export function IdentiteBeneficiaire({

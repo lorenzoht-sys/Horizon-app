@@ -27,7 +27,7 @@ export function CarteStats({ participant, contratActif, prochaineSeance, seances
   const statutSeances = calculerStatutSeancesSemaine(contratActif, seances);
 
   return (
-    <div className="bg-white rounded-[18px] p-4 sm:p-5 shadow-sm" style={{ border: '1px solid #E2EEEE' }}>
+    <div className="carte-fiche bg-white rounded-[18px] p-4 sm:p-5 shadow-sm" style={{ border: '1px solid #E2EEEE' }}>
       <SectionLabel>Suivi en cours</SectionLabel>
 
       {contratActif ? (
@@ -74,7 +74,7 @@ export function CarteStats({ participant, contratActif, prochaineSeance, seances
           </div>
 
           {prochaineSeance && (
-            <div className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full" style={{ background: '#E6F8F8', color: '#1A9999' }}>
+            <div className="prochain-rdv-fiche mt-3 inline-flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full" style={{ background: '#E6F8F8', color: '#1A9999' }}>
               <Calendar size={11} />
               Prochain RDV : {formatDateCourt(prochaineSeance.date)} · {prochaineSeance.heureDebut}
             </div>

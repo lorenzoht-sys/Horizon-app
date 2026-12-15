@@ -46,14 +46,14 @@ export default function BilanTimeline({ bilans, participantId, onDelete }: Props
         return (
           <div key={bilan.id} className="flex gap-3">
             {/* Colonne timeline */}
-            <div className="flex flex-col items-center flex-shrink-0 pt-1">
+            <div className="frise-bilans flex flex-col items-center flex-shrink-0 pt-1">
               <div className={`w-3 h-3 rounded-full flex-shrink-0 ${bilan.type === 'initial' ? 'bg-primary' : 'bg-secondary'}`} />
               {!isLast && <div className="w-0.5 bg-gray-200 flex-1 my-1 min-h-[24px]" />}
             </div>
 
             {/* Contenu */}
             <div className={`flex-1 min-w-0 ${!isLast ? 'pb-4' : ''}`}>
-              <div className="flex items-start gap-2 p-3 bg-white rounded-xl border border-gray-100 hover:border-primary/20 transition-colors group">
+              <div className="ligne-bilan flex items-start gap-2 p-3 bg-white rounded-xl border border-gray-100 hover:border-primary/20 transition-colors group">
                 {/* Badge type */}
                 <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 ${
                   bilan.type === 'initial' ? 'bg-primary text-white' : 'bg-secondary/20 text-secondary'
@@ -86,7 +86,7 @@ export default function BilanTimeline({ bilans, participantId, onDelete }: Props
                 </div>
 
                 {/* Actions */}
-                <div className="flex items-center gap-1 flex-shrink-0">
+                <div className="actions-bilan flex items-center gap-1 flex-shrink-0">
                   <Link
                     to={`/participant/${participantId}/bilan/${bilan.id}`}
                     className="flex items-center gap-1 text-[11px] text-gray-400 hover:text-primary px-2 py-1 rounded-lg hover:bg-primary/5 transition-colors"

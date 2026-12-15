@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ProgrammeV2 } from '../types';
 import {
-  ongletFicheInitial, couleurAvatar, calculerImc, prochaineSeanceDe, formatDateLongue,
+  ongletFicheInitial, vueFicheInitiale, lienItineraire, couleurAvatar, calculerImc, prochaineSeanceDe, formatDateLongue,
   exercicesAffichesProgramme, detailExercice, pourcentageObjectif,
 } from './ficheBeneficiaire';
 
@@ -13,6 +13,27 @@ describe('ongletFicheInitial', () => {
   it('retombe sur les bilans sinon', () => {
     expect(ongletFicheInitial(null)).toBe('bilans');
     expect(ongletFicheInitial('inconnu')).toBe('bilans');
+  });
+});
+
+describe('vueFicheInitiale (téléphone)', () => {
+  it('ouvre le résumé par défaut', () => {
+    expect(vueFicheInitiale(null)).toBe('resume');
+    expect(vueFicheInitiale('inconnu')).toBe('resume');
+  });
+  it('suit les liens ?onglet= existants', () => {
+    expect(vueFicheInitiale('bilans')).toBe('bilans');
+    expect(vueFicheInitiale('contrats')).toBe('suivi');
+  });
+});
+
+describe('lienItineraire', () => {
+  it('est absent sans rue ou sans ville', () => {
+    expect(lienItineraire({ adresseRue: ' ', adresseVille: 'Ville' })).toBeNull();
+    expect(lienItineraire({ adresseRue: '1 rue A' })).toBeNull();
+  });
+  it('n’écrit pas « undefined » sans code postal', () => {
+    expect(lienItineraire({ adresseRue: '1 rue A', adresseVille: 'Ville' })).toBe('https://maps.google.com/?q=1%20rue%20A%2C%20Ville');
   });
 });
 

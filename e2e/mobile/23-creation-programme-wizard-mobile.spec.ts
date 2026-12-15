@@ -121,8 +121,8 @@ test.describe('Création de programme — wizard mobile (390×844)', () => {
       await page.setViewportSize({ width: 390, height: 844 }).catch(() => {});
       await page.goto(participantUrl).catch(() => {});
       await page.waitForLoadState('networkidle').catch(() => {});
-      await page.getByRole('button', { name: '···' }).click().catch(() => {});
-      await page.locator('div.w-52').getByRole('button', { name: 'Supprimer', exact: true }).click().catch(() => {});
+      await page.getByRole('button', { name: 'Autres actions' }).click().catch(() => {});
+      await page.getByRole('dialog', { name: 'Autres actions' }).getByRole('button', { name: 'Supprimer', exact: true }).click().catch(() => {});
       await page.getByRole('button', { name: 'Supprimer définitivement' }).click().catch(() => {});
       await page.waitForURL(/\/($|\?)/, { timeout: 10000 }).catch(() => {});
     }

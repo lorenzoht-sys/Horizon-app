@@ -44,9 +44,9 @@ export function CarteAutonomieObjectifs({ participant, onModifier }: {
   if (objectifs.length === 0 && aides.length === 0 && !sansAide && materiel.length === 0 && lignes.length === 0) return null;
 
   return (
-    <div className="bg-white rounded-[18px] p-4 sm:p-5 shadow-sm" style={{ border: '1px solid #E2EEEE' }} data-testid="carte-autonomie-objectifs">
+    <div className="carte-fiche bg-white rounded-[18px] p-4 sm:p-5 shadow-sm" style={{ border: '1px solid #E2EEEE' }} data-testid="carte-autonomie-objectifs">
       <div className="flex items-center justify-between mb-3">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.08em]" style={{ color: 'var(--color-ink-2)' }}>Objectifs et mode de vie</div>
+        <div className="titre-fiche text-[11px] font-semibold uppercase tracking-[0.08em]" style={{ color: 'var(--color-ink-2)' }}>Objectifs et mode de vie</div>
         <button
           onClick={onModifier}
           className="text-[12px] font-semibold hover:text-primary flex items-center gap-1 transition-colors"
@@ -100,7 +100,7 @@ export function CarteAutonomieObjectifs({ participant, onModifier }: {
       {lignes.length > 0 && (
         <div className="space-y-2">
           {lignes.map(l => (
-            <div key={l.terme} className="flex gap-2 text-[13px] leading-relaxed" style={{ color: '#3D4C5A' }}>
+            <div key={l.terme} className="ligne-fiche flex gap-2 text-[13px] leading-relaxed" style={{ color: '#3D4C5A' }}>
               <span className="flex-shrink-0 font-bold" style={{ color: 'var(--color-ink)' }}>{l.terme}</span>
               <span>{l.texte}</span>
             </div>

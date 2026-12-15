@@ -38,7 +38,7 @@ test.describe('Archivage d\'un bénéficiaire (mobile, /archives fusionnée)', (
       await page.getByText(nomComplet).first().click();
       await page.waitForURL(/\/participant\/[0-9a-fA-F-]+$/);
 
-      await page.getByRole('button', { name: '···' }).click();
+      await page.getByRole('button', { name: 'Autres actions' }).click();
       await page.getByRole('button', { name: 'Archiver' }).click();
       // Confirmation (30/11/2026) : l'archivage retire par défaut les rendez-vous à venir. Ce
       // bénéficiaire est partagé par d'autres tests (05/08/10) : on garde ses rendez-vous.

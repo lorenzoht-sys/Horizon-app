@@ -31,7 +31,7 @@ export function CarteJournalFusion({ compteRendus, coursRealises, onDicter }: {
   }
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200/60 p-4 shadow-sm">
+    <div className="carte-fiche bg-white rounded-xl border border-gray-200/60 p-4 shadow-sm">
       <div className="flex items-center justify-between mb-3">
         <SectionLabel>Journal des séances</SectionLabel>
         <button

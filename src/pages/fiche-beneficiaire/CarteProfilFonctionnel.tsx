@@ -180,7 +180,7 @@ export function CarteProfilFonctionnel({ participant, bilans }: {
       ? `${(test.normeKey === 'souplesse' || test.normeKey === 'apleyCm') && val > 0 ? '+' : ''}${val}${test.unite}`
       : null;
     return (
-      <div className="rounded-[14px] p-3.5" style={{ background: '#FAFCFD', border: '1px solid #EEF4F4' }}>
+      <div className="tuile-test rounded-[14px] p-3.5" style={{ background: '#FAFCFD', border: '1px solid #EEF4F4' }}>
         <div className="flex items-start justify-between gap-2">
           <span className="text-[12px] font-bold text-gray-500 leading-tight">{test.label}</span>
           {note !== null && dotColor && (
@@ -227,7 +227,7 @@ export function CarteProfilFonctionnel({ participant, bilans }: {
   }
 
   return (
-    <div className="bg-white rounded-[18px] p-4 sm:p-5 shadow-sm" style={{ border: '1px solid #E2EEEE' }}>
+    <div className="carte-fiche bg-white rounded-[18px] p-4 sm:p-5 shadow-sm" style={{ border: '1px solid #E2EEEE' }}>
       <div className="flex items-center justify-between mb-3">
         <SectionLabel>Profil fonctionnel</SectionLabel>
         {initial !== current && (
@@ -238,7 +238,7 @@ export function CarteProfilFonctionnel({ participant, bilans }: {
       </div>
 
       {/* Tuiles : une colonne sur téléphone, deux ou trois au-delà. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+      <div className="tuiles-tests grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
         {testsAvecValeur.map((item, i) => <TestRow key={i} {...item} />)}
       </div>
 

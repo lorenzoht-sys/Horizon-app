@@ -51,9 +51,9 @@ test.describe('Création d\'un contrat sur mobile (route fusionnée /contrat/nou
       await page.goto(participantUrl);
       await page.waitForLoadState('networkidle');
 
-      // Depuis la refonte de la fiche (23/11/2026), « Contrat » est rangé dans le menu « Autres actions ».
+      // Depuis la refonte mobile de la fiche (15/12/2026), « Nouveau contrat » est dans la feuille « Autres actions ».
       await page.getByRole('button', { name: 'Autres actions', exact: true }).click();
-      await page.getByRole('menuitem', { name: 'Contrat', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Autres actions' }).getByRole('button', { name: 'Nouveau contrat', exact: true }).click();
       // Route fusionnée : on atteint le formulaire, pas l'écran
       // « Bientôt en version mobile » (ce que faisait ecranMobileDepuisUrl
       // avant ce chantier — voir routesMobile.test.ts).
@@ -84,6 +84,7 @@ test.describe('Création d\'un contrat sur mobile (route fusionnée /contrat/nou
       // La page redirige vers la fiche : le contrat doit y être visible dans
       // l'onglet Contrats, reconnaissable à sa note.
       await page.waitForURL(/\/participant\/[0-9a-fA-F-]+$/);
+      await page.getByRole('tab', { name: 'Suivi' }).click();
       await page.getByRole('button', { name: /Contrats de suivi/ }).click();
       await expect(page.getByText(marqueur)).toBeVisible({ timeout: 15000 });
 
