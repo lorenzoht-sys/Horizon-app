@@ -1,19 +1,19 @@
 # Cartographie des données d'Horizon (générée)
 
-Générée par `node scripts/cartographie.mjs` le 2026-12-14.
+Générée par `node scripts/cartographie.mjs` le 2026-12-15.
 Ne pas modifier à la main : relancer le script après chaque chantier.
 
 ## Chiffres clés
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 396 (72 842 lignes) |
+| Fichiers du front (hors tests) | 435 (74 916 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 4 |
 | Tables (schéma public) | 53 |
 | Tables lues ou écrites directement par le front | 44 |
-| Fonctions SQL appelées en RPC par le front | 15 |
-| Tests unitaires | 131 fichiers |
+| Fonctions SQL appelées en RPC par le front | 17 |
+| Tests unitaires | 144 fichiers |
 | Scénarios e2e | 46 fichiers |
 
 ## Table par table
@@ -44,7 +44,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `exercices_libres_activations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `exercices_libres_validations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `exercices_personnalises` | 1 | 0 | lib/bibliothequeExercices | — |
-| `exercices_realises` | 4 | 0 | lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/seance |
+| `exercices_realises` | 2 | 0 | lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/seance |
 | `factures` | 2 | 14 | hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, lib/acces/releveMois | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index, supabase/functions/facture-lien/index |
 | `indisponibilites` | 4 | 1 | hooks/useIndispos, lib/acces/indisponibilites | — |
 | `lignes_facture` | 2 | 1 | hooks/useFacturesAValider | supabase/functions/facturation-pdf/index |
@@ -55,12 +55,12 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `participations_cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/coursPatient, api/patient/activite, api/structure/data |
 | `praticien_push_subscriptions` | 4 | 0 | lib/praticienPush | api/_lib/notifications |
 | `praticiens` | 4 | 3 | App, hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, hooks/useProfilFacturation, lib/acces/demarrage, lib/acces/praticien, lib/acces/releveMois, lib/settingsPraticien | api/_lib/planningIcs, api/admin, api/patient/me, api/structure/data |
-| `programme_exercices` | 3 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
+| `programme_exercices` | 2 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
 | `programme_modele_exercices` | 1 | 0 | hooks/useProgrammesModeles | — |
 | `programme_modele_planning` | 1 | 0 | hooks/useProgrammesModeles | — |
 | `programme_modele_seances` | 1 | 0 | hooks/useProgrammesModeles | — |
-| `programme_planning` | 3 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me |
-| `programme_seances` | 3 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
+| `programme_planning` | 2 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me |
+| `programme_seances` | 2 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
 | `programmes` | 5 | 2 | hooks/useProgramme, hooks/useProgrammeV2, lib/acces/assistant, lib/acces/sauvegarde | api/patient/me, api/patient/seance |
 | `programmes_modeles` | 1 | 2 | hooks/useProgrammesModeles | — |
 | `push_subscriptions` | 2 | 0 | lib/suiviBeneficiaire | api/_lib/notifications, api/patient/push-subscribe |
@@ -68,7 +68,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `rappels_envoyes` | 2 | 0 | — | api/cron/rappels |
 | `retours_seance` | 2 | 0 | lib/suiviBeneficiaire | api/patient/retour-seance |
 | `seances` | 5 | 8 | hooks/useAgenda, hooks/useBrouillonFacture, hooks/useSuiviSeances, lib/acces/archivage, lib/acces/assistant, lib/acces/contrats, lib/acces/releveMois | api/_lib/planningIcs, api/_lib/renouvellementContrats, api/cron/rappels, api/patient/activite, api/patient/me, api/seances/supprimer-planifiees, api/structure/data |
-| `seances_patient` | 4 | 0 | hooks/useProgrammeV2, lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/retour-seance, api/patient/seance |
+| `seances_patient` | 2 | 0 | hooks/useProgrammeV2, lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/retour-seance, api/patient/seance |
 | `structure_access_logs` | 1 | 0 | — | api/_lib/structureAuth |
 | `structures` | 1 | 0 | hooks/useStructures, lib/acces/structures | api/_lib/structureAuth |
 | `tarifs_contrats` | 2 | 4 | hooks/useSuiviSeances, hooks/useTarifsContrat | — |
@@ -90,6 +90,8 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `creer_avoir` | hooks/useFacturesAValider |
 | `documents_du_beneficiaire` | api/_lib/facturesPatient |
 | `dupliquer_programme_modele` | hooks/useProgrammesModeles |
+| `enregistrer_modele` | lib/acces/modelesProgramme |
+| `enregistrer_programme` | lib/acces/programmesV2 |
 | `generer_brouillon_facture` | hooks/useFacturesAValider, api/_lib/facturationMensuelle |
 | `marquer_facture_payee` | hooks/useFacturesAValider, lib/acces/releveMois |
 | `modifier_brouillon_facture` | hooks/useBrouillonFacture |
@@ -108,14 +110,14 @@ Plus les accès sont regroupés dans `hooks/`, plus un changement de source de d
 
 | Couche | Fichiers avec accès direct | Appels `.from()` |
 | --- | --- | --- |
-| `src/hooks/` | 26 | 151 |
+| `src/hooks/` | 26 | 130 |
 | `src/pages/` | 0 | 0 |
 | `src/components/` | 0 | 0 |
 | `src/lib/` | 13 | 64 |
 | `src/data/` | 0 | 0 |
 | `src/utils/` | 0 | 0 |
 
-Appels à Supabase Auth (`supabase.auth.*`) : `App`, `lib/session`, `lib/settingsPraticien`, `lib/supabase`, `pages/ForgotPasswordPage`, `pages/LoginPage`, `pages/ResetPasswordPage`.
+Appels à Supabase Auth (`supabase.auth.*`) : `App`, `lib/auth/index`, `lib/session`, `lib/supabase`.
 
 ## Routes serveur
 
@@ -151,7 +153,7 @@ Les tables d'une route incluent celles de ses helpers `api/_lib/` importés, com
 | --- | --- |
 | api-adresse.data.gouv.fr | utils/geocodeAdresse |
 | img.youtube.com | pages/ExercicesPage, programme/ExerciceCard |
-| maps.google.com | pages/ParticipantProfile |
+| maps.google.com | lib/ficheBeneficiaire, pages/fiche-beneficiaire/BarreActionsFiche, pages/fiche-beneficiaire/IdentiteBeneficiaire |
 | www.google.com | components/tableau-de-bord/CarteProchainRendezVous, pages/mobile/ecrans/EcranAujourdhui |
 | www.openstreetmap.org | components/map/MapView, pages/ZonesPage |
 | www.youtube-nocookie.com | components/YoutubePlayer |
@@ -164,11 +166,8 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 | Fichier | Lignes | Tables touchées directement |
 | --- | --- | --- |
 | `src/data/exercices.ts` | 1 947 | — |
-| `src/pages/ParticipantProfile.tsx` | 1 507 | — |
-| `src/components/participant/ParticipantForm.tsx` | 1 382 | — |
+| `src/components/participant/ParticipantForm.tsx` | 1 301 | — |
 | `src/types/index.ts` | 1 169 | — |
-| `src/components/programme/ProgrammeWizard.tsx` | 1 033 | — |
-| `src/pages/AgendaV2Page.tsx` | 1 030 | — |
 | `src/pages/StatsPage.tsx` | 953 | — |
 | `src/data/exercicesMouvApa.ts` | 943 | — |
 | `src/pages/AssistantPage.tsx` | 884 | — |
@@ -178,5 +177,5 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 
 ## Couverture de tests
 
-- 131 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
-- Modules de `src/lib/` sans test unitaire à côté (22 sur 87) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/factureLien`, `lib/acces/indisponibilites`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.
+- 144 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
+- Modules de `src/lib/` sans test unitaire à côté (24 sur 101) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/factureLien`, `lib/acces/fauxClientProgrammes`, `lib/acces/indisponibilites`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/configProgrammeIA`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.
