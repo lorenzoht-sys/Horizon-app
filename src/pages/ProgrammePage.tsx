@@ -20,6 +20,7 @@ import { loadExercicesPraticien } from '../lib/bibliothequeExercices';
 import { TESTS_ETALONS } from '../data/testsEtalons';
 import type { Exercice } from '../types';
 import { chargerSettingsPraticien } from '../lib/settingsPraticien';
+import { nomFichierProgramme } from '../lib/nomFichierProgramme';
 import { exportProgrammePDF } from '../utils/pdfALaDemande';
 import {
   genererProgrammeStructure, versPayloadCreateProgramme,
@@ -415,7 +416,7 @@ export default function ProgrammePage() {
     try {
       await exportProgrammePDF(
         { programme: prog, exercices: exercicesCatalogue, participant, settings: chargerSettingsPraticien() },
-        `programme-${participant.prenom.toLowerCase()}-${prog.nom.toLowerCase().replace(/\s+/g, '-')}.pdf`
+        nomFichierProgramme(participant.prenom, prog.nom)
       );
     } catch (err) {
       console.error('Erreur export PDF programme:', err);

@@ -7,6 +7,7 @@ import { chargerSettingsPraticien } from '../../lib/settingsPraticien';
 import { loadExercicesPraticien } from '../../lib/bibliothequeExercices';
 import { exportProgrammePDF } from '../../utils/pdfALaDemande';
 import { exercicesAffichesProgramme, detailExercice, pourcentageObjectif } from '../../lib/ficheBeneficiaire';
+import { nomFichierProgramme } from '../../lib/nomFichierProgramme';
 
 // Carte « Programme en cours » (ou « Programme » vide) de la fiche.
 export function CarteProgramme({
@@ -43,7 +44,7 @@ export function CarteProgramme({
       const nomProgramme = 'seances' in programme ? programme.nom : programme.titre;
       await exportProgrammePDF(
         { programme, exercices: await loadExercicesPraticien(), participant, settings: chargerSettingsPraticien() },
-        `programme-${participant.prenom.toLowerCase()}-${nomProgramme.toLowerCase().replace(/s+/g, '-')}.pdf`,
+        nomFichierProgramme(participant.prenom, nomProgramme),
       );
     } catch (err) {
       console.error('Erreur export PDF programme:', err);
