@@ -27,6 +27,13 @@ describe('payloadCreationProgramme', () => {
       ] }],
     });
   });
+  it('transmet l\'identifiant d\'un exercice existant (modification en place)', () => {
+    const payload = payloadCreationProgramme({
+      nom: 'P', type: 'domicile', objectif: '', objectifSeancesAutonomes: '', messageMotivation: '', planning: {},
+      seances: [{ tempId: 's1', nom: 'A', exercices: [{ ...exercice, mode: 'reps', tempId: 'ex-en-base' }, { ...exercice, mode: 'reps' }] }],
+    });
+    expect(payload.seances[0].exercices.map(e => e.tempId)).toEqual(['ex-en-base', undefined]);
+  });
   it('ignore un objectif de séances autonomes vide, nul ou négatif', () => {
     const base = { nom: 'P', type: 'domicile' as const, objectif: 'Marcher', messageMotivation: '', planning: {}, seances: [] };
     expect(payloadCreationProgramme({ ...base, objectifSeancesAutonomes: '  ' }).objectifSeancesAutonomes).toBeUndefined();
