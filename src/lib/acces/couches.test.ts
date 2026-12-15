@@ -112,13 +112,10 @@ function verifierListeBlanche(constatees: string[], listeBlanche: readonly strin
 // (src/lib/session.ts, src/lib/acces/, src/hooks/).
 // ---------------------------------------------------------------------------
 
-// Pourquoi : les pages d'authentification appellent Supabase Auth en direct
-// au lieu de passer par src/lib/session.ts (ARCHITECTURE.md : « changer de
-// fournisseur d'authentification se fait dans une couche connue »).
+// Vide depuis le 2026-12-14 : les pages de connexion passent par src/lib/auth
+// (#290, Keycloak). ARCHITECTURE.md : « changer de fournisseur
+// d'authentification se fait dans une couche connue » ; ne pas rouvrir.
 const LISTE_BLANCHE_AUTH = [
-  'pages/ForgotPasswordPage.tsx : supabase.auth',
-  'pages/LoginPage.tsx : supabase.auth',
-  'pages/ResetPasswordPage.tsx : supabase.auth',
 ] as const;
 
 // Pourquoi : la dictée post-séance invoque l'Edge Function `analyser-seance`
@@ -153,21 +150,16 @@ const LISTE_BLANCHE_IMPORT_CLIENT = [
   'pages/AdminComptesPage.tsx : import lib/supabase',
   'pages/AssistantPage.tsx : import lib/supabase',
   'pages/ComparaisonPage.tsx : import lib/supabase',
-  'pages/ForgotPasswordPage.tsx : import lib/supabase',
-  'pages/LoginPage.tsx : import lib/supabase',
   'pages/ParticipantProfile.tsx : import lib/supabase',
   'pages/ResetPasswordPage.tsx : import lib/supabase',
   'pages/mobile/ecrans/EcranAssistant.tsx : import lib/supabase',
   'pages/parametres/SectionAlertesPraticien.tsx : import lib/supabase',
 ] as const;
 
-// Pourquoi : les valeurs par défaut et types des assistants de programme
-// (EMPTY_WIZARD, EMPTY_CONFIG_IA) sont déclarés dans les composants ; ils
-// devraient vivre dans lib/ ou types/ (cause aussi d'erreurs react-refresh).
-const LISTE_BLANCHE_HOOKS_VERS_COMPOSANTS = [
-  'hooks/useProgrammeIA.ts : import components/programme/ProgrammeIA',
-  'hooks/useProgrammeWizard.ts : import components/programme/ProgrammeWizard',
-] as const;
+// Vide depuis le 2026-12-14 : EMPTY_WIZARD est passé dans src/lib (#292) et la
+// configuration IA dans src/lib/configProgrammeIA.ts. Un hook ne dépend plus
+// d'aucun composant ; ne pas rouvrir la liste, déplacer le code partagé.
+const LISTE_BLANCHE_HOOKS_VERS_COMPOSANTS: readonly string[] = [];
 
 // Pourquoi : ces modules utils/ sont de la présentation PDF (ils rendent des
 // composants de components/export/) ; ils devraient y être rangés.

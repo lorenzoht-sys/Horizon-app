@@ -6,6 +6,7 @@ import type { ProgrammeIA } from '../../utils/genererProgrammeIA';
 import { inputStyle, labelStyle, btnPrimary, btnSecondary, NIVEAU_STYLE, JOUR_COURT } from './wizard/communs';
 import { libelleAge } from '../../lib/age';
 import { useDevice } from '../../hooks/useDevice';
+import { OBJECTIFS_IA, type ConfigIA } from '../../lib/configProgrammeIA';
 
 // Écrans de génération de programme par IA — partagés entre ProgrammePage.tsx
 // (desktop, bouton "Générer avec l'IA" du header) et ParticipantProfile.tsx
@@ -13,32 +14,6 @@ import { useDevice } from '../../hooks/useDevice';
 // fusionnée, seule route mobile où ces écrans sont atteignables : voir
 // useProgrammeIA.ts). L'orchestration (state, appels genererProgrammeIA.ts)
 // vit dans useProgrammeIA.ts, pas ici — ce fichier ne contient que l'UI.
-
-export interface ConfigIA {
-  objectif: string;
-  objectifPersonnalise: string;
-  frequence: number;
-  duree: number;
-  niveau: 1 | 2 | 3;
-}
-
-export const EMPTY_CONFIG_IA: ConfigIA = {
-  objectif: 'equilibre',
-  objectifPersonnalise: '',
-  frequence: 3,
-  duree: 45,
-  niveau: 2,
-};
-
-export const OBJECTIFS_IA: { value: string; label: string }[] = [
-  { value: 'equilibre',    label: 'Équilibre et prévention des chutes' },
-  { value: 'force',        label: 'Renforcement musculaire' },
-  { value: 'endurance',    label: 'Endurance et cardio' },
-  { value: 'souplesse',    label: 'Souplesse et mobilité' },
-  { value: 'autonomie',    label: 'Autonomie quotidienne' },
-  { value: 'confiance',    label: "Confiance et reprise d'activité" },
-  { value: 'personnalise', label: 'Personnalisé' },
-];
 
 const JOURS_IA: JourProgramme[] = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 

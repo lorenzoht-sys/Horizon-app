@@ -708,3 +708,23 @@ export function structureToDb(s: Partial<Structure> & { nom: string; contactEmai
     actif: s.actif ?? true,
   };
 }
+
+// Mise à jour partielle d'une structure : seules les clés présentes dans l'objet
+// sont écrites. Avant le 2026-12-14, la mise à jour passait par structureToDb,
+// qui complète les champs absents avec leurs valeurs de création : enregistrer
+// la fiche d'une structure (formulaire sans « type » ni « actif ») remettait son
+// type à vide et la réactivait. Une clé présente mais `undefined` vaut toujours
+// effacement (null), comme avant : c'est ainsi que le formulaire vide un champ.
+export function structureMiseAJourToDb(s: Partial<Omit<Structure, 'id' | 'praticienId' | 'tokenAcces' | 'createdAt'>>): Record<string, unknown> {
+  const colonnes: Record<string, unknown> = {};
+  if ('nom' in s) colonnes.nom = s.nom;
+  if ('type' in s) colonnes.type = s.type ?? null;
+  if ('adresse' in s) colonnes.adresse = s.adresse ?? null;
+  if ('contactNom' in s) colonnes.contact_nom = s.contactNom ?? null;
+  if ('contactEmail' in s) colonnes.contact_email = s.contactEmail;
+  if ('contactTelephone' in s) colonnes.contact_telephone = s.contactTelephone ?? null;
+  if ('tarifSeance' in s) colonnes.tarif_seance = s.tarifSeance ?? 45;
+  if ('frequenceFacturation' in s) colonnes.frequence_facturation = s.frequenceFacturation ?? 'mensuelle';
+  if ('actif' in s) colonnes.actif = s.actif ?? true;
+  return colonnes;
+}
