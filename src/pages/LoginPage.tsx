@@ -45,7 +45,7 @@ function ConnexionMotDePasse({ onLogin }: Props) {
   };
 
   return (
-    <div style={{
+    <div className="login-page" style={{
       minHeight: '100vh',
       background: '#edf1ee',
       fontFamily: "'Plus Jakarta Sans', sans-serif",
@@ -62,11 +62,18 @@ function ConnexionMotDePasse({ onLogin }: Props) {
       {/* ── Panneau droit — formulaire ─────────────────────────────── */}
       {/* Colonne : la carte, puis les liens légaux dessous. En ligne (défaut de flex), les
           liens se plaçaient à droite de la carte, coincés contre le bord (2026-11-24). */}
-      <div className="login-right-panel" style={{
+      <div className="login-right-panel login-mdp" style={{
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         padding: '32px 48px 32px 16px',
       }}>
-        <div style={{
+        {/* Téléphone et tablette : le panneau de gauche y est masqué ; on en reprend le logo,
+            l'accroche et le filigrane (15/12/2026). */}
+        <div className="login-accroche">
+          <img className="login-filigrane" src="/LOGO_FOND_LOGIN.png" alt="" />
+          <img className="login-logo" src="/LOGO_noir_pour_login.png" alt="Horizon" />
+          <p className="login-slogan">Tout votre suivi,<br /><em>au même</em> endroit.</p>
+        </div>
+        <div className="login-carte" style={{
           width: '100%',
           background: '#ffffff',
           borderRadius: 24,
@@ -75,7 +82,7 @@ function ConnexionMotDePasse({ onLogin }: Props) {
         }}>
 
           {/* Badge "Connexion sécurisée" */}
-          <div style={{
+          <div className="login-badge" style={{
             display: 'inline-flex', alignItems: 'center', gap: 7,
             background: '#e6f4f2', borderRadius: 100, padding: '5px 13px', marginBottom: 18,
           }}>
@@ -86,10 +93,10 @@ function ConnexionMotDePasse({ onLogin }: Props) {
           </div>
 
           {/* Titre + sous-titre */}
-          <h2 style={{ fontSize: 28, fontWeight: 800, color: '#0f2e2a', letterSpacing: '-0.8px', lineHeight: 1.1, marginBottom: 6 }}>
+          <h2 className="login-titre" style={{ fontSize: 28, fontWeight: 800, color: '#0f2e2a', letterSpacing: '-0.8px', lineHeight: 1.1, marginBottom: 6 }}>
             Bon retour 👋
           </h2>
-          <p style={{ fontSize: 14.5, color: '#94a3b8', fontWeight: 400, marginBottom: 28 }}>
+          <p className="login-sous-titre" style={{ fontSize: 14.5, color: '#94a3b8', fontWeight: 400, marginBottom: 28 }}>
             Accédez à votre espace professionnel.
           </p>
 
@@ -189,10 +196,10 @@ function ConnexionMotDePasse({ onLogin }: Props) {
               mené à une page blanche. */}
 
           {/* Séparateur + badges sécurité */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 24, marginBottom: 16 }}>
+          <div className="login-reassurance" style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 24, marginBottom: 16 }}>
             <div style={{ flex: 1, height: 1, background: '#f0f4f2' }} />
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20 }}>
+          <div className="login-reassurance" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <svg width="12" height="12" viewBox="0 0 15 15" fill="none">
                 <path d="M7.5 1.25L1.25 4.25v3.5C1.25 11.1 4 13.5 7.5 14.25c3.5-.75 6.25-3.15 6.25-6.5V4.25L7.5 1.25z" stroke="#0d9488" strokeWidth="1.4" strokeLinejoin="round" />

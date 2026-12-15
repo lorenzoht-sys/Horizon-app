@@ -40,7 +40,9 @@ export default function BarreNavigationMobile() {
         maxWidth: 480, margin: '0 auto',
         background: 'white',
         boxShadow: '0 -2px 20px rgba(13,43,43,0.08)',
-        display: 'flex', padding: 'calc(8px + env(safe-area-inset-bottom)) 0 8px',
+        // Marge de sécurité iOS en BAS (15/12/2026) : elle était en haut, d'où une bande blanche vide
+        // au-dessus des onglets et « Créer » sous la barre d'accueil de l'iPhone. Même hauteur totale.
+        display: 'flex', padding: '8px 0 calc(8px + env(safe-area-inset-bottom))',
         zIndex: 100,
       }}
     >
