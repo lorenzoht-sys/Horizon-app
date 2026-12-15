@@ -87,3 +87,56 @@
     padding-top: 40px !important;
   }
 }
+
+/* ── Connexion sur téléphone et tablette (15/12/2026) ─────────────────
+   La page d'ordinateur, transposée : même fond, même accroche, même filigrane,
+   même carte. Portée : .login-mdp (formulaire mot de passe de LoginPage.tsx).
+   Au-dessus de 900 px, rien ne change. Les !important battent les styles en ligne. */
+.login-accroche { display: none; }
+@media (max-width: 900px) {
+  /* body ajoute la marge du bas : 100vh en plus faisait défiler la page pour rien. */
+  body:has(.login-page) { background: #edf1ee; }
+  #root:has(.login-page) { min-height: 0; }
+  .login-page, .login-page .login-grid { min-height: calc(100dvh - env(safe-area-inset-bottom)) !important; }
+  .login-page { position: relative; overflow: hidden; }
+  .login-mdp {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    padding: calc(env(safe-area-inset-top) + 36px) 20px 16px !important;
+  }
+  .login-accroche { display: block; position: relative; margin: 0 4px 28px; }
+  .login-filigrane { position: absolute; top: -70px; right: -120px; width: 400px; max-width: none; opacity: 0.1; pointer-events: none; }
+  .login-logo { position: relative; display: block; height: 40px; width: auto; margin-left: -9px; /* marge transparente de l'image */ }
+  .login-slogan {
+    position: relative;
+    margin: 44px 0 0;
+    font-size: clamp(30px, 10.4vw, 50px);
+    white-space: nowrap;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    color: #0f2e2a;
+  }
+  .login-slogan em { color: #0d9488; }
+  .login-mdp .login-carte { position: relative; padding: 26px 22px 24px !important; }
+  .login-mdp :is(.login-badge, .login-reassurance) { display: none !important; }
+  .login-mdp .login-titre { font-size: 22px !important; letter-spacing: -0.5px !important; }
+  .login-mdp .login-sous-titre { color: #5a7a72 !important; margin-bottom: 22px !important; }
+  .login-mdp .login-input { height: 50px; font-size: 16px; /* en dessous, iOS zoome au focus */ }
+  .login-mdp .login-btn { min-height: 52px; }
+  .login-mdp > :last-child { margin-top: auto !important; padding-top: 20px; font-size: 12px !important; color: #5a7a72 !important; }
+  .login-mdp > :last-child a { color: #5a7a72 !important; padding: 10px 0; }
+}
+/* Petits téléphones (iPhone SE) : le bouton reste visible sans défiler. */
+@media (max-width: 900px) and (max-height: 620px) {
+  .login-mdp { padding-top: calc(env(safe-area-inset-top) + 14px) !important; padding-bottom: 4px !important; }
+  .login-accroche { margin-bottom: 14px; }
+  .login-logo { height: 30px; }
+  .login-slogan { margin-top: 12px; font-size: 30px; }
+  .login-mdp .login-carte { padding: 18px 18px 16px !important; }
+  .login-mdp .login-sous-titre { margin-bottom: 12px !important; }
+  .login-mdp .login-input, .login-mdp .login-btn { height: 46px; min-height: 46px; }
+  .login-mdp > :last-child { padding-top: 4px; }
+}

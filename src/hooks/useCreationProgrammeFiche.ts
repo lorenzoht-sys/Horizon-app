@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { useProgrammeWizard } from './useProgrammeWizard';
 import { useProgrammeIA } from './useProgrammeIA';
 import type { useProgrammeV2 } from './useProgrammeV2';
-import { OBJECTIFS_IA } from '../components/programme/ProgrammeIA';
+import { OBJECTIFS_IA } from '../lib/configProgrammeIA';
 import { genererProgrammeStructure, versPayloadCreateProgramme, type ProgrammeIA } from '../utils/genererProgrammeIA';
 import { loadExercicesPraticien } from '../lib/bibliothequeExercices';
 import { payloadCreationProgramme, dernierBilanDe, libelleObjectifIA, texteReponsesIA } from '../lib/creationProgramme';
