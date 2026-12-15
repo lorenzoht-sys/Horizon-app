@@ -1,10 +1,11 @@
 // Construction des données d'une création de programme (wizard et génération IA)
 // depuis la fiche bénéficiaire en mobile. Sorti de ParticipantProfile.tsx lors
-// de son découpage (lots Q-11 / Q-71, 2026-12). ProgrammePage.tsx garde pour
-// l'instant sa propre copie, identique (hors périmètre de ce lot).
+// de son découpage (lots Q-11 / Q-71, 2026-12). ProgrammePage.tsx en gardait une
+// copie, avec en plus l'identifiant des exercices existants ; fusionnées le
+// 2026-12-15, la création comme la modification passent par payloadCreationProgramme.
 import type { Bilan, JourProgramme, TypeProgramme } from '../types';
 
-// Forme structurelle du WizardData de components/programme/ProgrammeWizard.tsx :
+// Forme structurelle du WizardData de src/lib/programmeWizard.ts (le wizard est un composant) :
 // lib/ ne dépend pas des composants.
 interface DonneesWizard {
   nom: string;
@@ -16,6 +17,8 @@ interface DonneesWizard {
     tempId: string;
     nom: string;
     exercices: {
+      /** Identifiant en base d'un exercice existant (progV2ToWizard), absent pour un ajout. */
+      tempId?: string;
       nom: string;
       categorie: string;
       description: string;
@@ -31,7 +34,11 @@ interface DonneesWizard {
   planning: Partial<Record<JourProgramme, string | null>>;
 }
 
-/** Payload de useProgrammeV2.createProgramme : champs vides omis, séries/répétitions/durée selon le mode. */
+/**
+ * Payload de useProgrammeV2.createProgramme et updateProgramme : champs vides omis,
+ * séries/répétitions/durée selon le mode. Le tempId d'un exercice existant permet à la
+ * modification de le mettre à jour en place (lot Q-84b) ; la création l'ignore.
+ */
 export function payloadCreationProgramme(donnees: DonneesWizard) {
   const objectifSeancesAutonomes = donnees.objectifSeancesAutonomes.trim()
     ? Number(donnees.objectifSeancesAutonomes)
@@ -46,6 +53,7 @@ export function payloadCreationProgramme(donnees: DonneesWizard) {
       tempId: s.tempId,
       nom: s.nom,
       exercices: s.exercices.map(ex => ({
+        tempId: ex.tempId,
         nom: ex.nom,
         categorie: ex.categorie || undefined,
         description: ex.description || undefined,

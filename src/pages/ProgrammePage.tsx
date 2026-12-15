@@ -29,6 +29,7 @@ import {
 import { ProgrammeWizardModal } from '../components/programme/ProgrammeWizard';
 import { btnPrimary, btnSecondary, JOUR_COURT } from '../components/programme/wizard/communs';
 import type { WizardData, FormSeance } from '../lib/programmeWizard';
+import { payloadCreationProgramme } from '../lib/creationProgramme';
 import { ConfigIAModal, PreviewIAModal } from '../components/programme/ProgrammeIA';
 import { OBJECTIFS_IA } from '../lib/configProgrammeIA';
 
@@ -519,35 +520,7 @@ export default function ProgrammePage() {
   }
 
   async function handleSave() {
-    const objectifSeancesAutonomes = wizardData.objectifSeancesAutonomes.trim()
-      ? Number(wizardData.objectifSeancesAutonomes)
-      : undefined;
-    const payload = {
-      nom: wizardData.nom,
-      objectif: wizardData.objectif || undefined,
-      objectifSeancesAutonomes: objectifSeancesAutonomes != null && objectifSeancesAutonomes > 0 ? objectifSeancesAutonomes : undefined,
-      messageMotivation: wizardData.messageMotivation || undefined,
-      type: wizardData.type,
-      seances: wizardData.seances.map(s => ({
-        tempId: s.tempId,
-        nom: s.nom,
-        exercices: s.exercices.map(ex => ({
-          // Identifiant en base d'un exercice existant (progV2ToWizard) : la
-          // modification le met à jour en place au lieu de le recréer (lot Q-84b).
-          tempId: ex.tempId,
-          nom: ex.nom,
-          categorie: ex.categorie || undefined,
-          description: ex.description || undefined,
-          conseilSecurite: ex.conseilSecurite || undefined,
-          series: ex.mode !== 'total' ? ex.series : undefined,
-          repetitions: ex.mode === 'reps' ? ex.repetitions : undefined,
-          dureeSecondes: (ex.mode === 'duree' || ex.mode === 'total') ? ex.dureeSecondes : undefined,
-          exerciceId: ex.exerciceId || undefined,
-          niveau: ex.niveau || undefined,
-        })),
-      })),
-      planning: wizardData.planning,
-    };
+    const payload = payloadCreationProgramme(wizardData);
 
     await handleSaveBase(async () => {
       if (editingProgId) {
