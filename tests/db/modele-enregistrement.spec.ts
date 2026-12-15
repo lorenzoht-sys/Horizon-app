@@ -119,8 +119,9 @@ decrire('Enregistrement atomique d\'un modèle de programme (enregistrer_modele)
     const avant = await etat(id);
     const casse = modeleDeDepart();
     casse.nom = 'Ne doit pas rester';
-    // Exercice sans nom : refusé par la base (NOT NULL) après la suppression des anciennes séances.
-    casse.seances[1].exercices.push({ nom: null as unknown as string });
+    // Nombre de séries non entier : refusé par la base (conversion en integer) dans la 2e séance, donc après
+    // la suppression des anciennes séances et l'insertion de la 1re.
+    casse.seances[1].exercices.push({ nom: 'Gainage', series: 1.5 });
 
     expect(await enregistrer(p, id, casse)).toBeNull();
     expect(await etat(id)).toEqual(avant);
@@ -129,7 +130,7 @@ decrire('Enregistrement atomique d\'un modèle de programme (enregistrer_modele)
   it('une erreur à la création ne laisse aucun modèle à moitié créé', async () => {
     const p = await pro();
     const casse = modeleDeDepart();
-    casse.seances[0].exercices.push({ nom: null as unknown as string });
+    casse.seances[1].exercices.push({ nom: 'Gainage', series: 1.5 });
 
     expect(await enregistrer(p, null, casse)).toBeNull();
     expect(await nbModeles(p)).toBe(0);
@@ -143,6 +144,17 @@ decrire('Enregistrement atomique d\'un modèle de programme (enregistrer_modele)
     doublon.seances[1].tempId = 'tmp-a';
 
     expect(await enregistrer(p, id, doublon)).toBeNull();
+    expect(await etat(id)).toEqual(avant);
+  });
+
+  it('refuse un contenu démesuré (plus de 100 séances), sans rien écrire', async () => {
+    const p = await pro();
+    const id = (await enregistrer(p, null, modeleDeDepart()))!;
+    const avant = await etat(id);
+    const enorme = modeleDeDepart();
+    enorme.seances = Array.from({ length: 101 }, (_, i) => ({ tempId: `t${i}`, nom: `S${i}`, exercices: [] }));
+
+    expect(await enregistrer(p, id, enorme)).toBeNull();
     expect(await etat(id)).toEqual(avant);
   });
 

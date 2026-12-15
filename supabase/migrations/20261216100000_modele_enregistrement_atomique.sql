@@ -58,6 +58,17 @@ BEGIN
      OR (SELECT count(*) <> count(DISTINCT s ->> 'ref') FROM jsonb_array_elements(v_seances_saisies) s) THEN
     RAISE EXCEPTION 'Références de séance manquantes ou en double' USING ERRCODE = 'invalid_parameter_value';
   END IF;
+  -- Exercices : un tableau (ou absent) par séance. Bornes très au-dessus de tout usage réel (un modèle compte
+  -- quelques séances de quelques exercices) : un contenu démesuré est refusé avant toute écriture.
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_seances_saisies) s
+              WHERE jsonb_typeof(coalesce(s -> 'exercices', '[]'::jsonb)) IS DISTINCT FROM 'array') THEN
+    RAISE EXCEPTION 'Exercices d''une séance mal formés' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  IF jsonb_array_length(v_seances_saisies) > 100
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_seances_saisies) s
+                 WHERE jsonb_array_length(coalesce(s -> 'exercices', '[]'::jsonb)) > 200) THEN
+    RAISE EXCEPTION 'Modèle trop volumineux (100 séances et 200 exercices par séance au plus)' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
 
   IF p_modele_id IS NULL THEN
     INSERT INTO public.programmes_modeles (nom, objectif, objectif_seances_autonomes, message_motivation, type)
