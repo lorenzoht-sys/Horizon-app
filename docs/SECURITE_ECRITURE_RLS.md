@@ -43,6 +43,13 @@ policy « organisation », pour que la fuite existe.
 nettoyage) : retirées des deux fichiers de tests. Même chose pour `factures_suivi`, supprimée le
 2026-12-11 (`20261211110000`, ancienne ébauche de facturation).
 
+`seances_patient` et `exercices_realises` sont passées en **lecture seule** pour les praticiens le
+2026-12-15 (`20261215100000`) : seule la route `api/patient/seance.ts` (service_role) y écrit, le
+journal de ce que le bénéficiaire a déclaré n'a pas à être modifiable depuis l'espace praticien.
+Une seule règle `FOR SELECT` par table, `authenticated` réduit au privilège `SELECT`. Dans
+`rls-ecriture-cles.spec.ts`, leurs trois cas (`serveurSeulement`) vérifient donc que même le
+propriétaire ne peut ni insérer, ni modifier, ni supprimer.
+
 Les tests qui le prouvent : `tests/security/rls.spec.ts` (bloc « Lot H ») et
 `tests/security/rls-ecriture-cles.spec.ts`, qui tourne aussi sur une base
 Supabase locale.
