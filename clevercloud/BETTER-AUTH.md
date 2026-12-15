@@ -16,8 +16,10 @@ Retour de l'hébergeur après le rendez-vous de décembre 2026 :
   sur ce point a été remplacée dans [`QUESTIONS-SUPPORT.md`](QUESTIONS-SUPPORT.md) ;
 - Better Auth est une **bibliothèque** qui tourne dans le serveur Node de
   l'application. Il n'y a pas de service séparé à héberger, et ses tables
-  vivent dans la base PostgreSQL HDS. Un add-on Keycloak disparaît de la
-  facture.
+  vivent dans la base PostgreSQL HDS. Un add-on Keycloak (47 € HT par mois,
+  chiffre du dossier technique de novembre 2026) disparaît de la facture.
+- c'est aussi la piste que recommandaient déjà les notes de migration du
+  16/11/2026 : comptes en zone HDS, aucun service de plus.
 
 ## Ce qui est déjà prêt et ne change pas
 
@@ -66,6 +68,10 @@ traiter au moment du code :
      `Secure`, `HttpOnly`, `SameSite=Lax` (même origine que le site) ;
    - durée de session alignée sur la déconnexion pour inactivité (une heure,
      `src/lib/inactivite.ts`) ;
+   - **second facteur** (greffon `twoFactor`, code TOTP) : c'était l'argument
+     de Keycloak, et `docs/SECURITE.md` liste l'absence de double
+     authentification des praticiens parmi les points ouverts. À proposer au
+     praticien, puis à rendre obligatoire si la décision est prise ;
    - limitation des tentatives de connexion activée. En mémoire, elle ne vaut
      que pour une seule instance : au-delà, la stocker en base.
 2. **Tables de Better Auth** : `user`, `session`, `account`, `verification`
@@ -110,14 +116,19 @@ Le serveur parle déjà à PostgREST par une adresse (`POSTGREST_URL`, lue par
 code de l'application :
 
 - **séparé** (prévu jusqu'ici) : une deuxième application Clever Cloud, avec
-  `postgrest/Dockerfile`. Elle coûte une instance de plus ;
+  `postgrest/Dockerfile`. Elle coûte une instance de plus (environ 22 € HT par
+  mois en taille XS) ;
 - **dans la même image** : le binaire PostgREST est lancé par le serveur Node
   (ou par un petit superviseur) et écoute sur `127.0.0.1`. Dans ce cas,
   `POSTGREST_URL=http://127.0.0.1:<port>` : une seule application, PostgREST
   n'est pas joignable de l'extérieur, et le relais `/rest/v1` du serveur reste
   le seul point d'entrée. Travail : ajouter le binaire PostgREST à
-  `Dockerfile.app` et le lancer avec le serveur. Il reste à vérifier deux choses : le partage du pool
+  `Dockerfile.app` et le lancer avec le serveur, environ une demi-journée. Il reste à vérifier deux choses : le partage du pool
   de connexions (plan PostgreSQL) et le redémarrage de PostgREST s'il s'arrête.
+
+Supprimer PostgREST, en revanche, obligerait à faire passer par une API les
+quelque 47 tables que le front lit directement (environ 200 appels) : 8 à 15
+jours de plus. Ce n'est pas ce que propose l'hébergeur.
 
 Si Clever Cloud propose PostgREST comme service géré dans la zone HDS, c'est
 une troisième voie : seule l'adresse change.
