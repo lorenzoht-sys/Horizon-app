@@ -5,6 +5,12 @@ Préparation de la migration d'Horizon de Supabase + Vercel vers Clever Cloud.
 Supabase tant que la bascule n'a pas été décidée. Inventaire de départ : doc
 « Horizon : inventaire Supabase avant migration HDS vers Clever Cloud ».
 
+**Cible révisée (décembre 2026)** : l'hébergeur demande un environnement HDS
+**unifié** (application, base et stockage dans la même zone) et recommande
+Better Auth, dans le serveur, à la place d'un add-on Keycloak. Cadrage :
+[`BETTER-AUTH.md`](BETTER-AUTH.md). Les sections Keycloak ci-dessous restent
+valables tant que le choix n'est pas acté.
+
 ## Contenu
 
 | Fichier | Rôle | État |
@@ -42,8 +48,9 @@ Bilan affiché par le script (migrations : étape 3/5 ; tables, politiques, fonc
 | relevé du 12/11/2026 (ancien chiffre, pour mémoire) | 35 | 62 | 135 | 52 | 64 |
 | `main` au 14/12/2026 (commit `ac14828`) | 52 | 56 | 121 | 67 | 70 |
 | après les PR de nettoyage #269 à #276 (branche d'intégration `claude/integration-nettoyage`, PR #275, commit `8963caa` : elle réunit #269 à #274 et #276, qui ne touche pas au schéma) | 58 | 53 | 120 | 67 | 70 |
+| `main` au 15/12/2026 (commit `5cd6072`) | 61 | 53 | 114 | 69 | 70 |
 
-Les deux dernières lignes ont été relevées le 14/12/2026 dans les journaux de la CI (runs du 05/12 sur `main` et du 12/12 sur l'intégration) ; elles concordent avec `docs/CARTOGRAPHIE-DONNEES.md` régénéré sur chacune des deux branches. Les fichiers `README.md` et `SETUP_STAGING.md` du dossier des migrations ne sont pas comptés. À relever de nouveau après la fusion de ces PR.
+Les lignes du 14/12 ont été relevées dans les journaux de la CI (runs du 05/12 sur `main` et du 12/12 sur l'intégration) ; elles concordent avec `docs/CARTOGRAPHIE-DONNEES.md` régénéré sur chacune des deux branches. Celle du 15/12 vient du job `repetition-cible` sur `main` après la fusion de ces PR. Les fichiers `README.md` et `SETUP_STAGING.md` du dossier des migrations ne sont pas comptés.
 
 **Nouvelle table `limites_debit` (PR #272).** Elle remplace les trois tables de limites de débit (connexion patient, assistant, activité patient). RLS activée et **forcée**, **aucune politique** : elle n'est accessible qu'à `service_role` (aucun droit pour `anon` ni `authenticated`). Sur la cible, si `service_role` n'a pas `BYPASSRLS`, rejouer `sql/05_service_role_sans_bypassrls.sql` **après** sa création, sinon le serveur ne pourrait pas s'en servir.
 
@@ -102,7 +109,7 @@ Sans ces variables, rien ne change : le stockage Supabase reste utilisé, ce qui
 1. **Front praticien → Keycloak** : **préparé derrière l'interrupteur de build `VITE_AUTH_FOURNISSEUR=keycloak`** (éteint par défaut, voir « Connexion des praticiens par Keycloak » plus bas). Tous les appels `supabase.auth.*` du front passent par `src/lib/auth/` (fournisseur `supabase` : appels d'origine ; fournisseur `keycloak` : OIDC, code d'autorisation + PKCE, `oidc-client-ts`), et le jeton Keycloak est transmis à `supabase-js` par son option `accessToken`. Reste : la recette contre un vrai Keycloak (jamais fait), et l'import des praticiens avec leurs UUID. Côté serveur, six points vérifient le jeton du praticien par `supabase.auth.getUser` (`api/claude.ts`, `api/_lib/adminAuth.ts`, `api/_lib/patientSession.ts`, `api/seances/supprimer-planifiees.ts`, et les fonctions `analyser-seance` et `facturation-envoi`) : **traité** par `serveur/jetonPraticien.mjs`, qui vérifie le jeton localement derrière le même appel (`AUTH_JWKS_URL` pour Keycloak, ou `AUTH_JWT_SECRET` pour une connexion gérée par l'application ; `AUTH_ISSUER` et `AUTH_AUDIENCE` conseillés). Ces six points gardent leur code, quel que soit le fournisseur retenu. Reste côté serveur : `api/admin.ts`, qui utilise l'API d'administration des comptes (liste, invitation, mise à jour) et répond par un refus explicite sur la cible tant qu'elle n'est pas branchée sur le fournisseur. À y faire : lister les comptes et inviter par l'API d'administration de Keycloak (`/admin/realms/<realm>/users`, puis `execute-actions-email` avec `UPDATE_PASSWORD` pour l'invitation), en créant l'utilisateur Keycloak avec l'UUID déjà attribué en base, sous un compte de service au rôle `manage-users` limité au realm.
 2. **`public.declencher_pdf_facture`** : seule fonction qui utilisait `pg_net` et Vault. Traité sans dépendre de l'add-on : `sql/03_facture_pdf_sans_pg_net.sql` neutralise le corps de la fonction sur la cible, et `REPRISE_FACTURES_PDF=1` fait générer les PDF par l'application (passage toutes les 15 s, instance 0, nouvel essai en cas d'échec). Reste la recette sur la cible : valider une facture, vérifier que son PDF arrive dans Cellar.
 3. **Copie des PDF** du bucket Supabase vers Cellar : le script existe (`scripts/copier-factures.mjs`, liste tirée de `factures.pdf_path`, relecture et empreinte de chaque fichier, aucun écrasement). Reste à le lancer en recette, puis à la bascule, par Lorenzo.
-4. **Services externes** : décision sur Anthropic et Resend, qui reçoivent des données de santé.
+4. **Services externes** : décision sur Anthropic, qui reçoit des données de santé. Resend ne reçoit plus le PDF des factures depuis le 03/12/2026 (lien personnel valable 30 jours, servi par la fonction `facture-lien`).
 
 ## Connexion des praticiens par Keycloak (front)
 
@@ -132,10 +139,10 @@ Recette, en plus des e2e : vérifier que les Edge Functions (`analyser-seance`, 
 | Organisation | Ressource | Remarque |
 | --- | --- | --- |
 | ORGA_HDS (parhds) | application `horizon-app` (Docker, `Dockerfile.app`) | front + API, port 8080 |
-| ORGA_HDS | application `horizon-postgrest` (Docker, `postgrest/Dockerfile`) | pool borné à 10 |
+| ORGA_HDS | application `horizon-postgrest` (Docker, `postgrest/Dockerfile`) | pool borné à 10. Peut aussi tourner dans l'image de `horizon-app` (voir `BETTER-AUTH.md`, « PostgREST ») |
 | ORGA_HDS | add-on PostgreSQL 17 | **chiffrement au repos à cocher à la création** ; rôles `anon`, `authenticated`, `service_role` à demander au support |
 | ORGA_HDS | add-on Cellar | bucket `factures`, privé, URL présignées |
-| ORGA_STANDARD | add-on Keycloak | praticiens uniquement ; patients et structures gardent leurs jetons |
+| ORGA_STANDARD | add-on Keycloak | **seulement si Keycloak est retenu** ; praticiens uniquement ; patients et structures gardent leurs jetons. Avec Better Auth, les comptes vivent dans l'add-on PostgreSQL et cette organisation disparaît |
 
 Pas de Redis : Horizon n'a pas de file de travaux.
 
@@ -176,22 +183,22 @@ Message prêt à envoyer au support, qui reprend et complète cette liste : [`QU
 3. Peut-on servir une application sous un préfixe de chemin (`app.horizon-suivi.fr/rest/v1` → PostgREST) ? Le préfixe est-il retiré avant transmission ? (Facultatif depuis le relais de `serveur.mjs` : la réponse permettrait seulement d'éviter un saut.)
 4. Comportement de `X-Forwarded-For` derrière les load balancers : la dernière valeur est-elle toujours l'IP vue par la plateforme ? La limitation des tentatives de connexion patient en dépend.
 5. Les variables de l'application sont-elles transmises au build Docker comme `ARG` ? Le front en a besoin au build.
-6. Keycloak en zone standard pour des comptes de professionnels de santé : conforme à leur lecture du périmètre HDS ?
+6. PostgREST : service géré en zone `parhds`, ou lancé dans la même image que l'application ? (L'ancienne question sur un Keycloak en zone standard est caduque : l'environnement HDS doit être unifié.)
 7. Sauvegardes de l'add-on : fréquence, rétention, restauration à un instant donné (PITR), test de restauration.
 8. Journaux des applications : durée de conservation et localisation. Ils peuvent contenir des identifiants techniques.
 
 ## Liste de vérification avant bascule
 
 - [ ] Staging Clever Cloud : e2e et harnais RLS verts, recette manuelle des trois espaces.
-- [ ] Connexion Keycloak : Edge Functions acceptant le jeton Keycloak, délai de démarrage sous 4,5 s au retour de connexion, domaine Keycloak exact dans `connect-src`.
+- [ ] Connexion des praticiens (option retenue) : Edge Functions acceptant le jeton. Better Auth : recette de `BETTER-AUTH.md`. Keycloak : délai de démarrage sous 4,5 s au retour de connexion, domaine Keycloak exact dans `connect-src`.
 - [ ] Contrat HDS signé ; chiffrement au repos vérifié sur PostgreSQL et Cellar.
 - [ ] Rapport du nettoyeur relu sur le dump de **production** ; `sql/03_facture_pdf_sans_pg_net.sql` joué et `REPRISE_FACTURES_PDF=1` : une facture validée en recette obtient son PDF.
-- [ ] Praticiens importés dans Keycloak avec leurs UUID ; e-mail de réinitialisation du mot de passe prêt.
+- [ ] Praticiens repris avec leurs UUID (Better Auth ou Keycloak) ; mots de passe repris, ou e-mail « définir mon mot de passe » prêt.
 - [ ] PDF de factures copiés vers Cellar, nombre de fichiers et sommes de contrôle identiques.
 - [ ] Migrations en attente appliquées en production, dont les **deux étapes** de la PR #272 (`limites_debit`) ; si `service_role` n'a pas `BYPASSRLS` sur la cible, `sql/05_service_role_sans_bypassrls.sql` rejoué ensuite.
 - [ ] Application en maintenance, puis `transferer-base.sh` : il se termine par « Transfert terminé sans écart » (nombre de lignes et contenu identiques, table par table). `comparer-bases.sh` relancé juste avant l'ouverture.
-- [ ] Job pg_cron Supabase arrêté **avant** `CRON_INTERNE=1` (sinon les rappels partent en double).
-- [ ] Décision prise pour Anthropic et Resend.
+- [ ] Job pg_cron Supabase `rappels-patients-horaire` arrêté **avant** `CRON_INTERNE=1` (sinon les rappels partent en double). Il a été créé à la main et n'est dans aucune migration (`docs/SCHEMA.md`, section 6).
+- [ ] Décision prise pour Anthropic.
 - [ ] DNS : TTL abaissé la veille ; QR codes et liens ICS pointent sur le domaine canonique, pas sur une adresse de plateforme.
 - [ ] Plan de retour arrière écrit : Supabase et Vercel restent intacts jusqu'à validation complète.
 - [ ] Écritures en production faites par Lorenzo seul.
