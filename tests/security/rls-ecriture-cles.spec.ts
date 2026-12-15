@@ -177,6 +177,12 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
     ligne: (proprio: Objets, cible: Objets) => Ligne;
     /** Valeur de la clé pour la cible (ce que B essaie d'y mettre). */
     valeur: (cible: Objets) => string;
+    /**
+     * Table écrite par le seul serveur (service_role) : aucun praticien, même
+     * propriétaire, n'y écrit. seances_patient et exercices_realises depuis le
+     * 2026-12-15 (20261215100000_seances_patient_lecture_seule.sql).
+     */
+    serveurSeulement?: true;
   }
   const parPraticien = (p: Proprio) => client[p]!;
 
@@ -216,11 +222,11 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
       ligne: (p, c) => ({ praticien_id: p.praticien, titre: 'RLS-Ecriture', date: '2099-02-05', heure_debut: '10:00', duree_minutes: 45, mode_facturation: 'individuel', programme_commun_id: c.modele }), valeur: c => c.modele },
     { table: 'participations_cours_collectifs', colonne: 'programme_individuel_id', famille: 'faible', ecrivain: parPraticien,
       ligne: (p, c) => ({ cours_id: p.cours, participant_id: p.participant, programme_individuel_id: c.modele }), valeur: c => c.modele },
-    { table: 'seances_patient', colonne: 'programme_id', famille: 'faible', ecrivain: parPraticien,
+    { table: 'seances_patient', colonne: 'programme_id', famille: 'faible', ecrivain: parPraticien, serveurSeulement: true,
       ligne: (p, c) => ({ participant_id: p.participant, programme_id: c.programme, date_seance: '2099-02-06', statut: 'terminee' }), valeur: c => c.programme },
-    { table: 'seances_patient', colonne: 'seance_id', famille: 'faible', ecrivain: parPraticien,
+    { table: 'seances_patient', colonne: 'seance_id', famille: 'faible', ecrivain: parPraticien, serveurSeulement: true,
       ligne: (p, c) => ({ participant_id: p.participant, seance_id: c.programmeSeance, date_seance: '2099-02-07', statut: 'terminee' }), valeur: c => c.programmeSeance },
-    { table: 'exercices_realises', colonne: 'exercice_id', famille: 'faible', ecrivain: parPraticien,
+    { table: 'exercices_realises', colonne: 'exercice_id', famille: 'faible', ecrivain: parPraticien, serveurSeulement: true,
       ligne: (p, c) => ({ seance_patient_id: p.seancePatient, exercice_id: c.programmeExercice, realise: true }), valeur: c => c.programmeExercice },
   ];
 
@@ -249,6 +255,34 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
       const lu = await relire(c.table, id);
       expect(lu?.[c.colonne], `B a repointé ${c.colonne} de sa ligne de ${c.table} vers un objet de A`).toBe(c.valeur(o.B));
     });
+
+    if (c.serveurSeulement) {
+      it(`${cle} — A, propriétaire, n'écrit pas non plus (écriture réservée au serveur)`, async () => {
+        const id = randomUUID();
+        const { error } = await c.ecrivain('A').from(c.table).insert({ ...c.ligne(o.A, o.A), id });
+        const lu = await relire(c.table, id);
+        if (lu) await supprimer(c.table, id);
+        expect(lu, `A a inséré une ligne dans ${c.table}, réservée au serveur`).toBeNull();
+        expect(error, `insertion de A dans ${c.table} acceptée sans erreur`).not.toBeNull();
+
+        // Modification et suppression d'une ligne de A écrite par le serveur.
+        const idServeur = await inserer(c.table, c.ligne(o.A, o.A));
+        try {
+          // A la LIT (lecture inchangée par la migration)…
+          const { data: vu } = await c.ecrivain('A').from(c.table).select('id').eq('id', idServeur);
+          expect(vu ?? [], `A ne lit plus sa ligne de ${c.table}`).toHaveLength(1);
+          // … mais ne la modifie ni ne la supprime.
+          await c.ecrivain('A').from(c.table).update({ [c.colonne]: null }).eq('id', idServeur);
+          await c.ecrivain('A').from(c.table).delete().eq('id', idServeur);
+          const apres = await relire(c.table, idServeur);
+          expect(apres, `A a supprimé sa ligne de ${c.table}, réservée au serveur`).not.toBeNull();
+          expect(apres?.[c.colonne], `A a modifié ${c.colonne} de sa ligne de ${c.table}`).toBe(c.valeur(o.A));
+        } finally {
+          await supprimer(c.table, idServeur);
+        }
+      });
+      continue;
+    }
 
     it(`${cle} — A écrit normalement sur ses propres objets`, async () => {
       const id = randomUUID();
