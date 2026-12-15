@@ -1,8 +1,10 @@
-# Migration HDS : où en est-on ? (état au 14/12/2026)
+# Migration HDS : où en est-on ? (état au 15/12/2026)
 
 Page de synthèse pour Lorenzo et pour le prestataire. Le détail technique est
-dans [`clevercloud/README.md`](../clevercloud/README.md) ; le message à envoyer
-au support de l'hébergeur est dans
+dans [`clevercloud/README.md`](../clevercloud/README.md) ; la connexion des
+praticiens par Better Auth est cadrée dans
+[`clevercloud/BETTER-AUTH.md`](../clevercloud/BETTER-AUTH.md) ; le message au
+support de l'hébergeur est dans
 [`clevercloud/QUESTIONS-SUPPORT.md`](../clevercloud/QUESTIONS-SUPPORT.md).
 
 **En une phrase** : le transfert vers Clever Cloud est préparé et répété
@@ -14,6 +16,29 @@ chez Clever Cloud. La production tourne toujours sur Supabase et Vercel.
 Horizon traite des données de santé. La loi impose de les confier à un
 hébergeur certifié HDS (Hébergeur de Données de Santé). Supabase et Vercel ne
 le sont pas ; Clever Cloud l'est, dans sa zone dédiée (`parhds`).
+
+## La cible
+
+Tout ce qui touche aux données est dans la **zone HDS de Clever Cloud**, en
+un seul environnement (exigence de l'hébergeur, décembre 2026 : application,
+base et stockage dans la même zone) :
+
+- **un serveur Node.js** qui sert le site, les 12 routes de l'API et les
+  4 fonctions annexes, et qui assure les tâches horaires (rappels) et la
+  génération des PDF de factures ;
+- **PostgREST**, qui fait le lien entre le site et la base en appliquant les
+  règles d'accès. Sa place reste à trancher : application à part, ou lancé
+  dans la même image que le serveur (les deux marchent sans changer le code,
+  voir `clevercloud/BETTER-AUTH.md`) ;
+- **PostgreSQL 17**, 53 tables, toutes avec leurs règles d'accès ;
+- **Cellar**, le stockage des PDF de factures ;
+- **comptes des praticiens** : **Better Auth**, une bibliothèque qui tourne
+  dans le serveur, est l'option recommandée par l'hébergeur. Elle remplacerait
+  Keycloak, qui aurait demandé un service de plus. Décision à confirmer avec le
+  prestataire.
+
+Hors de la zone HDS : Anthropic (assistant), Resend (e-mails), Sentry
+(erreurs, sans données de santé).
 
 ## 1. Ce qui est prêt, et vérifié automatiquement
 
@@ -28,35 +53,54 @@ jetable, remplie de données **fictives** :
 | Transfert de la base | copie complète vers une base neuve, avec les droits limités qu'aura la base Clever Cloud, puis comparaison table par table | oui |
 | Serveur de l'application | un seul serveur fait tourner le site, les 12 routes de l'API et les 4 fonctions annexes (Edge Functions), sans changer leur code | oui |
 | Chemin complet de lecture et d'écriture | site → serveur → base, avec les règles d'accès appliquées | oui |
-| Vérification des connexions des praticiens | les jetons de connexion sont vérifiés localement, avec Keycloak comme avec une connexion gérée par l'application | oui, avec des jetons fabriqués pour le test (jamais avec un vrai Keycloak) |
+| Vérification des connexions des praticiens | les jetons de connexion sont vérifiés localement par le serveur. Ce contrôle convient à Better Auth comme à Keycloak | oui, avec des jetons fabriqués pour le test |
 | PDF des factures | générés par l'application elle-même, sans les outils propres à Supabase | oui (tests), recette à faire sur Clever Cloud |
 | Copie des PDF de factures | script de copie vers le stockage Clever Cloud (Cellar), contrôlé fichier par fichier | testé sur de faux services, jamais lancé sur les vraies factures |
 
-Chiffres de la base, relevés le 14/12/2026 dans les journaux de la CI (runs du 05/12 et du 12/12) : 56 tables sur `main`,
-53 une fois fusionnées les PR de nettoyage #269 à #276 (voir
-[`NETTOYAGE.md`](NETTOYAGE.md)). Toutes ont leurs règles d'accès activées.
+Chiffres de la base, relevés le 15/12/2026 dans les journaux de la CI sur
+`main` (commit `5cd6072`) : 61 migrations, 53 tables (toutes avec leurs règles
+d'accès), 114 règles d'accès, 69 fonctions, 70 triggers. Le nettoyage (PR #269
+à #274 et #276, puis les correctifs suivants) a retiré 3 tables et 7 règles d'accès depuis le
+14/12.
 
-## 2. Ce qui reste à coder
+## 2. Ce qui a avancé depuis le 14/12
+
+- **Resend** : depuis le 03/12/2026 (PR #259), le code n'envoie plus le PDF
+  des factures, mais un lien personnel valable 30 jours. Le déploiement des
+  fonctions `facturation-envoi` et `facture-lien` en production est manuel et
+  reste à confirmer. L'e-mail transmet encore à Resend l'adresse du
+  destinataire, le nom du praticien, le montant, la période et la mention
+  d'un suivi en activité physique adaptée : la décision sur Resend reste
+  ouverte.
+- PR de nettoyage #269 à #274 et #276 fusionnées (#275 n'était qu'une branche
+  d'intégration, à ne pas fusionner). La table `factures_suivi` a été
+  retirée de la production. Les deux étapes de la #272 (`limites_debit`, puis
+  retrait des trois anciennes tables) sont appliquées en production.
+- Écritures du praticien rendues atomiques pour les programmes et les modèles
+  de programme (une seule transaction, plus de modèle à moitié enregistré).
+- Séances faites par le bénéficiaire en lecture seule pour le praticien.
+
+## 3. Ce qui reste à coder
 
 | Sujet | État | Qui |
 | --- | --- | --- |
-| **Connexion des praticiens par Keycloak** (écran de connexion, mot de passe oublié, invitation) | travail commencé sur une branche (`claude/hds-keycloak-front`), pas encore de PR | développement |
-| **Administration des comptes** (`api/admin.ts` : liste, invitation, désactivation des praticiens) | sur Clever Cloud, répond pour l'instant « non disponible » ; à brancher sur Keycloak | développement |
-| **Anthropic** (assistant) et **Resend** (envoi des factures par e-mail) | ces deux services reçoivent des données de santé et ne sont pas HDS : il faut décider de les garder, de les remplacer ou de réduire ce qu'ils reçoivent (pour Resend : envoyer un lien plutôt que le PDF) | décision de Lorenzo, puis développement |
-| PR de nettoyage #269 à #276 | ouvertes, en attente de relecture et de fusion ; deux étapes de base de données à appliquer en production pour la #272 | Lorenzo (accord de fusion et application) |
+| **Connexion des praticiens** | option Keycloak préparée derrière un interrupteur, éteinte. Option Better Auth cadrée dans `clevercloud/BETTER-AUTH.md`, rien de codé : serveur, écran de connexion (inchangé pour le praticien), administration des comptes, reprise des comptes | décision avec le prestataire, puis développement |
+| **Administration des comptes** (`api/admin.ts` : liste, invitation, désactivation des praticiens) | sur Clever Cloud, répond pour l'instant « non disponible » ; à brancher sur l'option retenue | développement |
+| **Anthropic** (assistant) | reçoit des données de santé et n'est pas HDS : le garder, le remplacer ou réduire ce qu'il reçoit | décision de Lorenzo |
+| **Resend** (e-mails des factures) | n'envoie plus le PDF (déploiement à confirmer) ; reçoit encore les éléments listés plus haut | décision de Lorenzo |
 
-## 3. Ce qui reste côté exploitation (à faire par Lorenzo)
+## 4. Ce qui reste côté exploitation (à faire par Lorenzo)
 
 Ces étapes demandent des comptes, des signatures ou des secrets : elles ne
 peuvent pas être faites par le code.
 
 1. **Contrat HDS** avec Clever Cloud : le signer, et vérifier qu'il couvre toutes les ressources ci-dessous.
-2. **Organisations Clever Cloud** : en créer deux, une en zone HDS (`parhds`) pour l'application et les données, une en zone standard pour Keycloak (sous réserve de la réponse du support).
-3. **Add-ons** : PostgreSQL 17 (chiffrement au repos à cocher **à la création**), Cellar (stockage des factures), Keycloak.
-4. **Support** : envoyer le message de [`clevercloud/QUESTIONS-SUPPORT.md`](../clevercloud/QUESTIONS-SUPPORT.md) et reporter les réponses dans `clevercloud/README.md`. Plusieurs réponses conditionnent la suite (rôles de la base, sauvegardes, Keycloak).
+2. **Organisation Clever Cloud** en zone HDS (`parhds`) pour l'application, la base et le stockage. Avec Better Auth, plus besoin d'une seconde organisation en zone standard.
+3. **Add-ons** : PostgreSQL 17 (chiffrement au repos à cocher **à la création**), Cellar (stockage des factures). Keycloak seulement si cette option est retenue.
+4. **Support** : envoyer le message de [`clevercloud/QUESTIONS-SUPPORT.md`](../clevercloud/QUESTIONS-SUPPORT.md) et reporter les réponses dans `clevercloud/README.md`. Plusieurs réponses conditionnent la suite (rôles de la base, sauvegardes, place de PostgREST).
 5. **DNS** : préparer le nom de domaine (durée de cache abaissée la veille de la bascule) ; les QR codes et liens d'agenda doivent pointer sur le domaine d'Horizon, jamais sur une adresse fournie par la plateforme.
 
-## 4. Ordre de la bascule
+## 5. Ordre de la bascule
 
 Toujours le **staging d'abord**, avec des données fictives, puis la production.
 Supabase et Vercel restent intacts jusqu'à la validation complète : on peut
@@ -67,12 +111,12 @@ Liste de vérification (reprise de `clevercloud/README.md`) :
 1. Staging sur Clever Cloud : tests de bout en bout et contrôles des règles d'accès au vert, recette manuelle des trois espaces (praticien, patient, structure).
 2. Contrat HDS signé ; chiffrement au repos vérifié sur la base et sur Cellar.
 3. Rapport du nettoyage de la copie de production relu ; génération des PDF de factures vérifiée en recette (une facture validée obtient son PDF).
-4. Praticiens importés dans Keycloak avec leurs identifiants actuels ; e-mail de réinitialisation du mot de passe prêt.
+4. Comptes des praticiens repris avec leurs identifiants actuels ; mots de passe repris, ou e-mail « définir mon mot de passe » prêt (voir `clevercloud/BETTER-AUTH.md`).
 5. PDF de factures copiés vers Cellar : même nombre de fichiers, contenus identiques.
-6. Migrations en attente appliquées en production, dont les deux étapes de la PR #272.
+6. Migrations en attente appliquées en production.
 7. Application en maintenance, puis transfert de la base : il doit se terminer sans aucun écart. Comparaison relancée juste avant la réouverture.
-8. Tâche planifiée de Supabase (rappels) arrêtée **avant** d'activer celle de Clever Cloud, sinon les rappels partiraient en double.
-9. Décision prise pour Anthropic et Resend.
+8. Tâche planifiée de Supabase (job `rappels-patients-horaire`, créé à la main, absent des migrations : voir `docs/SCHEMA.md`) arrêtée **avant** d'activer celle de Clever Cloud, sinon les rappels partiraient en double.
+9. Décision prise pour Anthropic et Resend ; envoi par lien confirmé en production.
 10. DNS basculé.
 11. Plan de retour arrière écrit.
 12. Toutes les écritures en production faites par Lorenzo seul.

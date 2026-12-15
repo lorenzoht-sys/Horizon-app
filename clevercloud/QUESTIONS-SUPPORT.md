@@ -25,10 +25,12 @@ du choix d'un hébergement certifié HDS.
 L'architecture visée est la suivante :
 
 - une application Docker (front statique et API Node.js, port 8080) ;
-- une application Docker PostgREST, qui expose la base en HTTP ;
+- PostgREST, qui expose la base en HTTP (application à part, ou dans la même image que l'application : voir question 16) ;
 - un add-on PostgreSQL ;
 - un add-on Cellar (stockage des factures en PDF, bucket privé) ;
-- un add-on Keycloak pour la connexion des professionnels.
+- la connexion des professionnels gérée par l'application elle-même (Better Auth), comptes dans l'add-on PostgreSQL. C'est l'option que nous privilégions à la suite de notre rendez-vous de décembre 2026, à la place de l'add-on Keycloak envisagé au départ (choix à confirmer avec notre prestataire).
+
+Le tout en zone `parhds`, dans une seule organisation.
 
 Nous avons répété la migration sur un PostgreSQL 17 standard, avec un
 utilisateur sans droit de superutilisateur. Il nous reste les questions
@@ -38,7 +40,7 @@ suivantes, que nous préférons vous poser avant de créer les ressources.
 
 1. Quelles versions de PostgreSQL proposez-vous dans la zone `parhds` ? Nous avons besoin de la version 17.
 2. Quelles extensions sont disponibles, et l'utilisateur de l'add-on peut-il les créer lui-même : `pgcrypto` et `uuid-ossp` (indispensables), `pg_cron` et `pg_net` (facultatives : nous avons prévu de nous en passer) ?
-3. L'utilisateur de l'add-on peut-il créer des schémas supplémentaires (`auth`, `extensions`) ?
+3. L'utilisateur de l'add-on peut-il créer des schémas supplémentaires (`auth`, `extensions`, et `better_auth` pour les comptes des professionnels) ?
 
 **2. Rôles et droits**
 
@@ -68,9 +70,9 @@ connexion : `anon`, `authenticated` et `service_role`.
 14. Peut-on servir une application sous un préfixe de chemin de notre domaine (par exemple `/rest/v1` vers l'application PostgREST) ? Le préfixe est-il retiré avant transmission ? Ce n'est pas bloquant : notre serveur sait relayer ces requêtes.
 15. Les variables d'environnement d'une application Docker sont-elles transmises au build sous forme d'`ARG` ? Notre front en a besoin au moment de la construction de l'image.
 
-**6. Keycloak**
+**6. PostgREST**
 
-16. L'add-on Keycloak est-il disponible en zone `parhds` ? Sinon, un Keycloak en zone standard, qui ne contiendrait que les comptes des professionnels (identifiant, e-mail, mot de passe), et aucune donnée de santé ni aucun compte de bénéficiaire, vous paraît-il compatible avec le périmètre HDS de votre offre ?
+16. Vous avez indiqué que PostgREST est déjà disponible chez Clever Cloud. S'agit-il d'un service géré en zone `parhds` ? Sinon, pouvons-nous lancer PostgREST dans la même application Docker que notre serveur Node.js, en écoute locale seulement, pour éviter une seconde instance ?
 
 **7. Journaux**
 
