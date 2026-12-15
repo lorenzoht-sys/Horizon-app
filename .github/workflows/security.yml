@@ -27,6 +27,17 @@ jobs:
   audit:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    # Un seul harnais RLS à la fois contre staging (2026-12-14) : trois runs
+    # simultanés (#289, #294, #295) ont échoué en se gênant — expirations
+    # (« canceling statement due to statement timeout ») et compte admin de
+    # test, à adresse fixe, supprimé par le beforeAll d'un autre run. Même
+    # choix que le groupe e2e-staging de ci.yml : les runs suivants attendent
+    # leur tour, et GitHub ne garde qu'un run en attente par groupe (le plus
+    # récent). Groupe distinct de e2e-staging pour ne pas annuler un e2e en
+    # attente au profit d'un audit, ni l'inverse.
+    concurrency:
+      group: harnais-staging
+      cancel-in-progress: false
     # gitleaks-action lit les commits de la PR et y commente un secret trouvé.
     permissions:
       contents: read
