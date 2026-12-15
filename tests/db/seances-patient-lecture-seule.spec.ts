@@ -129,10 +129,18 @@ decrire('Séances réalisées par le bénéficiaire : lecture seule pour le prat
 
   it('supprimer une séance de programme emporte ses séances réalisées par cascade', async () => {
     const h = await historique(A);
+    // exercices_realises.exercice_id est en NO ACTION vers programme_exercices : une séance de
+    // programme dont un exercice a été réalisé ne se supprime pas (l'application ne le tente
+    // jamais, voir src/lib/acces/programmesV2.ts). Refus de clé étrangère, inchangé par la migration.
+    const refus = await A.client.from('programme_seances').delete().eq('id', h.programmeSeanceId);
+    expect(refus.error?.code).toBe('23503');
+    expect(await existe('seances_patient', h.seancePatientId)).toBe(true);
+
+    // Sans exercice réalisé, la cascade seance_id → seances_patient s'applique.
+    await pg(c => c.query(`DELETE FROM public.exercices_realises WHERE id = $1`, [h.exerciceRealiseId]));
     const r = await A.client.from('programme_seances').delete().eq('id', h.programmeSeanceId);
     expect(r.error).toBeNull();
     expect(await existe('seances_patient', h.seancePatientId)).toBe(false);
-    expect(await existe('exercices_realises', h.exerciceRealiseId)).toBe(false);
   });
 
   it('supprimer son bénéficiaire emporte son historique par cascade', async () => {
