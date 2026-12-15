@@ -20,7 +20,6 @@ import { loadExercicesPraticien } from '../lib/bibliothequeExercices';
 import { TESTS_ETALONS } from '../data/testsEtalons';
 import type { Exercice } from '../types';
 import { chargerSettingsPraticien } from '../lib/settingsPraticien';
-import { payloadCreationProgramme } from '../lib/creationProgramme';
 import { exportProgrammePDF } from '../utils/pdfALaDemande';
 import {
   genererProgrammeStructure, versPayloadCreateProgramme,
@@ -29,6 +28,7 @@ import {
 import { ProgrammeWizardModal } from '../components/programme/ProgrammeWizard';
 import { btnPrimary, btnSecondary, JOUR_COURT } from '../components/programme/wizard/communs';
 import type { WizardData, FormSeance } from '../lib/programmeWizard';
+import { payloadCreationProgramme } from '../lib/creationProgramme';
 import { ConfigIAModal, PreviewIAModal } from '../components/programme/ProgrammeIA';
 import { OBJECTIFS_IA } from '../lib/configProgrammeIA';
 
