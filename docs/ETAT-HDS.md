@@ -69,9 +69,8 @@ d'accès), 114 règles d'accès, 69 fonctions, 70 triggers. Le nettoyage (PR #26
   porte un lien personnel valable 30 jours. Le point « réduire ce que reçoit
   Resend » est réglé.
 - PR de nettoyage #269 à #276 fusionnées. La table `factures_suivi` a été
-  retirée de la production. Pour la #272 (`limites_debit`), la première étape
-  est appliquée en production ; la seconde (retrait des trois anciennes
-  tables) reste à confirmer.
+  retirée de la production. Les deux étapes de la #272 (`limites_debit`, puis
+  retrait des trois anciennes tables) sont appliquées en production.
 - Écritures du praticien rendues atomiques pour les programmes et les modèles
   de programme (une seule transaction, plus de modèle à moitié enregistré).
 - Séances faites par le bénéficiaire en lecture seule pour le praticien.
@@ -108,7 +107,7 @@ Liste de vérification (reprise de `clevercloud/README.md`) :
 3. Rapport du nettoyage de la copie de production relu ; génération des PDF de factures vérifiée en recette (une facture validée obtient son PDF).
 4. Comptes des praticiens repris avec leurs identifiants actuels ; mots de passe repris, ou e-mail « définir mon mot de passe » prêt (voir `clevercloud/BETTER-AUTH.md`).
 5. PDF de factures copiés vers Cellar : même nombre de fichiers, contenus identiques.
-6. Migrations en attente appliquées en production, dont la seconde étape de la #272 si ce n'est pas déjà fait.
+6. Migrations en attente appliquées en production.
 7. Application en maintenance, puis transfert de la base : il doit se terminer sans aucun écart. Comparaison relancée juste avant la réouverture.
 8. Tâche planifiée de Supabase (job `rappels-patients-horaire`, créé à la main, absent des migrations : voir `docs/SCHEMA.md`) arrêtée **avant** d'activer celle de Clever Cloud, sinon les rappels partiraient en double.
 9. Décision prise pour Anthropic.

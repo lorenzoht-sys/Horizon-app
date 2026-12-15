@@ -156,9 +156,10 @@ règles d'accès (relevé de la CI, voir
 [`clevercloud/README.md`](../clevercloud/README.md)). Le 14/12, #273 puis #269,
 #270 et #274 ont été fusionnées ; les migrations de #269, #270, #274 et la
 première étape de #272 ont été appliquées en production par Lorenzo, avant les
-fusions. Restent en production : la seconde étape de #272 (au moins une heure
-après son déploiement) et le retrait de `factures_suivi` (#271), qui attend
-l'export puis la suppression de ses dernières lignes.
+fusions. Restaient alors en production : la seconde étape de #272 (au moins une heure
+après son déploiement) et le retrait de `factures_suivi` (#271), qui attendait
+l'export puis la suppression de ses dernières lignes. Mise à jour du 15/12 :
+les deux sont appliqués en production par Lorenzo.
 
 - #269 `perf(schema)` : retire 3 index redondants et indexe les clés étrangères et les colonnes filtrées par les règles d'accès.
 - #270 `fix(schema)` : retire aux rôles client des privilèges dont aucun code n'a besoin (TRUNCATE, REFERENCES, TRIGGER).
