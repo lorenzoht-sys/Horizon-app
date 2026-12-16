@@ -14,7 +14,7 @@ import {
 } from '../lib/profilFacturation';
 
 // Profil de facturation du praticien connecté : lecture et écriture DIRECTES sous la RLS de
-// `praticiens` (policies praticiens_select / praticiens_update : id = auth.uid()), sans route /api
+// `praticiens` (policy proprietaire_praticiens : id = auth.uid()), sans route /api
 // (plafond de fonctions Vercel). La requête n'a aucun filtre de sécurité à porter : `.eq('id', …)`
 // ne sert qu'à cibler la ligne, la RLS refuserait de toute façon la ligne d'un autre.
 //

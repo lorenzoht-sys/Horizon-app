@@ -40,21 +40,21 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `dossier_exercice_membres` | 1 | 0 | lib/bibliothequeExercices | — |
 | `dossiers_exercices` | 1 | 0 | lib/bibliothequeExercices | — |
 | `envois_factures` | 1 | 1 | — | supabase/functions/facturation-envoi/index, supabase/functions/facture-lien/index |
-| `evenements_agenda` | 4 | 2 | hooks/useEvenementsAgenda | api/_lib/planningIcs |
+| `evenements_agenda` | 1 | 2 | hooks/useEvenementsAgenda | api/_lib/planningIcs |
 | `exercices_libres_activations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `exercices_libres_validations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `exercices_personnalises` | 1 | 0 | lib/bibliothequeExercices | — |
 | `exercices_realises` | 2 | 0 | lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/seance |
 | `factures` | 2 | 14 | hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, lib/acces/releveMois | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index, supabase/functions/facture-lien/index |
-| `indisponibilites` | 4 | 1 | hooks/useIndispos, lib/acces/indisponibilites | — |
+| `indisponibilites` | 1 | 1 | hooks/useIndispos, lib/acces/indisponibilites | — |
 | `lignes_facture` | 2 | 1 | hooks/useFacturesAValider | supabase/functions/facturation-pdf/index |
 | `limites_debit` | 0 | 0 | — | api/_lib/activiteRateLimit, api/_lib/limitesDebit, api/_lib/patientAuth, api/_lib/rateLimit |
 | `logos_factures` | 0 | 1 | — | supabase/functions/facturation-pdf/index |
 | `paiements` | 3 | 3 | — | — |
 | `participants` | 1 | 4 | hooks/useChiffreAffaires, hooks/useParticipants, hooks/useSuiviSeances, lib/acces/demarrage, lib/acces/releveMois, lib/acces/sauvegarde | api/_lib/participantsArchives, api/_lib/patientSession, api/_lib/renouvellementContrats, api/patient/activite, api/patient/me, api/patient/retour-seance, api/structure/data, supabase/functions/facturation-envoi/index |
 | `participations_cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/coursPatient, api/patient/activite, api/structure/data |
-| `praticien_push_subscriptions` | 4 | 0 | lib/praticienPush | api/_lib/notifications |
-| `praticiens` | 4 | 3 | App, hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, hooks/useProfilFacturation, lib/acces/demarrage, lib/acces/praticien, lib/acces/releveMois, lib/settingsPraticien | api/_lib/planningIcs, api/admin, api/patient/me, api/structure/data |
+| `praticien_push_subscriptions` | 1 | 0 | lib/praticienPush | api/_lib/notifications |
+| `praticiens` | 1 | 3 | App, hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, hooks/useProfilFacturation, lib/acces/demarrage, lib/acces/praticien, lib/acces/releveMois, lib/settingsPraticien | api/_lib/planningIcs, api/admin, api/patient/me, api/structure/data |
 | `programme_exercices` | 1 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
 | `programme_modele_exercices` | 1 | 0 | hooks/useProgrammesModeles | — |
 | `programme_modele_planning` | 1 | 0 | hooks/useProgrammesModeles | — |
@@ -74,9 +74,9 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `tarifs_contrats` | 2 | 4 | hooks/useSuiviSeances, hooks/useTarifsContrat | — |
 | `tests_etalons_activations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `tests_etalons_resultats` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
-| `tm6_variantes` | 4 | 1 | hooks/useTm6Variantes | — |
+| `tm6_variantes` | 2 | 1 | hooks/useTm6Variantes | — |
 | `user_roles` | 1 | 0 | — | api/_lib/adminAuth, api/admin |
-| `zones_geographiques` | 4 | 2 | hooks/useZones | — |
+| `zones_geographiques` | 1 | 2 | hooks/useZones | — |
 
 ## Fonctions SQL appelées en RPC
 
