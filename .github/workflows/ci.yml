@@ -53,7 +53,10 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        # Même image officielle, servie par le miroir ECR de Docker Hub : le 16/12/2026,
+        # Docker Hub refusait les téléchargements anonymes (429) et ce job échouait
+        # sur toutes les branches. base-locale tire déjà ses images de public.ecr.aws.
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_PASSWORD: repetition
         ports:
