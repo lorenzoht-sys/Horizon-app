@@ -86,6 +86,15 @@ decrire('Une seule règle d\'accès sur dix tables du bénéficiaire', () => {
       expect((await A.client.from(table).select('id').eq('id', id)).data, `${table} : lecture par A`).toHaveLength(1);
       expect((await B.client.from(table).select('id').eq('id', id)).data, `${table} : lecture par B`).toEqual([]);
       expect((await B.client.from(table).update(modif[table]).eq('id', id).select('id')).data, `${table} : modification par B`).toEqual([]);
+      if (table === 'tarifs_contrats') {
+        // authenticated n'a pas le privilège DELETE sur tarifs_contrats (baseline : SELECT, INSERT, UPDATE) :
+        // la suppression est refusée à tous, avant même les règles d'accès. Nettoyage par pg.
+        expect((await B.client.from(table).delete().eq('id', id)).error?.code, `${table} : suppression par B`).toBe(REFUS_RLS);
+        expect((await A.client.from(table).update(modif[table]).eq('id', id).select('id')).data, `${table} : modification par A`).toHaveLength(1);
+        expect((await A.client.from(table).delete().eq('id', id)).error?.code, `${table} : suppression par A`).toBe(REFUS_RLS);
+        await pg(c => c.query('DELETE FROM public.tarifs_contrats WHERE id = $1', [id]));
+        continue;
+      }
       expect((await B.client.from(table).delete().eq('id', id).select('id')).data, `${table} : suppression par B`).toEqual([]);
 
       expect((await A.client.from(table).update(modif[table]).eq('id', id).select('id')).data, `${table} : modification par A`).toHaveLength(1);
