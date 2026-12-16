@@ -25,7 +25,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | Table | Politiques RLS | Triggers | Front | Serveur |
 | --- | --- | --- | --- | --- |
 | `assistant_logs` | 1 | 1 | lib/acces/assistant | — |
-| `audit_logs` | 2 | 1 | — | api/_lib/patientAuth |
+| `audit_logs` | 1 | 1 | — | api/_lib/patientAuth |
 | `bilans` | 1 | 4 | hooks/useParticipants, lib/acces/sauvegarde | api/patient/me |
 | `bilans_auto` | 1 | 2 | hooks/useBilansAuto, hooks/useContextesBilans, lib/acces/archivage | api/structure/data |
 | `bilans_brouillons` | 1 | 0 | hooks/useBrouillonBilan, lib/acces/archivage | — |
@@ -36,13 +36,13 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `contrats` | 1 | 4 | hooks/useBrouillonFacture, hooks/useContrats, hooks/useSuiviSeances, lib/acces/contrats, lib/acces/releveMois | api/_lib/facturationMensuelle, api/_lib/renouvellementContrats, api/seances/supprimer-planifiees, supabase/functions/facturation-envoi/index |
 | `cours_collectifs` | 2 | 0 | hooks/useCoursCollectifs | api/_lib/planningIcs, api/structure/data |
 | `documents_partages` | 1 | 0 | lib/acces/assistant | api/structure/data |
-| `documents_patient` | 2 | 1 | hooks/useDocumentsBeneficiaire, lib/acces/assistant | api/patient/me |
+| `documents_patient` | 1 | 1 | hooks/useDocumentsBeneficiaire, lib/acces/assistant | api/patient/me |
 | `dossier_exercice_membres` | 1 | 0 | lib/bibliothequeExercices | — |
 | `dossiers_exercices` | 1 | 0 | lib/bibliothequeExercices | — |
 | `envois_factures` | 1 | 1 | — | supabase/functions/facturation-envoi/index, supabase/functions/facture-lien/index |
 | `evenements_agenda` | 1 | 2 | hooks/useEvenementsAgenda | api/_lib/planningIcs |
-| `exercices_libres_activations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
-| `exercices_libres_validations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
+| `exercices_libres_activations` | 1 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
+| `exercices_libres_validations` | 1 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `exercices_personnalises` | 1 | 0 | lib/bibliothequeExercices | — |
 | `exercices_realises` | 1 | 0 | lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/seance |
 | `factures` | 2 | 14 | hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, lib/acces/releveMois | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index, supabase/functions/facture-lien/index |
@@ -63,17 +63,17 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `programme_seances` | 1 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
 | `programmes` | 1 | 2 | hooks/useProgramme, hooks/useProgrammeV2, lib/acces/assistant, lib/acces/sauvegarde | api/patient/me, api/patient/seance |
 | `programmes_modeles` | 1 | 2 | hooks/useProgrammesModeles | — |
-| `push_subscriptions` | 2 | 0 | lib/suiviBeneficiaire | api/_lib/notifications, api/patient/push-subscribe |
+| `push_subscriptions` | 1 | 0 | lib/suiviBeneficiaire | api/_lib/notifications, api/patient/push-subscribe |
 | `rappel_preferences` | 1 | 2 | hooks/useRappelPreferences | api/cron/rappels |
-| `rappels_envoyes` | 2 | 0 | — | api/cron/rappels |
-| `retours_seance` | 2 | 0 | lib/suiviBeneficiaire | api/patient/retour-seance |
+| `rappels_envoyes` | 1 | 0 | — | api/cron/rappels |
+| `retours_seance` | 1 | 0 | lib/suiviBeneficiaire | api/patient/retour-seance |
 | `seances` | 1 | 8 | hooks/useAgenda, hooks/useBrouillonFacture, hooks/useSuiviSeances, lib/acces/archivage, lib/acces/assistant, lib/acces/contrats, lib/acces/releveMois | api/_lib/planningIcs, api/_lib/renouvellementContrats, api/cron/rappels, api/patient/activite, api/patient/me, api/seances/supprimer-planifiees, api/structure/data |
 | `seances_patient` | 1 | 0 | hooks/useProgrammeV2, lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/retour-seance, api/patient/seance |
 | `structure_access_logs` | 1 | 0 | — | api/_lib/structureAuth |
 | `structures` | 1 | 0 | hooks/useStructures, lib/acces/structures | api/_lib/structureAuth |
-| `tarifs_contrats` | 2 | 4 | hooks/useSuiviSeances, hooks/useTarifsContrat | — |
-| `tests_etalons_activations` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
-| `tests_etalons_resultats` | 2 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
+| `tarifs_contrats` | 1 | 4 | hooks/useSuiviSeances, hooks/useTarifsContrat | — |
+| `tests_etalons_activations` | 1 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
+| `tests_etalons_resultats` | 1 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `tm6_variantes` | 2 | 1 | hooks/useTm6Variantes | — |
 | `user_roles` | 1 | 0 | — | api/_lib/adminAuth, api/admin |
 | `zones_geographiques` | 1 | 2 | hooks/useZones | — |
