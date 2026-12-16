@@ -32,6 +32,9 @@ test.describe('Archivage d\'un bénéficiaire (mobile, /archives fusionnée)', (
     const nomComplet = `${env.patientPrenom2} ${env.patientNom2}`;
     await loginPraticien(page);
 
+    // Vrai dès que l'UI a confirmé le désarchivage : le `finally` n'a alors
+    // rien à rattraper (et n'attend pas 10 s pour rien).
+    let desarchive = false;
     try {
       // ── Archiver depuis la fiche mobile ──────────────────────────────
       await barreNav(page).getByRole('button', { name: 'Bénéfic.' }).click();
@@ -55,22 +58,29 @@ test.describe('Archivage d\'un bénéficiaire (mobile, /archives fusionnée)', (
       await expect(page).toHaveURL(/\/archives$/);
 
       // Route fusionnée : ArchivesPage directement, même que sur desktop.
-      await expect(page.getByText(nomComplet).first()).toBeVisible();
+      // 10 s comme les autres attentes réseau : le 16/12/2026 (CI de la PR 307),
+      // la liste a mis plus de 5 s à quitter « Chargement… » et le test a échoué ici.
+      await expect(page.getByText(nomComplet).first()).toBeVisible({ timeout: 10000 });
       await expect(barreNav(page)).toBeVisible();
 
       // ── Désarchiver depuis la page elle-même ─────────────────────────
       await page.getByRole('button', { name: `Désarchiver / Réactiver ${nomComplet}` }).click();
       await expect(page.getByText(/de nouveau parmi les bénéficiaires actifs/)).toBeVisible({ timeout: 10000 });
+      desarchive = true;
     } finally {
       // Filet de sécurité : si une assertion ci-dessus a échoué avant le
       // désarchivage, on retente ici plutôt que de laisser Julien archivé.
-      await page.goto('/archives').catch(() => {});
-      const carteEncoreArchivee = page.getByText(nomComplet).first();
-      if (await carteEncoreArchivee.isVisible().catch(() => false)) {
-        await page
-          .getByRole('button', { name: `Désarchiver / Réactiver ${nomComplet}` })
-          .click()
-          .catch(() => {});
+      // On attend la fin du chargement de la liste : un simple isVisible()
+      // répondait « non » pendant « Chargement… », laissait Julien archivé et
+      // faisait échouer en cascade 5 autres specs (CI de la PR 307, 16/12/2026).
+      if (!desarchive) {
+        await page.goto('/archives').catch(() => {});
+        const bouton = page.getByRole('button', { name: `Désarchiver / Réactiver ${nomComplet}` });
+        if (await bouton.waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false)) {
+          await bouton.click().catch(() => {});
+          await page.getByText(/de nouveau parmi les bénéficiaires actifs/)
+            .waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+        }
       }
     }
 
