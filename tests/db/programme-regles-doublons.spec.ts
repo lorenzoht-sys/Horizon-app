@@ -3,12 +3,13 @@
 // Retrait des règles praticien_gere_programme_* (migration 20261216110000_programme_regles_doublons.sql)
 // contre une VRAIE pile Supabase locale. Les règles retirées doublaient acces_beneficiaire_* : les accès
 // doivent être exactement ceux d'avant.
-//   * chaque table garde deux règles : acces_beneficiaire_* et praticien_crud_* ;
+//   * chaque table garde une seule règle, acces_beneficiaire_* (praticien_crud_* retirée à son tour par
+//     20261217100000_regle_unique_beneficiaire.sql) ;
 //   * le praticien du bénéficiaire lit, ajoute, modifie et supprime séances, exercices et planning ;
 //   * un autre praticien ne voit ni ne touche rien ;
-//   * un programme dont le propriétaire n'est pas le praticien du bénéficiaire reste accessible aux deux,
-//     en lecture et en écriture : le praticien du bénéficiaire par acces_beneficiaire_* (désormais la
-//     seule règle qui l'y autorise), le propriétaire par praticien_crud_* (c'est pourquoi elle est gardée).
+//   * un programme au nom d'un autre praticien que celui du bénéficiaire (ligne que la migration du
+//     2026-12-17 refuse de trouver en base, écrite ici sous service_role) n'est accessible qu'au praticien
+//     du bénéficiaire.
 //
 // ⚠️ BASE LOCALE UNIQUEMENT (voir fixtures-facturation.ts).
 //   supabase start && supabase db reset && npm run test:db
@@ -57,17 +58,14 @@ decrire('Programmes des bénéficiaires : règles en double retirées, accès in
     B = await creerPraticien(serviceClient, anon, true);
   });
 
-  it('chaque table garde exactement acces_beneficiaire_* et praticien_crud_*', async () => {
+  it('chaque table garde exactement acces_beneficiaire_*', async () => {
     const { rows } = await pg(c => c.query<{ tablename: string; policyname: string }>(
       `SELECT tablename, policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = ANY($1) ORDER BY 1, 2`,
       [[...TABLES]]));
     expect(rows.map(r => `${r.tablename}:${r.policyname}`)).toEqual([
       'programme_exercices:acces_beneficiaire_programme_exercices',
-      'programme_exercices:praticien_crud_exercices',
       'programme_planning:acces_beneficiaire_programme_planning',
-      'programme_planning:praticien_crud_planning',
       'programme_seances:acces_beneficiaire_programme_seances',
-      'programme_seances:praticien_crud_seances',
     ]);
   });
 
@@ -96,18 +94,19 @@ decrire('Programmes des bénéficiaires : règles en double retirées, accès in
     expect(reste.rows).toEqual([{ nom: 'Séance A' }]);
   });
 
-  it('programme possédé par un autre praticien que celui du bénéficiaire : les deux y lisent et écrivent', async () => {
+  it('programme au nom d\'un autre praticien que celui du bénéficiaire : seul le praticien du bénéficiaire y accède', async () => {
     const p = await programme(A, B);
     expect(await voit(A, p)).toEqual({ seances: 1, exercices: 1, planning: 1 });
-    expect(await voit(B, p)).toEqual({ seances: 1, exercices: 1, planning: 1 });
+    expect(await voit(B, p)).toEqual({ seances: 0, exercices: 0, planning: 0 });
 
-    for (const q of [A, B]) {
-      const seance = randomUUID();
-      expect((await q.client.from('programme_seances').insert({ id: seance, programme_id: p.programmeId, nom: 'Ajout' })).error).toBeNull();
-      expect((await q.client.from('programme_exercices').insert({ seance_id: seance, nom: 'Ajout' })).error).toBeNull();
-      expect((await q.client.from('programme_planning').insert({ programme_id: p.programmeId, seance_id: seance, jour: 'mardi' })).error).toBeNull();
-      expect((await q.client.from('programme_exercices').update({ nom: 'Modifié' }).eq('seance_id', seance).select('id')).data?.length).toBe(1);
-      expect((await q.client.from('programme_seances').delete().eq('id', seance).select('id')).data?.length).toBe(1);
-    }
+    const seance = randomUUID();
+    expect((await A.client.from('programme_seances').insert({ id: seance, programme_id: p.programmeId, nom: 'Ajout' })).error).toBeNull();
+    expect((await A.client.from('programme_exercices').insert({ seance_id: seance, nom: 'Ajout' })).error).toBeNull();
+    expect((await A.client.from('programme_planning').insert({ programme_id: p.programmeId, seance_id: seance, jour: 'mardi' })).error).toBeNull();
+    expect((await A.client.from('programme_exercices').update({ nom: 'Modifié' }).eq('seance_id', seance).select('id')).data?.length).toBe(1);
+    expect((await A.client.from('programme_seances').delete().eq('id', seance).select('id')).data?.length).toBe(1);
+
+    expect((await B.client.from('programme_seances').insert({ programme_id: p.programmeId, nom: 'Intrus' })).error).not.toBeNull();
+    expect((await B.client.from('programme_exercices').update({ nom: 'Intrus' }).eq('id', p.exerciceId).select('id')).data).toEqual([]);
   });
 });

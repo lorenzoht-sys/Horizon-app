@@ -147,6 +147,14 @@ recette Clever Cloud ; 4 et 5 après la bascule HDS.
   `rls-ecriture-cles` est retiré. La migration refuse de s'appliquer si
   `praticiens.adresse` contient une valeur. `exercices_personnalises.ordre`
   gardée (tri de la bibliothèque).
+- 2026-12-16 : règles d'accès, migration `20261217100000` : une seule règle par
+  table pour `bilans`, `contrats`, `comptes_rendus_seances`, `programmes`,
+  `seances`, `participants` et les séances, exercices et planning des
+  programmes (36 → 9 règles). Lecture, modification et suppression inchangées ;
+  sont désormais refusés l'écriture d'une ligne au nom d'un autre praticien et
+  le don d'un bénéficiaire à un autre praticien (aucun écran ne le fait). La
+  migration refuse de s'appliquer si une ligne porte un praticien différent de
+  celui de son bénéficiaire.
 
 ## État au 14/12/2026
 
