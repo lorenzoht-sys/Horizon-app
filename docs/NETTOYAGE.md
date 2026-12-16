@@ -165,6 +165,16 @@ recette Clever Cloud ; 4 et 5 après la bascule HDS.
   `tm6_variantes` (24 → 7 règles, droits identiques ; la lecture ouverte du
   catalogue `tm6_variantes` reste à part). `paiements` n'est pas touchée : ses
   règles séparées et le retrait de UPDATE/DELETE rendent un paiement immuable.
+- 2026-12-16 : règles d'accès, migration `20261219100000` : une seule règle,
+  celle du bénéficiaire, sur `audit_logs`, `documents_patient`,
+  `exercices_libres_validations`, `push_subscriptions`, `rappels_envoyes`,
+  `tests_etalons_resultats`, `tarifs_contrats` (doublons exacts),
+  `exercices_libres_activations`, `tests_etalons_activations` et
+  `retours_seance` (20 → 10 règles). Seul refus nouveau : écrire une activation
+  au nom d'un autre praticien. La migration refuse de s'appliquer si une ligne
+  de ces trois dernières tables porte un praticien différent de celui de son
+  bénéficiaire. `cours_collectifs` et `participations_cours_collectifs` gardent
+  leurs deux règles : elles ne disent pas la même chose.
 
 ## État au 14/12/2026
 
