@@ -58,16 +58,16 @@ jetable, remplie de données **fictives** :
 | Copie des PDF de factures | script de copie vers le stockage Clever Cloud (Cellar), contrôlé fichier par fichier | testé sur de faux services, jamais lancé sur les vraies factures |
 
 Chiffres de la base, relevés le 16/12/2026 dans les journaux de la CI (job
-`repetition-cible`, contenu identique à `main` au commit `25e8a05`) : 64 migrations,
-53 tables (toutes avec leurs règles d'accès), 67 règles d'accès, 69 fonctions,
+`repetition-cible`, contenu identique à `main` au commit `ea5ca62`) : 65 migrations,
+53 tables (toutes avec leurs règles d'accès), 57 règles d'accès, 69 fonctions,
 70 triggers. Depuis le 14/12, le nettoyage a retiré 3 tables (PR #269 à #274 et
-#276) et ramené les règles d'accès de 121 à 67 (PR #304 à #306) : des doublons
+#276) et ramené les règles d'accès de 121 à 57 (PR #304 à #306 et #308) : des doublons
 ont été retirés, puis une seule règle a remplacé celles qui disaient la même
 chose sur une table.
 
-Les droits n'ont pas changé, sauf deux écritures anormales désormais refusées :
-une ligne au nom d'un autre praticien, et un bénéficiaire donné à un autre
-praticien (détail dans `docs/NETTOYAGE.md`). La base à recopier et à vérifier
+Les droits n'ont pas changé, sauf trois écritures anormales désormais refusées :
+une ligne au nom d'un autre praticien (y compris une activation de test ou
+d'exercice, PR #308), et un bénéficiaire donné à un autre praticien (détail dans `docs/NETTOYAGE.md`). La base à recopier et à vérifier
 pour la migration HDS est ainsi plus courte.
 
 ## 2. Ce qui a avancé depuis le 14/12
