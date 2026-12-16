@@ -57,11 +57,16 @@ jetable, remplie de données **fictives** :
 | PDF des factures | générés par l'application elle-même, sans les outils propres à Supabase | oui (tests), recette à faire sur Clever Cloud |
 | Copie des PDF de factures | script de copie vers le stockage Clever Cloud (Cellar), contrôlé fichier par fichier | testé sur de faux services, jamais lancé sur les vraies factures |
 
-Chiffres de la base, relevés le 15/12/2026 dans les journaux de la CI sur
-`main` (commit `5cd6072`) : 61 migrations, 53 tables (toutes avec leurs règles
-d'accès), 114 règles d'accès, 69 fonctions, 70 triggers. Le nettoyage (PR #269
-à #274 et #276, puis les correctifs suivants) a retiré 3 tables et 7 règles d'accès depuis le
-14/12.
+Chiffres de la base, relevés le 16/12/2026 dans les journaux de la CI (job
+`repetition-cible`, contenu identique à `main` au commit `25e8a05`) : 64 migrations,
+53 tables (toutes avec leurs règles d'accès), 67 règles d'accès, 69 fonctions,
+70 triggers. Le nettoyage a retiré 3 tables depuis le 14/12 (PR #269 à #274 et
+#276), et ramené les règles d'accès de 121 à 67 : doublons retirés, puis une
+seule règle par table là où plusieurs disaient la même chose (PR #304 à #306,
+droits inchangés, sauf deux écritures anormales désormais refusées : une ligne
+au nom d'un autre praticien, un bénéficiaire donné à un autre praticien ; voir
+`docs/NETTOYAGE.md`). Une base plus courte à recopier
+et à vérifier pour la migration HDS.
 
 ## 2. Ce qui a avancé depuis le 14/12
 
