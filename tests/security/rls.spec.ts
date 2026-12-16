@@ -1448,12 +1448,20 @@ describe.skipIf(!STAGING_DB_URL)('Findings structurels (staging, connexion Postg
   // le rapport). Ce test vérifie seulement que le schéma documente
   // explicitement l'intention, pour la lisibilité/l'auditabilité — il
   // échoue aujourd'hui par absence de clause explicite, pas par faille.
-  it("[F-07] (hygiène, pas un exploit) evenements_agenda_update a une clause WITH CHECK explicite", async () => {
-    const { rows } = await pg.query<{ with_check: string | null }>(
-      `SELECT with_check FROM pg_policies
-       WHERE schemaname = 'public' AND tablename = 'evenements_agenda' AND policyname = 'evenements_agenda_update'`
+  //
+  // Depuis 20261218100000_regles_regroupees.sql, la modification passe par la
+  // règle FOR ALL proprietaire_evenements_agenda (avant : evenements_agenda_update).
+  // Le test lit toute règle qui couvre UPDATE, pour rester vrai avant et après
+  // l'application de la migration sur la base visée.
+  it("[F-07] (hygiène, pas un exploit) la règle de modification d'evenements_agenda a une clause WITH CHECK explicite", async () => {
+    const { rows } = await pg.query<{ policyname: string; with_check: string | null }>(
+      `SELECT policyname, with_check FROM pg_policies
+       WHERE schemaname = 'public' AND tablename = 'evenements_agenda' AND cmd IN ('UPDATE', 'ALL')`
     );
-    expect(rows[0]?.with_check, "[F-07] pas de WITH CHECK explicite (Postgres applique USING implicitement, ce n'est pas exploitable — voir le rapport)").not.toBeNull();
+    expect(rows.length, '[F-07] aucune règle ne couvre la modification d\'evenements_agenda').toBeGreaterThan(0);
+    for (const r of rows) {
+      expect(r.with_check, `[F-07] ${r.policyname} sans WITH CHECK explicite (Postgres applique USING implicitement, ce n'est pas exploitable — voir le rapport)`).not.toBeNull();
+    }
   });
 
   // [F-08] set_praticien_id_from_auth() est la seule fonction SECURITY
@@ -1496,7 +1504,13 @@ describe.skipIf(!STAGING_DB_URL)('Findings structurels (staging, connexion Postg
   // Ce contrôle-ci lit la définition des policies plutôt que leur effet : il
   // échoue si elles disparaissent, si une écriture repasse en USING(true),
   // ou si la lecture partagée est refermée par erreur.
-  it('[F-01] tm6_variantes a bien 4 policies, écritures scopées au propriétaire (garde contre un F-01 vert sans policy)', async () => {
+  //
+  // Deux formes valent : 4 règles par commande (avant
+  // 20261218100000_regles_regroupees.sql), ou la lecture ouverte plus une
+  // règle FOR ALL proprietaire_tm6_variantes (après). Le test accepte les
+  // deux pour rester vrai avant et après l'application sur la base visée,
+  // mais exige dans chaque cas des écritures scopées au propriétaire.
+  it('[F-01] tm6_variantes : lecture ouverte, écritures scopées au propriétaire (garde contre un F-01 vert sans policy)', async () => {
     const { rows } = await pg.query<{
       policyname: string; cmd: string; qual: string | null; with_check: string | null;
     }>(
@@ -1506,11 +1520,12 @@ describe.skipIf(!STAGING_DB_URL)('Findings structurels (staging, connexion Postg
         ORDER BY policyname`
     );
 
+    const cmds = rows.map(r => r.cmd).sort().join(',');
     expect(
-      rows.length,
-      `[F-01] tm6_variantes : ${rows.length} policy(ies) au lieu de 4. ` +
+      ['DELETE,INSERT,SELECT,UPDATE', 'ALL,SELECT'],
+      `[F-01] tm6_variantes : règles ${cmds || 'absentes'}, attendu 4 règles par commande ou lecture + FOR ALL. ` +
         `Zéro policy + RLS activée = tout refusé : le test [F-01] passerait au vert sans rien vérifier.`
-    ).toBe(4);
+    ).toContain(cmds);
 
     const parCmd = new Map(rows.map(r => [r.cmd, r]));
     const PROPRIETAIRE = '(praticien_id = auth.uid())';
@@ -1520,10 +1535,15 @@ describe.skipIf(!STAGING_DB_URL)('Findings structurels (staging, connexion Postg
     expect(parCmd.get('SELECT')?.qual, '[F-01] la lecture du catalogue ne devrait pas être cloisonnée').toBe('true');
 
     // Écritures : jamais USING(true)/WITH CHECK(true).
-    expect(parCmd.get('INSERT')?.with_check, '[F-01] INSERT non scopé au propriétaire').toBe(PROPRIETAIRE);
-    expect(parCmd.get('UPDATE')?.qual, '[F-01] UPDATE non scopé au propriétaire').toBe(PROPRIETAIRE);
-    expect(parCmd.get('UPDATE')?.with_check, '[F-01] UPDATE sans WITH CHECK scopé').toBe(PROPRIETAIRE);
-    expect(parCmd.get('DELETE')?.qual, '[F-01] DELETE non scopé au propriétaire').toBe(PROPRIETAIRE);
+    if (parCmd.has('ALL')) {
+      expect(parCmd.get('ALL')?.qual, '[F-01] écritures non scopées au propriétaire').toBe(PROPRIETAIRE);
+      expect(parCmd.get('ALL')?.with_check, '[F-01] écritures sans WITH CHECK scopé').toBe(PROPRIETAIRE);
+    } else {
+      expect(parCmd.get('INSERT')?.with_check, '[F-01] INSERT non scopé au propriétaire').toBe(PROPRIETAIRE);
+      expect(parCmd.get('UPDATE')?.qual, '[F-01] UPDATE non scopé au propriétaire').toBe(PROPRIETAIRE);
+      expect(parCmd.get('UPDATE')?.with_check, '[F-01] UPDATE sans WITH CHECK scopé').toBe(PROPRIETAIRE);
+      expect(parCmd.get('DELETE')?.qual, '[F-01] DELETE non scopé au propriétaire').toBe(PROPRIETAIRE);
+    }
   });
 
   // TRUNCATE n'est JAMAIS filtré par RLS, quelle que soit la qualité des

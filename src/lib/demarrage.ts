@@ -384,7 +384,7 @@ export function destinationEtape(
 
 /**
  * Lecture défensive de praticiens.demarrage : la colonne est modifiable par le
- * praticien lui-même (RLS praticiens_update), elle peut donc contenir n'importe
+ * praticien lui-même (RLS proprietaire_praticiens), elle peut donc contenir n'importe
  * quoi. On ne garde que des booléens connus.
  */
 export function lireEtatDemarrage(brut: unknown): EtatDemarrage {

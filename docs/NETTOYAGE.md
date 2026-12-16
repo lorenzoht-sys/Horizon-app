@@ -155,6 +155,13 @@ recette Clever Cloud ; 4 et 5 après la bascule HDS.
   le don d'un bénéficiaire à un autre praticien (aucun écran ne le fait). La
   migration refuse de s'appliquer si une ligne porte un praticien différent de
   celui de son bénéficiaire.
+- 2026-12-16 : règles d'accès, migration `20261218100000` : une règle FOR ALL
+  `proprietaire_<table>` remplace les 4 règles par commande de
+  `evenements_agenda`, `indisponibilites`, `praticien_push_subscriptions`,
+  `praticiens`, `zones_geographiques` et les 3 règles d'écriture de
+  `tm6_variantes` (24 → 7 règles, droits identiques ; la lecture ouverte du
+  catalogue `tm6_variantes` reste à part). `paiements` n'est pas touchée : ses
+  règles séparées et le retrait de UPDATE/DELETE rendent un paiement immuable.
 
 ## État au 14/12/2026
 
