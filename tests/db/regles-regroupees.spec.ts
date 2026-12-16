@@ -122,6 +122,8 @@ decrire('Une règle par table : accès du propriétaire inchangés, rien pour le
 
   it('sans connexion, rien n\'est lisible', async () => {
     // Une ligne par table, sinon une table vide rendrait le test vert sans rien prouver.
+    // anon n'a aucun privilège sur ces tables (REVOKE de la baseline) : la lecture est refusée avant même
+    // la RLS, qui ne laisserait de toute façon rien passer (auth.uid() vide, règles TO authenticated).
     const ids: Partial<Record<TablePraticien, string>> = {};
     for (const table of TABLES) {
       const { data, error } = await A.client.from(table).insert(LIGNE[table](A.id)).select('id').single();
