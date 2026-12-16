@@ -120,6 +120,15 @@ decrire('Une seule règle d\'accès sur dix tables du bénéficiaire', () => {
     ];
     for (const { table, ligne } of auNomDeB) {
       expect((await A.client.from(table).insert(ligne)).error?.code, `${table} : A écrit au nom de B`).toBe(REFUS_RLS);
+      // Même refus par modification : une ligne de A ne peut pas passer au nom de B
+      // (revue sécurité du lot : l'INSERT seul ne couvrait pas ce chemin).
+      const { data: aA, error: eA } = await A.client.from(table)
+        .insert({ ...ligne, praticien_id: A.id }).select('id').single();
+      expect(eA, `${table} : A écrit à son nom`).toBeNull();
+      const id = (aA as { id: string } | null)?.id;
+      expect(id, `${table} : identifiant de la ligne de A`).toBeTruthy();
+      expect((await A.client.from(table).update({ praticien_id: B.id }).eq('id', id!)).error?.code,
+        `${table} : A passe sa ligne au nom de B`).toBe(REFUS_RLS);
     }
   });
 });
