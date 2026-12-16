@@ -48,6 +48,10 @@ const MODIF: Record<TablePraticien, Record<string, unknown>> = {
 };
 const TABLES = Object.keys(LIGNE) as TablePraticien[];
 
+/** Code Postgres d'une écriture refusée par la RLS : toute autre erreur (contrainte, clé étrangère,
+ *  privilège) ne prouverait rien sur les règles. */
+const REFUS_RLS = '42501';
+
 decrire('Une règle par table : accès du propriétaire inchangés, rien pour les autres', () => {
   const { service, anon } = clesLocales() ?? { service: 'absente', anon: 'absente' };
   const serviceClient = createClient(API_URL, service, { auth: { persistSession: false }, realtime: { transport: class {} as unknown as typeof WebSocket } });
@@ -91,9 +95,9 @@ decrire('Une règle par table : accès du propriétaire inchangés, rien pour le
         .toHaveLength(table === 'tm6_variantes' ? 1 : 0);
       expect((await B.client.from(table).update(MODIF[table]).eq('id', id).select('id')).data, `${table} : modification par B`).toEqual([]);
       expect((await B.client.from(table).delete().eq('id', id).select('id')).data, `${table} : suppression par B`).toEqual([]);
-      expect((await B.client.from(table).insert(LIGNE[table](A.id))).error, `${table} : ajout par B au nom de A`).not.toBeNull();
-      expect((await A.client.from(table).update({ praticien_id: B.id }).eq('id', id)).error,
-        `${table} : A donne sa ligne à B`).not.toBeNull();
+      expect((await B.client.from(table).insert(LIGNE[table](A.id))).error?.code, `${table} : ajout par B au nom de A`).toBe(REFUS_RLS);
+      expect((await A.client.from(table).update({ praticien_id: B.id }).eq('id', id)).error?.code,
+        `${table} : A donne sa ligne à B`).toBe(REFUS_RLS);
 
       expect((await A.client.from(table).update(MODIF[table]).eq('id', id).select('id')).data, `${table} : modification par A`).toHaveLength(1);
       expect((await A.client.from(table).delete().eq('id', id).select('id')).data, `${table} : suppression par A`).toHaveLength(1);
@@ -106,16 +110,31 @@ decrire('Une règle par table : accès du propriétaire inchangés, rien pour le
     expect((await A.client.from('praticiens').update({ adresse_ville: 'Villemodifiee' }).eq('id', A.id).select('id')).data).toHaveLength(1);
     expect((await A.client.from('praticiens').update({ adresse_ville: 'Villemodifiee' }).eq('id', B.id).select('id')).data).toEqual([]);
     expect((await A.client.from('praticiens').delete().eq('id', B.id).select('id')).data).toEqual([]);
-    expect((await A.client.from('praticiens').insert({ id: randomUUID(), nom: 'Autre', prenom: 'Fiche', email: `${randomUUID()}@fact.test` })).error,
-      'fiche au nom d\'un autre compte').not.toBeNull();
+    // Un compte existant sans fiche : seule la RLS peut refuser (pas la clé étrangère vers auth.users).
+    const email = `${randomUUID()}@fact.test`;
+    const { data: compte, error: errCompte } = await serviceClient.auth.admin.createUser({ email, password: randomUUID(), email_confirm: true });
+    expect(errCompte).toBeNull();
+    expect((await A.client.from('praticiens').insert({ id: compte.user?.id, nom: 'Autre', prenom: 'Fiche', email })).error?.code,
+      'fiche au nom d\'un autre compte').toBe(REFUS_RLS);
     const { rows } = await pg(c => c.query<{ adresse_ville: string }>(`SELECT adresse_ville FROM public.praticiens WHERE id = $1`, [B.id]));
     expect(rows[0]?.adresse_ville, 'fiche de B intacte').toBe('Villetest');
   });
 
   it('sans connexion, rien n\'est lisible', async () => {
-    for (const table of [...TABLES, 'praticiens']) {
-      const { data } = await anonClient.from(table).select('id').limit(1);
-      expect(data ?? [], `${table} : lecture sans connexion`).toEqual([]);
+    // Une ligne par table, sinon une table vide rendrait le test vert sans rien prouver.
+    const ids: Partial<Record<TablePraticien, string>> = {};
+    for (const table of TABLES) {
+      const { data, error } = await A.client.from(table).insert(LIGNE[table](A.id)).select('id').single();
+      expect(error, `${table} : ajout par A`).toBeNull();
+      ids[table] = data?.id as string;
+    }
+    try {
+      for (const table of [...TABLES, 'praticiens']) {
+        const { data } = await anonClient.from(table).select('id').limit(1);
+        expect(data ?? [], `${table} : lecture sans connexion`).toEqual([]);
+      }
+    } finally {
+      for (const table of TABLES) await A.client.from(table).delete().eq('id', ids[table] as string);
     }
   });
 });

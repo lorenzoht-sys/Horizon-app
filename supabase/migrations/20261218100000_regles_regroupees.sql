@@ -91,16 +91,16 @@ BEGIN
       WHERE p.schemaname = 'public' AND p.tablename = v_table
         AND p.policyname IN (v_a -> v_table ->> 'SELECT', v_a -> v_table ->> 'INSERT',
                              v_a -> v_table ->> 'UPDATE', v_a -> v_table ->> 'DELETE')
-        AND NOT (
+        AND NOT coalesce(
           p.permissive = 'PERMISSIVE' AND p.roles::text = v_a -> v_table ->> 'role'
-          AND p.policyname = v_a -> v_table ->> p.cmd
+          AND p.policyname = coalesce(v_a -> v_table ->> p.cmd, '')
           AND regexp_replace(regexp_replace(coalesce(p.qual, ''), '\s+', ' ', 'g'), 'public\.', '', 'g')
               = CASE WHEN p.cmd = 'INSERT' THEN '' ELSE v_a -> v_table ->> 'condition' END
           AND regexp_replace(regexp_replace(coalesce(p.with_check, ''), '\s+', ' ', 'g'), 'public\.', '', 'g')
               = CASE p.cmd WHEN 'INSERT' THEN v_a -> v_table ->> 'condition'
                            WHEN 'UPDATE' THEN v_a -> v_table ->> 'update_check'
-                           ELSE '' END
-        )
+                           ELSE '' END,
+          false)
     ) THEN
       RAISE EXCEPTION 'Une règle par commande de % est différente de l''attendu : rien n''est modifié', v_table;
     END IF;
@@ -109,11 +109,11 @@ BEGIN
     IF EXISTS (
       SELECT 1 FROM pg_policies p
       WHERE p.schemaname = 'public' AND p.tablename = v_table AND p.policyname = 'proprietaire_' || v_table
-        AND NOT (
+        AND NOT coalesce(
           p.cmd = 'ALL' AND p.permissive = 'PERMISSIVE' AND p.roles = '{authenticated}'
-          AND regexp_replace(regexp_replace(p.qual, '\s+', ' ', 'g'), 'public\.', '', 'g') = v_a -> v_table ->> 'condition'
-          AND regexp_replace(regexp_replace(p.with_check, '\s+', ' ', 'g'), 'public\.', '', 'g') = v_a -> v_table ->> 'condition'
-        )
+          AND regexp_replace(regexp_replace(coalesce(p.qual, ''), '\s+', ' ', 'g'), 'public\.', '', 'g') = v_a -> v_table ->> 'condition'
+          AND regexp_replace(regexp_replace(coalesce(p.with_check, ''), '\s+', ' ', 'g'), 'public\.', '', 'g') = v_a -> v_table ->> 'condition',
+          false)
     ) THEN
       RAISE EXCEPTION 'Règle proprietaire_% différente de l''attendu : rien n''est modifié', v_table;
     END IF;
