@@ -68,7 +68,14 @@ const accesFonctions = acces(fonctions);
 // retire ce qu'une migration antérieure avait créé. Avant le 2026-12-01, seules les créations étaient
 // comptées, et une table supprimée (mode organisation, 20261201150000) restait dans la cartographie.
 // Les commentaires SQL sont ignorés, pour qu'une suppression citée en commentaire ne compte pas.
-const sql = migrations.map(lire).join('\n').replace(/--.*$/gm, '');
+// Renommages : ALTER POLICY … RENAME TO … écrit en clair, ou en boucle sur une liste de triplets
+// (table, ancien nom, nouveau nom), forme de 20261201150000_retrait_organisations.sql. Sans eux, la
+// cartographie comptait à la fois l'ancien et le nouveau nom (2 règles de trop au 2026-12-16).
+const RENOMMAGE_EN_BOUCLE = /ALTER POLICY %I ON public\.%I RENAME TO %I/;
+const deplierRenommages = texte => RENOMMAGE_EN_BOUCLE.test(texte)
+  ? texte.replace(/\('([a-z_0-9]+)', '([a-z_0-9]+)', '([a-z_0-9]+)'\)/g, 'ALTER POLICY "$2" ON public.$1 RENAME TO "$3";')
+  : texte;
+const sql = migrations.map(f => deplierRenommages(lire(f))).join('\n').replace(/--.*$/gm, '');
 const NOM = '"?([a-z_0-9]+)"?';
 const TABLE = `"?public"?\\.${NOM}`;
 // Un nom de politique entre guillemets peut contenir des espaces (« praticien voit ses logs »).
@@ -80,6 +87,7 @@ const RE_SCHEMA = new RegExp([
   `DROP POLICY (?:IF EXISTS )?${POLITIQUE}\\s+ON\\s+${TABLE}`,
   `CREATE (?:OR REPLACE )?(?:CONSTRAINT )?TRIGGER\\s+${NOM}[\\s\\S]{0,200}?\\bON\\s+${TABLE}`,
   `DROP TRIGGER (?:IF EXISTS )?${NOM}\\s+ON\\s+${TABLE}`,
+  `ALTER POLICY\\s+${POLITIQUE}\\s+ON\\s+${TABLE}\\s+RENAME TO\\s+${POLITIQUE}`,
 ].join('|'), 'gi');
 const tablesBase = new Set();
 const politiques = new Map();
@@ -93,6 +101,7 @@ for (const m of sql.matchAll(RE_SCHEMA)) {
   else if (m[5]) retirer(politiques, m[6], m[5]);
   else if (m[7]) ajouter(triggers, m[8], m[7]);
   else if (m[9]) retirer(triggers, m[10], m[9]);
+  else if (m[11]) { retirer(politiques, m[12], m[11]); ajouter(politiques, m[12], m[13]); }
 }
 
 // ── Services externes ────────────────────────────────────────────────────────

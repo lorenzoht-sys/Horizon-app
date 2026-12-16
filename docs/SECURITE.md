@@ -7,9 +7,12 @@ pas un audit externe ni un test d'intrusion.
 ## Mesures en place
 
 ### Base de données
-- RLS activée sur les 62 tables du schéma `public`, 138 politiques. Six
-  tables n'ont aucune politique : elles ne sont accessibles qu'au serveur
-  (compteurs de facture, limites de tentatives, logos).
+- RLS activée sur toutes les tables du schéma `public` : 53 tables et 67
+  politiques au 16/12/2026 (62 tables et 138 politiques au 12/11/2026 ; le
+  nettoyage de décembre a retiré des tables inutilisées et regroupé les
+  politiques, sans élargir aucun droit). Trois tables n'ont aucune politique :
+  elles ne sont accessibles qu'au serveur (compteurs de facture, limites de
+  débit, logos).
 - Privilèges par défaut retirés au rôle `anon` sur les tables ; toute nouvelle
   table reçoit un `REVOKE` puis un `GRANT` ciblé (règle du 2026-08-29).
 - Toutes les fonctions `SECURITY DEFINER` fixent leur `search_path`.

@@ -50,8 +50,9 @@ Bilan affiché par le script (migrations : étape 3/5 ; tables, politiques, fonc
 | `main` au 14/12/2026 (commit `ac14828`) | 52 | 56 | 121 | 67 | 70 |
 | après les PR de nettoyage #269 à #276 (branche d'intégration `claude/integration-nettoyage`, PR #275, commit `8963caa` : elle réunit #269 à #274 et #276, qui ne touche pas au schéma) | 58 | 53 | 120 | 67 | 70 |
 | `main` au 15/12/2026 (commit `5cd6072`) | 61 | 53 | 114 | 69 | 70 |
+| `main` au 16/12/2026 (commit `25e8a05`, après les PR #304 à #306 qui regroupent les règles d'accès) | 64 | 53 | 67 | 69 | 70 |
 
-Les lignes du 14/12 ont été relevées dans les journaux de la CI (runs du 05/12 sur `main` et du 12/12 sur l'intégration) ; elles concordent avec `docs/CARTOGRAPHIE-DONNEES.md` régénéré sur chacune des deux branches. Celle du 15/12 vient du job `repetition-cible` sur `main` après la fusion de ces PR. Les fichiers `README.md` et `SETUP_STAGING.md` du dossier des migrations ne sont pas comptés.
+Les lignes du 14/12 ont été relevées dans les journaux de la CI (runs du 05/12 sur `main` et du 12/12 sur l'intégration) ; elles concordent avec `docs/CARTOGRAPHIE-DONNEES.md` régénéré sur chacune des deux branches. Celle du 15/12 vient du job `repetition-cible` sur `main` après la fusion de ces PR ; celle du 16/12, du même job sur le dernier commit de la PR #306, dont le contenu est identique à `main` après sa fusion. Les fichiers `README.md` et `SETUP_STAGING.md` du dossier des migrations ne sont pas comptés.
 
 **Nouvelle table `limites_debit` (PR #272).** Elle remplace les trois tables de limites de débit (connexion patient, assistant, activité patient). RLS activée et **forcée**, **aucune politique** : elle n'est accessible qu'à `service_role` (aucun droit pour `anon` ni `authenticated`). Sur la cible, si `service_role` n'a pas `BYPASSRLS`, rejouer `sql/05_service_role_sans_bypassrls.sql` **après** sa création, sinon le serveur ne pourrait pas s'en servir.
 
