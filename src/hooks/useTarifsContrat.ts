@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import type { TarifContrat } from '../types';
 import { supabase } from '../lib/supabase';
 import { dbToTarifContrat, tarifContratToDb } from '../lib/mappers';
+import { appliquerChangementTarif } from '../lib/acces/tarifsContrats';
 import { dateCivileParis, jourPrecedent, messageErreurTarif, planChangementTarif } from '../lib/tarifsContrats';
 
 /**
@@ -29,9 +30,10 @@ export async function chargerTarifsContrat(contratId: string): Promise<TarifCont
 
 /**
  * Ouvre une nouvelle version de tarif à `dateEffet` (par défaut aujourd'hui, en heure de Paris) selon
- * planChangementTarif (src/lib/tarifsContrats.ts) : la version en vigueur est close la veille, ou remplacée
- * si elle commence le jour même. Ne modifie jamais le tarif ou les frais d'une ligne existante. Les refus de
- * la base (version utilisée par une facture validée) sont affichés en clair. Ne lève jamais.
+ * planChangementTarif (src/lib/tarifsContrats.ts) : la version en vigueur est close la veille, ou, si elle
+ * commence le jour même, ses montants sont remplacés (appliquerChangementTarif, src/lib/acces/tarifsContrats.ts,
+ * qui explique pourquoi ce n'est plus une suppression). Les refus de la base (version utilisée par une facture
+ * validée) sont affichés en clair. Ne lève jamais.
  */
 export async function fermerEtCreerNouvelleVersion(
   contratId: string,
@@ -43,37 +45,10 @@ export async function fermerEtCreerNouvelleVersion(
   const plan = planChangementTarif(versionActuelle, dateEffet);
   if ('erreur' in plan) { toast.error(plan.erreur); return false; }
 
-  if (plan.remplacer) {
-    const { error } = await supabase.from('tarifs_contrats').delete().eq('id', plan.remplacer);
-    if (error) {
-      console.error('Erreur remplacement de la version de tarif du même jour:', error);
-      toast.error(messageErreurTarif(error.message));
-      return false;
-    }
-  } else if (plan.fermer) {
-    const { error } = await supabase
-      .from('tarifs_contrats')
-      .update({ date_fin_validite: plan.fermer.dateFin })
-      .eq('id', plan.fermer.id);
-    if (error) {
-      console.error('Erreur fermeture de la version de tarif en cours:', error);
-      toast.error(messageErreurTarif(error.message));
-      return false;
-    }
-  }
-
-  const { error: errCreation } = await supabase.from('tarifs_contrats').insert(
-    tarifContratToDb({
-      contratId,
-      tarifSeance: nouveauTarifSeance,
-      fraisDeplacement: nouveauxFraisDeplacement,
-      dateDebutValidite: plan.dateDebut,
-      dateFinValidite: undefined,
-    }),
-  );
-  if (errCreation) {
-    console.error('Erreur création de la nouvelle version de tarif:', errCreation);
-    toast.error(messageErreurTarif(errCreation.message));
+  const resultat = await appliquerChangementTarif(supabase, contratId, plan, nouveauTarifSeance, nouveauxFraisDeplacement);
+  if (!resultat.ok) {
+    console.error(`Erreur changement de tarif (${resultat.etape}):`, resultat.message);
+    toast.error(messageErreurTarif(resultat.message));
     return false;
   }
   return true;

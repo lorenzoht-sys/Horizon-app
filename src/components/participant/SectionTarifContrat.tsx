@@ -14,8 +14,8 @@ function formatDateCourt(date: string): string {
  *
  * Affiche la version en vigueur et permet d'en ouvrir une nouvelle à une date
  * d'effet choisie, par défaut aujourd'hui en heure de Paris, ou le début du
- * contrat pour un premier tarif (jamais de
- * modification d'une ligne existante — voir fermerEtCreerNouvelleVersion,
+ * contrat pour un premier tarif (les montants d'une version ne changent que si
+ * elle commence à la date d'effet — voir fermerEtCreerNouvelleVersion,
  * src/hooks/useTarifsContrat.ts), plus un historique consultable des versions
  * closes. Les séances à partir de la date d'effet sont recalculées dans les
  * brouillons de facture (trigger de base) ; une facture validée ne change pas.

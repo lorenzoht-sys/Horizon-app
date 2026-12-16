@@ -68,7 +68,7 @@ type PlanChangementTarif =
   | {
       /** Version en vigueur à clore la veille de la date d'effet. */
       fermer: { id: string; dateFin: string } | null;
-      /** Version en vigueur à remplacer : elle commence le jour même de la date d'effet. */
+      /** Version en vigueur dont les montants sont remplacés : elle commence le jour même de la date d'effet. */
       remplacer: string | null;
       /** Début de la nouvelle version. */
       dateDebut: string;
@@ -76,9 +76,10 @@ type PlanChangementTarif =
 
 /**
  * Ce qu'il faut faire pour ouvrir une nouvelle version de tarif à `dateEffet`, sans jamais modifier le
- * montant d'une version existante :
+ * montant d'une version qui couvre des jours passés :
  *   - date d'effet après le début de la version en vigueur : on la clôt la veille ;
- *   - même jour que son début : on la remplace (elle n'a encore servi à aucune séance antérieure) ;
+ *   - même jour que son début : on remplace ses montants (elle ne couvre aucun jour antérieur ; si une
+ *     facture émise l'utilise déjà, la base refuse, trigger tarifs_utilises_inalterables) ;
  *   - avant son début : refusé, il faudrait réécrire l'historique.
  */
 export function planChangementTarif(versionActuelle: TarifContrat | null, dateEffet: string): PlanChangementTarif {
