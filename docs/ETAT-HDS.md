@@ -1,4 +1,4 @@
-# Migration HDS : où en est-on ? (état au 15/12/2026)
+# Migration HDS : où en est-on ? (état au 16/12/2026)
 
 Page de synthèse pour Lorenzo et pour le prestataire. Le détail technique est
 dans [`clevercloud/README.md`](../clevercloud/README.md) ; la connexion des
@@ -60,13 +60,15 @@ jetable, remplie de données **fictives** :
 Chiffres de la base, relevés le 16/12/2026 dans les journaux de la CI (job
 `repetition-cible`, contenu identique à `main` au commit `25e8a05`) : 64 migrations,
 53 tables (toutes avec leurs règles d'accès), 67 règles d'accès, 69 fonctions,
-70 triggers. Le nettoyage a retiré 3 tables depuis le 14/12 (PR #269 à #274 et
-#276), et ramené les règles d'accès de 121 à 67 : doublons retirés, puis une
-seule règle par table là où plusieurs disaient la même chose (PR #304 à #306,
-droits inchangés, sauf deux écritures anormales désormais refusées : une ligne
-au nom d'un autre praticien, un bénéficiaire donné à un autre praticien ; voir
-`docs/NETTOYAGE.md`). Une base plus courte à recopier
-et à vérifier pour la migration HDS.
+70 triggers. Depuis le 14/12, le nettoyage a retiré 3 tables (PR #269 à #274 et
+#276) et ramené les règles d'accès de 121 à 67 (PR #304 à #306) : des doublons
+ont été retirés, puis une seule règle a remplacé celles qui disaient la même
+chose sur une table.
+
+Les droits n'ont pas changé, sauf deux écritures anormales désormais refusées :
+une ligne au nom d'un autre praticien, et un bénéficiaire donné à un autre
+praticien (détail dans `docs/NETTOYAGE.md`). La base à recopier et à vérifier
+pour la migration HDS est ainsi plus courte.
 
 ## 2. Ce qui a avancé depuis le 14/12
 
