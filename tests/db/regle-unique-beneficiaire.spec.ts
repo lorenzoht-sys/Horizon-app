@@ -91,6 +91,8 @@ decrire('Une seule règle d\'accès par table : accès inchangés, écriture au 
     expect(nouveau.error).toBeNull();
     expect(nouveau.data?.praticien_id).toBe(A.id);
     expect((await B.client.from('participants').select('id').eq('id', nouveau.data?.id as string)).data).toEqual([]);
+    expect((await B.client.from('participants').update({ prenom: 'Intrus' }).eq('id', nouveau.data?.id as string).select('id')).data).toEqual([]);
+    expect((await B.client.from('participants').delete().eq('id', nouveau.data?.id as string).select('id')).data).toEqual([]);
     expect((await A.client.from('participants').update({ prenom: 'Bobby' }).eq('id', nouveau.data?.id as string).select('id')).data).toHaveLength(1);
   });
 
@@ -104,6 +106,20 @@ decrire('Une seule règle d\'accès par table : accès inchangés, écriture au 
     // Modifiable sans toucher à praticien_id, qui peut aussi être repris par le praticien du bénéficiaire.
     expect((await A.client.from('contrats').update({ date_fin: '2099-04-01' }).eq('id', contrat).select('id')).data).toHaveLength(1);
     expect((await A.client.from('contrats').update({ praticien_id: A.id }).eq('id', contrat).select('id')).data).toHaveLength(1);
+  });
+
+  it('une ligne au nom d\'un autre praticien (écrite sous service_role) ne lui donne aucun accès', async () => {
+    const pA = await beneficiaire(A);
+    for (const table of TABLES_BENEFICIAIRE) {
+      const ecrit = await serviceClient.from(table).insert({ ...LIGNE[table](pA), praticien_id: B.id }).select('id').single();
+      expect(ecrit.error, `${table} : écriture sous service_role`).toBeNull();
+      const id = ecrit.data?.id as string;
+      expect((await B.client.from(table).select('id').eq('id', id)).data, `${table} : lecture par B`).toEqual([]);
+      expect((await B.client.from(table).update({ updated_at: new Date().toISOString() }).eq('id', id).select('id')).data,
+        `${table} : modification par B`).toEqual([]);
+      expect((await B.client.from(table).delete().eq('id', id).select('id')).data, `${table} : suppression par B`).toEqual([]);
+      expect((await A.client.from(table).select('id').eq('id', id)).data, `${table} : lecture par A`).toHaveLength(1);
+    }
   });
 
   it('écrire au nom d\'un autre praticien, ou lui donner un bénéficiaire, est refusé', async () => {

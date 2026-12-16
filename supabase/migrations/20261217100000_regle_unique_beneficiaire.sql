@@ -1,6 +1,6 @@
 -- Une seule règle d'accès par table pour bilans, contrats, comptes_rendus_seances, programmes, seances et
 -- participants, et sur les séances, exercices et planning des programmes (audit du 2026-12-15,
--- préparation de la migration HDS) : 33 règles deviennent 9.
+-- préparation de la migration HDS) : 36 règles deviennent 9.
 --
 -- AVANT : chaque table porte 5 règles, combinées par un OU (règles permissives) :
 --   - <t>_select, <t>_insert, <t>_update, <t>_delete (crs_* pour comptes_rendus_seances), rôle PUBLIC :
@@ -21,7 +21,8 @@
 --   - Écriture : l'union d'avant valait déjà « acces_participant (et contrat visible) », sans condition
 --     sur praticien_id : un praticien pouvait écrire une ligne au nom d'un autre, qui la voyait ensuite
 --     par <t>_select. La clause ajoutée l'interdit ; le déclencheur set_praticien_id_from_auth remplit
---     praticien_id à l'insertion, et une ancienne ligne sans praticien_id reste modifiable.
+--     praticien_id à l'insertion, et une ancienne ligne sans praticien_id reste modifiable (remettre
+--     praticien_id à vide reste possible, comme avant, et ne donne aucun accès).
 --
 -- APRÈS, participants : une seule règle, acces_beneficiaire_participants, avec les expressions de
 -- participants_* (praticien_id = auth.uid() ; à l'écriture, structure visible). acces_participant(id)
@@ -38,13 +39,16 @@
 -- gardait pour un programme au nom d'un autre praticien que celui du bénéficiaire, cas que le
 -- garde-fou 3 exclut désormais).
 --
--- Garde-fous, avant tout changement (rien n'est modifié si l'un d'eux échoue) :
+-- Garde-fous, avant tout changement (rien n'est modifié si l'un d'eux échoue ; le code contrôle d'abord
+-- les règles des programme_*, étape 0) :
 --   1. public.acces_participant est exactement « le bénéficiaire appartient au praticien connecté » ;
 --   2. chaque règle gardée ou retirée a exactement le texte attendu (espaces et préfixe « public. »
 --      normalisés) ; une dérive hors migration arrête tout ;
 --   3. aucune ligne des 5 tables rattachées ne porte un praticien_id différent de celui de son
 --      bénéficiaire (comptes par table dans le message, sans aucune donnée).
--- Contrôle final : exactement une règle par table, au texte attendu, RLS active.
+-- Contrôle final : exactement une règle par table, au texte attendu, RLS active. La règle
+-- service_role_acces_serveur, posée par clevercloud/sql/05_service_role_sans_bypassrls.sql sur la cible
+-- HDS, n'est pas comptée, et seulement si elle est exactement celle-là (service_role, FOR ALL, true).
 --
 -- Un seul bloc, sans table temporaire (SQL Editor de Supabase). Rejouable : une fois appliqué, le bloc
 -- ne fait que les contrôles. Aucune table créée, aucun privilège modifié.
@@ -113,6 +117,9 @@ DECLARE
       'crud_nom', 'praticien_crud_planning',
       'crud', '(EXISTS ( SELECT 1 FROM programmes p WHERE ((p.id = programme_planning.programme_id) AND (p.praticien_id = auth.uid()))))'));
 BEGIN
+  -- Textes de pg_policies indépendants du search_path de la session (revue de sécurité du 2026-12-16).
+  PERFORM set_config('search_path', 'pg_catalog, public', true);
+
   -- ---------- 0. programme_* : praticien_crud_* absente ou exacte, acces_beneficiaire_programme_* exacte ----------
   FOREACH v_table IN ARRAY ARRAY['programme_seances', 'programme_exercices', 'programme_planning'] LOOP
     IF NOT EXISTS (
@@ -142,7 +149,7 @@ BEGIN
     SELECT 1 FROM pg_proc f JOIN pg_namespace n ON n.oid = f.pronamespace
     WHERE n.nspname = 'public' AND f.proname = 'acces_participant'
       AND pg_get_function_identity_arguments(f.oid) = 'p_participant_id uuid'
-      AND f.prosecdef AND array_to_string(f.proconfig, ',') LIKE '%search_path%'
+      AND f.prosecdef AND f.provolatile = 's' AND f.proconfig = ARRAY['search_path=public']
       AND btrim(regexp_replace(f.prosrc, '\s+', ' ', 'g'))
           = 'SELECT EXISTS ( SELECT 1 FROM participants p WHERE p.id = p_participant_id AND p.praticien_id = auth.uid() );'
   ) THEN
@@ -265,7 +272,9 @@ BEGIN
 
   -- ---------- 5. contrôle final ----------
   FOREACH v_table IN ARRAY ARRAY['programme_seances', 'programme_exercices', 'programme_planning'] LOOP
-    SELECT count(*) INTO v_nb FROM pg_policies WHERE schemaname = 'public' AND tablename = v_table;
+    SELECT count(*) INTO v_nb FROM pg_policies WHERE schemaname = 'public' AND tablename = v_table
+      AND NOT (policyname = 'service_role_acces_serveur' AND roles = '{service_role}' AND cmd = 'ALL'
+               AND permissive = 'PERMISSIVE' AND qual = 'true' AND with_check = 'true');
     IF v_nb <> 1 OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = v_table
                                   AND policyname = 'acces_beneficiaire_' || v_table) THEN
       RAISE EXCEPTION '% : % règle(s), attendu exactement acces_beneficiaire_%', v_table, v_nb, v_table;
@@ -273,7 +282,9 @@ BEGIN
   END LOOP;
 
   FOREACH v_table IN ARRAY v_tables LOOP
-    SELECT count(*) INTO v_nb FROM pg_policies WHERE schemaname = 'public' AND tablename = v_table;
+    SELECT count(*) INTO v_nb FROM pg_policies WHERE schemaname = 'public' AND tablename = v_table
+      AND NOT (policyname = 'service_role_acces_serveur' AND roles = '{service_role}' AND cmd = 'ALL'
+               AND permissive = 'PERMISSIVE' AND qual = 'true' AND with_check = 'true');
     IF v_nb <> 1 OR NOT EXISTS (
       SELECT 1 FROM pg_policies p
       WHERE p.schemaname = 'public' AND p.tablename = v_table AND p.policyname = 'acces_beneficiaire_' || v_table

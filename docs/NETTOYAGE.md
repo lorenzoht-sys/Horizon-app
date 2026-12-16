@@ -150,7 +150,7 @@ recette Clever Cloud ; 4 et 5 après la bascule HDS.
 - 2026-12-16 : règles d'accès, migration `20261217100000` : une seule règle par
   table pour `bilans`, `contrats`, `comptes_rendus_seances`, `programmes`,
   `seances`, `participants` et les séances, exercices et planning des
-  programmes (33 → 9 règles). Lecture, modification et suppression inchangées ;
+  programmes (36 → 9 règles). Lecture, modification et suppression inchangées ;
   sont désormais refusés l'écriture d'une ligne au nom d'un autre praticien et
   le don d'un bénéficiaire à un autre praticien (aucun écran ne le fait). La
   migration refuse de s'appliquer si une ligne porte un praticien différent de
