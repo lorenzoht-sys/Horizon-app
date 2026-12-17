@@ -16,9 +16,18 @@ before(async () => {
     res.setHeader('content-type', 'application/json');
     if (req.headers.authorization === 'Bearer expire') { res.statusCode = 401; return res.end('{}'); }
     if (req.url.startsWith('/factures?')) {
-      // Seul le praticien A « voit » la facture p1/F-1.pdf.
-      const visible = req.headers.authorization === 'Bearer praticien-a' && req.url.includes('pdf_path=eq.p1%2FF-1.pdf');
-      return res.end(JSON.stringify(visible ? [{ id: 'f1' }] : []));
+      // « RLS » élémentaire : chaque jeton ne voit que ses propres factures. Le
+      // praticien A voit sa facture p1/F-1.pdf ; le praticien C a réécrit le
+      // pdf_path de SA facture pour viser ce même fichier (colonne modifiable).
+      const lignes = [
+        { id: 'f1', praticien_id: 'p1', pdf_path: 'p1/F-1.pdf', jeton: 'praticien-a' },
+        { id: 'f9', praticien_id: 'p3', pdf_path: 'p1/F-1.pdf', jeton: 'praticien-c' },
+      ];
+      const q = new URL(req.url, 'http://local').searchParams;
+      const visibles = lignes.filter(l => req.headers.authorization === `Bearer ${l.jeton}`
+        && q.get('pdf_path') === `eq.${l.pdf_path}`
+        && (!q.has('praticien_id') || q.get('praticien_id') === `eq.${l.praticien_id}`));
+      return res.end(JSON.stringify(visibles.map(l => ({ id: l.id }))));
     }
     res.statusCode = 201;
     res.setHeader('content-range', '0-0/*');
@@ -103,4 +112,9 @@ test('facture : 404 identique pour un autre praticien, un fichier absent ou hors
   assert.equal((await lire('p1/F-1.pdf', 'expire')).status, 401);
   assert.equal((await lire('p1/..%2F..%2Fsecret', 'praticien-a')).status, 400);
   assert.equal((await fetch(`${base}/storage/v1/object/factures/p1/F-1.pdf`, { method: 'DELETE', headers: { authorization: 'Bearer praticien-a' } })).status, 405);
+});
+
+test("facture : un pdf_path réécrit sur sa propre facture n'ouvre pas le dossier d'un autre praticien", async () => {
+  const rep = await fetch(`${base}/storage/v1/object/factures/p1/F-1.pdf`, { headers: { authorization: 'Bearer praticien-c' } });
+  assert.equal(rep.status, 404);
 });

@@ -14,6 +14,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
+import { endpointPushAutorise } from './pushEndpoint.js';
 
 export interface MessageRappel {
   titre: string;
@@ -96,6 +97,13 @@ async function envoyerPush(supabase: SupabaseClient, participantId: string, mess
   let nbEchecs = 0;
 
   for (const abo of abonnements) {
+    // Jamais de requête vers une adresse qui n'est pas un service push (audit F105) : l'abonnement
+    // est ignoré, compté en échec, et son id seul est journalisé (pas l'adresse).
+    if (!endpointPushAutorise(abo.endpoint)) {
+      nbEchecs++;
+      console.error('[notifications] abonnement patient ignoré : adresse hors services push', abo.id);
+      continue;
+    }
     try {
       await webpush.sendNotification(
         { endpoint: abo.endpoint, keys: { p256dh: abo.p256dh, auth: abo.auth_key } },
@@ -157,6 +165,12 @@ async function envoyerPushPraticien(supabase: SupabaseClient, praticienId: strin
   const echecs: { abonnementId: string; statusCode: number | string }[] = [];
 
   for (const abo of abonnements) {
+    // Même garde que pour le patient (audit F105) ; ici l'abonnement est écrit depuis le navigateur.
+    if (!endpointPushAutorise(abo.endpoint)) {
+      nbEchecs++;
+      echecs.push({ abonnementId: abo.id, statusCode: 'adresse_refusee' });
+      continue;
+    }
     try {
       await webpush.sendNotification(
         { endpoint: abo.endpoint, keys: { p256dh: abo.p256dh, auth: abo.auth_key } },

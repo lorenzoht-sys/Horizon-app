@@ -13,7 +13,7 @@ Ne pas modifier à la main : relancer le script après chaque chantier.
 | Tables (schéma public) | 53 |
 | Tables lues ou écrites directement par le front | 44 |
 | Fonctions SQL appelées en RPC par le front | 17 |
-| Tests unitaires | 144 fichiers |
+| Tests unitaires | 146 fichiers |
 | Scénarios e2e | 46 fichiers |
 
 ## Table par table
@@ -45,7 +45,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `exercices_libres_validations` | 1 | 0 | hooks/useActivitesHorsProgramme | api/patient/activite, api/patient/me |
 | `exercices_personnalises` | 1 | 0 | lib/bibliothequeExercices | — |
 | `exercices_realises` | 1 | 0 | lib/acces/assistant, lib/suiviBeneficiaire | api/patient/me, api/patient/seance |
-| `factures` | 2 | 14 | hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, lib/acces/releveMois | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index, supabase/functions/facture-lien/index |
+| `factures` | 2 | 15 | hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, lib/acces/releveMois | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index, supabase/functions/facture-lien/index |
 | `indisponibilites` | 1 | 1 | hooks/useIndispos, lib/acces/indisponibilites | — |
 | `lignes_facture` | 2 | 1 | hooks/useFacturesAValider | supabase/functions/facturation-pdf/index |
 | `limites_debit` | 0 | 0 | — | api/_lib/activiteRateLimit, api/_lib/limitesDebit, api/_lib/patientAuth, api/_lib/rateLimit |
@@ -87,6 +87,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `actualiser_statuts_factures` | api/_lib/facturationMensuelle |
 | `app_role_courant` | hooks/useAppRole |
 | `chiffre_affaires_mensuel` | hooks/useChiffreAffaires |
+| `consommer_limite_debit` | api/_lib/limitesDebit |
 | `creer_avoir` | hooks/useFacturesAValider |
 | `documents_du_beneficiaire` | api/_lib/facturesPatient |
 | `dupliquer_programme_modele` | hooks/useProgrammesModeles |
@@ -127,7 +128,7 @@ Les tables d'une route incluent celles de ses helpers `api/_lib/` importés, com
 | --- | --- | --- | --- |
 | `/api/admin` | audit_logs, limites_debit, praticiens, user_roles | — | — |
 | `/api/claude` | audit_logs, limites_debit | — | api.anthropic.com |
-| `/api/cron/rappels` | audit_logs, contrats, factures, limites_debit, participants, praticien_push_subscriptions, push_subscriptions, rappel_preferences, rappels_envoyes, seances | actualiser_statuts_contrats, actualiser_statuts_factures, generer_brouillon_facture | — |
+| `/api/cron/rappels` | audit_logs, contrats, factures, limites_debit, participants, praticien_push_subscriptions, push_subscriptions, rappel_preferences, rappels_envoyes, seances | actualiser_statuts_contrats, actualiser_statuts_factures, consommer_limite_debit, generer_brouillon_facture | — |
 | `/api/patient/activite` | audit_logs, exercices_libres_activations, exercices_libres_validations, limites_debit, participants, participations_cours_collectifs, praticien_push_subscriptions, push_subscriptions, seances, tests_etalons_activations, tests_etalons_resultats | documents_du_beneficiaire | — |
 | `/api/patient/me` | audit_logs, bilans, documents_patient, exercices_libres_activations, exercices_libres_validations, exercices_realises, limites_debit, participants, participations_cours_collectifs, praticiens, programme_exercices, programme_planning, programme_seances, programmes, seances, seances_patient, tests_etalons_activations, tests_etalons_resultats | documents_du_beneficiaire | — |
 | `/api/patient/push-subscribe` | audit_logs, limites_debit, push_subscriptions | — | — |
@@ -177,5 +178,5 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 
 ## Couverture de tests
 
-- 144 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
+- 146 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
 - Modules de `src/lib/` sans test unitaire à côté (24 sur 101) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/factureLien`, `lib/acces/fauxClientProgrammes`, `lib/acces/indisponibilites`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/configProgrammeIA`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.

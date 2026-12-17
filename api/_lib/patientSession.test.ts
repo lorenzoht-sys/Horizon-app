@@ -7,16 +7,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 // la logique métier propres à patientSession.ts (quelle requête Supabase,
 // quel statut, quel corps de réponse) — pas re-tester le rate limiting.
 const signPatientToken = vi.fn(async (participantId: string) => `token-pour-${participantId}`);
-const checkRateLimit = vi.fn(async () => true);
-const recordLoginAttempt = vi.fn(async () => {});
+const consommerTentativeConnexion = vi.fn(async (): Promise<'accepte' | 'refuse' | 'indisponible'> => 'accepte');
 const logAuditEvent = vi.fn(async () => {});
 
 // vi.doMock (contrairement à vi.mock) n'est pas hoisté : les vi.fn()
 // ci-dessus sont donc déjà initialisés quand ce mock est enregistré.
 vi.doMock('./patientAuth.js', () => ({
   signPatientToken,
-  checkRateLimit,
-  recordLoginAttempt,
+  consommerTentativeConnexion,
   logAuditEvent,
 }));
 
@@ -74,7 +72,7 @@ function creerSupabaseFake(options: {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  checkRateLimit.mockResolvedValue(true);
+  consommerTentativeConnexion.mockResolvedValue('accepte');
 });
 
 describe('connexionParCode (chemin 1 : connexion patient par code)', () => {
@@ -82,15 +80,23 @@ describe('connexionParCode (chemin 1 : connexion patient par code)', () => {
     const supabase = creerSupabaseFake({ participant: null });
     const resultat = await connexionParCode(supabase, '', '1.2.3.4');
     expect(resultat).toEqual({ status: 400, body: { error: 'Code requis' } });
-    expect(checkRateLimit).not.toHaveBeenCalled();
+    expect(consommerTentativeConnexion).not.toHaveBeenCalled();
   });
 
   it('bloque après trop de tentatives (rate limit)', async () => {
-    checkRateLimit.mockResolvedValueOnce(false);
+    consommerTentativeConnexion.mockResolvedValueOnce('refuse');
     const supabase = creerSupabaseFake({ participant: null });
     const resultat = await connexionParCode(supabase, 'ABCD1234', '1.2.3.4');
     expect(resultat.status).toBe(429);
     expect(logAuditEvent).toHaveBeenCalledWith(supabase, 'patient_login', null, '1.2.3.4', false);
+  });
+
+  it('compteur en panne : 503, aucune recherche du code (échec fermé)', async () => {
+    consommerTentativeConnexion.mockResolvedValueOnce('indisponible');
+    const supabase = creerSupabaseFake({ participant: { id: 'participant-1' } });
+    const resultat = await connexionParCode(supabase, 'ABCD1234', '1.2.3.4');
+    expect(resultat.status).toBe(503);
+    expect(signPatientToken).not.toHaveBeenCalled();
   });
 
   it('refuse un code qui ne correspond à aucun participant', async () => {
@@ -105,7 +111,7 @@ describe('connexionParCode (chemin 1 : connexion patient par code)', () => {
     const supabase = creerSupabaseFake({ participant: { id: 'participant-1' } });
     const resultat = await connexionParCode(supabase, ' abcd1234 ', '1.2.3.4');
     expect(resultat).toEqual({ status: 200, body: { token: 'token-pour-participant-1', participantId: 'participant-1' } });
-    expect(recordLoginAttempt).toHaveBeenCalledWith(supabase, '1.2.3.4');
+    expect(consommerTentativeConnexion).toHaveBeenCalledWith(supabase, '1.2.3.4');
     expect(logAuditEvent).toHaveBeenCalledWith(supabase, 'patient_login', 'participant-1', '1.2.3.4', true);
     expect(signPatientToken).toHaveBeenCalledWith('participant-1');
   });

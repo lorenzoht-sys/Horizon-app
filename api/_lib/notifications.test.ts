@@ -87,8 +87,8 @@ describe('envoyerRappel', () => {
 
     const { envoyerRappel } = await import('./notifications.js');
     const { client, deleted } = creerSupabaseFake([
-      { id: 'abo-1', endpoint: 'https://push.example/1', p256dh: 'p1', auth_key: 'a1' },
-      { id: 'abo-2', endpoint: 'https://push.example/2', p256dh: 'p2', auth_key: 'a2' },
+      { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
+      { id: 'abo-2', endpoint: 'https://fcm.googleapis.com/fcm/send/2', p256dh: 'p2', auth_key: 'a2' },
     ]);
 
     const resultat = await envoyerRappel(client, 'participant-1', MESSAGE);
@@ -106,7 +106,7 @@ describe('envoyerRappel', () => {
 
     const { envoyerRappel } = await import('./notifications.js');
     const { client } = creerSupabaseFake([
-      { id: 'abo-1', endpoint: 'https://push.example/1', p256dh: 'p1', auth_key: 'a1' },
+      { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
     ]);
 
     await envoyerRappel(client, 'participant-1', MESSAGE);
@@ -118,6 +118,29 @@ describe('envoyerRappel', () => {
     expect(JSON.parse(payload)).not.toHaveProperty('tag');
   });
 
+  it('ne contacte jamais une adresse hors services push (F105) : ignorée, comptée en échec, conservée', async () => {
+    Object.assign(process.env, ENV_VAPID);
+
+    const sendNotification = vi.fn().mockResolvedValue(undefined);
+    vi.doMock('web-push', () => ({ default: { setVapidDetails: vi.fn(), sendNotification } }));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const { envoyerRappel } = await import('./notifications.js');
+    const { client, deleted } = creerSupabaseFake([
+      { id: 'abo-interne', endpoint: 'https://169.254.169.254/latest/meta-data', p256dh: 'p1', auth_key: 'a1' },
+      { id: 'abo-ok', endpoint: 'https://fcm.googleapis.com/fcm/send/2', p256dh: 'p2', auth_key: 'a2' },
+    ]);
+
+    const resultat = await envoyerRappel(client, 'participant-1', MESSAGE);
+
+    expect(resultat).toEqual({ nbEnvoyes: 1, nbEchecs: 1 });
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+    expect(sendNotification.mock.calls[0][0].endpoint).toBe('https://fcm.googleapis.com/fcm/send/2');
+    expect(deleted).toEqual([]);
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain('169.254');
+    consoleError.mockRestore();
+  });
+
   it('supprime un abonnement expiré (410) et compte un échec', async () => {
     Object.assign(process.env, ENV_VAPID);
 
@@ -127,7 +150,7 @@ describe('envoyerRappel', () => {
 
     const { envoyerRappel } = await import('./notifications.js');
     const { client, deleted } = creerSupabaseFake([
-      { id: 'abo-1', endpoint: 'https://push.example/1', p256dh: 'p1', auth_key: 'a1' },
+      { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
     ]);
 
     const resultat = await envoyerRappel(client, 'participant-1', MESSAGE);
@@ -147,7 +170,7 @@ describe('envoyerRappel', () => {
 
     const { envoyerRappel } = await import('./notifications.js');
     const { client } = creerSupabaseFake([
-      { id: 'abo-1', endpoint: 'https://push.example/1', p256dh: 'p1', auth_key: 'a1' },
+      { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
     ]);
 
     const resultat = await envoyerRappel(client, 'participant-1', MESSAGE);
@@ -165,7 +188,7 @@ describe('envoyerRappel', () => {
 
     const { envoyerRappel } = await import('./notifications.js');
     const { client, deleted } = creerSupabaseFake([
-      { id: 'abo-1', endpoint: 'https://push.example/1', p256dh: 'p1', auth_key: 'a1' },
+      { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
     ]);
 
     const resultat = await envoyerRappel(client, 'participant-1', MESSAGE);
@@ -210,6 +233,26 @@ describe('envoyerAlertePraticien', () => {
     consoleError.mockRestore();
   });
 
+  it('ne contacte jamais une adresse hors services push (F105), praticien aussi', async () => {
+    Object.assign(process.env, ENV_VAPID);
+
+    const sendNotification = vi.fn().mockResolvedValue(undefined);
+    vi.doMock('web-push', () => ({ default: { setVapidDetails: vi.fn(), sendNotification } }));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const { envoyerAlertePraticien } = await import('./notifications.js');
+    const { client } = creerSupabaseFake([
+      { id: 'abo-interne', endpoint: 'http://10.0.0.5:5432/', p256dh: 'p1', auth_key: 'a1' },
+    ], 'praticien_push_subscriptions');
+
+    const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
+
+    expect(resultat).toEqual({ nbEnvoyes: 0, nbEchecs: 1 });
+    expect(sendNotification).not.toHaveBeenCalled();
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain('10.0.0.5');
+    consoleError.mockRestore();
+  });
+
   it("ne fait rien si le praticien n'a aucun appareil abonné", async () => {
     Object.assign(process.env, ENV_VAPID);
 
@@ -233,8 +276,8 @@ describe('envoyerAlertePraticien', () => {
 
     const { envoyerAlertePraticien } = await import('./notifications.js');
     const { client, deleted } = creerSupabaseFake([
-      { id: 'abo-1', endpoint: 'https://push.example/1', p256dh: 'p1', auth_key: 'a1' },
-      { id: 'abo-2', endpoint: 'https://push.example/2', p256dh: 'p2', auth_key: 'a2' },
+      { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
+      { id: 'abo-2', endpoint: 'https://fcm.googleapis.com/fcm/send/2', p256dh: 'p2', auth_key: 'a2' },
     ], 'praticien_push_subscriptions');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
@@ -255,7 +298,7 @@ describe('envoyerAlertePraticien', () => {
 
     const { envoyerAlertePraticien } = await import('./notifications.js');
     const { client } = creerSupabaseFake([
-      { id: 'abo-1', endpoint: 'https://push.example/1', p256dh: 'p1', auth_key: 'a1' },
+      { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
     ], 'praticien_push_subscriptions');
 
     await envoyerAlertePraticien(client, 'praticien-1', { ...MESSAGE_PRATICIEN, tag: 'absence-seance-42' });
@@ -276,7 +319,7 @@ describe('envoyerAlertePraticien', () => {
 
     const { envoyerAlertePraticien } = await import('./notifications.js');
     const { client } = creerSupabaseFake([
-      { id: 'abo-secret-1', endpoint: 'https://push.example/endpoint-tres-specifique', p256dh: 'p1', auth_key: 'a1' },
+      { id: 'abo-secret-1', endpoint: 'https://fcm.googleapis.com/fcm/send/endpoint-tres-specifique', p256dh: 'p1', auth_key: 'a1' },
     ], 'praticien_push_subscriptions');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
@@ -300,7 +343,7 @@ describe('envoyerAlertePraticien', () => {
 
     const { envoyerAlertePraticien } = await import('./notifications.js');
     const { client, deleted } = creerSupabaseFake([
-      { id: 'abo-1', endpoint: 'https://push.example/1', p256dh: 'p1', auth_key: 'a1' },
+      { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
     ], 'praticien_push_subscriptions');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
@@ -318,7 +361,7 @@ describe('envoyerAlertePraticien', () => {
 
     const { envoyerAlertePraticien } = await import('./notifications.js');
     const { client, deleted } = creerSupabaseFake([
-      { id: 'abo-1', endpoint: 'https://push.example/1', p256dh: 'p1', auth_key: 'a1' },
+      { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
     ], 'praticien_push_subscriptions');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
@@ -338,7 +381,7 @@ describe('envoyerAlertePraticien', () => {
 
     const { envoyerAlertePraticien } = await import('./notifications.js');
     const { client } = creerSupabaseFake([
-      { id: 'abo-1', endpoint: 'https://push.example/1', p256dh: 'p1', auth_key: 'a1' },
+      { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
     ], 'praticien_push_subscriptions');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);

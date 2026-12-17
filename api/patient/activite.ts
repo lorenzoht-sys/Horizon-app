@@ -29,7 +29,7 @@ import {
   validerCorpsSeanceAbsence, evaluerAbsence, MESSAGES_REFUS_ABSENCE,
   messageAbsenceSignaleePraticien, urlNotificationAbsencePraticien,
 } from '../_lib/absenceSignalee.js';
-import { checkActiviteRateLimit, recordActiviteAttempt } from '../_lib/activiteRateLimit.js';
+import { consommerActivite } from '../_lib/activiteRateLimit.js';
 import { dateParisCivile } from '../_lib/rappels.js';
 import { envoyerAlertePraticien } from '../_lib/notifications.js';
 import { urlPdfFacturePatient } from '../_lib/facturesPatient.js';
@@ -92,11 +92,10 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   // (même principe que checkRateLimit/recordLoginAttempt à la connexion) :
   // c'est le NOMBRE de requêtes qu'on borne, pas leur issue.
   const ipRateLimit = getClientIp(req);
-  if (!(await checkActiviteRateLimit(supabase, participantId, type))) {
+  if (!(await consommerActivite(supabase, participantId, type))) {
     await logAuditEvent(supabase, EVENEMENT_PAR_TYPE[type], participantId, ipRateLimit, false, { motif: 'rate_limit' });
     return res.status(429).json({ error: 'Trop de requêtes. Réessayez dans quelques minutes.' });
   }
-  await recordActiviteAttempt(supabase, participantId, type);
 
   // ── test-etalon ───────────────────────────────────────────────────────────
   if (type === 'test-etalon') {

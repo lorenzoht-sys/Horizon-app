@@ -41,13 +41,20 @@ const TYPES = {
  * variable n'existe pas : sans ce garde-fou, la production Clever Cloud
  * renverrait les messages d'erreur Postgres au navigateur. On exige donc
  * APP_ENV et on en déduit VERCEL_ENV, sans toucher aux routes.
+ * Une VERCEL_ENV déjà posée qui contredit APP_ENV (copiée d'un export Vercel,
+ * par exemple) gagnerait sans bruit et rouvrirait le détail des erreurs en
+ * production : le serveur refuse alors de démarrer.
  */
 export function verifierEnvironnement(env = process.env) {
   const appEnv = env.APP_ENV;
   if (appEnv !== 'production' && appEnv !== 'staging' && appEnv !== 'development') {
     throw new Error('APP_ENV doit valoir production, staging ou development.');
   }
-  if (!env.VERCEL_ENV) env.VERCEL_ENV = appEnv === 'staging' ? 'preview' : appEnv;
+  const deduit = appEnv === 'staging' ? 'preview' : appEnv;
+  if (env.VERCEL_ENV && env.VERCEL_ENV !== deduit) {
+    throw new Error(`VERCEL_ENV (${env.VERCEL_ENV}) contredit APP_ENV (${appEnv}) : retirer VERCEL_ENV, il se déduit d'APP_ENV.`);
+  }
+  env.VERCEL_ENV = deduit;
   return appEnv;
 }
 

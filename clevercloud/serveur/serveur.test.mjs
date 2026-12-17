@@ -104,6 +104,19 @@ test('APP_ENV est obligatoire et fixe VERCEL_ENV', () => {
   assert.equal(st.VERCEL_ENV, 'preview');
 });
 
+test('une VERCEL_ENV déjà posée qui contredit APP_ENV est refusée', () => {
+  // Sinon elle gagnerait en silence : APP_ENV=production avec VERCEL_ENV=preview
+  // renverrait le détail des erreurs Postgres (api/patient/retour-seance.ts).
+  assert.throws(() => verifierEnvironnement({ APP_ENV: 'production', VERCEL_ENV: 'preview' }), /contredit APP_ENV/);
+  assert.throws(() => verifierEnvironnement({ APP_ENV: 'production', VERCEL_ENV: 'development' }), /contredit APP_ENV/);
+  const meme = { APP_ENV: 'production', VERCEL_ENV: 'production' };
+  verifierEnvironnement(meme);
+  assert.equal(meme.VERCEL_ENV, 'production');
+  const vide = { APP_ENV: 'production', VERCEL_ENV: '' };
+  verifierEnvironnement(vide);
+  assert.equal(vide.VERCEL_ENV, 'production');
+});
+
 test('cron interne : instance 0 seulement, à HH:15 UTC', () => {
   assert.equal(cronInterneActif({}), false);
   assert.equal(cronInterneActif({ CRON_INTERNE: '1' }), true);
