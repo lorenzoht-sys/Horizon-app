@@ -12,7 +12,7 @@
 // api/_lib/rappels.ts / api/_lib/planningIcs.ts.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { signPatientToken, checkRateLimit, recordLoginAttempt, logAuditEvent } from './patientAuth.js';
+import { signPatientToken, consommerTentativeConnexion, logAuditEvent } from './patientAuth.js';
 
 export interface SessionResultat {
   status: number;
@@ -29,12 +29,14 @@ export async function connexionParCode(supabase: SupabaseClient, code: string, i
     return { status: 400, body: { error: 'Code requis' } };
   }
 
-  const allowed = await checkRateLimit(supabase, ip);
-  if (!allowed) {
+  const tentative = await consommerTentativeConnexion(supabase, ip);
+  if (tentative === 'indisponible') {
+    return { status: 503, body: { error: 'Connexion momentanément indisponible. Réessayez dans quelques minutes.' } };
+  }
+  if (tentative === 'refuse') {
     await logAuditEvent(supabase, 'patient_login', null, ip, false);
     return { status: 429, body: { error: 'Trop de tentatives. Réessayez dans 15 minutes.' } };
   }
-  await recordLoginAttempt(supabase, ip);
 
   // NULL = '<code>' est toujours faux en SQL : un participant sans
   // code_acces (pas encore backfillé) ne peut jamais matcher.

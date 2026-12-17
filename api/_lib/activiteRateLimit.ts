@@ -11,6 +11,7 @@
 // `type` pour couvrir plusieurs actions avec une seule table.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { consommerLimiteDebit } from './limitesDebit.js';
 
 export interface SeuilRateLimit {
   max: number;
@@ -52,4 +53,26 @@ export async function recordActiviteAttempt(
 ): Promise<void> {
   const { error } = await supabase.from('limites_debit').insert({ portee: 'activite_patient', participant_id: participantId, type });
   if (error) console.error('[activiteRateLimit] écriture impossible :', error.code, error.message);
+}
+
+/**
+ * Compte une action de ce bénéficiaire pour ce type et dit si elle passe, en une seule opération en
+ * base (consommer_limite_debit, audit du 2026-12-09, F204) : des requêtes simultanées ne passent plus
+ * toutes. Échec OUVERT conservé (voir l'en-tête), toujours journalisé. Fonction absente (migration
+ * 20261220110000 pas encore appliquée) : repli sur l'ancien comptage, à retirer ensuite.
+ */
+export async function consommerActivite(
+  supabase: SupabaseClient,
+  participantId: string,
+  type: string,
+  seuil: SeuilRateLimit = SEUIL_PAR_DEFAUT,
+): Promise<boolean> {
+  const issue = await consommerLimiteDebit(supabase, { portee: 'activite_patient', participantId, type }, seuil);
+  if (issue === 'accepte') return true;
+  if (issue === 'refuse') return false;
+  if (issue === 'erreur') return true;
+  console.error('[activiteRateLimit] consommer_limite_debit absente : ancien comptage (migration 20261220110000 à appliquer)');
+  if (!(await checkActiviteRateLimit(supabase, participantId, type, seuil))) return false;
+  await recordActiviteAttempt(supabase, participantId, type);
+  return true;
 }

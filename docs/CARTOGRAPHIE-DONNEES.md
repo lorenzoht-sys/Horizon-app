@@ -1,13 +1,13 @@
 # Cartographie des données d'Horizon (générée)
 
-Générée par `node scripts/cartographie.mjs` le 2026-12-16.
+Générée par `node scripts/cartographie.mjs` le 2026-12-17.
 Ne pas modifier à la main : relancer le script après chaque chantier.
 
 ## Chiffres clés
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 435 (74 916 lignes) |
+| Fichiers du front (hors tests) | 435 (74 934 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 4 |
 | Tables (schéma public) | 53 |
@@ -87,6 +87,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `actualiser_statuts_factures` | api/_lib/facturationMensuelle |
 | `app_role_courant` | hooks/useAppRole |
 | `chiffre_affaires_mensuel` | hooks/useChiffreAffaires |
+| `consommer_limite_debit` | api/_lib/limitesDebit |
 | `creer_avoir` | hooks/useFacturesAValider |
 | `documents_du_beneficiaire` | api/_lib/facturesPatient |
 | `dupliquer_programme_modele` | hooks/useProgrammesModeles |
@@ -127,7 +128,7 @@ Les tables d'une route incluent celles de ses helpers `api/_lib/` importés, com
 | --- | --- | --- | --- |
 | `/api/admin` | audit_logs, limites_debit, praticiens, user_roles | — | — |
 | `/api/claude` | audit_logs, limites_debit | — | api.anthropic.com |
-| `/api/cron/rappels` | audit_logs, contrats, factures, limites_debit, participants, praticien_push_subscriptions, push_subscriptions, rappel_preferences, rappels_envoyes, seances | actualiser_statuts_contrats, actualiser_statuts_factures, generer_brouillon_facture | — |
+| `/api/cron/rappels` | audit_logs, contrats, factures, limites_debit, participants, praticien_push_subscriptions, push_subscriptions, rappel_preferences, rappels_envoyes, seances | actualiser_statuts_contrats, actualiser_statuts_factures, consommer_limite_debit, generer_brouillon_facture | — |
 | `/api/patient/activite` | audit_logs, exercices_libres_activations, exercices_libres_validations, limites_debit, participants, participations_cours_collectifs, praticien_push_subscriptions, push_subscriptions, seances, tests_etalons_activations, tests_etalons_resultats | documents_du_beneficiaire | — |
 | `/api/patient/me` | audit_logs, bilans, documents_patient, exercices_libres_activations, exercices_libres_validations, exercices_realises, limites_debit, participants, participations_cours_collectifs, praticiens, programme_exercices, programme_planning, programme_seances, programmes, seances, seances_patient, tests_etalons_activations, tests_etalons_resultats | documents_du_beneficiaire | — |
 | `/api/patient/push-subscribe` | audit_logs, limites_debit, push_subscriptions | — | — |
