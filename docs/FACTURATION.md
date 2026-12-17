@@ -114,6 +114,9 @@ erDiagram
    échéance, statut `validee`.
 3. Ensuite, seuls `statut` et `pdf_path` changent, et des paiements s'ajoutent. Un
    paiement est **immuable** : une correction est une nouvelle ligne de montant négatif.
+   `pdf_path` n'est écrit que par le serveur (Edge Function `facturation-pdf`) : un
+   praticien ne peut ni le poser ni le changer, sinon il pourrait faire signer le PDF
+   d'un autre praticien (migration `20261220100000`, audit du 09/12/2026).
 4. Correction : un avoir (`type = 'avoir'`, montants positifs, le signe est porté par
    le type), créé par `creer_avoir` (PR 9, migration `20261027100000`) et validé dans la
    même transaction : lignes de la facture cochées (quantité partielle possible pour les
