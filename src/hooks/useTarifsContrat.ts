@@ -29,9 +29,9 @@ export async function chargerTarifsContrat(contratId: string): Promise<TarifCont
 
 /**
  * Ouvre une nouvelle version de tarif à `dateEffet` (par défaut aujourd'hui, en heure de Paris) selon
- * planChangementTarif (src/lib/tarifsContrats.ts) : la version en vigueur est close la veille, ou remplacée
- * si elle commence le jour même. Ne modifie jamais le tarif ou les frais d'une ligne existante. Les refus de
- * la base (version utilisée par une facture validée) sont affichés en clair. Ne lève jamais.
+ * planChangementTarif (src/lib/tarifsContrats.ts) : la version en vigueur est close la veille, ou corrigée
+ * si elle commence le jour même. Les refus de la base (version utilisée par une facture validée) sont
+ * affichés en clair. Ne lève jamais.
  */
 export async function fermerEtCreerNouvelleVersion(
   contratId: string,
@@ -44,13 +44,30 @@ export async function fermerEtCreerNouvelleVersion(
   if ('erreur' in plan) { toast.error(plan.erreur); return false; }
 
   if (plan.remplacer) {
-    const { error } = await supabase.from('tarifs_contrats').delete().eq('id', plan.remplacer);
+    // Version qui commence le jour même : on corrige ses montants, sans créer de nouvelle ligne.
+    // Jusqu'au 17/12/2026, on la supprimait pour la recréer, mais le rôle authenticated n'a pas le
+    // privilège DELETE sur tarifs_contrats (baseline) : un deuxième changement de tarif le même jour
+    // échouait. Si la version sert déjà à une facture validée, la base refuse la correction
+    // (trigger tarifs_utilises_inalterables), comme elle aurait refusé la suppression ; les
+    // brouillons sont recalculés par tarifs_recalcul_brouillons_maj.
+    const { data, error } = await supabase
+      .from('tarifs_contrats')
+      .update({ tarif_seance: nouveauTarifSeance, frais_deplacement: nouveauxFraisDeplacement })
+      .eq('id', plan.remplacer)
+      .select('id');
     if (error) {
-      console.error('Erreur remplacement de la version de tarif du même jour:', error);
+      console.error('Erreur correction de la version de tarif du même jour:', error);
       toast.error(messageErreurTarif(error.message));
       return false;
     }
-  } else if (plan.fermer) {
+    // Une règle d'accès qui écarte la ligne ne renvoie pas d'erreur, seulement zéro ligne.
+    if (!data || data.length !== 1) {
+      toast.error('Le tarif n\'a pas pu être mis à jour : rechargez la page et réessayez.');
+      return false;
+    }
+    return true;
+  }
+  if (plan.fermer) {
     const { error } = await supabase
       .from('tarifs_contrats')
       .update({ date_fin_validite: plan.fermer.dateFin })
