@@ -1,7 +1,8 @@
 // Rate limiting pour /api/claude.ts (abus de coût sur ANTHROPIC_API_KEY,
 // partagée par tous les praticiens — voir docs/RAPPORT_SECURITE.md).
-// Même pattern que checkRateLimit/recordLoginAttempt dans
-// api/_lib/patientAuth.ts. Table claude_rate_limit jusqu'au 2026-12-11, puis
+// Compte puis enregistre en deux requêtes (la connexion patient et l'activité
+// patient passent, elles, par consommer_limite_debit depuis le 2026-12-17).
+// Table claude_rate_limit jusqu'au 2026-12-11, puis
 // limites_debit, portée 'assistant' (api/_lib/limitesDebit.ts, lot Q-8C2).
 
 import type { SupabaseClient } from '@supabase/supabase-js';

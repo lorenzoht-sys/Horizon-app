@@ -10,8 +10,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { checkClaudeRateLimit, recordClaudeRequest } from './rateLimit.js';
-import { checkActiviteRateLimit, consommerActivite, recordActiviteAttempt, SEUIL_PAR_DEFAUT } from './activiteRateLimit.js';
-import { checkRateLimit, consommerTentativeConnexion, recordLoginAttempt } from './patientAuth.js';
+import { consommerActivite, SEUIL_PAR_DEFAUT } from './activiteRateLimit.js';
+import { consommerTentativeConnexion } from './patientAuth.js';
 import { consommerLimiteDebit, purgerLimitesDebit, RETENTION_LIMITES_DEBIT_HEURES } from './limitesDebit.js';
 
 const MAINTENANT = new Date('2026-12-11T10:00:00.000Z');
@@ -78,35 +78,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('connexion patient : 5 tentatives / 15 min / IP', () => {
-  it('compte les tentatives de cette IP sur les 15 dernières minutes', async () => {
-    const { client, appels } = fauxClient({ count: 0 });
-    await checkRateLimit(client, '1.2.3.4');
-    expect(appels).toEqual([{
-      table: 'limites_debit',
-      select: { colonnes: 'id', options: { count: 'exact', head: true } },
-      filtres: [['eq', 'portee', 'connexion_patient'], ['eq', 'ip', '1.2.3.4'], ['gte', 'created_at', ilYA(15)]],
-    }]);
-  });
-
-  it('laisse passer jusqu’à 4 tentatives, bloque à 5', async () => {
-    expect(await checkRateLimit(fauxClient({ count: 4 }).client, 'ip')).toBe(true);
-    expect(await checkRateLimit(fauxClient({ count: 5 }).client, 'ip')).toBe(false);
-    expect(await checkRateLimit(fauxClient({ count: 6 }).client, 'ip')).toBe(false);
-  });
-
-  it('échec ouvert : une lecture en erreur laisse passer', async () => {
-    const { client } = fauxClient({ count: null, error: { code: 'PGRST', message: 'panne' } });
-    expect(await checkRateLimit(client, 'ip')).toBe(true);
-  });
-
-  it('enregistre une tentative avec l’IP seule', async () => {
-    const { client, appels } = fauxClient();
-    await recordLoginAttempt(client, '1.2.3.4');
-    expect(appels).toEqual([{ table: 'limites_debit', filtres: [], insert: { portee: 'connexion_patient', ip: '1.2.3.4' } }]);
-  });
-});
-
 describe('assistant : 100 requêtes / 60 min / praticien', () => {
   it('compte les requêtes de ce praticien sur les 60 dernières minutes', async () => {
     const { client, appels } = fauxClient({ count: 0 });
@@ -139,48 +110,6 @@ describe('activité patient : 10 actions / 10 min / participant / type', () => {
   it('seuil par défaut inchangé', () => {
     expect(SEUIL_PAR_DEFAUT).toEqual({ max: 10, fenetreMinutes: 10 });
   });
-
-  it('compte les actions de ce participant et de ce type sur la fenêtre', async () => {
-    const { client, appels } = fauxClient({ count: 0 });
-    await checkActiviteRateLimit(client, 'participant-1', 'absence');
-    expect(appels).toEqual([{
-      table: 'limites_debit',
-      select: { colonnes: 'id', options: { count: 'exact', head: true } },
-      filtres: [['eq', 'portee', 'activite_patient'], ['eq', 'participant_id', 'participant-1'], ['eq', 'type', 'absence'], ['gte', 'created_at', ilYA(10)]],
-    }]);
-  });
-
-  it('un seuil fourni remplace le défaut (fenêtre comprise)', async () => {
-    const { client, appels } = fauxClient({ count: 2 });
-    expect(await checkActiviteRateLimit(client, 'p', 't', { max: 3, fenetreMinutes: 30 })).toBe(true);
-    expect(appels[0].filtres.at(-1)).toEqual(['gte', 'created_at', ilYA(30)]);
-    expect(await checkActiviteRateLimit(fauxClient({ count: 3 }).client, 'p', 't', { max: 3, fenetreMinutes: 30 })).toBe(false);
-  });
-
-  it('laisse passer jusqu’à 9 actions, bloque à 10', async () => {
-    expect(await checkActiviteRateLimit(fauxClient({ count: 9 }).client, 'p', 't')).toBe(true);
-    expect(await checkActiviteRateLimit(fauxClient({ count: 10 }).client, 'p', 't')).toBe(false);
-  });
-
-  it('échec ouvert mais journalisé', async () => {
-    const erreur = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { client } = fauxClient({ count: null, error: { code: 'PGRST205', message: 'cache' } });
-    expect(await checkActiviteRateLimit(client, 'p', 't')).toBe(true);
-    expect(erreur).toHaveBeenCalledWith('[activiteRateLimit] lecture impossible, échec ouvert :', 'PGRST205', 'cache');
-  });
-
-  it('enregistre une action avec le participant et le type', async () => {
-    const { client, appels } = fauxClient();
-    await recordActiviteAttempt(client, 'participant-1', 'absence');
-    expect(appels).toEqual([{ table: 'limites_debit', filtres: [], insert: { portee: 'activite_patient', participant_id: 'participant-1', type: 'absence' } }]);
-  });
-
-  it('une écriture en erreur est journalisée, sans lever', async () => {
-    const erreur = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { client } = fauxClient({ error: { code: '42501', message: 'refus' } });
-    await expect(recordActiviteAttempt(client, 'p', 't')).resolves.toBeUndefined();
-    expect(erreur).toHaveBeenCalledWith('[activiteRateLimit] écriture impossible :', '42501', 'refus');
-  });
 });
 
 describe('purge des limites de débit (cron horaire)', () => {
@@ -208,9 +137,9 @@ describe('purge des limites de débit (cron horaire)', () => {
   });
 });
 
-// RPC consommer_limite_debit : `rpcReponse` ; repli (fonction absente) : l'ancien comptage lit `count`.
-const fauxClientRpc = (rpcReponse: { data?: unknown; error?: { code: string; message: string } | null }, count = 0) =>
-  fauxClient({ count }, rpcReponse);
+// RPC consommer_limite_debit : `rpcReponse`. Aucun appel direct à la table ne doit plus avoir lieu.
+const fauxClientRpc = (rpcReponse: { data?: unknown; error?: { code: string; message: string } | null }) =>
+  fauxClient({}, rpcReponse);
 
 describe('consommer_limite_debit : compter et enregistrer en une opération (F204)', () => {
   it('connexion : appelle la RPC avec la clé IP et le seuil 5 / 15 min', async () => {
@@ -233,14 +162,11 @@ describe('consommer_limite_debit : compter et enregistrer en une opération (F20
     expect(appels).toEqual([]);
   });
 
-  it('connexion : fonction absente (migration pas appliquée) → ancien comptage, puis enregistrement', async () => {
+  it('connexion : fonction absente (PGRST202) → indisponible, sans ancien comptage (repli retiré le 2026-12-17)', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const sous = fauxClientRpc({ error: { code: 'PGRST202', message: 'absente' } }, 4);
-    expect(await consommerTentativeConnexion(sous.client, 'ip')).toBe('accepte');
-    expect(sous.appels.map(a => (a.insert ? 'insert' : 'compte'))).toEqual(['compte', 'insert']);
-    const plein = fauxClientRpc({ error: { code: 'PGRST202', message: 'absente' } }, 5);
-    expect(await consommerTentativeConnexion(plein.client, 'ip')).toBe('refuse');
-    expect(plein.appels.some(a => a.insert)).toBe(false);
+    const { client, appels } = fauxClientRpc({ error: { code: 'PGRST202', message: 'absente' } });
+    expect(await consommerTentativeConnexion(client, 'ip')).toBe('indisponible');
+    expect(appels).toEqual([]);
   });
 
   it('activité : clé bénéficiaire + type, seuil par défaut 10 / 10 min', async () => {
@@ -255,8 +181,10 @@ describe('consommer_limite_debit : compter et enregistrer en une opération (F20
 
   it('activité : panne → acceptée (échec ouvert, inchangé) mais journalisée', async () => {
     const erreur = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await consommerActivite(fauxClientRpc({ error: { code: '57014', message: 'timeout' } }).client, 'p-1', 'absence')).toBe(true);
+    const { client, appels } = fauxClientRpc({ error: { code: '57014', message: 'timeout' } });
+    expect(await consommerActivite(client, 'p-1', 'absence')).toBe(true);
     expect(erreur).toHaveBeenCalled();
+    expect(appels).toEqual([]);
   });
 
   it('réponse qui n\'est pas un booléen → erreur, jamais acceptée', async () => {
