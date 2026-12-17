@@ -17,7 +17,8 @@ function hasAddress(p: Pick<Participant, 'adresseRue' | 'adresseVille'>): boolea
 }
 
 // Nombre d'essais en cas de collision improbable sur code_acces (espace de
-// 31^8 codes possibles — voir src/utils/codeAcces.ts).
+// 31^8 codes possibles — voir src/utils/codeAcces.ts). Le code est tiré par la
+// base (20261220120000) : un nouvel essai en fait tirer un autre.
 const MAX_TENTATIVES_CODE_ACCES = 5;
 
 export function useParticipants() {
@@ -71,8 +72,14 @@ export function useParticipants() {
     const user = await utilisateurCourant();
     for (let tentative = 0; tentative < MAX_TENTATIVES_CODE_ACCES; tentative++) {
       const dbRow = { ...participantToDb(newP), praticien_id: user?.id ?? null };
-      const { error } = await supabase.from('participants').insert(dbRow);
-      if (!error) break;
+      // Le code retenu est celui que renvoie la base : depuis 20261220120000, un
+      // trigger remplace le code proposé par un code tiré côté serveur (audit du
+      // 2026-12-09, F201). Avant cette migration, c'est le même que celui envoyé.
+      const { data, error } = await supabase.from('participants').insert(dbRow).select('code_acces').single();
+      if (!error) {
+        newP.codeAcces = data?.code_acces ?? newP.codeAcces;
+        break;
+      }
       const collisionCodeAcces = error.code === '23505' && error.message.includes('code_acces');
       if (!collisionCodeAcces || tentative === MAX_TENTATIVES_CODE_ACCES - 1) {
         console.error('Erreur ajout participant:', error); throw error;
