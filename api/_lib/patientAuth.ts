@@ -4,6 +4,7 @@
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { SignJWT, jwtVerify } from 'jose';
+import { consommerLimiteDebit } from './limitesDebit.js';
 
 const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_MINUTES = 15;
@@ -75,6 +76,34 @@ export async function checkRateLimit(supabase: SupabaseClient, ip: string): Prom
 
 export async function recordLoginAttempt(supabase: SupabaseClient, ip: string): Promise<void> {
   await supabase.from('limites_debit').insert({ portee: 'connexion_patient', ip });
+}
+
+/**
+ * Compte une tentative de connexion de cette IP et dit si elle passe (audit du 2026-12-09, F204).
+ * Une seule opération en base (consommer_limite_debit) : des tentatives simultanées ne passent plus
+ * toutes. Échec FERMÉ, contrairement à l'ancien comptage (`count ?? 0` laissait passer sur une panne) :
+ * sans compteur, la connexion par code n'a plus de limite, et ce code ouvre un dossier de santé.
+ *   - 'accepte'      : tentative comptée, poursuivre ;
+ *   - 'refuse'       : plafond atteint (429) ;
+ *   - 'indisponible' : compteur en panne (503), rien n'est tenté.
+ * Si la migration 20261220110000 n'est pas encore appliquée (fonction absente), repli sur l'ancien
+ * comptage en deux requêtes, pour qu'un déploiement du code avant la migration ne coupe pas la
+ * connexion des bénéficiaires. Repli à retirer une fois la migration appliquée en production.
+ */
+export async function consommerTentativeConnexion(
+  supabase: SupabaseClient,
+  ip: string,
+): Promise<'accepte' | 'refuse' | 'indisponible'> {
+  const issue = await consommerLimiteDebit(supabase, { portee: 'connexion_patient', ip }, {
+    max: RATE_LIMIT_MAX,
+    fenetreMinutes: RATE_LIMIT_WINDOW_MINUTES,
+  });
+  if (issue === 'accepte' || issue === 'refuse') return issue;
+  if (issue === 'erreur') return 'indisponible';
+  console.error('[patientAuth] consommer_limite_debit absente : ancien comptage (migration 20261220110000 à appliquer)');
+  if (!(await checkRateLimit(supabase, ip))) return 'refuse';
+  await recordLoginAttempt(supabase, ip);
+  return 'accepte';
 }
 
 export type AuditEventType =

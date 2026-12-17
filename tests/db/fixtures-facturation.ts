@@ -77,6 +77,15 @@ export async function pg<T>(fn: (c: Client) => Promise<T>): Promise<T> {
   try { return await fn(c); } finally { await c.end(); }
 }
 
+// Transport Realtime inerte : les tests n'ouvrent aucun canal, et supabase-js exigerait sinon un
+// WebSocket natif à la création du client.
+const TRANSPORT_INERTE = class {} as unknown as typeof WebSocket;
+
+/** Client supabase-js de la pile locale pour une clé (service ou anon), sans session persistée ni Realtime. */
+export function clientLocal(cle: string): SupabaseClient {
+  return createClient(API_URL, cle, { auth: { persistSession: false, autoRefreshToken: false }, realtime: { transport: TRANSPORT_INERTE } });
+}
+
 /** Vrai praticien : compte GoTrue avec mot de passe, profil de facturation complet, session ouverte. */
 export async function creerPraticien(service: SupabaseClient, anonKey: string, profilComplet = true): Promise<Praticien> {
   const email = `cron-${randomUUID()}@fact.test`;
@@ -88,7 +97,7 @@ export async function creerPraticien(service: SupabaseClient, anonKey: string, p
      VALUES ($1, 'PratCron', 'Alex', $2, $3, '1 rue Test', '00000', 'Villetest', $4, 30, $5)`,
     [id, email, profilComplet ? '00000000000018' : null, profilComplet ? 'franchise_293B' : null, profilComplet ? 'ei' : null],
   ));
-  const client = createClient(API_URL, anonKey, { auth: { persistSession: false, autoRefreshToken: false }, realtime: { transport: class {} as unknown as typeof WebSocket } });
+  const client = clientLocal(anonKey);
   const { error: errConnexion } = await client.auth.signInWithPassword({ email, password: MOT_DE_PASSE });
   if (errConnexion) throw new Error(`connexion : ${errConnexion.message}`);
   return { id, email, client };

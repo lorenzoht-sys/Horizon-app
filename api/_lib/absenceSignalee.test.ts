@@ -157,8 +157,7 @@ describe('api/patient/activite.ts — action « seance-absence » (lecture de la
   it('applique le contrôle du délai, le réglage « rendez-vous », et le rate limit générique', () => {
     expect(bloc).toMatch(/evaluerAbsence\(/);
     expect(bloc).toMatch(/rendezVousVisibles\(/);
-    expect(source).toMatch(/checkActiviteRateLimit\(supabase, participantId, type\)/);
-    expect(source).toMatch(/recordActiviteAttempt\(supabase, participantId, type\)/);
+    expect(source).toMatch(/consommerActivite\(supabase, participantId, type\)/);
   });
 
   it('alerte praticien : prénom seul lu sur le participant, jamais le nom — date et heure de la séance', () => {

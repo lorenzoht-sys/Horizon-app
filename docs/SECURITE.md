@@ -35,7 +35,7 @@ pas un audit externe ni un test d'intrusion.
 | Espace | Mécanisme | Protections |
 | --- | --- | --- |
 | Praticien | Supabase Auth, e-mail et mot de passe | RLS par `auth.uid()` ; page d'inscription retirée de l'application, comptes créés sur invitation ; déconnexion après 60 minutes d'inactivité, préavis de 2 minutes |
-| Patient | code de 8 caractères tiré par `crypto` (alphabet de 31, tirage sans biais, 39,7 bits), puis jeton signé HS256 valable 30 jours | 5 tentatives par 15 minutes et par IP, connexions journalisées ; chaque route patient tire l'identité du jeton, jamais du corps de la requête |
+| Patient | code de 8 caractères tiré par `crypto` (alphabet de 31, tirage sans biais, 39,7 bits), puis jeton signé HS256 valable 30 jours | 5 tentatives par 15 minutes et par IP, comptées et enregistrées en une seule opération en base (`consommer_limite_debit`, tenue face aux requêtes simultanées ; compteur en panne = connexion refusée), connexions journalisées ; chaque route patient tire l'identité du jeton, jamais du corps de la requête |
 | Structure | jeton de 256 bits en en-tête, avec date d'expiration | accès journalisés, 60 requêtes par minute et par structure, données limitées aux bénéficiaires de la structure |
 | Administration | rôle `admin` dans `user_roles`, vérifié côté serveur | |
 | Tâches planifiées | secret partagé, comparaison à temps constant | |
