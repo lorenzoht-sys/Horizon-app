@@ -10,6 +10,7 @@
 
 import { getServiceClient, verifyPatientToken, extractBearerToken } from '../_lib/patientAuth.js';
 import { withSentry } from '../_lib/sentry.js';
+import { endpointPushAutorise } from '../_lib/pushEndpoint.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 
 export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
@@ -47,6 +48,11 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     const p256dh = subscription?.keys?.p256dh;
     const authKey = subscription?.keys?.auth;
     if (typeof endpoint !== 'string' || typeof p256dh !== 'string' || typeof authKey !== 'string') {
+      return res.status(400).json({ error: 'Abonnement invalide' });
+    }
+    // Le serveur enverra une requête à cette adresse : seul un service push de navigateur est accepté
+    // (api/_lib/pushEndpoint.ts, audit F105).
+    if (!endpointPushAutorise(endpoint)) {
       return res.status(400).json({ error: 'Abonnement invalide' });
     }
 
