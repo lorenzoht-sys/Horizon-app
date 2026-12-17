@@ -9,6 +9,9 @@ import { consommerLimiteDebit } from './limitesDebit.js';
 const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_MINUTES = 15;
 const SESSION_DURATION = '30d';
+// Le jeton de consultation transite par l'URL (?ptoken=) et finit dans l'historique du navigateur :
+// une journée de travail suffit au praticien, qui rouvre l'espace d'un clic (F202, 2026-12-17).
+const DUREE_CONSULTATION = '8h';
 
 export function getServiceClient(): SupabaseClient {
   const url = process.env.VITE_SUPABASE_URL;
@@ -25,15 +28,26 @@ function getSecretKey(): Uint8Array {
   return new TextEncoder().encode(secret);
 }
 
-export async function signPatientToken(participantId: string): Promise<string> {
-  return new SignJWT({ participant_id: participantId })
+// Jeton ouvert par le praticien depuis « Voir l'espace patient » : consultation seule (décision du
+// 2026-12-17, audit du 2026-12-09, F202). Avant, il était identique à celui du bénéficiaire, et ce
+// que le praticien y faisait (valider une séance, signaler une absence) était enregistré comme fait
+// par le bénéficiaire. Les routes d'écriture refusent désormais un jeton marqué `consultation`.
+export const MESSAGE_CONSULTATION_SEULE = 'Consultation seule : cette action est réservée au bénéficiaire.';
+
+export interface JetonPatient {
+  participantId: string;
+  consultation: boolean;
+}
+
+export async function signPatientToken(participantId: string, options: { consultation?: boolean } = {}): Promise<string> {
+  return new SignJWT({ participant_id: participantId, ...(options.consultation ? { consultation: true } : {}) })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime(SESSION_DURATION)
+    .setExpirationTime(options.consultation ? DUREE_CONSULTATION : SESSION_DURATION)
     .sign(getSecretKey());
 }
 
-export async function verifyPatientToken(token: string): Promise<string> {
+export async function lireJetonPatient(token: string): Promise<JetonPatient> {
   // Algorithme épinglé (2026-11-12) : avec une clé symétrique, jose refuse déjà
   // `none` et les algorithmes asymétriques, mais accepterait HS384/HS512. Les
   // jetons sont émis en HS256 (signPatientToken) : rien d'autre n'est légitime.
@@ -42,7 +56,9 @@ export async function verifyPatientToken(token: string): Promise<string> {
   if (typeof participantId !== 'string' || !participantId) {
     throw new Error('Token invalide');
   }
-  return participantId;
+  // Toute valeur autre que `false`/absente vaut consultation : en cas de doute, on refuse l'écriture.
+  const consultation = payload.consultation !== undefined && payload.consultation !== false;
+  return { participantId, consultation };
 }
 
 export function extractBearerToken(req: { headers: Record<string, string | string[] | undefined> }): string | null {

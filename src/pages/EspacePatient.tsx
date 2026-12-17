@@ -312,7 +312,8 @@ export default function EspacePatient() {
         </div>
       </div>
 
-      {/* Bandeau "vue praticien" — évite toute confusion quand c'est le praticien qui consulte */}
+      {/* Bandeau "vue praticien" : depuis le 2026-12-17 (F202), le serveur refuse toute action faite
+          avec ce jeton (valider une séance, signaler une absence...) ; le bandeau le dit. */}
       {viaPraticien && (
         <div style={{
           background: 'rgba(43,184,154,0.1)',
@@ -321,7 +322,7 @@ export default function EspacePatient() {
           textAlign: 'center',
           fontSize: 12, fontWeight: 600, color: 'var(--color-teal)',
         }}>
-          👁 Vous consultez l'espace de {participant.prenom}
+          👁 Vous consultez l'espace de {participant.prenom} · consultation seule, les actions restent réservées au bénéficiaire
         </div>
       )}
 
