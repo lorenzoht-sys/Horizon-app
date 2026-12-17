@@ -5,6 +5,7 @@
 // bénéficiaire : ce qu'il y faisait était enregistré comme fait par le bénéficiaire. Ces tests
 // figent la nouvelle règle : le jeton délégué porte `consultation`, toutes les routes d'écriture
 // le refusent (403) avant d'ouvrir la base, et seule la lecture d'un PDF de facture passe.
+import { randomBytes } from 'node:crypto';
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 
 const ouvertureBase = vi.fn(() => { throw new Error('base ouverte'); });
@@ -23,7 +24,8 @@ const routes = {
   activite: (await import('./activite.js')).default as Route,
 };
 
-beforeAll(() => { process.env.PATIENT_SESSION_SECRET = 'secret-de-test-consultation-seule-0123456789'; });
+// Secret tiré à chaque exécution : pas de littéral pris pour une clé par gitleaks.
+beforeAll(() => { process.env.PATIENT_SESSION_SECRET = randomBytes(32).toString('hex'); });
 
 function reponse() {
   const res = { statut: 0, corps: undefined as unknown, status(s: number) { res.statut = s; return res; }, json(c: unknown) { res.corps = c; return res; } };
