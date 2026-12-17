@@ -6,6 +6,9 @@
 #   (security.yml) reste le contrôle bloquant. SheetJS (xlsx, installé depuis cdn.sheetjs.com)
 #   est invisible pour Dependabot comme pour npm audit : veille manuelle.
 # - GitHub Actions : une PR groupée par mois pour les actions utilisées par les workflows.
+#   Depuis le 17/12/2026, chaque `uses:` est épinglé par SHA de commit avec la version en
+#   commentaire (`@<sha> # vX.Y.Z`) : un tag est déplaçable, un SHA non (attaque de type
+#   tj-actions/changed-files, mars 2025). Dependabot met à jour le SHA et le commentaire.
 version: 2
 updates:
   - package-ecosystem: npm

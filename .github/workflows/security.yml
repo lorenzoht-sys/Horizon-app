@@ -43,24 +43,23 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # historique complet, nécessaire à gitleaks
 
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # 22, pas 20 : le harnais RLS (ci-dessous) appelle
           # @supabase/supabase-js createClient(), qui initialise son client
           # Realtime et exige un WebSocket natif — absent avant Node 22, ce
           # qui fait échouer createClient() dès l'appel (constaté le
           # 2026-08-26, "Node.js 20 detected without native WebSocket
-          # support"). ci.yml reste en Node 20 : son job e2e n'instancie
-          # jamais de client Supabase côté Node (aucun import
-          # @supabase/supabase-js dans e2e/*.ts), donc pas concerné.
+          # support"). Tous les jobs de ci.yml sont aussi passés en Node 22
+          # depuis.
           node-version: 22
           cache: npm
 
@@ -140,16 +139,16 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
 
       - run: npm ci
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: 2.119.0
 
@@ -171,7 +170,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
