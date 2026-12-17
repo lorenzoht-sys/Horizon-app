@@ -22,13 +22,11 @@ export default withSentry(async function handler(req: any, res: any) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const body = req.body ?? {};
-
-  if (typeof body.action === 'string' && body.action.startsWith('admin.')) {
-    return handleAdmin(req, res, body);
-  }
-
-  return res.status(400).json({ error: "action requis ('admin.*')" });
+  // Authentification AVANT toute lecture du corps (audit du 2026-12-09) :
+  // depuis le retrait des actions publiques, aucun appel anonyme n'a de raison
+  // d'être aiguillé, et un appelant non admin ne doit rien apprendre des
+  // actions attendues.
+  return handleAdmin(req, res);
 });
 
 // ── actions admin.* ─────────────────────────────────────────────────────────
@@ -57,7 +55,7 @@ export default withSentry(async function handler(req: any, res: any) {
 // du 2026-08-29 et verrouillé par le describe « [RÔLES] un compte admin ne
 // lit aucune donnée clinique » de tests/security/rls.spec.ts.
 
-async function handleAdmin(req: any, res: any, body: any) {
+async function handleAdmin(req: any, res: any) {
   let supabase;
   try {
     supabase = getServiceClient();
@@ -70,6 +68,11 @@ async function handleAdmin(req: any, res: any, body: any) {
   const auth = await exigerAdmin(req, supabase);
   if (!auth.ok) {
     return res.status(auth.status).json({ error: auth.error });
+  }
+
+  const body = req.body ?? {};
+  if (typeof body.action !== 'string' || !body.action.startsWith('admin.')) {
+    return res.status(400).json({ error: "action requis ('admin.*')" });
   }
 
   const ip = getClientIp(req);
