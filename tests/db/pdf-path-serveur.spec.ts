@@ -13,10 +13,9 @@
 // ⚠️ BASE LOCALE UNIQUEMENT (voir fixtures-facturation.ts).
 //   supabase start && supabase db reset && npm run test:db
 
-import { createClient } from '@supabase/supabase-js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { urlPdfFacturePatient } from '../../api/_lib/facturesPatient.js';
-import { API_URL, clesLocales, creerContrat, creerPraticien, moisDuTest, pg, pileDisponible, type Praticien } from './fixtures-facturation.js';
+import { clesLocales, clientLocal, creerContrat, creerPraticien, moisDuTest, pg, pileDisponible, type Praticien } from './fixtures-facturation.js';
 
 const DISPONIBLE = await pileDisponible();
 const decrire = describe.skipIf(!DISPONIBLE);
@@ -26,7 +25,7 @@ const REFUS = '42501';
 
 decrire('pdf_path des factures réservé au serveur', () => {
   const { service, anon } = clesLocales() ?? { service: 'absente', anon: 'absente' };
-  const serviceClient = createClient(API_URL, service, { auth: { persistSession: false }, realtime: { transport: class {} as unknown as typeof WebSocket } });
+  const serviceClient = clientLocal(service);
 
   let A: Praticien;
   let B: Praticien;

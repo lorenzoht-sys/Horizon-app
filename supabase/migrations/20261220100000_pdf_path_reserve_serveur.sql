@@ -29,13 +29,14 @@
 -- avant de poser le verrou, qui ne la corrigerait pas.
 --
 -- Un seul bloc, sans table temporaire (SQL Editor de Supabase). Rejouable. Aucune table créée,
--- aucun privilège de table modifié ; la fonction du trigger n'est exécutable par aucun rôle client.
+-- aucun privilège de table modifié ; la fonction du trigger n'est exécutable par aucun rôle.
 -- Contrôle final : trigger présent, actif, BEFORE INSERT OR UPDATE par ligne, relié à la bonne
--- fonction ; aucun EXECUTE pour anon ni authenticated.
+-- fonction ; bénéficiaires d'EXECUTE : personne (ensemble exact, pas une liste de cas).
 
 DO $migration$
 DECLARE
   v_nb integer;
+  v_execute text;
 BEGIN
   PERFORM set_config('search_path', 'pg_catalog, public', true);
 
@@ -77,7 +78,7 @@ BEGIN
   END;
   $fonction$;
 
-  REVOKE ALL ON FUNCTION public.factures_pdf_path_serveur() FROM PUBLIC, anon, authenticated;
+  REVOKE ALL ON FUNCTION public.factures_pdf_path_serveur() FROM PUBLIC, anon, authenticated, service_role;
 
   DROP TRIGGER IF EXISTS factures_pdf_path_serveur ON public.factures;
   CREATE TRIGGER factures_pdf_path_serveur BEFORE INSERT OR UPDATE OF pdf_path ON public.factures
@@ -97,9 +98,17 @@ BEGIN
     RAISE EXCEPTION 'Trigger factures_pdf_path_serveur absent, inactif ou mal déclaré';
   END IF;
 
-  IF has_function_privilege('anon', 'public.factures_pdf_path_serveur()', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.factures_pdf_path_serveur()', 'EXECUTE') THEN
-    RAISE EXCEPTION 'factures_pdf_path_serveur exécutable par un rôle client';
+  -- Bénéficiaires d'EXECUTE comparés à un ensemble exact (règle du 2026-08-29, docs/REGLES.md) : une
+  -- fonction de trigger n'a besoin du droit d'exécution pour personne, le trigger l'appelle de toute façon.
+  SELECT string_agg(g, ', ' ORDER BY g) INTO v_execute FROM (
+    SELECT CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE a.grantee::regrole::text END AS g
+      FROM pg_catalog.pg_proc p
+      CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+     WHERE p.oid = 'public.factures_pdf_path_serveur()'::regprocedure
+       AND a.privilege_type = 'EXECUTE' AND a.grantee <> p.proowner
+  ) t;
+  IF v_execute IS NOT NULL THEN
+    RAISE EXCEPTION 'factures_pdf_path_serveur : EXECUTE accordé à [%], attendu [personne]', v_execute;
   END IF;
 END
 $migration$;
