@@ -7,7 +7,7 @@ pas un audit externe ni un test d'intrusion.
 ## Mesures en place
 
 ### Base de données
-- RLS activée sur toutes les tables du schéma `public` : 53 tables et 67
+- RLS activée sur toutes les tables du schéma `public` : 53 tables et 57
   politiques au 16/12/2026 (62 tables et 138 politiques au 12/11/2026 ; le
   nettoyage de décembre a retiré des tables inutilisées et regroupé les
   politiques, sans élargir aucun droit). Trois tables n'ont aucune politique :
