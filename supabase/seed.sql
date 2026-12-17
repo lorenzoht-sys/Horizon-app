@@ -2,8 +2,7 @@
 -- SEED LOCAL — données 100 % fictives et anonymisées (aucune donnée réelle)
 -- ============================================================================
 -- Chargé par `supabase db reset` (config.toml, [db.seed]). Jamais en production
--- ni en staging : le dossier supabase/seeds/ et seed-staging.sql couvrent les
--- autres besoins.
+-- ni en staging : scripts/seed-staging.sql couvre staging.
 --
 -- Contenu : 1 admin, 2 praticiens (dont 1 avec n° SAP), 3 bénéficiaires,
 -- 3 contrats, des séances sur 2 mois glissants (mois précédent + mois en
