@@ -60,24 +60,6 @@ export function getClientIp(req: { headers: Record<string, string | string[] | u
   return req.socket?.remoteAddress ?? 'unknown';
 }
 
-// Rate limiting : 5 tentatives / 15 min / IP. Table patient_login_attempts
-// jusqu'au 2026-12-11, puis limites_debit, portée 'connexion_patient'
-// (api/_lib/limitesDebit.ts, lot Q-8C2).
-export async function checkRateLimit(supabase: SupabaseClient, ip: string): Promise<boolean> {
-  const since = new Date(Date.now() - RATE_LIMIT_WINDOW_MINUTES * 60_000).toISOString();
-  const { count } = await supabase
-    .from('limites_debit')
-    .select('id', { count: 'exact', head: true })
-    .eq('portee', 'connexion_patient')
-    .eq('ip', ip)
-    .gte('created_at', since);
-  return (count ?? 0) < RATE_LIMIT_MAX;
-}
-
-export async function recordLoginAttempt(supabase: SupabaseClient, ip: string): Promise<void> {
-  await supabase.from('limites_debit').insert({ portee: 'connexion_patient', ip });
-}
-
 /**
  * Compte une tentative de connexion de cette IP et dit si elle passe (audit du 2026-12-09, F204).
  * Une seule opération en base (consommer_limite_debit) : des tentatives simultanées ne passent plus
@@ -86,9 +68,9 @@ export async function recordLoginAttempt(supabase: SupabaseClient, ip: string): 
  *   - 'accepte'      : tentative comptée, poursuivre ;
  *   - 'refuse'       : plafond atteint (429) ;
  *   - 'indisponible' : compteur en panne (503), rien n'est tenté.
- * Si la migration 20261220110000 n'est pas encore appliquée (fonction absente), repli sur l'ancien
- * comptage en deux requêtes, pour qu'un déploiement du code avant la migration ne coupe pas la
- * connexion des bénéficiaires. Repli à retirer une fois la migration appliquée en production.
+ * Rate limiting : 5 tentatives / 15 min / IP, dans limites_debit, portée 'connexion_patient'
+ * (api/_lib/limitesDebit.ts). Le repli sur l'ancien comptage, le temps d'appliquer la migration
+ * 20261220110000, a été retiré le 2026-12-17.
  */
 export async function consommerTentativeConnexion(
   supabase: SupabaseClient,
@@ -98,12 +80,7 @@ export async function consommerTentativeConnexion(
     max: RATE_LIMIT_MAX,
     fenetreMinutes: RATE_LIMIT_WINDOW_MINUTES,
   });
-  if (issue === 'accepte' || issue === 'refuse') return issue;
-  if (issue === 'erreur') return 'indisponible';
-  console.error('[patientAuth] consommer_limite_debit absente : ancien comptage (migration 20261220110000 à appliquer)');
-  if (!(await checkRateLimit(supabase, ip))) return 'refuse';
-  await recordLoginAttempt(supabase, ip);
-  return 'accepte';
+  return issue === 'erreur' ? 'indisponible' : issue;
 }
 
 export type AuditEventType =

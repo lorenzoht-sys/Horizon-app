@@ -44,13 +44,14 @@ export async function purgerLimitesDebit(
  * Issue d'un appel à consommer_limite_debit (migration 20261220110000, audit du 2026-12-09, F204) :
  *   - accepte          : sous le plafond, tentative enregistrée dans la même transaction ;
  *   - refuse           : plafond atteint, rien d'enregistré ;
- *   - fonction_absente : migration pas encore appliquée sur cette base (PGRST202) ; l'appelant
- *                        retombe sur l'ancien comptage en deux requêtes, le temps du déploiement ;
- *   - erreur           : toute autre panne ; chaque appelant choisit d'échouer ouvert ou fermé.
+ *   - erreur           : toute panne, fonction absente comprise ; chaque appelant choisit d'échouer
+ *                        ouvert ou fermé.
+ * Le repli sur l'ancien comptage en deux requêtes (fonction absente, PGRST202) a été retiré le
+ * 2026-12-17, une fois la migration appliquée en production.
  * Compter puis enregistrer en une seule opération verrouillée par clé est ce qui fait tenir le plafond
  * face à des requêtes simultanées : en deux requêtes, toutes lisaient le même compte et passaient.
  */
-export type IssueLimiteDebit = 'accepte' | 'refuse' | 'fonction_absente' | 'erreur';
+export type IssueLimiteDebit = 'accepte' | 'refuse' | 'erreur';
 
 export type CleLimiteDebit =
   | { portee: 'connexion_patient'; ip: string }
@@ -70,7 +71,6 @@ export async function consommerLimiteDebit(
     p_fenetre_minutes: seuil.fenetreMinutes,
   });
   if (error) {
-    if (error.code === 'PGRST202') return 'fonction_absente';
     console.error(`[limitesDebit] ${cle.portee} : comptage impossible :`, error.code, error.message);
     return 'erreur';
   }

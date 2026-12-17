@@ -89,7 +89,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   // participant ET par type — un jeton compromis reste limité même utilisé
   // depuis des IP différentes, et un abus sur un type n'affame pas les autres.
   // Compté même sur une requête qui aurait de toute façon échoué plus loin
-  // (même principe que checkRateLimit/recordLoginAttempt à la connexion) :
+  // (même principe que consommerTentativeConnexion à la connexion) :
   // c'est le NOMBRE de requêtes qu'on borne, pas leur issue.
   const ipRateLimit = getClientIp(req);
   if (!(await consommerActivite(supabase, participantId, type))) {
