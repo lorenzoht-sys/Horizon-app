@@ -153,7 +153,7 @@ Pas de Redis : Horizon n'a pas de file de travaux.
 
 | Aujourd'hui (Vercel / Supabase) | Sur Clever Cloud |
 | --- | --- |
-| `VERCEL_ENV` | `APP_ENV` (`production` ou `staging`), **obligatoire** : le serveur refuse de démarrer sans. Il en déduit `VERCEL_ENV`, sinon les routes renverraient le détail des erreurs |
+| `VERCEL_ENV` | `APP_ENV` (`production` ou `staging`), **obligatoire** : le serveur refuse de démarrer sans. Il en déduit `VERCEL_ENV`, sinon les routes renverraient le détail des erreurs. Ne pas poser `VERCEL_ENV` : une valeur qui contredit `APP_ENV` empêche le démarrage |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | adresse de l'application + jeton `service_role` signé par la clé du serveur (voir « Clés des jetons ») |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | adresse publique de PostgREST ; arguments de build de l'image |
 | `PATIENT_SESSION_SECRET`, `CRON_SECRET`, `VAPID_*`, `ANTHROPIC_API_KEY`, `APP_URL`, `SENTRY_DSN` | inchangées (nouvelles valeurs pour staging) |

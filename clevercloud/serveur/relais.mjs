@@ -59,6 +59,14 @@ export function relayerVersPostgrest(req, res, url, base, { delai = DELAI_POSTGR
  * pas décidé ici : on demande à PostgREST, AVEC le jeton de l'appelant, si une
  * facture porte ce chemin. La RLS de `factures` répond ; sans ligne, 404 (même
  * réponse que le fichier existe ou non, pour ne rien révéler).
+ *
+ * `pdf_path` seul ne suffit pas à désigner le fichier : la facture visible
+ * doit aussi appartenir au praticien dont le dossier est demandé (premier
+ * segment, `${praticien_id}/${numero}.pdf` écrit par facturation-pdf), comme
+ * la politique de stockage de Supabase (premier segment = auth.uid(), ou
+ * admin). Le trigger factures_pdf_path_serveur (migration 20261220100000,
+ * livrée à part) réserve l'écriture de pdf_path au serveur ; ce second
+ * contrôle tient même sans lui (audit du 2026-12-09).
  */
 export async function servirFacture(req, res, url, { base, stockage, requeter = fetch }) {
   const refus = (statut, message) => {
@@ -80,6 +88,7 @@ export async function servirFacture(req, res, url, { base, stockage, requeter = 
   const controle = new URL('/factures', base);
   controle.searchParams.set('select', 'id');
   controle.searchParams.set('pdf_path', `eq.${chemin}`);
+  controle.searchParams.set('praticien_id', `eq.${chemin.split('/')[0]}`);
   controle.searchParams.set('limit', '1');
   const rep = await requeter(controle, { headers: { authorization: autorisation, ...(req.headers.apikey ? { apikey: req.headers.apikey } : {}) } });
   if (rep.status === 401) return refus(401, 'Session invalide ou expirée');
