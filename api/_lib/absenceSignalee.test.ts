@@ -131,7 +131,7 @@ describe('api/patient/activite.ts — action « seance-absence » (lecture de la
   });
 
   it("le participant vient UNIQUEMENT du jeton : le corps n'est jamais lu pour l'identifier", () => {
-    expect(source).toMatch(/verifyPatientToken\(token\)/);
+    expect(source).toMatch(/lireJetonPatient\(token\)/);
     expect(bloc).not.toMatch(/body\.participant|participantId\s*=\s*body|\{[^}]*participantId[^}]*\}\s*=\s*body/);
   });
 

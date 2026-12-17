@@ -7,13 +7,13 @@ Ne pas modifier à la main : relancer le script après chaque chantier.
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 435 (74 941 lignes) |
+| Fichiers du front (hors tests) | 435 (74 942 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 4 |
 | Tables (schéma public) | 53 |
 | Tables lues ou écrites directement par le front | 44 |
 | Fonctions SQL appelées en RPC par le front | 17 |
-| Tests unitaires | 146 fichiers |
+| Tests unitaires | 147 fichiers |
 | Scénarios e2e | 46 fichiers |
 
 ## Table par table
@@ -48,7 +48,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `factures` | 2 | 15 | hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, lib/acces/releveMois | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index, supabase/functions/facture-lien/index |
 | `indisponibilites` | 1 | 1 | hooks/useIndispos, lib/acces/indisponibilites | — |
 | `lignes_facture` | 2 | 1 | hooks/useFacturesAValider | supabase/functions/facturation-pdf/index |
-| `limites_debit` | 0 | 0 | — | api/_lib/activiteRateLimit, api/_lib/limitesDebit, api/_lib/patientAuth, api/_lib/rateLimit |
+| `limites_debit` | 0 | 0 | — | api/_lib/limitesDebit, api/_lib/rateLimit |
 | `logos_factures` | 0 | 1 | — | supabase/functions/facturation-pdf/index |
 | `paiements` | 3 | 3 | — | — |
 | `participants` | 1 | 5 | hooks/useChiffreAffaires, hooks/useParticipants, hooks/useSuiviSeances, lib/acces/demarrage, lib/acces/releveMois, lib/acces/sauvegarde | api/_lib/participantsArchives, api/_lib/patientSession, api/_lib/renouvellementContrats, api/patient/activite, api/patient/me, api/patient/retour-seance, api/structure/data, supabase/functions/facturation-envoi/index |
@@ -126,18 +126,18 @@ Les tables d'une route incluent celles de ses helpers `api/_lib/` importés, com
 
 | Route | Tables | RPC | Services externes |
 | --- | --- | --- | --- |
-| `/api/admin` | audit_logs, limites_debit, praticiens, user_roles | — | — |
+| `/api/admin` | audit_logs, praticiens, user_roles | — | — |
 | `/api/claude` | audit_logs, limites_debit | — | api.anthropic.com |
 | `/api/cron/rappels` | audit_logs, contrats, factures, limites_debit, participants, praticien_push_subscriptions, push_subscriptions, rappel_preferences, rappels_envoyes, seances | actualiser_statuts_contrats, actualiser_statuts_factures, consommer_limite_debit, generer_brouillon_facture | — |
-| `/api/patient/activite` | audit_logs, exercices_libres_activations, exercices_libres_validations, limites_debit, participants, participations_cours_collectifs, praticien_push_subscriptions, push_subscriptions, seances, tests_etalons_activations, tests_etalons_resultats | documents_du_beneficiaire | — |
-| `/api/patient/me` | audit_logs, bilans, documents_patient, exercices_libres_activations, exercices_libres_validations, exercices_realises, limites_debit, participants, participations_cours_collectifs, praticiens, programme_exercices, programme_planning, programme_seances, programmes, seances, seances_patient, tests_etalons_activations, tests_etalons_resultats | documents_du_beneficiaire | — |
-| `/api/patient/push-subscribe` | audit_logs, limites_debit, push_subscriptions | — | — |
-| `/api/patient/retour-seance` | audit_logs, limites_debit, participants, retours_seance, seances_patient | — | — |
-| `/api/patient/seance` | audit_logs, exercices_realises, limites_debit, programme_exercices, programme_seances, programmes, seances_patient | — | — |
-| `/api/patient/session` | audit_logs, limites_debit, participants | acces_participant_pour | — |
-| `/api/planning/ics` | audit_logs, cours_collectifs, evenements_agenda, limites_debit, praticiens, seances | — | — |
-| `/api/seances/supprimer-planifiees` | audit_logs, contrats, limites_debit, seances | — | — |
-| `/api/structure/data` | audit_logs, bilans_auto, categories_seance, cours_collectifs, documents_partages, limites_debit, participants, participations_cours_collectifs, praticiens, seances, structure_access_logs, structures | — | — |
+| `/api/patient/activite` | audit_logs, exercices_libres_activations, exercices_libres_validations, participants, participations_cours_collectifs, praticien_push_subscriptions, push_subscriptions, seances, tests_etalons_activations, tests_etalons_resultats | documents_du_beneficiaire | — |
+| `/api/patient/me` | audit_logs, bilans, documents_patient, exercices_libres_activations, exercices_libres_validations, exercices_realises, participants, participations_cours_collectifs, praticiens, programme_exercices, programme_planning, programme_seances, programmes, seances, seances_patient, tests_etalons_activations, tests_etalons_resultats | documents_du_beneficiaire | — |
+| `/api/patient/push-subscribe` | audit_logs, push_subscriptions | — | — |
+| `/api/patient/retour-seance` | audit_logs, participants, retours_seance, seances_patient | — | — |
+| `/api/patient/seance` | audit_logs, exercices_realises, programme_exercices, programme_seances, programmes, seances_patient | — | — |
+| `/api/patient/session` | audit_logs, participants | acces_participant_pour | — |
+| `/api/planning/ics` | audit_logs, cours_collectifs, evenements_agenda, praticiens, seances | — | — |
+| `/api/seances/supprimer-planifiees` | audit_logs, contrats, seances | — | — |
+| `/api/structure/data` | audit_logs, bilans_auto, categories_seance, cours_collectifs, documents_partages, participants, participations_cours_collectifs, praticiens, seances, structure_access_logs, structures | — | — |
 
 ## Edge Functions
 
@@ -178,5 +178,5 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 
 ## Couverture de tests
 
-- 146 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
+- 147 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
 - Modules de `src/lib/` sans test unitaire à côté (24 sur 101) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/factureLien`, `lib/acces/fauxClientProgrammes`, `lib/acces/indisponibilites`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/configProgrammeIA`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.

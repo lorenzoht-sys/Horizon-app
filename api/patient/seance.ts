@@ -3,7 +3,7 @@
 // exercices_realises). Le participant_id provient exclusivement du JWT,
 // jamais du corps de la requête.
 
-import { getServiceClient, verifyPatientToken, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
+import { getServiceClient, lireJetonPatient, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import {
@@ -32,12 +32,15 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   const token = extractBearerToken(req);
   if (!token) return res.status(401).json({ error: 'Token manquant' });
 
-  let participantId: string;
+  let jeton: JetonPatient;
   try {
-    participantId = await verifyPatientToken(token);
+    jeton = await lireJetonPatient(token);
   } catch {
     return res.status(401).json({ error: 'Session invalide ou expirée' });
   }
+  // Jeton ouvert par le praticien : consultation seule (F202, voir patientAuth.ts).
+  if (jeton.consultation) return res.status(403).json({ error: MESSAGE_CONSULTATION_SEULE });
+  const participantId = jeton.participantId;
 
   const body = req.body ?? {};
   const { programmeId, seanceId, dateSeance, statut, commentairePatient, dureeMinutes, exercices } = body;
