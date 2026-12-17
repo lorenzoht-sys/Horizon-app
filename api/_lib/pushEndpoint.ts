@@ -21,7 +21,7 @@ import { parse } from 'node:url';
 
 /** Services push des navigateurs : nom exact, ou suffixe (sous-domaines) précédé d'un point. */
 const HOTES_EXACTS = new Set([
-  'fcm.googleapis.com', // Chrome, Edge Chromium, Opera, Samsung Internet
+  'fcm.googleapis.com', // Chrome, Opera, Samsung Internet, Brave
   'android.googleapis.com', // ancien GCM, abonnements Chrome anciens
   'updates.push.services.mozilla.com', // Firefox
   'web.push.apple.com', // Safari (macOS 13+, iOS 16.4+)
