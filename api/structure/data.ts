@@ -10,7 +10,7 @@ import { getServiceClient, getClientIp } from '../_lib/patientAuth.js';
 import { validateStructureToken, logStructureAccess, getStructureToken, checkStructureRateLimit } from '../_lib/structureAuth.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
-import { COLONNES_SEANCE_EXPOSEE } from '../_lib/colonnesSeancesExposees.js';
+import { COLONNES_SEANCE_PORTAIL } from '../_lib/colonnesSeancesExposees.js';
 import { COLONNES_BILAN_PROFIL, bilanPourPortail, type BilanBrut } from '../../src/lib/profilPortail.js';
 
 export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
@@ -41,8 +41,26 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
 
   await logStructureAccess(supabase, structure.id, getClientIp(req));
 
+  // Rattachement au praticien du lien (2026-12-18, lot Q-72). Les lectures se
+  // font en service_role, sans RLS : en plus du filtre par structure ou par
+  // bénéficiaire, on écarte toute ligne rattachée à un AUTRE praticien. Les
+  // lignes sans praticien_id (anciennes, ou insérées par une route serveur)
+  // restent visibles comme avant : les exclure masquerait des séances réelles.
+  const memePraticien = `praticien_id.eq.${structure.praticienId},praticien_id.is.null`;
+
+  // Une lecture en échec n'est plus maquillée en liste vide (2026-12-18) : la
+  // structure voyait « aucun bénéficiaire » ou « aucune séance » au lieu d'un
+  // message d'erreur. Seul le code Postgres/PostgREST est journalisé, jamais
+  // le message (il peut citer des valeurs).
+  const echec = (table: string, error: { code?: string } | null) => {
+    console.error(`[structure/data] lecture ${table} en échec (code ${error?.code ?? 'inconnu'})`);
+    return res.status(500).json({ error: 'Erreur serveur' });
+  };
+
   const [praticienRes, participantsRes] = await Promise.all([
-    supabase.from('praticiens').select('prenom, nom, titre, email, telephone').eq('id', structure.praticienId).single(),
+    // maybeSingle : un praticien sans fiche renvoie `praticien: null`, comme avant (single en faisait
+    // une erreur, avalée jusqu'au 2026-12-18).
+    supabase.from('praticiens').select('prenom, nom, titre, email, telephone').eq('id', structure.praticienId).maybeSingle(),
     // Colonnes explicites (pas select('*')) — même principe que pour
     // `seances` plus bas, appliqué ici à ce qui compte le plus.
     //
@@ -93,8 +111,11 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
         `bilans(${COLONNES_BILAN_PROFIL}), ` +
         'programmes(id, titre, nom, objectif, actif, date_creation)'
       )
-      .eq('structure_id', structure.id),
+      .eq('structure_id', structure.id)
+      .or(memePraticien),
   ]);
+  if (praticienRes.error) return echec('praticiens', praticienRes.error);
+  if (participantsRes.error) return echec('participants', participantsRes.error);
 
   // Bilans (02/12/2026) : les mesures sont lues ici pour calculer un niveau par repère
   // (src/lib/profilPortail.ts, mêmes repères que le profil fonctionnel de la fiche), puis RETIRÉES :
@@ -130,6 +151,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     const coursRes = await supabase.from('cours_collectifs')
       .select('id, date, heure_debut, duree_minutes, statut, titre')
       .eq('structure_id', structure.id).order('date', { ascending: false });
+    if (coursRes.error) return echec('cours_collectifs', coursRes.error);
     cours = coursRes.data ?? [];
     const coursIds = cours.map(c => c.id);
 
@@ -139,13 +161,18 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     const aujourdhui = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
     const [seancesRes, documentsRes, presencesRes, suiviRes, planifiesRes, categorieRes] = await Promise.all([
-      // Liste commune et FERMÉE (pas select('*')) : `notes` et
-      // motif_annulation* sont internes au praticien, jamais exposés au
-      // portail structure — voir api/_lib/colonnesSeancesExposees.ts.
+      // Liste FERMÉE propre au portail (pas select('*')) : ni `notes` ni
+      // motif_annulation*, internes au praticien, ni l'adresse, les
+      // coordonnées ou le contrat — voir api/_lib/colonnesSeancesExposees.ts.
       supabase.from('seances')
-        .select(COLONNES_SEANCE_EXPOSEE)
-        .in('participant_id', ids).order('date', { ascending: false }),
-      supabase.from('documents_partages').select('*').eq('structure_id', structure.id).order('partage_le', { ascending: false }),
+        .select(COLONNES_SEANCE_PORTAIL)
+        .in('participant_id', ids).or(memePraticien).order('date', { ascending: false }),
+      // Liste fermée depuis le 2026-12-18 (select('*') jusque-là) : une colonne ajoutée plus tard à la
+      // table ne partira vers la structure que par une décision explicite, ici. Ce sont les champs
+      // que lit PortailStructure.tsx (structure_id est le filtre, inutile de le renvoyer).
+      supabase.from('documents_partages')
+        .select('id, participant_id, type_document, contenu, date_document, partage_le')
+        .eq('structure_id', structure.id).order('partage_le', { ascending: false }),
       coursIds.length > 0
         ? supabase.from('participations_cours_collectifs')
           .select('cours_id, participant_id, statut_presence')
@@ -155,9 +182,17 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       // c'est ce qui fixe l'échéance du prochain bilan. Le portail appliquait 90 jours à tout le monde.
       supabase.from('bilans_auto').select('participant_id, suivi, frequence_mois, date_ponctuel').in('participant_id', ids),
       supabase.from('seances').select('participant_id, date, type, categorie_id')
-        .in('participant_id', ids).eq('statut', 'planifiee').gte('date', aujourdhui),
+        .in('participant_id', ids).or(memePraticien).eq('statut', 'planifiee').gte('date', aujourdhui),
       supabase.from('categories_seance').select('id').eq('praticien_id', structure.praticienId).eq('est_bilan', true).maybeSingle(),
     ]);
+    const lectures = { seances: seancesRes, documents_partages: documentsRes, participations_cours_collectifs: presencesRes, bilans_auto: suiviRes, 'seances planifiées': planifiesRes };
+    for (const [table, r] of Object.entries(lectures)) {
+      const error = 'error' in r ? r.error : null;
+      if (error) return echec(table, error);
+    }
+    // La catégorie Bilan reste tolérante : maybeSingle échoue si le praticien en a plusieurs, et le
+    // portail ne doit pas tomber pour ça. Sans elle, seuls les types bilan/bilan_initial comptent.
+    if (categorieRes.error) console.error(`[structure/data] catégorie Bilan illisible (code ${categorieRes.error.code ?? 'inconnu'})`);
     seances = seancesRes.data ?? [];
     documents = documentsRes.data ?? [];
     presences = presencesRes.data ?? [];

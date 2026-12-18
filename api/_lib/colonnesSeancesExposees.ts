@@ -1,6 +1,7 @@
 // Colonnes de `seances` qu'une route peut renvoyer à quelqu'un d'AUTRE que le
 // praticien : le bénéficiaire (api/patient/me.ts) et le portail structure
-// (api/structure/data.ts). Une seule liste pour les deux, volontairement.
+// (api/structure/data.ts). Une seule liste de base pour les deux ; le portail
+// en retire encore quelques colonnes (COLONNES_SEANCE_PORTAIL, plus bas).
 //
 // EXCLUES, données internes au praticien :
 //   - notes : texte libre saisi par le praticien (« Observations rapides… » à
@@ -27,3 +28,15 @@ export const COLONNES_SEANCE_EXPOSEE = [
   // au praticien.
   'absence_signalee_par_patient_le',
 ].join(', ');
+
+// Portail structure (2026-12-18, lot Q-72) : la liste commune, moins ce que
+// le portail n'affiche pas. Le bénéficiaire relit sa propre adresse de séance
+// et son contrat ; la structure n'en a pas l'usage (vérifié dans
+// src/pages/PortailStructure.tsx et src/pages/portail-structure/ : aucune
+// lecture de ces champs). Principe de minimisation : ce que voit une
+// structure, c'est ce que voit quiconque détient son lien.
+const RETIREES_DU_PORTAIL = new Set(['contrat_id', 'adresse', 'coordonnees']);
+export const COLONNES_SEANCE_PORTAIL = COLONNES_SEANCE_EXPOSEE
+  .split(', ')
+  .filter(c => !RETIREES_DU_PORTAIL.has(c))
+  .join(', ');
