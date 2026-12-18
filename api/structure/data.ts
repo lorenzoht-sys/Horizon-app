@@ -150,7 +150,8 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     // un autre cours, qui ne regarde pas cette structure.
     const coursRes = await supabase.from('cours_collectifs')
       .select('id, date, heure_debut, duree_minutes, statut, titre')
-      .eq('structure_id', structure.id).order('date', { ascending: false });
+      // praticien_id est NOT NULL sur cette table : le filtre « même praticien » s'applique sans exception.
+      .eq('structure_id', structure.id).eq('praticien_id', structure.praticienId).order('date', { ascending: false });
     if (coursRes.error) return echec('cours_collectifs', coursRes.error);
     cours = coursRes.data ?? [];
     const coursIds = cours.map(c => c.id);

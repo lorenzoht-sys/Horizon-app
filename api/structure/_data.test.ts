@@ -266,7 +266,7 @@ describe('/api/structure/data : lectures bornées au périmètre du token', () =
     };
     expect(op(une('praticiens'), 'eq')).toEqual([['id', 'prat-A']]);
     expect(op(une('participants'), 'eq')).toEqual([['structure_id', 'struct-A']]);
-    expect(op(une('cours_collectifs'), 'eq')).toEqual([['structure_id', 'struct-A']]);
+    expect(op(une('cours_collectifs'), 'eq')).toEqual([['structure_id', 'struct-A'], ['praticien_id', 'prat-A']]);
     expect(op(une('documents_partages'), 'eq')).toEqual([['structure_id', 'struct-A']]);
     expect(op(une('seances'), 'in')).toEqual([['participant_id', ['p1', 'p2']]]);
     expect(op(une('bilans_auto'), 'in')).toEqual([['participant_id', ['p1', 'p2']]]);
