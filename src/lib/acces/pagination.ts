@@ -8,7 +8,7 @@
 // Module PUR : aucun import (ni client Supabase du front, ni dépendance) pour
 // rester chargeable côté api/ (NodeNext) comme côté front.
 
-export interface PageLue<T, E extends { message: string }> {
+interface PageLue<T, E extends { message: string }> {
   data: T[] | null;
   error: E | null;
 }
