@@ -17,7 +17,7 @@
 // client, ce qui permet de vérifier la requête de validation elle-même
 // (`.eq('token_acces', …)`). Seuls getServiceClient et getClientIp le sont.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { COLONNES_SEANCE_EXPOSEE } from '../_lib/colonnesSeancesExposees.js';
+import { COLONNES_SEANCE_PORTAIL } from '../_lib/colonnesSeancesExposees.js';
 
 // ── Faux client Supabase ────────────────────────────────────────────────────
 // Chaque `from()` ouvre un « appel » qui enregistre les méthodes chaînées ; le
@@ -33,7 +33,7 @@ function fauxClient(repondre: (a: Appel) => Resultat) {
       const appel: Appel = { table, ops: [] };
       appels.push(appel);
       const b: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'in', 'gte', 'order', 'single', 'maybeSingle', 'insert']) {
+      for (const m of ['select', 'eq', 'in', 'or', 'gte', 'order', 'single', 'maybeSingle', 'insert']) {
         b[m] = (...args: unknown[]) => { appel.ops.push([m, args]); return b; };
       }
       b.then = (ok: (v: Resultat) => unknown, ko: (e: unknown) => unknown) =>
@@ -266,7 +266,7 @@ describe('/api/structure/data : lectures bornées au périmètre du token', () =
     };
     expect(op(une('praticiens'), 'eq')).toEqual([['id', 'prat-A']]);
     expect(op(une('participants'), 'eq')).toEqual([['structure_id', 'struct-A']]);
-    expect(op(une('cours_collectifs'), 'eq')).toEqual([['structure_id', 'struct-A']]);
+    expect(op(une('cours_collectifs'), 'eq')).toEqual([['structure_id', 'struct-A'], ['praticien_id', 'prat-A']]);
     expect(op(une('documents_partages'), 'eq')).toEqual([['structure_id', 'struct-A']]);
     expect(op(une('seances'), 'in')).toEqual([['participant_id', ['p1', 'p2']]]);
     expect(op(une('bilans_auto'), 'in')).toEqual([['participant_id', ['p1', 'p2']]]);
@@ -275,6 +275,14 @@ describe('/api/structure/data : lectures bornées au périmètre du token', () =
     const planifiees = appels.filter(estPlanifiees);
     expect(planifiees).toHaveLength(1);
     expect(op(planifiees[0], 'in')).toEqual([['participant_id', ['p1', 'p2']]]);
+  });
+
+  it('participants et séances : écarte les lignes d\'un autre praticien, garde celles sans praticien', async () => {
+    const { appels } = await appeler();
+    const meme = [['praticien_id.eq.prat-A,praticien_id.is.null']];
+    expect(op(appels.find(a => a.table === 'participants')!, 'or')).toEqual(meme);
+    expect(op(appels.find(a => a.table === 'seances' && !estPlanifiees(a))!, 'or')).toEqual(meme);
+    expect(op(appels.find(estPlanifiees)!, 'or')).toEqual(meme);
   });
 
   it('les tables lues sont exactement celles attendues (aucune facture, aucun contrat)', async () => {
@@ -311,11 +319,11 @@ describe('/api/structure/data : colonnes internes jamais demandées ni renvoyée
     expect(sel).toContain('programmes(id, titre, nom, objectif, actif, date_creation)');
   });
 
-  it('séances : colonnes COLONNES_SEANCE_EXPOSEE (sans notes ni motif d\'annulation)', async () => {
+  it('séances : colonnes COLONNES_SEANCE_PORTAIL (ni notes, ni motif d\'annulation, ni adresse, coordonnées, contrat)', async () => {
     const { appels } = await appeler();
     const sel = colonnes(appels.find(a => a.table === 'seances' && !estPlanifiees(a))!);
-    expect(sel).toBe(COLONNES_SEANCE_EXPOSEE);
-    expect(sel).not.toMatch(/notes|motif_annulation/);
+    expect(sel).toBe(COLONNES_SEANCE_PORTAIL);
+    expect(sel).not.toMatch(/notes|motif_annulation|adresse|coordonnees|contrat_id/);
   });
 
   it('cours et présences : listes fermées, sans notes ni ressentis', async () => {
@@ -350,14 +358,11 @@ describe('/api/structure/data : colonnes internes jamais demandées ni renvoyée
     expect(colonnes(appels.find(a => a.table === 'praticiens')!)).toBe('prenom, nom, titre, email, telephone');
   });
 
-  // BUG SUSPECT (comportement actuel, à examiner) : documents_partages est lu
-  // en select('*'), contrairement à toutes les autres tables de la route
-  // (listes fermées). Aujourd'hui la table n'a que des colonnes destinées au
-  // partage (baseline), mais toute colonne ajoutée plus tard partirait vers
-  // la structure sans décision explicite.
-  it('documents partagés : lus en select(\'*\') (comportement actuel, à examiner)', async () => {
+  // Liste fermée depuis le 2026-12-18 (select('*') jusque-là) : une colonne
+  // ajoutée plus tard à la table ne partira pas sans décision explicite.
+  it('documents partagés : liste fermée', async () => {
     const { appels } = await appeler();
-    expect(colonnes(appels.find(a => a.table === 'documents_partages')!)).toBe('*');
+    expect(colonnes(appels.find(a => a.table === 'documents_partages')!)).toBe('id, participant_id, type_document, contenu, date_document, partage_le');
   });
 });
 
@@ -389,15 +394,53 @@ describe('/api/structure/data : bilans planifiés', () => {
 
 // ── Erreurs Supabase ────────────────────────────────────────────────────────
 describe('/api/structure/data : erreurs Supabase', () => {
-  // Comportement actuel, à examiner : une erreur de lecture (participants,
-  // séances…) n'est pas remontée. La route répond 200 avec des listes vides :
-  // la structure voit « aucun bénéficiaire » au lieu d'un message d'erreur.
-  // Aucune fuite de détail, mais un affichage trompeur.
-  it('erreur sur participants : 200 avec des listes vides, sans le détail de l\'erreur', async () => {
-    const { res, corps } = await appeler(scenario({ participants: { data: null, error: { message: 'détail interne participants' } } }));
+  // Depuis le 2026-12-18, une lecture en échec donne 500 au lieu de 200 avec
+  // des listes vides (la structure voyait « aucun bénéficiaire »). Seul le
+  // code d'erreur est journalisé, jamais le message.
+  const erreur = { data: null, error: { code: 'XX000', message: 'détail interne' } };
+  const lectures: [string, Partial<Record<string, Resultat | ((a: Appel) => Resultat)>>][] = [
+    ['praticiens', { praticiens: erreur }],
+    ['participants', { participants: erreur }],
+    ['cours_collectifs', { cours_collectifs: erreur }],
+    ['seances', { seances: a => (estPlanifiees(a) ? { data: [] } : erreur) }],
+    ['seances planifiées', { seances: a => (estPlanifiees(a) ? erreur : { data: [] }) }],
+    ['documents_partages', { documents_partages: erreur }],
+    ['participations_cours_collectifs', { participations_cours_collectifs: erreur }],
+    ['bilans_auto', { bilans_auto: erreur }],
+  ];
+  it.each(lectures)('erreur sur %s : 500 générique, code seul dans le journal', async (table, surcharge) => {
+    const { res } = await appeler(scenario(surcharge));
+    expect(res.statut).toBe(500);
+    expect(res.corps).toEqual({ error: 'Erreur serveur' });
+    const journal = vi.mocked(console.error).mock.calls.map(c => c.join(' ')).join('\n');
+    expect(journal).toContain(`lecture ${table} en échec (code XX000)`);
+    expect(journal).not.toContain('détail interne');
+  });
+
+  it('catégorie Bilan illisible : la route répond quand même, types bilan seuls', async () => {
+    const { res, corps } = await appeler(scenario({ categories_seance: erreur }));
     expect(res.statut).toBe(200);
-    expect(corps.participants).toEqual([]);
-    expect(JSON.stringify(corps)).not.toContain('détail interne');
+    expect(corps.bilansPlanifies).toEqual([
+      { participant_id: 'p1', date: '2026-12-20' },
+      { participant_id: 'p1', date: '2026-12-21' },
+    ]);
+  });
+
+  it('praticien sans fiche (aucune ligne) : 200 avec praticien null', async () => {
+    const { res, corps } = await appeler(scenario({ praticiens: { data: null, error: null } }));
+    expect(res.statut).toBe(200);
+    expect(corps.praticien).toBeNull();
+  });
+
+  it('journal d\'accès ou comptage en échec : la requête passe, le code est journalisé sans l\'IP', async () => {
+    const { res } = await appeler(scenario({
+      structure_access_logs: a => (op(a, 'insert').length ? { error: { code: 'XX001' } } : { count: null, error: { code: 'XX002' } }),
+    }));
+    expect(res.statut).toBe(200);
+    const journal = vi.mocked(console.error).mock.calls.map(c => c.join(' ')).join('\n');
+    expect(journal).toContain('XX001');
+    expect(journal).toContain('XX002');
+    expect(journal).not.toContain('203.0.113.7');
   });
 
   it('exception levée pendant une lecture : 500 générique (withSentry), sans le détail', async () => {
