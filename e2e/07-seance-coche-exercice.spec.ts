@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { skipUnlessE2E, env } from './helpers.js';
+import { skipUnlessE2E, connecterPatient } from './helpers.js';
 import { clientAdminTest } from './nettoyageTest.js';
 
 test.describe('Séance du jour — coche d\'exercice', () => {
@@ -11,10 +11,7 @@ test.describe('Séance du jour — coche d\'exercice', () => {
   test.beforeEach(() => skipUnlessE2E());
 
   test('un patient peut faire sa séance du jour et l\'enregistrer', async ({ page }) => {
-    await page.goto('/patient');
-    await page.getByPlaceholder('Entrez votre code…').fill(env.patientCode);
-    await page.getByRole('button', { name: /Accéder à mon espace/ }).click();
-    await page.waitForURL(/\/patient\/[0-9a-fA-F-]+$/);
+    await connecterPatient(page);
     const participantId = page.url().match(/\/patient\/([0-9a-fA-F-]+)$/)?.[1] ?? null;
 
     try {
