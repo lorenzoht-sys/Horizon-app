@@ -6,6 +6,7 @@ import { geocodeAdresse } from '../utils/geocodeAdresse';
 import { supabase } from '../lib/supabase';
 import { utilisateurCourant } from '../lib/session';
 import { dbToParticipant, participantToDb, bilanToDb } from '../lib/mappers';
+import { lireToutesLesPages } from '../lib/acces/pagination';
 import { separerParArchivage } from '../lib/archivage';
 import { messageSuppressionBeneficiaire } from '../lib/suppressionBeneficiaire';
 import { supprimerBrouillon } from './useBrouillonBilan';
@@ -36,10 +37,14 @@ export function useParticipants() {
       const user = await utilisateurCourant();
       if (cancelled) return;
       if (!user) { setLoading(false); return; }
-      const { data, error } = await supabase
+      // Lecture paginée (2026-12-18, Q-61) : PostgREST plafonne à 1000 lignes et
+      // taisait le reste ; `.order('id')` départage les ex aequo pour des pages stables.
+      const { data, error } = await lireToutesLesPages((de, a) => supabase
         .from('participants')
         .select('*, bilans(*), programmes(*)')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(de, a));
       if (cancelled) return;
       if (error) { console.error('Erreur chargement participants:', error); setLoading(false); return; }
       setParticipants((data ?? []).map(dbToParticipant));
