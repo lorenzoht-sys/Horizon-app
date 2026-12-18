@@ -79,4 +79,13 @@ describe('lireToutesLesPages', () => {
     expect(r.data).toHaveLength(1000);
     expect(n).toBe(2);
   });
+
+  it('taille de page nulle, négative ou non entière : erreur immédiate, aucune requête', async () => {
+    let n = 0;
+    const construire = async () => { n++; return { data: [], error: null }; };
+    for (const taille of [0, -1, 1.5, Number.NaN]) {
+      await expect(lireToutesLesPages(construire, taille)).rejects.toThrow(RangeError);
+    }
+    expect(n).toBe(0);
+  });
 });

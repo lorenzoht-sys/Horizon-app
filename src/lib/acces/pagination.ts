@@ -30,6 +30,11 @@ export async function lireToutesLesPages<T, E extends { message: string } = { me
   construire: (de: number, a: number) => PromiseLike<PageLue<T, E>>,
   taillePage = 1000,
 ): Promise<{ data: T[]; error: null } | { data: null; error: E }> {
+  // Une taille nulle ou négative ferait boucler sans fin (`de` n'avancerait pas ou reculerait) :
+  // erreur de programmation, levée tout de suite (revue sécurité Q-60).
+  if (!Number.isInteger(taillePage) || taillePage < 1) {
+    throw new RangeError(`taillePage doit être un entier positif (reçu : ${taillePage})`);
+  }
   const lignes: T[] = [];
   for (let de = 0; ; de += taillePage) {
     const { data, error } = await construire(de, de + taillePage - 1);
