@@ -6,6 +6,7 @@ import type { Seance, StatutSeance } from '../types';
 import { useParticipants } from './useParticipants';
 import { supabase } from '../lib/supabase';
 import { dbToSeance, seanceToDb } from '../lib/mappers';
+import { lireToutesLesPages } from '../lib/acces/pagination';
 import { heuresChevauchent, trouveChevauchements, ChevauchementError, messageErreurSeance } from '../utils/horaires';
 
 function addMinutes(heure: string, minutes: number): string {
@@ -36,10 +37,14 @@ export function useAgenda() {
 
   useEffect(() => {
     let cancelled = false;
-    supabase
+    // Lecture paginée (2026-12-18, Q-61) : PostgREST plafonne à 1000 lignes et
+    // taisait le reste ; `.order('id')` départage les ex aequo pour des pages stables.
+    lireToutesLesPages((de, a) => supabase
       .from('seances')
       .select('*')
       .order('date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(de, a))
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) { console.error('Erreur chargement séances:', error); setSeancesChargees(true); return; }

@@ -236,6 +236,7 @@ Visibilité de l'étape : aucune.
   Tests : 0, 999, 1000, 2500 lignes, erreur à la 2ᵉ page (échec global).
 
 ### Q-61 : appliquer la pagination
+- Statut : en revue (`claude/q-61-pagination-hooks`, 2026-12-18).
 - `useAgenda`, `useCoursCollectifs`, `useContrats`, `useEvenementsAgenda`,
   `useParticipants`. PostgREST plafonne à 1000 lignes : au-delà, les
   séances les plus récentes disparaissent aujourd'hui sans erreur.

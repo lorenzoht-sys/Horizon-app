@@ -5,6 +5,7 @@ import type { Contrat, StatutContrat, PeriodiciteContrat, JourSemaine } from '..
 import { supabase } from '../lib/supabase';
 import { utilisateurCourant } from '../lib/session';
 import { dbToContrat, contratToDb } from '../lib/mappers';
+import { lireToutesLesPages } from '../lib/acces/pagination';
 import { contratsARenouveler as calculerContratsARenouveler } from '../lib/contratsARenouveler';
 import { dateCivileParis } from '../lib/tarifsContrats';
 
@@ -34,10 +35,14 @@ export function useContrats() {
 
   useEffect(() => {
     let cancelled = false;
-    supabase
+    // Lecture paginée (2026-12-18, Q-61) : PostgREST plafonne à 1000 lignes et
+    // taisait le reste ; `.order('id')` départage les ex aequo pour des pages stables.
+    lireToutesLesPages((de, a) => supabase
       .from('contrats')
       .select('*')
       .order('date_creation', { ascending: false })
+      .order('id', { ascending: true })
+      .range(de, a))
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) { console.error('Erreur chargement contrats:', error); return; }
