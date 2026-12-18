@@ -305,10 +305,10 @@ describe('/api/seances/supprimer-planifiees : filtres de la suppression', () => 
   });
 
   // Comportement actuel, à examiner : dateMin n'est validée que comme chaîne,
-  // pas comme date AAAA-MM-JJ. Une chaîne vide passe et devient le filtre
-  // `date >= ''`, qui ne borne plus rien dans le temps : toutes les séances
-  // planifiées (y compris passées) des contrats vérifiés sont alors visées. Le
-  // périmètre reste limité aux contrats du praticien et au statut planifiee.
+  // pas comme date AAAA-MM-JJ. Le faux client l'accepte telle quelle ; en base
+  // réelle (colonne de type date), une valeur qui n'est pas une date fait
+  // échouer la requête (500), sans suppression. Une validation en amont
+  // donnerait un 400 plus parlant.
   it.each(['', 'pas-une-date'])('dateMin « %s » acceptée telle quelle (comportement actuel, à examiner)', async dateMin => {
     const { res, appels } = await appeler(requete({ contratIds: ['ctr-1'], dateMin }));
     expect(res.statut).toBe(200);
