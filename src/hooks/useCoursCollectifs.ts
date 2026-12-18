@@ -34,13 +34,17 @@ export function useCoursCollectifs() {
   const charger = useCallback(async () => {
     setLoading(true);
     // Lectures paginées (2026-12-18, Q-61) : PostgREST plafonne à 1000 lignes et
-    // taisait le reste ; `.order('id')` départage les ex aequo pour des pages stables
-    // (les participations n'avaient aucun ordre, aucun tri visible n'en dépend).
+    // taisait le reste. Le départage `created_at` puis `id` rend les pages stables
+    // en restant au plus près de l'ancien ordre des ex aequo (un uuid seul les
+    // mélangerait). Les participations, lues jusqu'ici sans tri (en pratique dans
+    // l'ordre d'inscription), sont affichées telles quelles par la modale de
+    // présence et la liste « à relancer » : on fixe donc cet ordre d'inscription.
     const [coursRes, partRes] = await Promise.all([
       lireToutesLesPages((de, a) => supabase.from('cours_collectifs').select('*')
-        .order('date', { ascending: false }).order('id', { ascending: true }).range(de, a)),
-      lireToutesLesPages((de, a) => supabase.from('participations_cours_collectifs').select('*')
+        .order('date', { ascending: false }).order('created_at', { ascending: false })
         .order('id', { ascending: true }).range(de, a)),
+      lireToutesLesPages((de, a) => supabase.from('participations_cours_collectifs').select('*')
+        .order('created_at', { ascending: true }).order('id', { ascending: true }).range(de, a)),
     ]);
     if (coursRes.error) console.error('Erreur chargement cours collectifs:', coursRes.error);
     if (partRes.error) console.error('Erreur chargement participations cours collectifs:', partRes.error);

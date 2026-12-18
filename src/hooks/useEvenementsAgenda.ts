@@ -13,6 +13,7 @@ export function useEvenementsAgenda() {
     let cancelled = false;
     // Lecture paginée (2026-12-18, Q-61) : PostgREST plafonne à 1000 lignes et
     // taisait le reste ; `.order('id')` départage les ex aequo pour des pages stables.
+    // Pas de `created_at` intercalé : la colonne est nullable dans cette table.
     lireToutesLesPages((de, a) => supabase
       .from('evenements_agenda')
       .select('*')

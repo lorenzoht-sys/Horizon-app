@@ -2,8 +2,8 @@
 // et taisait le reste. Les hooks ne sont pas exécutables ici (Vitest node) :
 // on vérifie dans leur source que chaque lecture de liste passe par
 // `lireToutesLesPages` (dont la boucle est testée dans pagination.test.ts),
-// avec `.range(de, a)`, un départage `.order('id')` pour des pages stables, et
-// le même premier critère de tri qu'avant (aucun tri visible ne change).
+// avec `.range(...)`, des critères de tri attendus (même premier critère
+// qu'avant, puis départage stable finissant par `id`).
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -13,18 +13,26 @@ const HOOKS = fileURLToPath(new URL('../../hooks/', import.meta.url));
 interface ListeAttendue {
   hook: string;
   table: string;
-  /** Premier `.order(...)` d'avant Q-61, à l'identique ; null s'il n'y en avait pas. */
-  premierOrdre: string | null;
+  /** Suite exacte des `.order(...)` : le premier critère est celui d'avant Q-61. */
+  ordres: string[];
 }
 
+const ID = "'id', { ascending: true }";
+// `created_at` n'est intercalé que là où la colonne est NOT NULL (schéma de base).
 const LISTES: ListeAttendue[] = [
-  { hook: 'useAgenda.ts', table: 'seances', premierOrdre: "'date', { ascending: true }" },
-  { hook: 'useContrats.ts', table: 'contrats', premierOrdre: "'date_creation', { ascending: false }" },
-  { hook: 'useEvenementsAgenda.ts', table: 'evenements_agenda', premierOrdre: "'date', { ascending: true }" },
-  { hook: 'useParticipants.ts', table: 'participants', premierOrdre: "'created_at', { ascending: false }" },
-  { hook: 'useCoursCollectifs.ts', table: 'cours_collectifs', premierOrdre: "'date', { ascending: false }" },
-  { hook: 'useCoursCollectifs.ts', table: 'participations_cours_collectifs', premierOrdre: null },
+  { hook: 'useAgenda.ts', table: 'seances', ordres: ["'date', { ascending: true }", ID] },
+  { hook: 'useContrats.ts', table: 'contrats', ordres: ["'date_creation', { ascending: false }", ID] },
+  { hook: 'useEvenementsAgenda.ts', table: 'evenements_agenda', ordres: ["'date', { ascending: true }", ID] },
+  { hook: 'useParticipants.ts', table: 'participants', ordres: ["'created_at', { ascending: false }", ID] },
+  { hook: 'useCoursCollectifs.ts', table: 'cours_collectifs',
+    ordres: ["'date', { ascending: false }", "'created_at', { ascending: false }", ID] },
+  // Lue sans tri avant Q-61 (ordre d'inscription), affichée telle quelle.
+  { hook: 'useCoursCollectifs.ts', table: 'participations_cours_collectifs',
+    ordres: ["'created_at', { ascending: true }", ID] },
 ];
+
+// Normalise un argument de `.order(...)` : guillemets et espaces indifférents.
+const normaliser = (o: string) => o.replace(/["`]/g, "'").replace(/\s+/g, '');
 
 // Code sans commentaires, espaces normalisés.
 function code(hook: string): string {
@@ -50,16 +58,19 @@ function appelsPagines(source: string): string[] {
 }
 
 describe('Q-61 : lectures de liste paginées dans les hooks', () => {
-  for (const { hook, table, premierOrdre } of LISTES) {
+  for (const { hook, table, ordres: ordresAttendus } of LISTES) {
     it(`${hook} lit « ${table} » par lireToutesLesPages, ordre total et stable`, () => {
       const source = code(hook);
       expect(source).toMatch(/import \{ lireToutesLesPages \} from '\.\.\/lib\/acces\/pagination';/);
       const appel = appelsPagines(source).find(a => a.includes(`.from('${table}')`));
       expect(appel, `aucune lecture paginée de ${table}`).toBeDefined();
-      const ordres = [...(appel ?? '').matchAll(/\.order\(([^)]*)\)/g)].map(m => m[1].trim());
-      const attendus = [...(premierOrdre ? [premierOrdre] : []), "'id', { ascending: true }"];
-      expect(ordres).toEqual(attendus);
-      expect(appel).toMatch(/\.range\(de, a\)\)$/);
+      const ordres = [...(appel ?? '').matchAll(/\.order\(([^)]*)\)/g)].map(m => normaliser(m[1]));
+      expect(ordres).toEqual(ordresAttendus.map(normaliser));
+      // La page demandée est celle que fournit le helper : `(x, y) => … .range(x, y)`.
+      const params = /^lireToutesLesPages\(\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)\s*=>/.exec(appel ?? '');
+      expect(params, 'appel sans paramètres de page').not.toBeNull();
+      const [, de, a] = params ?? [];
+      expect(appel).toMatch(new RegExp(`\\.range\\(\\s*${de}\\s*,\\s*${a}\\s*\\)\\s*,?\\s*\\)$`));
       // Aucune lecture non paginée de la même table ne subsiste à côté.
       const lecture = new RegExp(`\\.from\\('${table}'\\) ?\\.select\\(`, 'g');
       const lectures = (source.match(lecture) ?? []).length;
