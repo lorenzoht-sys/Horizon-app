@@ -121,3 +121,26 @@ export async function ouvrirFicheParticipant(page: Page, nomComplet: string): Pr
   await page.getByRole('heading', { name: nomComplet }).click();
   await page.waitForURL(/\/participant\/[0-9a-fA-F-]+$/);
 }
+
+// Connexion patient par code, jusqu'à l'espace chargé (2026-12-18).
+// Après la redirection vers /patient/<id>, l'écran attend /api/patient/me, qui
+// enchaîne une dizaine de lectures Supabase. Sur un Preview fraîchement
+// déployé, le démarrage à froid de la fonction s'y ajoute et dépassait le
+// délai de 5 s des `expect` : 06 et 11 échouaient au premier passage puis
+// passaient à la relance (PR 321 et 322). On attend donc explicitement cette
+// réponse, avec un délai large, et on vérifie son statut : une vraie erreur
+// serveur se lit alors telle quelle au lieu d'un « élément introuvable ».
+// Une seule connexion consommée : le quota de 5 tentatives / 15 min / IP est
+// partagé par tout le run (CLAUDE.md).
+export async function connecterPatient(page: Page, code: string = env.patientCode): Promise<void> {
+  await page.goto('/patient');
+  await page.getByPlaceholder('Entrez votre code…').fill(code);
+  const reponseMe = page.waitForResponse(
+    r => new URL(r.url()).pathname === '/api/patient/me' && r.request().method() === 'GET',
+    { timeout: 30_000 },
+  );
+  await page.getByRole('button', { name: /Accéder à mon espace/ }).click();
+  await page.waitForURL(/\/patient\/[0-9a-fA-F-]+$/);
+  const me = await reponseMe;
+  expect(me.status(), 'réponse de /api/patient/me').toBe(200);
+}
