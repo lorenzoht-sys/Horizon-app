@@ -264,6 +264,8 @@ Visibilité de l'étape : aucune.
 ### Q-72 : tests des routes `api/` non couvertes
 - Agent `testeur`. Une route par lot, fichier `_xxx.test.ts` (préfixe
   obligatoire pour ne pas créer de fonction Vercel).
+- Statut `seances/supprimer-planifiees` et `planning/ics` : en revue
+  (`claude/q-72-tests-seances-planning`, 2026-12-18).
 
 ---
 
