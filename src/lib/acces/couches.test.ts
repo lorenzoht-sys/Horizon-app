@@ -161,18 +161,11 @@ const LISTE_BLANCHE_IMPORT_CLIENT = [
 // d'aucun composant ; ne pas rouvrir la liste, déplacer le code partagé.
 const LISTE_BLANCHE_HOOKS_VERS_COMPOSANTS: readonly string[] = [];
 
-// Pourquoi : ces modules utils/ sont de la présentation PDF (ils rendent des
-// composants de components/export/) ; ils devraient y être rangés.
-const LISTE_BLANCHE_UTILS_VERS_COMPOSANTS = [
-  'utils/exportContratPDF.ts : import components/export/ContratPDF',
-  'utils/exportDossierPDF.ts : import components/export/DossierPDF',
-  'utils/exportPDF.ts : import components/export/FicheBilanBeneficiairePDF',
-  'utils/exportPDF.ts : import components/export/FicheBilanPDF',
-  'utils/exportPDF.ts : import components/export/PdfShared',
-  'utils/exportPDF.ts : import components/export/ProgrammePDF',
-  'utils/pdfALaDemande.ts : import components/export/ContratPDF',
-  'utils/pdfALaDemande.ts : import components/export/DossierPDF',
-] as const;
+// Vide depuis le 2026-12-18 (lot Q-10) : les modules d'export PDF, qui rendent
+// des composants React-PDF, sont rangés avec eux dans components/export/.
+// Ne pas rouvrir la liste : un module utils/ qui a besoin d'un composant est
+// de la présentation et va dans components/.
+const LISTE_BLANCHE_UTILS_VERS_COMPOSANTS: readonly string[] = [];
 
 const UI = ['pages', 'components'];
 

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { Exercice, CategorieExercice, ProfilHandicap, ProfilPathologie } from '../types';
+import type { Exercice, CategorieExercice, ProfilHandicap, ProfilPathologie } from '../../types';
 import { Plus, Play, X } from 'lucide-react';
-import YoutubePlayer from '../components/YoutubePlayer';
-import { LIBELLE_FAMILLE, LIBELLE_MATERIEL_COURT, LIBELLE_POSITION_EXERCICE } from '../lib/libellesBibliotheque';
+import YoutubePlayer from '../YoutubePlayer';
+import { LIBELLE_FAMILLE, LIBELLE_MATERIEL_COURT, LIBELLE_POSITION_EXERCICE } from '../../lib/libellesBibliotheque';
 
 const CAT: Record<CategorieExercice, { icon: string; label: string; color: string }> = {
   equilibre: { icon: '↕',  label: 'Équilibre', color: '#185FA5' },

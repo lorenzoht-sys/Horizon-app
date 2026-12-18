@@ -1,7 +1,8 @@
 import { useParticipants } from '../../../hooks/useParticipants';
 import { initialesPraticien } from '../../../lib/initiales';
 import { URLS_MOBILE } from '../../../lib/routesMobile';
-import { C, usePraticienSettings } from './communs';
+import { C } from './communs';
+import { usePraticienSettings } from '../../../hooks/usePraticienSettings';
 import { IconArchive, IconBuilding, IconCalendar, IconChartBar, IconChevronRight, IconDumbbell, IconLogout, IconReceipt, IconSettings, type TablerIcon } from '@tabler/icons-react';
 
 // ── Composants UI réutilisables ───────────────────────────────────────────────

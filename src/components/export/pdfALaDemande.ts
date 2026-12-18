@@ -11,8 +11,8 @@
 // compilation : ils n'entraînent aucun chargement.
 
 import type { ExportFicheBilanData } from './exportPDF';
-import type { DossierPDFData } from '../components/export/DossierPDF';
-import type { ContratPDFData } from '../components/export/ContratPDF';
+import type { DossierPDFData } from './DossierPDF';
+import type { ContratPDFData } from './ContratPDF';
 
 export async function exportFicheBilanPDF(data: ExportFicheBilanData, fileName: string): Promise<void> {
   return (await import('./exportPDF')).exportFicheBilanPDF(data, fileName);

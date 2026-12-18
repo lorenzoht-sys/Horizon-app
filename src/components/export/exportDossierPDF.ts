@@ -1,6 +1,6 @@
 import React from 'react';
 import { pdf } from '@react-pdf/renderer';
-import DossierPDF, { type DossierPDFData } from '../components/export/DossierPDF';
+import DossierPDF, { type DossierPDFData } from './DossierPDF';
 
 async function renderAndExport(data: DossierPDFData, mode: 'praticien' | 'patient', fileName: string): Promise<void> {
   const element = React.createElement(DossierPDF, { ...data, mode });
