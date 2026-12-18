@@ -231,6 +231,7 @@ Visibilité de l'étape : aucune.
 ## Étape 6 : lectures robustes
 
 ### Q-60 : helper de pagination
+- Statut : en revue (`claude/q-60-pagination`, 2026-12-18).
 - `lib/acces/pagination.ts` `lireToutesLesPages` (boucle sur `.range()`).
   Tests : 0, 999, 1000, 2500 lignes, erreur à la 2ᵉ page (échec global).
 
