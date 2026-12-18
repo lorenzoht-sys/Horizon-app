@@ -25,7 +25,7 @@ import { entreesCoursDuParticipant } from '../lib/coursCollectifs';
 import DicteePostSeance from '../components/DicteePostSeance';
 import ModalEspacePatient from '../components/participant/ModalEspacePatient';
 import AppliquerModeleModal from '../components/programme/AppliquerModeleModal';
-import { exportDossierPraticien } from '../utils/pdfALaDemande';
+import { exportDossierPraticien } from '../components/export/pdfALaDemande';
 import { toast } from 'sonner';
 import { getAuthHeader } from '../lib/supabase';
 import { chargerRetoursSeance, chargerSeancesStats, ressentisPreoccupants, type RetourSeance, type SeancePatientStat } from '../lib/suiviBeneficiaire';

@@ -21,7 +21,7 @@ import { TESTS_ETALONS } from '../data/testsEtalons';
 import type { Exercice } from '../types';
 import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { nomFichierProgramme } from '../lib/nomFichierProgramme';
-import { exportProgrammePDF } from '../utils/pdfALaDemande';
+import { exportProgrammePDF } from '../components/export/pdfALaDemande';
 import {
   genererProgrammeStructure, versPayloadCreateProgramme,
   type ProgrammeIA,

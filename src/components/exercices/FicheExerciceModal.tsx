@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import type { Exercice, ProfilHandicap, ProfilPathologie } from '../../types';
-import ExerciceCard from '../../programme/ExerciceCard';
+import ExerciceCard from './ExerciceCard';
 
 // Fiche complète d'un exercice, ouverte depuis une carte compacte de la bibliothèque. Le contenu est
 // celui de l'ancienne carte (ExerciceCard non compacte) : rien n'est perdu, il est juste déplacé.

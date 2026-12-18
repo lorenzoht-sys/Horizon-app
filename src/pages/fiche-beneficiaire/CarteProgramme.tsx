@@ -5,7 +5,7 @@ import { Download, Trash2, Dumbbell, LayoutTemplate, Bot, ChevronDown } from 'lu
 import type { Participant, Programme, ProgrammeV2 } from '../../types';
 import { chargerSettingsPraticien } from '../../lib/settingsPraticien';
 import { loadExercicesPraticien } from '../../lib/bibliothequeExercices';
-import { exportProgrammePDF } from '../../utils/pdfALaDemande';
+import { exportProgrammePDF } from '../../components/export/pdfALaDemande';
 import { exercicesAffichesProgramme, detailExercice, pourcentageObjectif } from '../../lib/ficheBeneficiaire';
 import { nomFichierProgramme } from '../../lib/nomFichierProgramme';
 

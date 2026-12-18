@@ -1,6 +1,7 @@
 import { avecConsentement } from '../../../lib/consentementRgpd';
 import type { RgpdConsent } from '../../../types';
-import { C, usePraticienSettings } from './communs';
+import { C } from './communs';
+import { usePraticienSettings } from '../../../hooks/usePraticienSettings';
 
 // ── Nouveau patient mobile ─────────────────────────────────────────────────────
 

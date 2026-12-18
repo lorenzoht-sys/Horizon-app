@@ -1,6 +1,6 @@
 import React from 'react';
 import { pdf } from '@react-pdf/renderer';
-import ContratPDF, { type ContratPDFData } from '../components/export/ContratPDF';
+import ContratPDF, { type ContratPDFData } from './ContratPDF';
 
 
 export async function exportContratPDF(
