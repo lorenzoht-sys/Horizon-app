@@ -38,12 +38,15 @@ export function useAgenda() {
   useEffect(() => {
     let cancelled = false;
     // Lecture paginée (2026-12-18, Q-61) : PostgREST plafonne à 1000 lignes et
-    // taisait le reste ; `.order('id')` départage les ex aequo pour des pages stables.
-    // Pas de `created_at` intercalé : la colonne est nullable dans cette table.
+    // taisait le reste. Départage `created_at` (même sens que le premier critère,
+    // au plus près de l'ancien ordre des ex aequo) puis `id` (ordre total, pages
+    // stables). `created_at` est nullable dans le schéma, d'où `nullsFirst: false`
+    // explicite : les lignes sans date de création toujours en dernier.
     lireToutesLesPages((de, a) => supabase
       .from('seances')
       .select('*')
       .order('date', { ascending: true })
+      .order('created_at', { ascending: true, nullsFirst: false })
       .order('id', { ascending: true })
       .range(de, a))
       .then(({ data, error }) => {

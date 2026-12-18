@@ -18,11 +18,15 @@ interface ListeAttendue {
 }
 
 const ID = "'id', { ascending: true }";
-// `created_at` n'est intercalé que là où la colonne est NOT NULL (schéma de base).
+// `created_at` départage dans le sens du premier critère ; là où il est nullable
+// (seances, evenements_agenda, contrats), `nullsFirst: false` est explicite.
 const LISTES: ListeAttendue[] = [
-  { hook: 'useAgenda.ts', table: 'seances', ordres: ["'date', { ascending: true }", ID] },
-  { hook: 'useContrats.ts', table: 'contrats', ordres: ["'date_creation', { ascending: false }", ID] },
-  { hook: 'useEvenementsAgenda.ts', table: 'evenements_agenda', ordres: ["'date', { ascending: true }", ID] },
+  { hook: 'useAgenda.ts', table: 'seances',
+    ordres: ["'date', { ascending: true }", "'created_at', { ascending: true, nullsFirst: false }", ID] },
+  { hook: 'useContrats.ts', table: 'contrats',
+    ordres: ["'date_creation', { ascending: false }", "'created_at', { ascending: false, nullsFirst: false }", ID] },
+  { hook: 'useEvenementsAgenda.ts', table: 'evenements_agenda',
+    ordres: ["'date', { ascending: true }", "'created_at', { ascending: true, nullsFirst: false }", ID] },
   { hook: 'useParticipants.ts', table: 'participants', ordres: ["'created_at', { ascending: false }", ID] },
   { hook: 'useCoursCollectifs.ts', table: 'cours_collectifs',
     ordres: ["'date', { ascending: false }", "'created_at', { ascending: false }", ID] },
