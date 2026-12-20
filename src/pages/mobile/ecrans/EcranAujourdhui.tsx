@@ -24,7 +24,8 @@ import {
   astuceDuJour, contexteBeneficiaire, delaiRendezVous, echeanceBilan, estSeanceBilan, libelleRendezVous, phraseDuJour,
   prochainRendezVous, progresDepuisInitial, resumeFactures, type EtatEcheance,
 } from '../../../lib/tableauDeBord';
-import { formatDateCourt, usePraticienSettings } from './communs';
+import { formatDateCourt } from './communs';
+import { usePraticienSettings } from '../../../hooks/usePraticienSettings';
 import { GuideDemarrage } from '../../../components/demarrage/GuideDemarrage';
 import { seancePrincipale, seancesAConfirmer } from '../../../lib/accueilSeances';
 import { DialogueConfirmation } from '../../../components/ui/DialogueConfirmation';

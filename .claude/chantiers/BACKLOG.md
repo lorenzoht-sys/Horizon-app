@@ -90,15 +90,21 @@ dans `src/lib/`** et on la teste là.
 ## Étape 1 : rangements (déplacements purs)
 
 ### Q-10 : imports inversés
-- Agent : `refactoriseur`. Statut : à faire. Après Q-01.
-- `EMPTY_WIZARD`/`WizardData` et `EMPTY_CONFIG_IA`/`ConfigIA` des composants
-  `programme/` vers `src/lib/programmeFormulaire.ts` ; `utils/export*.ts` et
-  `utils/pdfALaDemande.ts` hors de `utils/` ; `src/programme/ExerciceCard.tsx`
-  vers `components/exercices/` ; `usePraticienSettings` de
-  `mobile/ecrans/communs.tsx` vers `hooks/`.
-- Critère de fin : liste blanche de Q-01 réduite d'autant, environ 14
-  erreurs `react-refresh/only-export-components` en moins (resserrer la
-  référence lint).
+- Agent : `refactoriseur`. Statut : en revue (`claude/q-10-imports-inverses`, 2026-12-18). Après Q-01.
+- Déjà fait avant le lot : `EMPTY_WIZARD`/`WizardData` dans
+  `src/lib/programmeWizard.ts` (#292) et `EMPTY_CONFIG_IA`/`ConfigIA` dans
+  `src/lib/configProgrammeIA.ts` ; la liste blanche hooks/ → components/
+  était déjà vide.
+- Reste traité : `utils/exportPDF.ts`, `utils/exportDossierPDF.ts`,
+  `utils/exportContratPDF.ts` et `utils/pdfALaDemande.ts` vers
+  `components/export/` (ils rendent des composants React-PDF) ;
+  `src/programme/ExerciceCard.tsx` vers `components/exercices/` ;
+  `usePraticienSettings` de `mobile/ecrans/communs.tsx` vers
+  `src/hooks/usePraticienSettings.ts`. `utils/exportRapportEvolutionPDF.ts`
+  (jsPDF, aucun composant importé) reste dans `utils/`.
+- Critère de fin : liste blanche utils/ → components/ de
+  `src/lib/acces/couches.test.ts` vide ; référence lint resserrée si
+  `react-refresh/only-export-components` baisse.
 - Visibilité : aucune.
 
 ### Q-11 : découpage mécanique des gros fichiers

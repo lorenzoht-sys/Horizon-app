@@ -1,11 +1,11 @@
 import React from 'react';
 import { pdf } from '@react-pdf/renderer';
-import type { Bilan, Participant, NotesBilan, Programme, ProgrammeV2, Exercice } from '../types';
-import type { PdfPraticienSettings } from '../components/export/PdfShared';
-import FicheBilanPDF from '../components/export/FicheBilanPDF';
-import FicheBilanBeneficiairePDF from '../components/export/FicheBilanBeneficiairePDF';
-import ProgrammePDF from '../components/export/ProgrammePDF';
-import { normaliserProgrammeV1, normaliserProgrammeV2 } from '../lib/programmePDF';
+import type { Bilan, Participant, NotesBilan, Programme, ProgrammeV2, Exercice } from '../../types';
+import type { PdfPraticienSettings } from './PdfShared';
+import FicheBilanPDF from './FicheBilanPDF';
+import FicheBilanBeneficiairePDF from './FicheBilanBeneficiairePDF';
+import ProgrammePDF from './ProgrammePDF';
+import { normaliserProgrammeV1, normaliserProgrammeV2 } from '../../lib/programmePDF';
 import QRCode from 'qrcode';
 
 // ─── Export fiche bilan — @react-pdf/renderer ─────────────────────────────────

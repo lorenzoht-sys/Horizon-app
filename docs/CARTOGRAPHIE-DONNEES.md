@@ -1,19 +1,19 @@
 # Cartographie des données d'Horizon (générée)
 
-Générée par `node scripts/cartographie.mjs` le 2026-12-17.
+Générée par `node scripts/cartographie.mjs` le 2026-12-20.
 Ne pas modifier à la main : relancer le script après chaque chantier.
 
 ## Chiffres clés
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 435 (74 942 lignes) |
+| Fichiers du front (hors tests) | 437 (75 035 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 4 |
 | Tables (schéma public) | 53 |
 | Tables lues ou écrites directement par le front | 44 |
 | Fonctions SQL appelées en RPC par le front | 17 |
-| Tests unitaires | 147 fichiers |
+| Tests unitaires | 149 fichiers |
 | Scénarios e2e | 46 fichiers |
 
 ## Table par table
@@ -153,12 +153,12 @@ Les tables d'une route incluent celles de ses helpers `api/_lib/` importés, com
 | Hôte | Fichiers |
 | --- | --- |
 | api-adresse.data.gouv.fr | utils/geocodeAdresse |
-| img.youtube.com | pages/ExercicesPage, programme/ExerciceCard |
+| img.youtube.com | components/exercices/ExerciceCard, pages/ExercicesPage |
 | maps.google.com | lib/ficheBeneficiaire, pages/fiche-beneficiaire/BarreActionsFiche, pages/fiche-beneficiaire/IdentiteBeneficiaire |
 | www.google.com | components/tableau-de-bord/CarteProchainRendezVous, pages/mobile/ecrans/EcranAujourdhui |
 | www.openstreetmap.org | components/map/MapView, pages/ZonesPage |
 | www.youtube-nocookie.com | components/YoutubePlayer |
-| youtu.be | utils/exportPDF |
+| youtu.be | components/export/exportPDF |
 
 ## Fichiers les plus lourds (plus de 800 lignes)
 
@@ -178,5 +178,5 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 
 ## Couverture de tests
 
-- 147 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
-- Modules de `src/lib/` sans test unitaire à côté (24 sur 101) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/factureLien`, `lib/acces/fauxClientProgrammes`, `lib/acces/indisponibilites`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/configProgrammeIA`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.
+- 149 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
+- Modules de `src/lib/` sans test unitaire à côté (24 sur 102) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/factureLien`, `lib/acces/fauxClientProgrammes`, `lib/acces/indisponibilites`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/configProgrammeIA`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.
