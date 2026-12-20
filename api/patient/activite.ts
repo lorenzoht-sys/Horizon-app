@@ -19,7 +19,7 @@
 // Fusionne les anciens /api/patient/test-etalon et /api/patient/exercice-libre.
 // participant_id provient exclusivement du JWT, jamais du body.
 
-import { getServiceClient, verifyPatientToken, extractBearerToken, getClientIp, logAuditEvent, type AuditEventType } from '../_lib/patientAuth.js';
+import { getServiceClient, lireJetonPatient, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken, getClientIp, logAuditEvent, type AuditEventType } from '../_lib/patientAuth.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import {
@@ -62,18 +62,24 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   const token = extractBearerToken(req);
   if (!token) return res.status(401).json({ error: 'Token manquant' });
 
-  let participantId: string;
+  let jeton: JetonPatient;
   try {
-    participantId = await verifyPatientToken(token);
+    jeton = await lireJetonPatient(token);
   } catch {
     return res.status(401).json({ error: 'Session invalide ou expirée' });
   }
+  const participantId = jeton.participantId;
 
   const body = req.body ?? {};
   const { type } = body;
 
   if (!estTypeActivite(type)) {
     return res.status(400).json({ error: `type requis : ${TYPES_VALIDES.map(t => `"${t}"`).join(', ')}` });
+  }
+  // Jeton ouvert par le praticien : consultation seule (F202, voir patientAuth.ts). Seule la lecture
+  // d'un PDF de facture reste permise : c'est une consultation.
+  if (jeton.consultation && type !== 'facture-pdf') {
+    return res.status(403).json({ error: MESSAGE_CONSULTATION_SEULE });
   }
 
   let supabase;
@@ -316,10 +322,11 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     const ip = getClientIp(req);
     const r = await urlPdfFacturePatient(supabase, participantId, body.factureId);
     if (!r.ok) {
-      await logAuditEvent(supabase, 'patient_facture_pdf', participantId, ip, false, { motif: r.motif });
+      await logAuditEvent(supabase, 'patient_facture_pdf', participantId, ip, false, { motif: r.motif, via_praticien: jeton.consultation });
       return res.status(r.statut).json({ error: r.erreur });
     }
-    await logAuditEvent(supabase, 'patient_facture_pdf', participantId, ip, true, { numero: r.numero });
+    // via_praticien : sans lui, l'audit attribuerait au bénéficiaire une consultation faite par le praticien.
+    await logAuditEvent(supabase, 'patient_facture_pdf', participantId, ip, true, { numero: r.numero, via_praticien: jeton.consultation });
     return res.status(200).json({ ok: true, url: r.url });
   }
 

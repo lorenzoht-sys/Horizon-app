@@ -14,3 +14,7 @@ a796b23faf4c99a96fdf58000171d44683d6438b:.env.example:generic-api-key:2
 # RLS en est la seule protection. Acceptée, pas de rotation nécessaire.
 9c469b5db98194fbcf2292e49ae1671ac1e22617:.env.local.txt:generic-api-key:2
 a796b23faf4c99a96fdf58000171d44683d6438b:.env.local.txt:generic-api-key:2
+# Faux positif (PR 320, 2026-12-17) : secret de test factice de
+# api/patient/_consultation-seule.test.ts, remplacé dans le commit suivant
+# par une valeur tirée au hasard à chaque exécution. Aucune clé réelle.
+92664adc4b9a0982171c2d280913aca7c02f69d4:api/patient/_consultation-seule.test.ts:generic-api-key:26

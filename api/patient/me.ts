@@ -4,7 +4,7 @@
 // filtrées par le participant_id du JWT — jamais par un id fourni par le
 // client.
 
-import { getServiceClient, verifyPatientToken, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
+import { getServiceClient, lireJetonPatient, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import { COLONNES_SEANCE_EXPOSEE } from '../_lib/colonnesSeancesExposees.js';
@@ -131,9 +131,11 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   const token = extractBearerToken(req);
   if (!token) return res.status(401).json({ error: 'Token manquant' });
 
+  // Lecture : un jeton de consultation (praticien, F202) est accepté, mais l'audit le distingue.
   let participantId: string;
+  let viaPraticien: boolean;
   try {
-    participantId = await verifyPatientToken(token);
+    ({ participantId, consultation: viaPraticien } = await lireJetonPatient(token));
   } catch {
     return res.status(401).json({ error: 'Session invalide ou expirée' });
   }
@@ -187,11 +189,11 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   ]);
 
   if (participantRes.error || !participantRes.data) {
-    await logAuditEvent(supabase, 'patient_data_access', participantId, getClientIp(req), false);
+    await logAuditEvent(supabase, 'patient_data_access', participantId, getClientIp(req), false, { via_praticien: viaPraticien });
     return res.status(404).json({ error: 'Patient introuvable' });
   }
 
-  await logAuditEvent(supabase, 'patient_data_access', participantId, getClientIp(req), true);
+  await logAuditEvent(supabase, 'patient_data_access', participantId, getClientIp(req), true, { via_praticien: viaPraticien });
 
   // Prénom SEUL du praticien (ni nom, ni contact) : le bouton de signalement
   // d'absence devient « Prévenir Pierre de mon absence » — retour terrain
