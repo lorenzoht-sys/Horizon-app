@@ -12,6 +12,7 @@ import { validerNouveauContrat } from '../utils/contratValidation';
 import { getOrganisation, OPTIONS_FREQUENCE, trouverOptionFrequence, type OptionFrequence } from '../lib/anamnese';
 import { getTrousRecurrents } from '../lib/analyse-tournee';
 import type { JourSemaine } from '../types';
+import { aujourdhui, ajouterMois, ajouterAns } from '../lib/dates';
 
 const JOURS_DISPO_LIST = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'] as const;
 const FREQUENCE_DEFAUT = OPTIONS_FREQUENCE[1]; // 2 séances/semaine
@@ -52,12 +53,10 @@ export default function ContratNouveauPage() {
   const tauxHebdo = nbSeancesSemaine / CYCLE_SEMAINES[periodicite];
   // Durée de chaque séance de la semaine, dans l'ordre chronologique (séance 1, séance 2...).
   const [dureesSeances, setDureesSeances] = useState<number[]>([45, 45]);
-  const [dateDebut, setDateDebut] = useState(new Date().toISOString().split('T')[0]);
-  const [dateFin, setDateFin] = useState(() => {
-    const d = new Date();
-    d.setMonth(d.getMonth() + 3);
-    return d.toISOString().split('T')[0];
-  });
+  // Dates par défaut en calendrier pur (20/12/2026) : le début valait la veille entre minuit et
+  // 1 h (2 h l'été), et « dans 3 mois » depuis le 30/11 tombait le 02/03 au lieu du 28/02.
+  const [dateDebut, setDateDebut] = useState(() => aujourdhui());
+  const [dateFin, setDateFin] = useState(() => ajouterMois(aujourdhui(), 3));
   const [dureeIndeterminee, setDureeIndeterminee] = useState(false);
   const [nbSeancesPrescrites, setNbSeancesPrescrites] = useState(12);
   const [notes, setNotes] = useState('');
@@ -102,9 +101,8 @@ export default function ContratNouveauPage() {
   // MARGE_RENOUVELLEMENT_JOURS) qui prolonge date_fin d'un an à chaque passage.
   const dateFinPourGeneration = (() => {
     if (mode !== 'duree' || !dureeIndeterminee) return dateFin;
-    const d = new Date(dateDebut);
-    d.setFullYear(d.getFullYear() + 1);
-    return d.toISOString().split('T')[0];
+    // Même calcul que le renouvellement automatique (calculerNouvelleDateFin).
+    return ajouterAns(dateDebut, 1);
   })();
 
   const nbSeances = mode === 'duree'

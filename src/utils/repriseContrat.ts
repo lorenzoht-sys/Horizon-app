@@ -22,6 +22,7 @@
 
 import type { Contrat, Seance, Participant } from '../types';
 import { addMinutes, genererDatesSeances, calculerDebutReprise } from './horaires';
+import { ajouterAns } from '../lib/dates';
 
 // jours_fixe[i] correspond à durees_seances[i] dans l'ordre chronologique de
 // la semaine, quel que soit l'ordre de saisie. Même table que
@@ -33,11 +34,11 @@ const ORDRE_JOURS_SEMAINE: Record<string, number> = {
 };
 
 /** Prolongation appliquée à un contrat à durée indéterminée expiré pendant
- * la pause — un an, comme calculerNouvelleDateFin() du cron. */
+ * la pause — un an, comme calculerNouvelleDateFin() du cron. Même fonction
+ * que le cron depuis le 20/12/2026 : un 29/02 donnait le 01/03 ici et le 28/02
+ * côté serveur. */
 export function prolongerDateFinUnAn(dateFinActuelle: string): string {
-  const d = new Date(dateFinActuelle + 'T12:00');
-  d.setFullYear(d.getFullYear() + 1);
-  return d.toISOString().split('T')[0];
+  return ajouterAns(dateFinActuelle, 1);
 }
 
 type DecisionReprise =

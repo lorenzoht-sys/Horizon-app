@@ -12,6 +12,7 @@ import SectionTarifContrat from './SectionTarifContrat';
 import SectionPayeurContrat from './SectionPayeurContrat';
 import { evaluerReprise, calculerSeancesReprise } from '../../utils/repriseContrat';
 import { ChevauchementError } from '../../utils/horaires';
+import { aujourdhui } from '../../lib/dates';
 import { getAuthHeader } from '../../lib/supabase';
 import { PRESENTATIONS_FACTURE } from '../../lib/profilFacturation';
 import { progressionContrat, ratioProgression } from '../../lib/progressionContrat';
@@ -166,7 +167,7 @@ function ModalMettreEnPause({ seancesASupprimer, onConfirmer, onCancel }: {
           <input
             type="date"
             value={dateReprise}
-            min={new Date().toISOString().split('T')[0]}
+            min={aujourdhui()}
             onChange={e => setDateReprise(e.target.value)}
             className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary"
           />
@@ -226,7 +227,8 @@ export default function ContratsTab({ participantId }: Props) {
   const [blocageReprise, setBlocageReprise] = useState<{ contrat: Contrat; dateFinExpiree: string } | null>(null);
   const [reprenant, setReprenant] = useState(false);
 
-  const today = new Date().toISOString().split('T')[0];
+  // Date de Paris : en UTC, une reprise ou une fin cliquée entre minuit et 1 h (2 h l'été) partait de la veille.
+  const today = aujourdhui();
   const participant = participants.find(p => p.id === participantId);
 
   const contrats = contratsDeParticipant(participantId);

@@ -1,9 +1,8 @@
 import { useState, useMemo } from 'react';
 import { X, Loader, Trash2, Undo2, Check, User, ClipboardList } from 'lucide-react';
-import { format, addDays } from 'date-fns';
 import type { Seance, StatutSeance, Contrat, RaisonAnnulation, CategorieSeance } from '../../types';
 import SelecteurCategorie from './SelecteurCategorie';
-import { addMinutes, trouveChevauchement } from '../../utils/horaires';
+import { addMinutes, trouveChevauchement, ajouterJoursCalendaires } from '../../utils/horaires';
 import { calculerFutures, type MiseAJourSeance } from '../../lib/planificationManuelle';
 import { contratsDuBeneficiaire, contratSuggere, libelleContrat } from '../../lib/contratSeance';
 import { formatDate, LABEL_STATUT, OPTIONS_RAISON_ANNULATION, LABEL_RAISON_ANNULATION } from '../../lib/agendaCommun';
@@ -63,7 +62,7 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
   // l'entrée UI est coupée — d'où pas de setter ici, `etapeReport` reste
   // toujours false tant qu'aucun bouton ne le déclenche.
   const [etapeReport] = useState(false);
-  const [dateReport, setDateReport] = useState(() => format(addDays(new Date(seance.date), 7), 'yyyy-MM-dd'));
+  const [dateReport, setDateReport] = useState(() => ajouterJoursCalendaires(seance.date, 7));
   const [loadingReport, setLoadingReport] = useState(false);
 
   const heureFin = addMinutes(heureDebut, duree);

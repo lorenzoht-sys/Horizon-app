@@ -43,8 +43,8 @@
 // sélection et n'est plus resélectionné avant sa prochaine échéance réelle.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { addDays, addYears, format } from 'date-fns';
-import { genererDatesSeances, addMinutes } from '../../src/utils/horaires.js';
+import { genererDatesSeances, addMinutes, ajouterJoursCalendaires } from '../../src/utils/horaires.js';
+import { ajouterAns, aujourdhui } from '../../src/lib/dates.js';
 import { chargerIdsParticipantsArchives, exclureBeneficiairesArchives } from './participantsArchives.js';
 
 // Marge de sécurité avant l'échéance réelle : le job sélectionne les
@@ -99,9 +99,12 @@ export type ResultatRenouvellement =
   | { contratId: string; erreur: string };
 
 // Nouvelle échéance : +1 an, jour et mois identiques (cohérent avec la
-// génération initiale du formulaire — voir ContratNouveauPage.tsx).
+// génération initiale du formulaire — voir ContratNouveauPage.tsx). Calcul de
+// calendrier pur (src/lib/dates.ts, 20/12/2026) : `new Date('AAAA-MM-JJ')` relu
+// à l'heure locale reculait d'un jour sur un serveur à l'ouest de Greenwich, et
+// l'écran ne donnait pas la même échéance pour un 29/02.
 export function calculerNouvelleDateFin(dateFinActuelle: string): string {
-  return format(addYears(new Date(dateFinActuelle), 1), 'yyyy-MM-dd');
+  return ajouterAns(dateFinActuelle, 1);
 }
 
 // Point de départ de la génération pour la nouvelle période : le lendemain
@@ -111,7 +114,7 @@ export function calculerNouvelleDateFin(dateFinActuelle: string): string {
 // creerDatesRecurrentes (PlanningGrilleView.tsx) : `dateDebut > today ?
 // dateDebut : today`.
 export function calculerDebutGeneration(ancienneDateFin: string, aujourdhuiStr: string): string {
-  const lendemain = format(addDays(new Date(ancienneDateFin), 1), 'yyyy-MM-dd');
+  const lendemain = ajouterJoursCalendaires(ancienneDateFin, 1);
   return lendemain > aujourdhuiStr ? lendemain : aujourdhuiStr;
 }
 
@@ -302,7 +305,7 @@ export async function renouvelerUnContrat(
 export async function renouvelerContratsEligibles(
   supabase: SupabaseClient,
   seuilDateFin: string,
-  aujourdhuiStr: string = format(new Date(), 'yyyy-MM-dd'),
+  aujourdhuiStr: string = aujourdhui(),
 ): Promise<ResultatRenouvellement[]> {
   const contrats = await chargerContratsEligibles(supabase, seuilDateFin);
   const resultats: ResultatRenouvellement[] = [];

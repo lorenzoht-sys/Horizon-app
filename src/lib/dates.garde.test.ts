@@ -78,16 +78,12 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
   { fichier: 'components/map/MapView.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'bilanAFaire (:58)' },
   { fichier: 'pages/espace-patient/EcranAccueil.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'PWA patient, today (:43)' },
   { fichier: 'pages/espace-patient/EcranActivites.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'PWA patient, today (:25)' },
-  { fichier: 'utils/horaires.ts', categorie: 'b: affichage ou décision', occurrences: 2, pourquoi: 'valeurs par défaut de regrouperParCreneau et calculerStatutSeancesSemaine (:199, :392)' },
   { fichier: 'utils/assistantContexte.ts', categorie: 'b: affichage ou décision', occurrences: 2, pourquoi: 'fenêtre du planning réel (:129-130)' },
   { fichier: 'pages/AssistantPage.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'seuil du planning (:224)' },
   { fichier: 'components/bilan/BilanStepper.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'borne max du champ date (:238)' },
   { fichier: 'components/bilan/steps/Step1_Identity.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'borne max du champ date (:21)' },
-  { fichier: 'components/participant/ContratsTab.tsx', categorie: 'b: affichage ou décision', occurrences: 2, pourquoi: 'borne min (:169) et today (:229)' },
-  { fichier: 'pages/ContratNouveauPage.tsx', categorie: 'b: affichage ou décision', occurrences: 2, pourquoi: 'dates initiales du formulaire de contrat (:55, :59)' },
   { fichier: 'components/agenda/ModalNouveauCoursCollectif.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'date initiale du formulaire (:34)' },
   { fichier: 'components/participant/ModalGenerationContrat.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'date de signature affichée (:49)' },
-  { fichier: 'lib/agendaCommun.ts', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'constante TODAY figée au chargement du module, en UTC (:9)' },
   { fichier: 'hooks/useProgramme.ts', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: "getMondayISO garde l'heure courante (:12)" },
 
   // ── (c) Correcte : la date est construite en UTC (Date.UTC, suffixe Z) ou
@@ -99,7 +95,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
   { fichier: 'lib/controleFacturation.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 2, pourquoi: 'fin de mois et veille sur Date.UTC (:123, :125)' },
   { fichier: 'lib/tableauDeBord.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'échéance sur Date.UTC (:69)' },
   { fichier: 'components/participant/SectionSuiviBilans.tsx', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'dansUnMois sur Date.UTC à partir de dateCivileParis (:23)' },
-  { fichier: 'utils/repriseContrat.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'date construite à T12:00 local (:40)' },
   { fichier: 'utils/excelImport.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'numéro de série Excel, instant UTC (:55)' },
 
   // ── (d) À vérifier : impact jugé cosmétique (noms de fichiers d'export,
@@ -111,7 +106,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
   { fichier: 'components/structures/GenererCompteRenduModal.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'date du compte rendu généré (:108)' },
   { fichier: 'pages/espace-patient/EcranDocuments.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'date du document généré (:105)' },
   { fichier: 'components/export/DossierPDF.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'date de génération du dossier (:348)' },
-  { fichier: 'pages/ContratNouveauPage.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: "new Date('AAAA-MM-JJ') + setFullYear puis relecture UTC (:107)" },
 ];
 
 /** Positions (index de « toISOString ») des occurrences d'un texte, dédoublonnées entre motifs. */
@@ -213,11 +207,13 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     expect(aResserrer).toEqual([]);
   });
 
-  it('le total gelé est de 56 occurrences (64 au 2026-12-10)', () => {
+  it('le total gelé est de 47 occurrences (64 au 2026-12-10)', () => {
     // Ce compte ne doit que baisser : le mettre à jour avec la liste blanche.
     // 64 → 56 le 2026-12-14 : le retrait de l'ébauche factures_suivi (#271) a
     // supprimé les 8 occurrences de useFactures, StatsPage et StructureDetail.
+    // 56 → 47 le 2026-12-20 : dates des contrats et de l'agenda passées par src/lib/dates.ts
+    // (horaires, ContratsTab, ContratNouveauPage, agendaCommun, repriseContrat).
     const total = LISTE_BLANCHE.reduce((s, e) => s + e.occurrences, 0);
-    expect(total).toBe(56);
+    expect(total).toBe(47);
   });
 });
