@@ -308,6 +308,29 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
     });
   }
 
+  // Ligne HÉRITÉE déjà rattachée à la structure d'un autre praticien (posée ici
+  // en service_role, comme une donnée antérieure aux règles) : son praticien la
+  // lit, mais ne la modifie pas, même sans toucher structure_id — le contrôle
+  // d'écriture porte sur la ligne entière (2026-12-20,
+  // 20261220130000_rls_structure_proprietaire.sql ; déjà vrai depuis le lot K2).
+  const CHAMP_ANODIN: Record<string, string> = { participants: 'nom', documents_partages: 'contenu', cours_collectifs: 'titre' };
+  for (const c of CAS.filter(x => x.famille === 'structure')) {
+    const cle = `${c.table}.${c.colonne}`;
+    it(`${cle} — B ne modifie pas sa ligne héritée rattachée à la structure de A`, async () => {
+      const champ = CHAMP_ANODIN[c.table];
+      expect(champ, `champ anodin non défini pour ${c.table}`).toBeDefined();
+      const id = await inserer(c.table, c.ligne(o.B, o.A));
+      const avant = await relire(c.table, id);
+      expect(avant?.[c.colonne], 'fixture : ligne héritée non rattachée à la structure de A').toBe(c.valeur(o.A));
+      const { data: vu } = await c.ecrivain('B').from(c.table).select('id').eq('id', id);
+      expect(vu ?? [], `B ne lit plus sa ligne héritée de ${c.table}`).toHaveLength(1);
+      await c.ecrivain('B').from(c.table).update({ [champ]: 'RLS-Ecriture modifié' }).eq('id', id);
+      const apres = await relire(c.table, id);
+      expect(apres?.[champ], `B a modifié sa ligne de ${c.table} rattachée à la structure de A`).toBe(avant?.[champ]);
+      expect(apres?.[c.colonne]).toBe(c.valeur(o.A));
+    });
+  }
+
   // De bout en bout : ce que voit la structure de A dans son portail
   // (api/structure/data.ts, appelé directement, en service_role comme en
   // production) après la tentative de B.
