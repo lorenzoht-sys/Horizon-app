@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { addDays, differenceInDays } from 'date-fns';
+import { differenceInDays } from 'date-fns';
 import { toast } from 'sonner';
 import type { Seance, StatutSeance } from '../types';
 import { useParticipants } from './useParticipants';
@@ -168,14 +168,6 @@ export function useAgenda() {
     return true;
   }
 
-  function seancesDeSemaine(dateDebut: Date): Seance[] {
-    const fin = addDays(dateDebut, 6);
-    return seances.filter(s => {
-      const d = new Date(s.date);
-      return d >= dateDebut && d <= fin;
-    });
-  }
-
   function seancesDuJour(date: string): Seance[] {
     return seances
       .filter(s => s.date === date && s.statut !== 'annulee')
@@ -230,7 +222,6 @@ export function useAgenda() {
     supprimerSeance,
     supprimerBilanAuto,
     retirerPlanifieesLocales,
-    seancesDeSemaine,
     seancesDuJour,
     detecterConflits,
     patientsARelancer,
