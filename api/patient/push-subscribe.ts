@@ -8,7 +8,7 @@
 // contourner RLS (les abonnements ne sont pas accessibles en écriture aux
 // utilisateurs authentifiés Supabase, voir 20260615_rappels_patients.sql).
 
-import { getServiceClient, verifyPatientToken, extractBearerToken } from '../_lib/patientAuth.js';
+import { getServiceClient, lireJetonPatient, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken } from '../_lib/patientAuth.js';
 import { withSentry } from '../_lib/sentry.js';
 import { endpointPushAutorise } from '../_lib/pushEndpoint.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
@@ -21,12 +21,15 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   const token = extractBearerToken(req);
   if (!token) return res.status(401).json({ error: 'Token manquant' });
 
-  let participantId: string;
+  let jeton: JetonPatient;
   try {
-    participantId = await verifyPatientToken(token);
+    jeton = await lireJetonPatient(token);
   } catch {
     return res.status(401).json({ error: 'Session invalide ou expirée' });
   }
+  // Jeton ouvert par le praticien : consultation seule (F202, voir patientAuth.ts).
+  if (jeton.consultation) return res.status(403).json({ error: MESSAGE_CONSULTATION_SEULE });
+  const participantId = jeton.participantId;
 
   let supabase;
   try {
