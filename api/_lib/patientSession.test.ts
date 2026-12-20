@@ -113,6 +113,7 @@ describe('connexionParCode (chemin 1 : connexion patient par code)', () => {
     expect(resultat).toEqual({ status: 200, body: { token: 'token-pour-participant-1', participantId: 'participant-1' } });
     expect(consommerTentativeConnexion).toHaveBeenCalledWith(supabase, '1.2.3.4');
     expect(logAuditEvent).toHaveBeenCalledWith(supabase, 'patient_login', 'participant-1', '1.2.3.4', true);
+    // Jeton du bénéficiaire lui-même : jamais marqué consultation (F202).
     expect(signPatientToken).toHaveBeenCalledWith('participant-1');
   });
 });
@@ -176,6 +177,6 @@ describe('accesViaPraticien (chemin 2 : accès délégué par le praticien, sans
     const resultat = await accesViaPraticien(supabase, 'jwt-praticien', 'participant-1', '1.2.3.4');
     expect(resultat).toEqual({ status: 200, body: { token: 'token-pour-participant-1', participantId: 'participant-1' } });
     expect(logAuditEvent).toHaveBeenCalledWith(supabase, 'patient_access_via_praticien', 'participant-1', '1.2.3.4', true);
-    expect(signPatientToken).toHaveBeenCalledWith('participant-1');
+    expect(signPatientToken).toHaveBeenCalledWith('participant-1', { consultation: true });
   });
 });

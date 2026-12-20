@@ -56,6 +56,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { dateCivileParis } from './cronTaches.js';
 import { envoyerAlertePraticien, type MessagePraticien, type ResultatEnvoi } from './notifications.js';
+import { lireToutesLesPages } from '../../src/lib/acces/pagination.js';
 
 /** Route ouverte au clic sur la notification (écran « Factures à valider »). */
 export const URL_NOTIFICATION_FACTURES_A_VALIDER = '/factures/a-valider';
@@ -149,19 +150,18 @@ export interface OptionsGeneration {
   notifierBrouillonsExistants?: boolean;
 }
 
-const TAILLE_PAGE = 1000;
-
-/** Lit toutes les pages d'une requête PostgREST (plafond de 1000 lignes par réponse). */
+/**
+ * Lit toutes les pages d'une requête PostgREST (plafond de 1000 lignes par réponse).
+ * Adaptateur (2026-12-18, Q-60) : la boucle est désormais partagée dans src/lib/acces/pagination.ts,
+ * qui renvoie `{ data, error }` pour les hooks du front ; ici on garde le contrat d'origine
+ * (lever une Error portant le message PostgREST, jamais de résultat partiel).
+ */
 async function lireToutesLesLignes<T>(
   construire: (de: number, a: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
 ): Promise<T[]> {
-  const lignes: T[] = [];
-  for (let de = 0; ; de += TAILLE_PAGE) {
-    const { data, error } = await construire(de, de + TAILLE_PAGE - 1);
-    if (error) throw new Error(error.message);
-    lignes.push(...(data ?? []));
-    if (!data || data.length < TAILLE_PAGE) return lignes;
-  }
+  const { data, error } = await lireToutesLesPages(construire);
+  if (error) throw new Error(error.message);
+  return data;
 }
 
 function enLots<T>(elements: T[], taille: number): T[][] {

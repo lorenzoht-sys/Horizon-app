@@ -231,10 +231,12 @@ Visibilité de l'étape : aucune.
 ## Étape 6 : lectures robustes
 
 ### Q-60 : helper de pagination
+- Statut : en revue (`claude/q-60-pagination`, 2026-12-18).
 - `lib/acces/pagination.ts` `lireToutesLesPages` (boucle sur `.range()`).
   Tests : 0, 999, 1000, 2500 lignes, erreur à la 2ᵉ page (échec global).
 
 ### Q-61 : appliquer la pagination
+- Statut : en revue (`claude/q-61-pagination-hooks`, 2026-12-18).
 - `useAgenda`, `useCoursCollectifs`, `useContrats`, `useEvenementsAgenda`,
   `useParticipants`. PostgREST plafonne à 1000 lignes : au-delà, les
   séances les plus récentes disparaissent aujourd'hui sans erreur.
@@ -264,6 +266,7 @@ Visibilité de l'étape : aucune.
 ### Q-72 : tests des routes `api/` non couvertes
 - Agent `testeur`. Une route par lot, fichier `_xxx.test.ts` (préfixe
   obligatoire pour ne pas créer de fonction Vercel).
+- api/structure/data.ts : en revue (`claude/q-72-tests-structure-data`, 2026-12-18).
 - Statut `seances/supprimer-planifiees` et `planning/ics` : en revue
   (`claude/q-72-tests-seances-planning`, 2026-12-18).
 
