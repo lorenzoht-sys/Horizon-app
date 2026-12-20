@@ -328,6 +328,14 @@ describe.skipIf(!ACTIF)('Écriture croisée par clé étrangère (lot J)', () =>
       const apres = await relire(c.table, id);
       expect(apres?.[champ], `B a modifié sa ligne de ${c.table} rattachée à la structure de A`).toBe(avant?.[champ]);
       expect(apres?.[c.colonne]).toBe(c.valeur(o.A));
+      // Contre-épreuve : la même modification sur une ligne de B rattachée à SA
+      // structure passe. Sans elle, le refus ci-dessus pourrait venir d'une autre
+      // cause (droit par colonne, trigger) et le test resterait vert à tort.
+      const idTemoin = await inserer(c.table, c.ligne(o.B, o.B));
+      const { error: errTemoin } = await c.ecrivain('B').from(c.table).update({ [champ]: 'RLS-Ecriture témoin' }).eq('id', idTemoin);
+      const temoin = await relire(c.table, idTemoin);
+      expect(errTemoin?.message ?? null, `B ne modifie plus sa propre ligne de ${c.table}`).toBeNull();
+      expect(temoin?.[champ]).toBe('RLS-Ecriture témoin');
     });
   }
 
