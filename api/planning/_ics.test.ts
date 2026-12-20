@@ -134,9 +134,9 @@ const appelDe = (appels: Appel[], table: string) => {
   return l[0];
 };
 
-// Fuseau du processus : celui de Vercel en production (UTC). La fenêtre
-// glissante est calculée dans le fuseau du serveur (date-fns `format`), voir
-// le test dédié plus bas.
+// Fuseau du processus : celui de Vercel en production (UTC). Depuis le
+// 2026-12-20, la fenêtre glissante est calculée sur la date civile de Paris
+// et ne dépend plus de ce fuseau, voir le test dédié plus bas.
 let tzInitial: string | undefined;
 beforeAll(() => {
   tzInitial = process.env.TZ;
@@ -304,8 +304,8 @@ describe('/api/planning/ics : lectures bornées au praticien du jeton', () => {
     expect(colonnes(s)).not.toMatch(/\*|notes|motif_annulation|telephone/);
     expect(op(s, 'eq')).toEqual([['praticien_id', PRATICIEN]]);
     expect(op(s, 'neq')).toEqual([['statut', 'annulee']]);
-    expect(op(s, 'gte')).toEqual([['date', '2024-12-17']]);
-    expect(op(s, 'lte')).toEqual([['date', '2027-12-17']]);
+    expect(op(s, 'gte')).toEqual([['date', '2024-12-18']]);
+    expect(op(s, 'lte')).toEqual([['date', '2027-12-18']]);
     expect(op(s, 'order')).toEqual([['date', { ascending: true }]]);
   });
 
@@ -315,8 +315,8 @@ describe('/api/planning/ics : lectures bornées au praticien du jeton', () => {
     expect(colonnes(c)).toBe('id, titre, date, heure_debut, duree_minutes');
     expect(op(c, 'eq')).toEqual([['praticien_id', PRATICIEN]]);
     expect(op(c, 'neq')).toEqual([['statut', 'annule']]);
-    expect(op(c, 'gte')).toEqual([['date', '2024-12-17']]);
-    expect(op(c, 'lte')).toEqual([['date', '2027-12-17']]);
+    expect(op(c, 'gte')).toEqual([['date', '2024-12-18']]);
+    expect(op(c, 'lte')).toEqual([['date', '2027-12-18']]);
   });
 
   it('événements d\'agenda : colonnes explicites sans notes ni téléphone, praticien du jeton, tous types, même fenêtre', async () => {
@@ -325,8 +325,8 @@ describe('/api/planning/ics : lectures bornées au praticien du jeton', () => {
     expect(colonnes(e)).toBe('id, type, titre, date, heure_debut, heure_fin, nom, prenom, adresse');
     expect(op(e, 'eq')).toEqual([['praticien_id', PRATICIEN]]);
     expect(op(e, 'neq')).toEqual([]);
-    expect(op(e, 'gte')).toEqual([['date', '2024-12-17']]);
-    expect(op(e, 'lte')).toEqual([['date', '2027-12-17']]);
+    expect(op(e, 'gte')).toEqual([['date', '2024-12-18']]);
+    expect(op(e, 'lte')).toEqual([['date', '2027-12-18']]);
   });
 
   it('le praticien filtré est celui renvoyé par la base pour ce jeton', async () => {
@@ -334,36 +334,63 @@ describe('/api/planning/ics : lectures bornées au praticien du jeton', () => {
     for (const a of tablesMetierLues(appels)) expect(op(a, 'eq')).toEqual([['praticien_id', 'prat-fictif-B']]);
   });
 
-  // Comportement actuel, à examiner : les bornes de la fenêtre sont calculées
-  // dans le fuseau du SERVEUR (date-fns `format`), pas en Europe/Paris. En
-  // production (UTC), à 00h30 à Paris le 18, les bornes portent encore le 17.
-  // Effet limité aux séances situées exactement au bord de la fenêtre
-  // (24 mois en arrière, 12 mois en avant).
-  it('fenêtre calculée dans le fuseau du serveur (comportement actuel, à examiner)', async () => {
-    process.env.TZ = 'Europe/Paris';
-    try {
-      const { appels } = await appeler();
-      const s = appelDe(appels, 'seances');
-      expect(op(s, 'gte')).toEqual([['date', '2024-12-18']]);
-      expect(op(s, 'lte')).toEqual([['date', '2027-12-18']]);
-    } finally {
-      process.env.TZ = 'UTC';
-    }
+  // 2026-12-20 : les bornes partent de la date civile Europe/Paris. À 00h30 à
+  // Paris le 18 (23h30 UTC le 17), elles portent le 18 quel que soit le
+  // fuseau du processus ; avant, en UTC (production), elles portaient le 17.
+  it.each(['UTC', 'Europe/Paris', 'America/Los_Angeles', 'Pacific/Kiritimati'])(
+    'fenêtre calculée sur la date de Paris, sans décalage (TZ=%s)',
+    async fuseau => {
+      process.env.TZ = fuseau;
+      try {
+        const { appels } = await appeler();
+        for (const a of tablesMetierLues(appels)) {
+          expect(op(a, 'gte')).toEqual([['date', '2024-12-18']]);
+          expect(op(a, 'lte')).toEqual([['date', '2027-12-18']]);
+        }
+      } finally {
+        process.env.TZ = 'UTC';
+      }
+    },
+  );
+
+  it('fenêtre en été (heure d\'été de Paris), juste après minuit à Paris', async () => {
+    // 22h30 UTC le 30 juin = 00h30 à Paris le 1er juillet.
+    vi.setSystemTime(new Date('2026-06-30T22:30:00Z'));
+    const { appels } = await appeler();
+    const s = appelDe(appels, 'seances');
+    expect(op(s, 'gte')).toEqual([['date', '2024-07-01']]);
+    expect(op(s, 'lte')).toEqual([['date', '2027-07-01']]);
   });
 });
 
 // ── Erreurs Supabase ────────────────────────────────────────────────────────
 describe('/api/planning/ics : erreurs Supabase', () => {
-  // Comportement actuel, à examiner : une erreur de lecture des séances est
-  // traitée comme « aucune séance ». Le flux part en 200 sans aucune séance,
-  // et un agenda abonné peut alors retirer toutes les séances jusqu'à la
-  // prochaine actualisation réussie. Aucun détail de l'erreur n'est exposé.
-  it('erreur sur les séances : 200 sans aucune séance, les autres occupations restent (comportement actuel, à examiner)', async () => {
-    // data non nul : c'est bien l'erreur qui fait écarter les lignes.
-    const { res, texte } = await appeler(scenario({ seances: { data: [LIGNE_SEANCE_HIVER], error: { message: 'détail interne seances' } } }));
+  // 2026-12-20 : une erreur de lecture des séances ne produit plus un flux
+  // 200 vide (l'agenda abonné aurait retiré toutes les séances) mais un 503
+  // générique avec Retry-After : l'agenda garde sa copie précédente. Seul le
+  // code de l'erreur est journalisé, jamais son message.
+  it('erreur sur les séances : 503 générique avec Retry-After, aucun flux, seul le code journalisé', async () => {
+    // data non nul : c'est bien l'erreur qui fait refuser la réponse.
+    const { res, texte } = await appeler(scenario({ seances: { data: [LIGNE_SEANCE_HIVER], error: { code: '57014', message: 'détail interne seances' } } }));
+    expect(res.statut).toBe(503);
+    expect(res.corps).toEqual({ error: 'Service indisponible' });
+    expect(res.entetes).toEqual({ 'Retry-After': '300' });
+    expect(texte).toBe('');
+    expect(console.error).toHaveBeenCalledWith('[planning ics] séances non chargées, code :', '57014');
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('détail interne');
+  });
+
+  it('erreur sur les séances sans code : 503, code « inconnu » journalisé', async () => {
+    const { res } = await appeler(scenario({ seances: { data: null, error: { message: 'détail interne seances' } } }));
+    expect(res.statut).toBe(503);
+    expect(console.error).toHaveBeenCalledWith('[planning ics] séances non chargées, code :', 'inconnu');
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('détail interne');
+  });
+
+  it('séances data null sans erreur : 200, flux sans séance, autres occupations conservées', async () => {
+    const { res, texte } = await appeler(scenario({ seances: { data: null, error: null } }));
     expect(res.statut).toBe(200);
     expect(evenements(texte).map(e => e.uid).sort()).toEqual(['cours-c1', 'evenement-e1']);
-    expect(texte).not.toContain('détail interne');
   });
 
   it('erreur sur les cours : journalisée, séances et événements conservés', async () => {

@@ -16,7 +16,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import ical from 'ical-generator';
 import { addMonths, subMonths, format } from 'date-fns';
-import { dateHeureParisVersUTC } from './rappels.js';
+import { dateHeureParisVersUTC, dateParisCivile } from './rappels.js';
 
 // Fenêtre glissante du flux : large côté passé pour que le praticien
 // retrouve l'historique de ses séances (suivi patient, litiges, export
@@ -29,10 +29,19 @@ const FENETRE_MOIS_FUTUR = 12;
 // Calcule les bornes (inclusives, format YYYY-MM-DD) de la fenêtre glissante
 // à partir d'un instant donné. Fonction pure (pas d'accès à Date.now()
 // directement) pour rester testable sans mock de date globale.
+//
+// 2026-12-20 : les bornes partent de la date civile Europe/Paris de
+// l'instant, et non plus du fuseau du serveur (UTC sur Vercel). Avant, entre
+// minuit et 1h/2h à Paris, la fenêtre portait encore la veille. Le calcul
+// en mois se fait ensuite sur cette date civile seule, ancrée à midi local
+// pour qu'aucun changement d'heure ne la fasse glisser d'un jour, et le
+// résultat ne dépend donc plus de TZ.
 export function calculerBornesFenetreIcs(maintenant: Date): { debut: string; fin: string } {
+  const [annee, mois, jour] = dateParisCivile(maintenant).split('-').map(Number);
+  const aujourdhuiParis = new Date(annee, mois - 1, jour, 12);
   return {
-    debut: format(subMonths(maintenant, FENETRE_MOIS_PASSE), 'yyyy-MM-dd'),
-    fin: format(addMonths(maintenant, FENETRE_MOIS_FUTUR), 'yyyy-MM-dd'),
+    debut: format(subMonths(aujourdhuiParis, FENETRE_MOIS_PASSE), 'yyyy-MM-dd'),
+    fin: format(addMonths(aujourdhuiParis, FENETRE_MOIS_FUTUR), 'yyyy-MM-dd'),
   };
 }
 
@@ -68,12 +77,23 @@ export interface SeancePourIcs {
   personneContact: string | null;
 }
 
+// Résultat de la lecture des séances : soit les séances, soit le seul code
+// de l'erreur Supabase (jamais son message, qui peut contenir des valeurs).
+export type LectureSeancesIcs =
+  | { ok: true; seances: SeancePourIcs[] }
+  | { ok: false; code: string };
+
 // Charge les séances passées et futures (fenêtre glissante, voir
 // FENETRE_MOIS_PASSE / FENETRE_MOIS_FUTUR) d'un praticien, avec leur statut
 // réel (planifiee/realisee/reportee) ; séances annulées exclues qu'elles
 // soient passées ou futures. Colonnes explicites (jamais select('*'), jamais
 // notes/motif_annulation*).
-export async function chargerSeancesPourIcs(supabase: SupabaseClient, praticienId: string): Promise<SeancePourIcs[]> {
+//
+// 2026-12-20 : une erreur de lecture n'est plus confondue avec « aucune
+// séance ». Un flux 200 vide faisait retirer toutes les séances de l'agenda
+// abonné jusqu'à la prochaine actualisation réussie ; la route répond
+// désormais en erreur (voir api/planning/ics.ts) et l'agenda garde sa copie.
+export async function chargerSeancesPourIcs(supabase: SupabaseClient, praticienId: string): Promise<LectureSeancesIcs> {
   const { debut, fin } = calculerBornesFenetreIcs(new Date());
 
   const { data, error } = await supabase
@@ -85,7 +105,11 @@ export async function chargerSeancesPourIcs(supabase: SupabaseClient, praticienI
     .lte('date', fin)
     .order('date', { ascending: true });
 
-  if (error || !data) return [];
+  if (error) {
+    const code = (error as { code?: unknown }).code;
+    return { ok: false, code: typeof code === 'string' && code ? code : 'inconnu' };
+  }
+  if (!data) return { ok: true, seances: [] };
 
   interface RowSeanceIcs {
     id: string;
@@ -104,7 +128,7 @@ export async function chargerSeancesPourIcs(supabase: SupabaseClient, praticienI
     personne_contact: string | null;
   }
 
-  return (data as RowSeanceIcs[]).map((row): SeancePourIcs => {
+  const seances = (data as RowSeanceIcs[]).map((row): SeancePourIcs => {
     const participant = Array.isArray(row.participants) ? row.participants[0] : row.participants;
     return {
       id: row.id,
@@ -119,6 +143,7 @@ export async function chargerSeancesPourIcs(supabase: SupabaseClient, praticienI
       personneContact: participant?.personne_contact || null,
     };
   });
+  return { ok: true, seances };
 }
 
 // ── Autres occupations de l'agenda : cours collectifs et événements d'agenda ──
