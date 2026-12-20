@@ -95,6 +95,7 @@ export async function accesViaPraticien(
   }
 
   await logAuditEvent(supabase, 'patient_access_via_praticien', participantId, ip, true);
-  const token = await signPatientToken(participantId);
+  // Consultation seule (F202) : les routes d'écriture refusent ce jeton.
+  const token = await signPatientToken(participantId, { consultation: true });
   return { status: 200, body: { token, participantId } };
 }
