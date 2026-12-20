@@ -267,6 +267,8 @@ Visibilité de l'étape : aucune.
 - Agent `testeur`. Une route par lot, fichier `_xxx.test.ts` (préfixe
   obligatoire pour ne pas créer de fonction Vercel).
 - api/structure/data.ts : en revue (`claude/q-72-tests-structure-data`, 2026-12-18).
+- Statut `seances/supprimer-planifiees` et `planning/ics` : en revue
+  (`claude/q-72-tests-seances-planning`, 2026-12-18).
 
 ---
 
