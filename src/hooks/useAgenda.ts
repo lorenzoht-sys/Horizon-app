@@ -9,8 +9,6 @@ import { dbToSeance, seanceToDb } from '../lib/mappers';
 import { lireToutesLesPages } from '../lib/acces/pagination';
 import { heuresChevauchent, trouveChevauchements, ChevauchementError, messageErreurSeance } from '../utils/horaires';
 
-
-
 // Contrat posé par la base (trigger seances_contrat_par_defaut, 20261201100000) quand un bilan automatique arrive
 // sans contrat : relu à l'insertion pour que l'agenda local ne la croie pas « sans contrat ».
 function avecContratPose(seances: Seance[], lues: { id: string; contrat_id: string | null }[] | null): Seance[] {

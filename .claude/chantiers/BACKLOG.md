@@ -140,7 +140,8 @@ puis remplacer l'appel. Aucun changement de valeur.
 
 ### Q-23 : code mort de l'agenda
 - Supprimer `seancesDeSemaine` (`useAgenda.ts`), exportée et jamais
-  utilisée (agent `nettoyeur`).
+  utilisée (agent `nettoyeur`). Étendu le 2026-12-20 à `changerStatut` et à
+  la copie locale d'`addMinutes`, eux aussi renvoyés par le hook sans appelant.
 - Agent : `nettoyeur`. Statut : en revue (`claude/q-23-agenda-code-mort`, 2026-12-20).
 
 ### Q-24 : synthèse d'accueil commune
