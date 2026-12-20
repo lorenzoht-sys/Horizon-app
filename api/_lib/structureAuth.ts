@@ -50,7 +50,10 @@ export async function validateStructureToken(supabase: SupabaseClient, token: st
 // Journalisation des accès
 // (table supabase/migrations/20260613_structure_access_logs.sql).
 export async function logStructureAccess(supabase: SupabaseClient, structureId: string, ip: string): Promise<void> {
-  await supabase.from('structure_access_logs').insert({ structure_id: structureId, ip });
+  // Un échec d'écriture ne bloque pas le portail, mais ne passe plus inaperçu (2026-12-18) : un trou
+  // dans ce journal fausse aussi le rate-limit, qui compte ses lignes. Code seul, jamais l'IP.
+  const { error } = await supabase.from('structure_access_logs').insert({ structure_id: structureId, ip });
+  if (error) console.error(`[structure] journal d'accès non écrit (code ${error.code ?? 'inconnu'})`);
 }
 
 // Limite de requêtes du portail structure (2026-11-12, point ouvert n°10 de
@@ -72,10 +75,11 @@ const STRUCTURE_RATE_LIMIT_WINDOW_SECONDS = 60;
 // fermer le portail à un EHPAD).
 export async function checkStructureRateLimit(supabase: SupabaseClient, structureId: string): Promise<boolean> {
   const since = new Date(Date.now() - STRUCTURE_RATE_LIMIT_WINDOW_SECONDS * 1000).toISOString();
-  const { count } = await supabase
+  const { count, error } = await supabase
     .from('structure_access_logs')
     .select('id', { count: 'exact', head: true })
     .eq('structure_id', structureId)
     .gte('accessed_at', since);
+  if (error) console.error(`[structure] comptage du rate-limit en échec, requête laissée passer (code ${error.code ?? 'inconnu'})`);
   return (count ?? 0) < STRUCTURE_RATE_LIMIT_MAX;
 }
