@@ -44,7 +44,7 @@ describe('axeEvalue', () => {
 describe('planRadar', () => {
   it('seules les quatre dimensions évaluées apparaissent, aucune à 0 par défaut', () => {
     expect(planRadar(quatreTests, null)).toEqual({
-      mode: 'radar', axes: ['equilibre', 'chairStand', 'tug', 'tm6'], superposerInitial: false, horsComparaison: [], tm6EnPasInitial: false,
+      mode: 'radar', axes: ['equilibre', 'chairStand', 'tug', 'tm6'], superposerInitial: false, communs: [], horsComparaison: [], tm6EnPasInitial: false,
     });
   });
 
@@ -66,13 +66,22 @@ describe('planRadar', () => {
     });
   });
 
-  it('aucun test commun avec le bilan initial : bilan affiché seul', () => {
-    const initialAutre = bilan({ mocaScore: 22 });
-    expect(planRadar(quatreTests, initialAutre)).toMatchObject({ mode: 'radar', superposerInitial: false, horsComparaison: [] });
+  it('bilan initial court (2 dimensions) : le bilan complet garde son radar, la comparaison est donnée à part (seconde relecture)', () => {
+    const cinqTests = bilan({ ...quatreTests, handGrip: { droite: 24, gauche: null } });
+    const initialCourt = bilan({ chairStand30: 8, tug3m: 12 });
+    expect(planRadar(cinqTests, initialCourt)).toEqual({
+      mode: 'radar', axes: ['equilibre', 'chairStand', 'handGrip', 'tug', 'tm6'], superposerInitial: false,
+      communs: ['chairStand', 'tug'], horsComparaison: [], tm6EnPasInitial: false,
+    });
   });
 
-  it('moins de 3 dimensions : barres au lieu du radar ; aucune : rien', () => {
-    expect(planRadar(bilan({ chairStand30: 11, tug3m: 9 }), null)).toMatchObject({ mode: 'barres', axes: ['chairStand', 'tug'] });
+  it('aucun test commun avec le bilan initial : bilan affiché seul', () => {
+    expect(planRadar(quatreTests, bilan({ mocaScore: 22 }))).toMatchObject({ mode: 'radar', superposerInitial: false, communs: [] });
+  });
+
+  it('moins de 3 dimensions dans le bilan affiché : barres, valeur initiale sur les dimensions communes ; aucune : rien', () => {
+    expect(planRadar(bilan({ chairStand30: 11, tug3m: 9 }), bilan({ tug3m: 12 })))
+      .toMatchObject({ mode: 'barres', axes: ['chairStand', 'tug'], communs: ['tug'] });
     expect(planRadar(bilan(), null)).toEqual({ mode: 'vide' });
   });
 });

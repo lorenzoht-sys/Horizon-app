@@ -75,21 +75,31 @@ export default function RadarChart({ initial, current }: Props) {
   // Dimensions du bilan affiché hors de la comparaison : données à part avec leur score, et la
   // raison (TM6 mesuré en pas au bilan initial, ou test non fait au bilan initial).
   const horsComparaison = plan.horsComparaison.filter(k => !(k === 'tm6' && plan.tm6EnPasInitial));
-  const noteInitial = initial ? (
+  const score = (k: TestKey, b: Bilan) => Math.round(bilanAxisValue(k, b, normalize));
+  // Radar non superposé faute de 3 dimensions communes : les quelques dimensions communes sont
+  // comparées en texte. En barres, la valeur initiale est sur la barre elle-même.
+  const radarSeul = plan.mode === 'radar' && !plan.superposerInitial;
+  const lignes: string[] = [];
+  if (initial && radarSeul) {
+    lignes.push(plan.communs.length === 0
+      ? 'Aucun test en commun avec le bilan initial : ce bilan est affiché seul.'
+      : `Moins de trois tests en commun avec le bilan initial : radar de ce bilan seul. Comparaison : ${plan.communs.map(k => `${TEST_RADAR_LABELS[k]} ${score(k, initial)} → ${score(k, current)}/100`).join(', ')}.`);
+  }
+  if (initial && plan.mode === 'barres' && plan.communs.length === 0) {
+    lignes.push('Aucun test en commun avec le bilan initial.');
+  }
+  if (initial && horsComparaison.length > 0) {
+    lignes.push(`Non évalué au bilan initial, donc hors comparaison : ${horsComparaison.map(k => `${TEST_RADAR_LABELS[k]} ${score(k, current)}/100`).join(', ')}.`);
+  }
+  // En barres et en radar seul, l'endurance est déjà dessinée : la note ne donne que la raison.
+  if (initial && plan.tm6EnPasInitial) {
+    lignes.push(plan.superposerInitial
+      ? `Endurance ${score('tm6', current)}/100 : le test de marche du bilan initial a été mesuré en pas ou en tours, il ne se compare pas à une distance.`
+      : 'Endurance : le test de marche du bilan initial a été mesuré en pas ou en tours, il ne se compare pas à une distance.');
+  }
+  const noteInitial = lignes.length > 0 ? (
     <div className="text-xs text-gray-500 mt-2 space-y-1">
-      {!plan.superposerInitial && <p>Aucun test en commun avec le bilan initial : ce bilan est affiché seul.</p>}
-      {horsComparaison.length > 0 && (
-        <p>
-          Non évalué au bilan initial, donc hors comparaison :{' '}
-          {horsComparaison.map(k => `${TEST_RADAR_LABELS[k]} ${Math.round(bilanAxisValue(k, current, normalize))}/100`).join(', ')}.
-        </p>
-      )}
-      {plan.tm6EnPasInitial && (
-        <p>
-          Endurance {Math.round(bilanAxisValue('tm6', current, normalize))}/100 : le test de marche du bilan initial
-          a été mesuré en pas ou en tours, il ne se compare pas à une distance.
-        </p>
-      )}
+      {lignes.map(l => <p key={l}>{l}</p>)}
     </div>
   ) : null;
 
@@ -99,7 +109,7 @@ export default function RadarChart({ initial, current }: Props) {
       <div className="space-y-3 py-2">
         {plan.axes.map(key => {
           const actuel = Math.round(bilanAxisValue(key, current, normalize));
-          const init = plan.superposerInitial && initial ? Math.round(bilanAxisValue(key, initial, normalize)) : null;
+          const init = initial && plan.communs.includes(key) ? score(key, initial) : null;
           return (
             <div key={key}>
               <div className="flex justify-between text-xs text-gray-600 mb-1">
@@ -113,7 +123,7 @@ export default function RadarChart({ initial, current }: Props) {
             </div>
           );
         })}
-        <p className="text-xs text-gray-400">Moins de trois dimensions évaluées : affichage en barres plutôt qu'en radar.</p>
+        <p className="text-xs text-gray-400">Moins de trois dimensions évaluées dans ce bilan : affichage en barres plutôt qu'en radar.</p>
         {noteInitial}
       </div>
     );

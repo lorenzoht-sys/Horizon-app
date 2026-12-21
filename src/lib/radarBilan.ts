@@ -47,32 +47,43 @@ export function axeEvalue(key: TestKey, bilan: Bilan): boolean {
 type PlanRadar =
   | { mode: 'vide' }
   | {
+      /** Radar dès 3 dimensions évaluées dans le bilan affiché ; barres en dessous. */
       mode: 'radar' | 'barres';
-      /** Axes dessinés : les dimensions communes s'il y a une comparaison, sinon celles du bilan affiché. */
+      /** Axes dessinés. Radar superposé : les dimensions communes ; sinon toutes celles du bilan affiché. */
       axes: TestKey[];
-      /** Le bilan initial est dessiné sur `axes`. */
+      /** Radar : le bilan initial est dessiné sur `axes` (au moins 3 dimensions communes). */
       superposerInitial: boolean;
-      /** Dimensions du bilan affiché absentes du bilan initial : données à part, avec leur score. */
+      /** Dimensions évaluées dans les deux bilans (comparées en barres, ou en texte sous un radar non superposé). */
+      communs: TestKey[];
+      /** Radar superposé : dimensions du bilan affiché absentes du bilan initial, données à part. */
       horsComparaison: TestKey[];
       /** TM6 évalué au bilan initial, mais en pas ou en tours : non comparable aux mètres. */
       tm6EnPasInitial: boolean;
     };
 
 /**
- * Ce que le radar doit montrer pour `current`, comparé à `initial` s'il y en a un : comparaison sur
- * les dimensions communes dès qu'il y en a une ; sinon le bilan affiché seul.
+ * Ce que le radar doit montrer pour `current`, comparé à `initial` s'il y en a un.
+ *  - 3 dimensions évaluées ou plus : un radar. Superposé au bilan initial sur les dimensions
+ *    communes s'il y en a au moins 3 ; sinon le bilan affiché seul, toutes ses dimensions, et les
+ *    quelques dimensions communes comparées à part (relecture du 21/12/2026 : un bilan initial
+ *    court ne doit pas faire perdre son radar à un bilan complet).
+ *  - moins de 3 : des barres, avec la valeur initiale sur les dimensions communes.
  */
 export function planRadar(current: Bilan, initial: Bilan | null): PlanRadar {
   const evalues = ALL_TESTS.filter(k => TEST_RADAR_LABELS[k] && axeEvalue(k, current));
   if (evalues.length === 0) return { mode: 'vide' };
   const communs = initial ? evalues.filter(k => axeEvalue(k, initial)) : [];
-  const comparer = initial != null && communs.length > 0;
-  const axes = comparer ? communs : evalues;
+  const tm6EnPasInitial = initial != null && evalues.includes('tm6') && !communs.includes('tm6') && tm6NonComparableADistance(initial.tm6);
+  if (evalues.length < 3) {
+    return { mode: 'barres', axes: evalues, superposerInitial: false, communs, horsComparaison: [], tm6EnPasInitial };
+  }
+  const superposer = communs.length >= 3;
   return {
-    mode: axes.length >= 3 ? 'radar' : 'barres',
-    axes,
-    superposerInitial: comparer,
-    horsComparaison: comparer ? evalues.filter(k => !communs.includes(k)) : [],
-    tm6EnPasInitial: initial != null && evalues.includes('tm6') && !communs.includes('tm6') && tm6NonComparableADistance(initial.tm6),
+    mode: 'radar',
+    axes: superposer ? communs : evalues,
+    superposerInitial: superposer,
+    communs,
+    horsComparaison: superposer ? evalues.filter(k => !communs.includes(k)) : [],
+    tm6EnPasInitial,
   };
 }
