@@ -32,11 +32,22 @@ describe('calculerProgressions', () => {
     expect(items.find(i => i.key === 'handGrip')).toMatchObject({ val0: 18, val1: 21 });
   });
 
-  it('Tinetti partiel et ADL sans IADL ne donnent pas de carte trompeuse', () => {
-    const tinettiPartiel = { equilibre: { a: 1 }, marche: {} } as unknown as Bilan['tinetti'];
-    const b0 = bilan({ tinetti: tinettiPartiel, adl: { bain: true } as Bilan['adl'] });
-    const b1 = bilan({ id: 'b2', tinetti: tinettiPartiel, adl: { bain: true } as Bilan['adl'] });
+  it('Tinetti partiel, Berg partiel et ADL sans IADL ne donnent pas de carte trompeuse', () => {
+    const tinettiPartiel: Bilan['tinetti'] = {
+      equilibre: {
+        assis: 1, leverChaise: null, tentativesLever: null, deboutImmediat: null, deboutStable: null,
+        pousseeSternale: null, yeuxFermes: null, pivotContinuite: null, pivotStabilite: null, sasseoir: null,
+      },
+      marche: { initiation: null, pasDroit: null, pasGauche: null, symetrie: null, continuite: null, trajectoire: null, tronc: null, baseMarche: null },
+      notes: '',
+    };
+    // Scénario de la relecture : Berg complet à 40/56 puis 8 items seulement (22/56).
+    const bergComplet: Bilan['berg'] = { items: [4, 4, 4, 4, 4, 4, 2, 2, 2, 2, 2, 2, 2, 2] };
+    const bergPartiel: Bilan['berg'] = { items: [4, 4, 4, 4, 2, 2, 1, 1, null, null, null, null, null, null] };
+    const b0 = bilan({ tinetti: tinettiPartiel, berg: bergComplet, adl: { bain: true } as Bilan['adl'] });
+    const b1 = bilan({ id: 'b2', tinetti: tinettiPartiel, berg: bergPartiel, adl: { bain: true } as Bilan['adl'] });
     expect(calculerProgressions(b0, b1)).toEqual([]);
+    expect(calculerProgressions(b0, bilan({ id: 'b3', berg: bergComplet })).map(i => i.key)).toEqual(['berg']);
   });
 });
 

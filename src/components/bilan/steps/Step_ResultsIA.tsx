@@ -60,6 +60,7 @@ const NOTES_LABELS_TEST: Record<keyof NotesBilan, string> = {
 // Partage test par test (PartageParTest, 21/12/2026) : chaque test rempli a sa case.
 import { EtatPartageBilan } from '../EtatPartageBeneficiaire';
 import PartageParTest from '../PartageParTest';
+import { testsRealises } from '../../../lib/partageBeneficiaire';
 import { distanceTm6, resultatTm6 } from '../../../lib/tm6';
 import { identiteDe } from '../../../utils/pseudonymiserIA';
 
@@ -172,8 +173,9 @@ export default function Step_ResultsIA({ form, update, participant, previous }: 
         </div>
       )}
 
-      {/* ── Partage avec le bénéficiaire ── */}
-      {hasAnyNote && (
+      {/* ── Partage avec le bénéficiaire ── (sur tout test saisi, pas seulement ceux notés /5 :
+          un bilan fait de MoCA, Berg ou EVA seuls se partage aussi, relecture de la PR #335) */}
+      {testsRealises(form as Bilan).length > 0 && (
         <div>
           <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">
             Partager avec le bénéficiaire

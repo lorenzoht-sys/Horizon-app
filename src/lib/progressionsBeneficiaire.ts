@@ -5,9 +5,9 @@
 // null, il ne produit donc aucune carte. Rien ici ne décide de ce qui est partagé.
 import type { Bilan } from '../types';
 import { distanceTm6 } from './tm6';
-import { computeBergScore } from '../data/berg';
+import { BERG_ITEMS, computeBergScore } from '../data/berg';
 import { computeTinettiScores } from '../data/tinetti';
-import type { ClePartage } from './colonnesPartage';
+import { CLES_PARTAGE, type ClePartage } from './colonnesPartage';
 
 export type ProgItem = {
   key: ClePartage;
@@ -43,7 +43,11 @@ const MESURES: Record<ClePartage, Mesure> = {
   endurance: { label: 'Endurance à la marche', emoji: '🏃', unite: ' m', lowerBetter: false, valeur: b => arrondi(distanceTm6(b.tm6), 0) },
   souplesse: { label: 'Souplesse (doigts-sol)', emoji: '🤸', unite: ' cm', lowerBetter: false, valeur: b => arrondi(b.souplesse?.valeur) },
   marche10m: { label: 'Marche sur 10 mètres', emoji: '👟', unite: 's', lowerBetter: true, valeur: b => arrondi(b.marche10m?.habituel) },
-  berg: { label: 'Équilibre (échelle de Berg)', emoji: '⚖️', unite: '/56', lowerBetter: false, valeur: b => computeBergScore(b.berg) },
+  // Seulement les 14 items saisis, comme le Tinetti : sinon un Berg partiel passerait pour une baisse.
+  berg: {
+    label: 'Équilibre (échelle de Berg)', emoji: '⚖️', unite: '/56', lowerBetter: false,
+    valeur: b => (b.berg && b.berg.items.length === BERG_ITEMS.length && b.berg.items.every(v => v !== null)) ? computeBergScore(b.berg) : null,
+  },
   tinetti: {
     label: 'Équilibre et marche (Tinetti)', emoji: '⚖️', unite: '/28', lowerBetter: false,
     // Seulement un score complet : un score partiel ferait croire à une baisse.
@@ -62,11 +66,6 @@ const MESURES: Record<ClePartage, Mesure> = {
   eva: { label: 'Douleur', emoji: '🌡️', unite: '/10', lowerBetter: true, valeur: b => arrondi(b.douleurEva, 0) },
 };
 
-const ORDRE: ClePartage[] = [
-  'equilibre', 'force', 'handGrip', 'mobilite', 'endurance',
-  'souplesse', 'marche10m', 'berg', 'tinetti', 'apley', 'adl', 'memoire', 'moca', 'eva',
-];
-
 /** Côté mesuré sur les DEUX bilans (droite d'abord), pour ne jamais comparer une droite à une gauche. */
 function memeCote(c0: { droite: number | null; gauche: number | null } | undefined, c1: { droite: number | null; gauche: number | null } | undefined): [number | null, number | null] {
   if (c0?.droite != null && c1?.droite != null) return [arrondi(c0.droite), arrondi(c1.droite)];
@@ -83,7 +82,7 @@ function valeursComparees(key: ClePartage, b0: Bilan, b1: Bilan): [number | null
 /** Une carte par test qui a une valeur sur les deux bilans (donc partagé sur les deux). */
 export function calculerProgressions(bilanInitial: Bilan, dernierBilan: Bilan): ProgItem[] {
   const items: ProgItem[] = [];
-  for (const key of ORDRE) {
+  for (const key of CLES_PARTAGE) {
     const m = MESURES[key];
     const [val0, val1] = valeursComparees(key, bilanInitial, dernierBilan);
     if (val0 == null || val1 == null) continue;
@@ -100,7 +99,7 @@ export function calculerProgressions(bilanInitial: Bilan, dernierBilan: Bilan): 
 export function autresResultatsPartages(bilan: Bilan): { cle: ClePartage; label: string; valeur: string }[] {
   const visible = bilan.visibleBeneficiaire ?? {};
   const sortie: { cle: ClePartage; label: string; valeur: string }[] = [];
-  for (const cle of ORDRE.slice(5)) {
+  for (const cle of CLES_PARTAGE.slice(5)) {
     if (visible[cle] !== true) continue;
     const m = MESURES[cle];
     const v = m.valeur(bilan);

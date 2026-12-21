@@ -53,8 +53,8 @@ export const VISIBILITE_DEFAULT = {
 // DossierPDF en mode « patient », ProgrammePDF, src/lib/anamnese.ts — et qui
 // n'a rien à faire dans son navigateur : coordonnées bancaires, trace du
 // consentement, étiquettes et contexte rédigés par le praticien, code de
-// porte et personne à prévenir (utiles au praticien en tournée), scores
-// cognitifs et notes de travail du bilan.
+// porte et personne à prévenir (utiles au praticien en tournée). Pour les
+// bilans, voir COLONNES_BILAN_INTERNES et COLONNES_PAR_RESULTAT ci-dessous.
 // Avant d'en retirer une : vérifier qu'elle est lue côté bénéficiaire.
 // `profil_handicap` n'y figure PAS : le PDF du programme s'en sert.
 export const COLONNES_PARTICIPANT_INTERNES = [
@@ -79,6 +79,7 @@ export function retirerColonnes<T extends Record<string, unknown>>(ligne: T, col
   return ligne;
 }
 
+const COLONNES_RESULTAT_AVEC_NOTES = ['apley_data', 'tinetti_data'];
 const COLONNES_SEDENTARITE = ['sedentarite_score', 'sedentarite_profil', 'sedentarite_reponses'];
 const COLONNES_FATIGUE = ['fatigue_score', 'fatigue_profil', 'fatigue_reponses'];
 
@@ -103,6 +104,12 @@ export function filtrerBilan(bilan: any, sedentariteVisible: boolean, fatigueVis
     if (visible[cle] !== true) {
       for (const col of colonnes) bilan[col] = null;
     }
+  }
+  // Les « Notes cliniques » de l'Apley et du Tinetti voyagent DANS le JSON du résultat : partager
+  // le score ne partage jamais ces notes (relecture de la PR #335). Vidées plutôt que retirées,
+  // le type attend une chaîne.
+  for (const col of COLONNES_RESULTAT_AVEC_NOTES) {
+    if (bilan[col] && typeof bilan[col] === 'object') bilan[col] = { ...bilan[col], notes: '' };
   }
   const flat = bilan.bilan_initial_data?.formulaireFlat?.data;
   if (!sedentariteVisible) {

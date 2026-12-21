@@ -73,6 +73,22 @@ describe('filtrerBilan — résultats physiques', () => {
     const r = filtrerBilan(bilanBrut({ visible_beneficiaire: { force: false } }), false, false);
     expect(r.chair_stand_30).toBeNull();
   });
+  it("partager l'Apley ou le Tinetti ne partage jamais leurs notes cliniques", () => {
+    const r = filtrerBilan(bilanBrut({
+      visible_beneficiaire: { apley: true, tinetti: true },
+      apley_data: { score: 3, notes: 'note clinique apley' },
+      tinetti_data: { equilibre: {}, marche: {}, notes: 'note clinique tinetti' },
+    }), false, false);
+    expect(r.apley_data).toEqual({ score: 3, notes: '' });
+    expect(r.tinetti_data).toEqual({ equilibre: {}, marche: {}, notes: '' });
+    expect(JSON.stringify(r)).not.toContain('note clinique');
+  });
+
+  it('un Apley ou un Tinetti non partagé part à null, notes comprises', () => {
+    const r = filtrerBilan(bilanBrut({ apley_data: { score: 3, notes: 'x' }, tinetti_data: { notes: 'y' } }), false, false);
+    expect(r.apley_data).toBeNull();
+    expect(r.tinetti_data).toBeNull();
+  });
 });
 
 describe('filtrerBilan — sédentarité / fatigue (colonnes ET repli formulaireFlat)', () => {
