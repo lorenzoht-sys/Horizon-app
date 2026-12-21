@@ -11,6 +11,7 @@ import {
   renouvelerContratsEligibles,
   type ContratEligible,
 } from './renouvellementContrats.js';
+import { rythmeDuContrat } from '../../src/lib/rythmeContrat.js';
 
 // Le cron tourne sur Vercel (Node en UTC) — on fixe le fuseau du test pour
 // refléter ça, indépendamment du fuseau de la machine qui exécute la suite.
@@ -138,26 +139,25 @@ describe('calculerDebutGeneration', () => {
   });
 });
 
-describe('calculerSeancesARenouveler (pure, dérivée uniquement du motif déclaré)', () => {
+describe('calculerSeancesARenouveler (pure, selon le rythme donné)', () => {
   const base = {
     debutGeneration: '2026-01-06',
     finGeneration: '2026-01-31',
-    dateAncrage: '2025-01-05',
     periodicite: 'semaine' as const,
-    heureDebut: '09:00',
     participantId: 'participant-1',
     praticienId: 'praticien-1',
     contratId: 'contrat-1',
     adresse: '12 rue des Lilas, 75011, Paris',
     coordonnees: { lat: 48.86, lng: 2.35 },
   };
+  const rythmeContrat = (joursFixe: string[], dureesSeances: number[]) =>
+    rythmeDuContrat({ dateDebut: '2025-01-05', joursFixe, dureesSeances, heureDebut: '09:00' });
 
   it('génère une occurrence par jour déclaré, avec la durée correspondante dans l\'ordre chronologique', () => {
     const nouvelles = calculerSeancesARenouveler({
       ...base,
       datesCouvertes: [],
-      joursFixe: ['ven', 'lun'], // ordre de saisie quelconque
-      dureesSeances: [45, 60], // 45 = lundi (1er de la semaine), 60 = vendredi
+      rythme: rythmeContrat(['ven', 'lun'], [45, 60]), // ordre de saisie quelconque : 45 = lundi, 60 = vendredi
     });
     const lundis = nouvelles.filter(s => new Date(s.date + 'T12:00').getDay() === 1);
     const vendredis = nouvelles.filter(s => new Date(s.date + 'T12:00').getDay() === 5);
@@ -166,19 +166,14 @@ describe('calculerSeancesARenouveler (pure, dérivée uniquement du motif décla
     expect(nouvelles.every(s => s.heure_debut === '09:00' && s.adresse === base.adresse)).toBe(true);
   });
 
-  it('ne génère rien si aucun jour n\'est déclaré (cas normalement intercepté avant appel par renouvelerUnContrat)', () => {
-    expect(calculerSeancesARenouveler({ ...base, datesCouvertes: [], joursFixe: [], dureesSeances: [45] })).toEqual([]);
+  it('ne génère rien sans aucun créneau (cas intercepté avant appel par renouvelerUnContrat)', () => {
+    expect(calculerSeancesARenouveler({ ...base, datesCouvertes: [], rythme: rythmeContrat([], [45]) })).toEqual([]);
   });
 
   it('exclut les dates déjà couvertes (idempotence)', () => {
-    const premier = calculerSeancesARenouveler({ ...base, datesCouvertes: [], joursFixe: ['lun'], dureesSeances: [45] });
+    const premier = calculerSeancesARenouveler({ ...base, datesCouvertes: [], rythme: rythmeContrat(['lun'], [45]) });
     expect(premier.length).toBeGreaterThan(0);
-    const deuxieme = calculerSeancesARenouveler({
-      ...base,
-      datesCouvertes: premier.map(s => s.date),
-      joursFixe: ['lun'],
-      dureesSeances: [45],
-    });
+    const deuxieme = calculerSeancesARenouveler({ ...base, datesCouvertes: premier.map(s => s.date), rythme: rythmeContrat(['lun'], [45]) });
     expect(deuxieme).toEqual([]);
   });
 });
@@ -204,7 +199,24 @@ describe('renouvelerUnContrat (avec faux Supabase)', () => {
     }
   });
 
-  it('un historique récent divergent de nb_seances_semaine n\'influence pas la génération : le contrat fait foi', async () => {
+  it('suit le rythme réel de l\'agenda et remet le contrat d\'accord (retour de Pierre du 20/12/2026)', async () => {
+    // Contrat déclaré lun/mer/ven 09:00 ; l'agenda dit jeudi 14:00, 60 min, depuis 8 semaines.
+    const jeudis = ['2025-11-13', '2025-11-20', '2025-11-27', '2025-12-04', '2025-12-11', '2025-12-18', '2025-12-25', '2026-01-01'];
+    const { client, store } = creerSupabaseFake({
+      participants: [participant()],
+      contrats: [contrat({ date_fin: '2026-01-05' })],
+      seances: jeudis.map(date => ({ contrat_id: 'contrat-1', statut: 'realisee', date, heure_debut: '14:00:00', heure_fin: '15:00:00', duree_minutes: 60, type: 'seance' })),
+    });
+    const resultat = await renouvelerUnContrat(client, contrat({ date_fin: '2026-01-05' }), '2026-01-02');
+    if (!('seancesCreees' in resultat)) throw new Error('résultat inattendu');
+    expect(resultat.sourceRythme).toBe('agenda');
+    const nouvelles = store.seances.filter(s => s.statut === 'planifiee');
+    expect(nouvelles.length).toBe(52);
+    expect(nouvelles.every(s => new Date((s.date as string) + 'T12:00').getDay() === 4 && s.heure_debut === '14:00' && s.heure_fin === '15:00' && s.duree_minutes === 60)).toBe(true);
+    expect(store.contrats[0]).toMatchObject({ date_fin: '2027-01-05', jours_fixe: ['jeu'], durees_seances: [60], nb_seances_semaine: 1, heure_debut: '14:00' });
+  });
+
+  it('des séances isolées (une seule par créneau) ne remplacent pas le rythme du contrat', async () => {
     // Historique : seulement lundi et mercredi (2 séances/semaine), alors que
     // le contrat déclare 3 jours (lun, mer, ven). La génération doit suivre
     // les 3 jours du contrat, jamais se limiter aux 2 jours vus en historique.

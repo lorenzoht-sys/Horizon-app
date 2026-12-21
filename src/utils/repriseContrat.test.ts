@@ -228,3 +228,20 @@ describe('Garde-fous de génération', () => {
     expect([...dates].sort()).toEqual(dates);
   });
 });
+
+describe('calculerSeancesReprise — rythme de l\'agenda avant la pause (retour de Pierre du 20/12/2026)', () => {
+  it('reprend le jeudi 15:00 pratiqué dans l\'agenda, pas le vendredi 10:00 du contrat', () => {
+    const contrat = contratReference({ dateFin: '2027-01-31', dateReprisePrevue: undefined });
+    const avantPause = ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05'].map((date, i) => ({
+      id: `s${i}`, participantId: contrat.participantId, contratId: contrat.id, date,
+      heureDebut: '15:00', heureFin: '15:45', dureeMinutes: 45, type: 'seance' as const, statut: 'realisee' as const, adresse: '',
+    }));
+    const nouvelles = calculerSeancesReprise({
+      contrat, participant: undefined, debutGeneration: '2027-01-01', finGeneration: '2027-01-31',
+      datesDejaCouvertes: [], seancesDuContrat: avantPause,
+    });
+    expect(nouvelles.map(s => `${s.date} ${s.heureDebut}`)).toEqual([
+      '2027-01-07 15:00', '2027-01-14 15:00', '2027-01-21 15:00', '2027-01-28 15:00',
+    ]);
+  });
+});

@@ -13,6 +13,7 @@ import { getOrganisation, OPTIONS_FREQUENCE, trouverOptionFrequence, type Option
 import { getTrousRecurrents } from '../lib/analyse-tournee';
 import type { JourSemaine } from '../types';
 import { aujourdhui, ajouterMois, ajouterAns } from '../lib/dates';
+import { contratsEnContinuite } from '../lib/prolongationContrat';
 
 const JOURS_DISPO_LIST = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'] as const;
 const FREQUENCE_DEFAUT = OPTIONS_FREQUENCE[1]; // 2 séances/semaine
@@ -32,7 +33,10 @@ export default function ContratNouveauPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { participants, loading: chargementParticipants } = useParticipants();
-  const { creerContrat } = useContrats();
+  const { creerContrat, contrats } = useContrats();
+  // Second contrat dans la continuité d'un autre : deux factures le même mois (retour de Pierre du
+  // 20/12/2026). On avertit et on propose de prolonger l'existant ; créer reste possible, sur confirmation.
+  const [secondContratConfirme, setSecondContratConfirme] = useState(false);
 
   const { seances } = useAgenda();
   const participant = participants.find(p => p.id === id);
@@ -123,9 +127,15 @@ export default function ContratNouveauPage() {
     setDureesSeances(prev => prev.map((d, j) => j === i ? valeur : d));
   }
 
+  const enContinuite = id ? contratsEnContinuite(contrats, id, dateDebut, dateFinEffective) : [];
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!participant) return;
+    if (enContinuite.length > 0 && !secondContratConfirme) {
+      toast.error('Ce bénéficiaire a déjà un contrat sur cette période : prolongez-le, ou confirmez la création d\'un second contrat.');
+      return;
+    }
     if (!dateDebut) {
       toast.error('Remplissez tous les champs obligatoires');
       return;
@@ -560,6 +570,28 @@ export default function ContratNouveauPage() {
             </div>
             <div className="text-gray-600">⏱ {dureesSeances.map(d => `${d} min`).join(', ')}</div>
           </div>
+
+          {enContinuite.length > 0 && (
+            <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 space-y-2 text-sm">
+              <p className="text-dark">
+                {participant?.prenom ?? 'Ce bénéficiaire'} a déjà un contrat jusqu'au{' '}
+                <strong>{new Date(enContinuite[0].dateFin + 'T12:00').toLocaleDateString('fr-FR')}</strong>.
+                Un second contrat sur le même mois donne <strong>deux factures</strong> pour ce mois.
+              </p>
+              <p className="text-gray-600 text-xs">
+                Pour continuer le suivi (nouvelle durée, nouveau tarif, autre fréquence), prolongez plutôt le contrat existant : bouton « Prolonger » dans l'onglet Contrats.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link to={`/participant/${id}?onglet=contrats`} className="text-xs font-semibold text-primary hover:underline">
+                  Prolonger le contrat existant
+                </Link>
+                <label className="flex items-center gap-2 text-xs text-gray-700">
+                  <input type="checkbox" checked={secondContratConfirme} onChange={e => setSecondContratConfirme(e.target.checked)} />
+                  Créer quand même un second contrat
+                </label>
+              </div>
+            </div>
+          )}
 
           <div className="flex gap-3 pt-2">
             <button

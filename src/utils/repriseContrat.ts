@@ -14,24 +14,37 @@
 //      de reprise prévue si elle est encore future. Une pause longue ne doit
 //      pas recréer les séances qu'on a précisément supprimées en la posant.
 //
-//   2. LE MOTIF VIENT DU CONTRAT, JAMAIS DES SÉANCES. jours_fixe /
-//      durees_seances / heure_debut / periodicite sont la seule source du
-//      rythme — même règle que le renouvellement automatique
-//      (api/_lib/renouvellementContrats.ts). Une séance déplacée à la main
-//      avant la pause ne doit pas déformer la reprise.
+//   2. LE RYTHME EST CELUI DE L'AGENDA AVANT LA PAUSE (depuis le 21/12/2026),
+//      lu par deduireRythme (src/lib/rythmeContrat.ts), même règle que le
+//      renouvellement automatique (api/_lib/renouvellementContrats.ts).
+//      Jusque-là, il venait des seules colonnes du contrat (jours_fixe,
+//      heure_debut souvent 08:00), jamais mises à jour : la reprise replaçait
+//      les séances sur des jours que le praticien n'utilisait plus (retour de
+//      Pierre du 20/12). Une séance déplacée une seule fois avant la pause ne
+//      compte toujours pas ; sans rythme net dans l'agenda, le contrat fait foi.
 
 import type { Contrat, Seance, Participant } from '../types';
-import { addMinutes, genererDatesSeances, calculerDebutReprise } from './horaires';
+import { calculerDebutReprise } from './horaires';
 import { ajouterAns } from '../lib/dates';
+import { deduireRythme, genererSeancesDuRythme, type Rythme } from '../lib/rythmeContrat';
 
-// jours_fixe[i] correspond à durees_seances[i] dans l'ordre chronologique de
-// la semaine, quel que soit l'ordre de saisie. Même table que
-// ORDRE_JOURS_SEMAINE dans api/_lib/renouvellementContrats.ts : les deux
-// chemins (reprise manuelle ici, renouvellement automatique côté cron)
-// doivent produire exactement le même appariement jour/durée.
-const ORDRE_JOURS_SEMAINE: Record<string, number> = {
-  lun: 0, mar: 1, mer: 2, jeu: 3, ven: 4, sam: 5, dim: 6,
-};
+/** Rythme d'un contrat de l'écran, lu dans ses séances d'avant `avant` (voir deduireRythme). */
+export function rythmeReelDuContrat(contrat: Contrat, seancesDuContrat: Seance[], avant: string): Rythme {
+  return deduireRythme({
+    contrat: {
+      dateDebut: contrat.dateDebut,
+      joursFixe: contrat.joursFixe ?? [],
+      dureesSeances: contrat.dureesSeances ?? [],
+      heureDebut: contrat.heureDebut,
+      dureeMinutes: contrat.dureeMinutes,
+      periodicite: contrat.periodicite,
+    },
+    seances: seancesDuContrat
+      .filter(s => s.contratId === contrat.id)
+      .map(s => ({ date: s.date, heureDebut: s.heureDebut, dureeMinutes: s.dureeMinutes, statut: s.statut, type: s.type })),
+    avant,
+  });
+}
 
 /** Prolongation appliquée à un contrat à durée indéterminée expiré pendant
  * la pause — un an, comme calculerNouvelleDateFin() du cron. Même fonction
@@ -81,8 +94,8 @@ export function evaluerReprise(contrat: Contrat, aujourdhuiStr: string): Decisio
 }
 
 /**
- * Séances à créer pour la période restante, d'après le seul motif déclaré
- * sur le contrat.
+ * Séances à créer pour la période restante, d'après le rythme réel du contrat
+ * (`seancesDuContrat`, lues avant debutGeneration), ou à défaut ses colonnes.
  *
  * `datesDejaCouvertes` : dates ayant déjà une séance non annulée pour ce
  * bénéficiaire et ce contrat. Filtrées ici, AVANT tout insert, plutôt que de
@@ -99,13 +112,13 @@ export function calculerSeancesReprise(params: {
   debutGeneration: string;
   finGeneration: string;
   datesDejaCouvertes: string[] | Set<string>;
+  /** Séances du contrat (toutes dates) : le rythme est lu dans celles d'avant debutGeneration. */
+  seancesDuContrat?: Seance[];
 }): Omit<Seance, 'id'>[] {
-  const { contrat, participant, debutGeneration, finGeneration, datesDejaCouvertes } = params;
+  const { contrat, participant, debutGeneration, finGeneration, datesDejaCouvertes, seancesDuContrat = [] } = params;
 
   if (debutGeneration > finGeneration) return [];
-  if (!contrat.joursFixe || contrat.joursFixe.length === 0) return [];
-
-  const couvertes = datesDejaCouvertes instanceof Set ? datesDejaCouvertes : new Set(datesDejaCouvertes);
+  const rythme = rythmeReelDuContrat(contrat, seancesDuContrat, debutGeneration);
 
   const adresse = participant
     ? [participant.adresseRue, participant.adresseCodePostal, participant.adresseVille].filter(Boolean).join(', ')
@@ -114,40 +127,22 @@ export function calculerSeancesReprise(params: {
     ? { lat: participant.coordonnees.lat, lng: participant.coordonnees.lng }
     : undefined;
 
-  const joursOrdonnes = [...new Set(contrat.joursFixe)].sort(
-    (a, b) => (ORDRE_JOURS_SEMAINE[a] ?? 99) - (ORDRE_JOURS_SEMAINE[b] ?? 99)
-  );
-
-  const nouvelles: Omit<Seance, 'id'>[] = [];
-  joursOrdonnes.forEach((jour, index) => {
-    const duree = contrat.dureesSeances?.[index] ?? contrat.dureesSeances?.[0] ?? contrat.dureeMinutes;
-    const heureFin = addMinutes(contrat.heureDebut, duree);
-    const dates = genererDatesSeances(
-      debutGeneration,
-      finGeneration,
-      jour,
-      contrat.periodicite ?? 'semaine',
-      contrat.dateDebut,
-    );
-    for (const date of dates) {
-      if (couvertes.has(date)) continue;
-      nouvelles.push({
-        participantId: contrat.participantId,
-        contratId: contrat.id,
-        date,
-        heureDebut: contrat.heureDebut,
-        heureFin,
-        dureeMinutes: duree,
-        type: 'seance',
-        statut: 'planifiee',
-        adresse,
-        coordonnees,
-      });
-    }
-  });
-
-  // Tri chronologique : les jours sont générés jour par jour (tous les
-  // vendredis, puis tous les mardis...), l'insert et les messages doivent
-  // refléter l'ordre réel du calendrier.
-  return nouvelles.sort((a, b) => a.date.localeCompare(b.date));
+  return genererSeancesDuRythme({
+    rythme,
+    debut: debutGeneration,
+    fin: finGeneration,
+    periodicite: contrat.periodicite ?? 'semaine',
+    datesCouvertes: datesDejaCouvertes,
+  }).map(g => ({
+    participantId: contrat.participantId,
+    contratId: contrat.id,
+    date: g.date,
+    heureDebut: g.heureDebut,
+    heureFin: g.heureFin,
+    dureeMinutes: g.dureeMinutes,
+    type: 'seance' as const,
+    statut: 'planifiee' as const,
+    adresse,
+    coordonnees,
+  }));
 }
