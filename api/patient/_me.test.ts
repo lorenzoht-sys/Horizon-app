@@ -6,6 +6,7 @@
 // bilan_initial_data.formulaireFlat.data (lu par getTestsAutonomie() côté
 // frontend quand participant.anamnese est vide).
 import { describe, it, expect } from 'vitest';
+import { CLES_PARTAGE } from '../../src/lib/colonnesPartage.js';
 import { filtrerBilan, normaliserPrenomPraticien, retirerColonnes, COLONNES_PARTICIPANT_INTERNES, COLONNES_BILAN_INTERNES } from './me.js';
 
 function bilanBrut(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -139,19 +140,36 @@ describe('colonnes internes jamais envoyées au bénéficiaire', () => {
     expect(rendu.anamnese).toEqual({ autonomie: {} });
   });
 
-  it('filtrerBilan retire les scores cognitifs et les notes de travail, MÊME quand tout est partagé', () => {
+  it('filtrerBilan retire les notes de travail et l’interprétation du praticien, MÊME quand tout est partagé', () => {
+    const toutPartage = Object.fromEntries(CLES_PARTAGE.map(c => [c, true]));
     const bilan = bilanBrut({
-      visible_beneficiaire: { equilibre: true, force: true, handGrip: true, mobilite: true, endurance: true },
-      moca_score: 21, memoire_score_immediat: 3, memoire_score_differe: 2, memoire_dubois: { a: 1 },
-      berg_data: { total: 40 }, adl_data: {}, iadl_data: {}, apley_data: {}, douleur_eva: 6,
-      marche10m_habituel: 9.1, marche10m_max: 7.2,
+      visible_beneficiaire: toutPartage,
       points_vigilance: 'chute récente', objectifs_suivants: 'x', notes_bilan: { a: 'b' }, profil_enrichi: {},
+      notes_professionnelles: 'note interne', interpretation_ia: { textePro: 'analyse' }, tm6_notes_pauses: 'essoufflé',
+      moca_score: 24,
     });
     const rendu = filtrerBilan(bilan, true, true);
     for (const c of COLONNES_BILAN_INTERNES) expect(rendu, c).not.toHaveProperty(c);
-    // Les résultats partagés, eux, passent toujours.
+    // Les résultats partagés, eux, passent.
     expect(rendu.equilibre_droite).toBe(12.3);
     expect(rendu.tug_3m).toBe(8.5);
+    expect(rendu.moca_score).toBe(24);
+  });
+
+  it('chaque test du catalogue suit sa propre case : retiré tant qu’il n’est pas coché (21/12/2026)', () => {
+    const resultats = {
+      souplesse_valeur: -3, souplesse_methode: 'assis', tinetti_data: { equilibre: {} }, berg_data: { items: [] },
+      moca_score: 21, memoire_score_immediat: 3, memoire_score_differe: 2, memoire_dubois: { a: 1 },
+      adl_data: {}, iadl_data: {}, apley_data: {}, douleur_eva: 6, marche10m_habituel: 9.1, marche10m_max: 7.2,
+      tm6_nb_pas: 640, tm6_mode: 'pas',
+    };
+    const rienDePartage = filtrerBilan(bilanBrut({ ...resultats, visible_beneficiaire: {} }), true, true);
+    for (const c of Object.keys(resultats)) expect(rienDePartage[c], c).toBeNull();
+
+    const soupleSeul = filtrerBilan(bilanBrut({ ...resultats, visible_beneficiaire: { souplesse: true } }), true, true);
+    expect(soupleSeul.souplesse_valeur).toBe(-3);
+    expect(soupleSeul.moca_score).toBeNull();
+    expect(soupleSeul.tm6_nb_pas).toBeNull();
   });
 
   it('les deux listes ne retirent rien de ce que le chemin bénéficiaire lit', () => {
@@ -160,7 +178,7 @@ describe('colonnes internes jamais envoyées au bénéficiaire', () => {
     const lues = [
       'prenom', 'nom', 'date_naissance', 'anamnese', 'traitements', 'antecedents_structures', 'profil_handicap',
       'visibilite_beneficiaire', 'message_beneficiaire', 'taille', 'poids', 'medecin_traitant', 'objectifs_patient',
-      'message_client', 'interpretation_ia', 'notes_professionnelles', 'tinetti_data', 'souplesse_valeur',
+      'message_client', 'tinetti_data', 'souplesse_valeur',
       'bilan_initial_data', 'visible_beneficiaire', 'tm6_distance_metres', 'chair_stand_30', 'tug_3m',
     ];
     const retirees = new Set<string>([...COLONNES_PARTICIPANT_INTERNES, ...COLONNES_BILAN_INTERNES]);

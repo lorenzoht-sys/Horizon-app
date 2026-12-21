@@ -1,3 +1,4 @@
+import type { ClePartage } from '../lib/colonnesPartage.js';
 export interface Bilan {
   id: string;
   date: string;
@@ -102,7 +103,8 @@ export interface Bilan {
    *  clé absente ou `false` = caché (défaut : tout caché tant que le
    *  praticien ne coche pas explicitement). Appliqué côté serveur dans
    *  api/patient/me.ts, pas seulement côté affichage. */
-  visibleBeneficiaire?: Partial<Record<'equilibre' | 'force' | 'handGrip' | 'mobilite' | 'endurance', boolean>>;
+  /** Partage avec le bénéficiaire, une case par test (src/lib/colonnesPartage.ts, 21/12/2026). */
+  visibleBeneficiaire?: Partial<Record<ClePartage, boolean>>;
   /**
    * Séance de l'agenda d'où vient ce bilan (bilans.seance_id, 20261201110000). À l'enregistrement, la
    * base passe cette séance en « réalisée » ; « Ouvrir le bilan » sur une séance déjà liée rouvre ce

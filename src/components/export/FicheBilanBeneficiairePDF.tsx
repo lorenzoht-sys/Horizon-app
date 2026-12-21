@@ -9,9 +9,9 @@
 //     praticien pour le bénéficiaire), jamais textePro/notesProfessionnelles
 //     (vocabulaire clinique interne).
 //
-// Souplesse, Mémoire et Tinetti ne sont pas repris ici : non affichés dans
-// l'espace bénéficiaire aujourd'hui (voir EspacePatient.tsx), pas de raison
-// de les faire apparaître pour la première fois dans ce PDF.
+// Depuis le 21/12/2026, chaque test se partage (src/lib/colonnesPartage.ts) : les tests cochés
+// au-delà des cinq historiques apparaissent sous « Autres résultats », toujours seulement s'ils
+// sont cochés sur ce bilan.
 
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
 import type { Bilan, Participant, NotesBilan } from '../../types';
@@ -20,6 +20,7 @@ import { getContreIndications } from '../../lib/anamnese';
 import { libelleNoteBienveillant, libelleCategorieBilan, libelleBorgBeneficiaire } from '../../lib/formulationBienveillante';
 import { libelleAge } from '../../lib/age';
 import { resultatTm6 } from '../../lib/tm6';
+import { autresResultatsPartages } from '../../lib/progressionsBeneficiaire';
 
 const S = StyleSheet.create({
   page: { fontFamily: 'Helvetica', fontSize: 11, color: '#0D2B4B', paddingBottom: 46 },
@@ -108,7 +109,8 @@ export default function FicheBilanBeneficiairePDF({ bilan, participant, notes, s
     ? <Cellule titre="Équilibre" body={`Jambe D : ${eq.droite ?? '—'} Sec  ·  Jambe G : ${eq.gauche ?? '—'} Sec`} />
     : null;
 
-  const aucunResultatPartage = !forceCell && !enduranceCell && !mobiliteCell && !equilibreCell;
+  const autres = autresResultatsPartages(bilan);
+  const aucunResultatPartage = !forceCell && !enduranceCell && !mobiliteCell && !equilibreCell && autres.length === 0;
 
   // Barres : uniquement les 4 catégories affichées côté bénéficiaire, et
   // seulement si explicitement partagées.
@@ -164,6 +166,13 @@ export default function FicheBilanBeneficiairePDF({ bilan, participant, notes, s
                   {equilibreCell}
                 </View>
               )}
+              {Array.from({ length: Math.ceil(autres.length / 2) }, (_, i) => autres.slice(i * 2, i * 2 + 2)).map(paire => (
+                <View key={paire[0].cle} style={S.cellRow}>
+                  <Cellule titre={paire[0].label} unite={paire[0].valeur} />
+                  {paire[1] ? <View style={S.cellSpacer} /> : null}
+                  {paire[1] ? <Cellule titre={paire[1].label} unite={paire[1].valeur} /> : null}
+                </View>
+              ))}
             </>
           )}
 

@@ -11,6 +11,7 @@ import { COLONNES_SEANCE_EXPOSEE } from '../_lib/colonnesSeancesExposees.js';
 import { lireLignesCoursPatient, construireCoursPatient } from '../_lib/coursPatient.js';
 import { captureMessage } from '../_lib/sentry.js';
 import { lireFacturesPatient } from '../_lib/facturesPatient.js';
+import { CLES_PARTAGE, COLONNES_PAR_RESULTAT } from '../../src/lib/colonnesPartage.js';
 
 // Contrôle de partage bénéficiaire — voir supabase/migrations/20260713_visibilite_beneficiaire.sql
 // et src/types/index.ts (VisibiliteBeneficiaire, Bilan.visibleBeneficiaire).
@@ -39,18 +40,8 @@ export const VISIBILITE_DEFAULT = {
 };
 
 // Colonnes DB d'un bilan à retirer quand le résultat correspondant n'est pas
-// explicitement partagé (bilans.visible_beneficiaire, défaut : tout caché).
-const COLONNES_PAR_RESULTAT: Record<string, string[]> = {
-  equilibre: ['equilibre_droite', 'equilibre_gauche'],
-  force: ['chair_stand_30'],
-  handGrip: ['hand_grip_droite', 'hand_grip_gauche'],
-  mobilite: ['tug_3m'],
-  endurance: [
-    'tm6_distance_metres', 'tm6_repetitions', 'tm6_fc_avant', 'tm6_fc_apres',
-    'tm6_fc_1min', 'tm6_fc_2min', 'tm6_spo2_avant', 'tm6_spo2_apres',
-    'tm6_spo2_1min', 'tm6_spo2_2min', 'tm6_borg_rpe',
-  ],
-};
+// explicitement partagé (bilans.visible_beneficiaire, défaut : tout caché) :
+// une case par test depuis le 21/12/2026, voir src/lib/colonnesPartage.ts.
 
 // ── Colonnes internes, jamais envoyées au bénéficiaire (2026-11-12) ───────
 // `participants` et `bilans` sont lus en select('*') : la carte santé et les
@@ -71,11 +62,14 @@ export const COLONNES_PARTICIPANT_INTERNES = [
   'code_portail', 'personne_contact', 'coordonnees_lat', 'coordonnees_lng', 'beneficiaire_sap',
 ] as const;
 
+// Depuis le 21/12/2026, les résultats des tests (mémoire, MoCA, Berg, ADL…) ne sont plus
+// dans cette liste : chacun suit la case de son test (COLONNES_PAR_RESULTAT), décochée par
+// défaut. Y entrent en revanche les notes et l'interprétation rédigées pour le praticien et les
+// notes de pauses du TM6 : la carte de santé du bénéficiaire les imprimait, le bénéficiaire voit
+// désormais le message qui lui est destiné (message_client).
 export const COLONNES_BILAN_INTERNES = [
-  'memoire_score_immediat', 'memoire_score_differe', 'memoire_dubois', 'moca_score',
-  'berg_data', 'adl_data', 'iadl_data', 'apley_data', 'douleur_eva',
-  'marche10m_habituel', 'marche10m_max',
   'points_vigilance', 'objectifs_suivants', 'notes_bilan', 'profil_enrichi',
+  'notes_professionnelles', 'interpretation_ia', 'tm6_notes_pauses',
 ] as const;
 
 /** Retire des colonnes d'une ligne DB brute. Mutation en place : la ligne
@@ -104,8 +98,9 @@ function retirerClesFlat(flat: Record<string, unknown> | undefined, cles: string
 export function filtrerBilan(bilan: any, sedentariteVisible: boolean, fatigueVisible: boolean): any {
   retirerColonnes(bilan, COLONNES_BILAN_INTERNES);
   const visible = bilan.visible_beneficiaire ?? {};
-  for (const [resultat, colonnes] of Object.entries(COLONNES_PAR_RESULTAT)) {
-    if (visible[resultat] !== true) {
+  for (const cle of CLES_PARTAGE) {
+    const colonnes = COLONNES_PAR_RESULTAT[cle];
+    if (visible[cle] !== true) {
       for (const col of colonnes) bilan[col] = null;
     }
   }

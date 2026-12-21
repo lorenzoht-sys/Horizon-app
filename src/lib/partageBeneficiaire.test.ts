@@ -5,6 +5,8 @@ import {
   bilanADuContenuVisible,
   auMoinsUnResultatPartage,
   etatProgresBeneficiaire,
+  testsRealises,
+  avecPartage,
 } from './partageBeneficiaire';
 import type { Bilan } from '../types';
 
@@ -37,7 +39,8 @@ describe('État de partage d’un bilan', () => {
   it('compte partagés, masqués et absents', () => {
     const b = bilan({ tm6: undefined, visibleBeneficiaire: { equilibre: true, force: true } });
 
-    expect(resumePartageBilan(b)).toEqual({ partages: 2, masques: 2, absents: 1 });
+    // 14 tests au catalogue depuis le 21/12/2026 : le TM6 et les 9 tests non saisis sont « absents ».
+    expect(resumePartageBilan(b)).toEqual({ partages: 2, masques: 2, absents: 10 });
   });
 
   it('une case cochée sur un résultat non saisi ne compte pas comme partagée', () => {
@@ -84,5 +87,31 @@ describe('Pourquoi la page « Progrès » est vide', () => {
     const b = bilan({ visibleBeneficiaire: { equilibre: true } });
 
     expect(etatProgresBeneficiaire([b, b], 3)).toEqual({ etat: 'progressions' });
+  });
+});
+
+describe('Partage test par test (retour de Pierre du 20/12/2026)', () => {
+  it('propose exactement les tests remplis, sous leur nom, dans l’ordre du catalogue', () => {
+    const b = bilan({
+      tm6: undefined,
+      souplesse: { methode: 'assis', valeur: -4 },
+      mocaScore: 24,
+      douleurEva: 0,
+      marche10m: { habituel: null, max: null },
+    } as Partial<Bilan>);
+    expect(testsRealises(b)).toEqual(['equilibre', 'force', 'handGrip', 'mobilite', 'souplesse', 'moca', 'eva']);
+    expect(etatPartageBilan(b).find(e => e.cle === 'mobilite')?.label).toBe('Timed Up and Go');
+  });
+
+  it('tout cocher et tout décocher ne touchent qu’aux tests donnés et gardent les autres cases', () => {
+    const avant = { equilibre: true, moca: false };
+    expect(avecPartage(avant, ['force', 'moca'], true)).toEqual({ equilibre: true, force: true, moca: true });
+    expect(avecPartage(avant, ['equilibre'], false)).toEqual({ equilibre: false, moca: false });
+    expect(avecPartage(undefined, ['eva'], true)).toEqual({ eva: true });
+  });
+
+  it('un test du catalogue étendu partagé rend le bilan visible', () => {
+    const b = bilan({ visibleBeneficiaire: { souplesse: true }, souplesse: { methode: 'assis', valeur: 3 } } as Partial<Bilan>);
+    expect(bilanADuContenuVisible(b)).toBe(true);
   });
 });
