@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
 import type { Bilan, Participant } from '../../types';
+import { sousLignePathologie } from '../../lib/profilSanteActivites';
 import { formatMomentsTraitement, getAntecedentCategories, getAntecedentIcon, getAntecedentTitre, getAntecedentSousLigne, getTraitementsActifs, getTraitementsArretes } from '../../lib/anamnese';
 
 // ── CarteSante ────────────────────────────────────────────────────────────────
@@ -19,6 +20,8 @@ export function CarteSante({ participant, bilanInitial, onModifier }: {
   const contactsSante = participant.anamnese?.autonomie?.contactsSante ?? [];
   const anamnese = participant.anamnese;
   const cognition = anamnese?.cognition;
+  const pathologies = (anamnese?.pathologiesActuelles ?? []).filter(p => typeof p?.nom === 'string' && p.nom.trim() !== '');
+  const familiaux = (anamnese?.antecedentsFamiliaux ?? []).filter(a => typeof a?.pathologie === 'string' && a.pathologie.trim() !== '');
 
   const lignes = ([
     participant.pathologie && { icon: 'Pathologie', texte: participant.pathologie },
@@ -44,7 +47,8 @@ export function CarteSante({ participant, bilanInitial, onModifier }: {
     },
   ] as ({ icon: string; texte: string } | false)[]).filter((l): l is { icon: string; texte: string } => Boolean(l));
 
-  const hasContent = lignes.length > 0 || traitementsActifs.length > 0 || traitementsArretes.length > 0 || antecedents.length > 0 || contactsSante.length > 0;
+  const hasContent = lignes.length > 0 || traitementsActifs.length > 0 || traitementsArretes.length > 0 || antecedents.length > 0 || contactsSante.length > 0
+    || pathologies.length > 0 || familiaux.length > 0;
   if (!hasContent) return null;
 
   return (
@@ -70,6 +74,26 @@ export function CarteSante({ participant, bilanInitial, onModifier }: {
               <span>{l.texte}</span>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Pathologies actuelles (21/12/2026) : les précautions sont ce que l'enseignant doit avoir
+          sous les yeux avant la séance, d'où leur mise en avant. */}
+      {pathologies.length > 0 && (
+        <div className="mb-3" data-testid="fiche-pathologies-actuelles">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-400 mb-2">Pathologies actuelles</div>
+          <div className="space-y-2">
+            {pathologies.map(p => (
+              <div key={p.id}>
+                <div className="text-[13px] font-medium text-gray-700">{p.nom}</div>
+                {sousLignePathologie(p) && <p className="text-[12px] text-gray-500 mt-0.5">{sousLignePathologie(p)}</p>}
+                {p.precautions && <p className="text-[12px] mt-0.5" style={{ color: '#B45309' }}>Précautions : {p.precautions}</p>}
+                {p.limitations && <p className="text-[12px] text-gray-500 mt-0.5">Limitations : {p.limitations}</p>}
+                {p.retentissement && <p className="text-[12px] text-gray-500 mt-0.5">Au quotidien : {p.retentissement}</p>}
+                {p.observations && <p className="text-[12px] text-gray-400 mt-0.5 italic">{p.observations}</p>}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -146,6 +170,20 @@ export function CarteSante({ participant, bilanInitial, onModifier }: {
                   <p className="text-[12px] text-gray-400 ml-5 mt-0.5 italic">{a.notes}</p>
                 )}
               </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {familiaux.length > 0 && (
+        <div className="mt-3" data-testid="fiche-antecedents-familiaux">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-400 mb-2">Antécédents familiaux</div>
+          <div className="space-y-1">
+            {familiaux.map(a => (
+              <p key={a.id} className="text-[13px] text-gray-700">
+                {a.pathologie}{a.lien && <span className="text-gray-400"> · {a.lien.toLowerCase()}</span>}
+                {a.precisions && <span className="text-gray-400"> · {a.precisions}</span>}
+              </p>
             ))}
           </div>
         </div>

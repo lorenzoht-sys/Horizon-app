@@ -1,6 +1,7 @@
 import { Pencil } from 'lucide-react';
 import type { Participant } from '../../types';
 import { aidesMobiliteDepuis, sansEmoji } from '../../lib/formulaireBeneficiaire';
+import { resumeActivites } from '../../lib/profilSanteActivites';
 
 // Compte rendu de Pierre (25/11/2026) : objectifs, aides à la mobilité,
 // matériel, GIR et situation de vie étaient saisis dans le formulaire mais
@@ -22,6 +23,13 @@ export function CarteAutonomieObjectifs({ participant, onModifier }: {
   const sansAide = aides.length === 0 && autonomie?.aideMarche === 'Aucune';
   const materiel = (anamnese?.activitePhysique?.materielDisponible ?? []).filter(m => m.trim() !== '');
   const gir = autonomie?.gir?.niveau ?? null;
+  const activites = resumeActivites(anamnese?.activitePhysique, participant.activitesSouhaitees);
+  const lignesActivites = ([
+    activites.enCours.length > 0 && { terme: 'Pratique', texte: activites.enCours.join(', ') },
+    activites.preferees.length > 0 && { terme: 'Préfère', texte: activites.preferees.join(', ') },
+    activites.nonAimees.length > 0 && { terme: 'N\'aime pas', texte: activites.nonAimees.join(', ') },
+    activites.aDecouvrir.length > 0 && { terme: 'À découvrir', texte: activites.aDecouvrir.join(', ') },
+  ] as ({ terme: string; texte: string } | false)[]).filter((l): l is { terme: string; texte: string } => Boolean(l));
   const origine = anamnese?.cognition?.origineDemarche;
   const origineTexte = origine
     ? sansEmoji(origine) === 'Autre' && anamnese?.cognition?.origineDemarcheDetail
@@ -41,7 +49,7 @@ export function CarteAutonomieObjectifs({ participant, onModifier }: {
     participant.codePortail && { terme: 'Digicode', texte: participant.codePortail },
   ] as ({ terme: string; texte: string } | false | null | undefined | '')[]).filter((l): l is { terme: string; texte: string } => Boolean(l));
 
-  if (objectifs.length === 0 && aides.length === 0 && !sansAide && materiel.length === 0 && lignes.length === 0) return null;
+  if (objectifs.length === 0 && aides.length === 0 && !sansAide && materiel.length === 0 && lignes.length === 0 && lignesActivites.length === 0) return null;
 
   return (
     <div className="carte-fiche bg-white rounded-[18px] p-4 sm:p-5 shadow-sm" style={{ border: '1px solid #E2EEEE' }} data-testid="carte-autonomie-objectifs">
@@ -83,6 +91,21 @@ export function CarteAutonomieObjectifs({ participant, onModifier }: {
               {aides.length > 1 && <> (principale) · {aides.slice(1).join(' · ')}</>}
             </p>
           )}
+        </div>
+      )}
+
+      {/* Activités (21/12/2026) : préférences et envies, pour bâtir un programme qui plaît. */}
+      {lignesActivites.length > 0 && (
+        <div className="mb-4" data-testid="fiche-activites">
+          <Titre>Activités physiques</Titre>
+          <div className="space-y-1">
+            {lignesActivites.map(l => (
+              <div key={l.terme} className="ligne-fiche flex gap-2 text-[13px] leading-relaxed" style={{ color: '#3D4C5A' }}>
+                <span className="flex-shrink-0 font-bold" style={{ color: 'var(--color-ink)' }}>{l.terme}</span>
+                <span>{l.texte}</span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
