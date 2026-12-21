@@ -1043,6 +1043,8 @@ export interface PathologieActuelle {
   limitations?: string;
   precautions?: string;
   observations?: string;
+  /** Antécédent « pathologie chronique » d'où elle a été reprise, pour ne pas le reproposer. */
+  antecedentOrigine?: string;
 }
 
 export interface AntecedentFamilial {

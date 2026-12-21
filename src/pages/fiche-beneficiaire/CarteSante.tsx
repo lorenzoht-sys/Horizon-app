@@ -20,8 +20,8 @@ export function CarteSante({ participant, bilanInitial, onModifier }: {
   const contactsSante = participant.anamnese?.autonomie?.contactsSante ?? [];
   const anamnese = participant.anamnese;
   const cognition = anamnese?.cognition;
-  const pathologies = (anamnese?.pathologiesActuelles ?? []).filter(p => p.nom.trim() !== '');
-  const familiaux = (anamnese?.antecedentsFamiliaux ?? []).filter(a => a.pathologie.trim() !== '');
+  const pathologies = (anamnese?.pathologiesActuelles ?? []).filter(p => typeof p?.nom === 'string' && p.nom.trim() !== '');
+  const familiaux = (anamnese?.antecedentsFamiliaux ?? []).filter(a => typeof a?.pathologie === 'string' && a.pathologie.trim() !== '');
 
   const lignes = ([
     participant.pathologie && { icon: 'Pathologie', texte: participant.pathologie },

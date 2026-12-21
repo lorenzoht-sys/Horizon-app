@@ -79,10 +79,10 @@ function depuisAncienne(nomBrut: string): { categorie?: string; nom: string } {
  */
 export function historiqueActivites(ap: ActivitePhysiqueData | undefined): ActiviteHistorique[] {
   if (ap?.historique) return ap.historique;
-  const actuelles = (ap?.activitesActuelles ?? []).filter(a => a.trim() !== '').map((a, i): ActiviteHistorique => ({
+  const actuelles = (ap?.activitesActuelles ?? []).filter(a => typeof a === 'string' && a.trim() !== '').map((a, i): ActiviteHistorique => ({
     id: `ancienne-actuelle-${i}`, ...depuisAncienne(a), enCours: true,
   }));
-  const precedentes = (ap?.activitesPrecedentes ?? []).filter(a => a.nom.trim() !== '').map((a, i): ActiviteHistorique => ({
+  const precedentes = (ap?.activitesPrecedentes ?? []).filter(a => typeof a?.nom === 'string' && a.nom.trim() !== '').map((a, i): ActiviteHistorique => ({
     id: `ancienne-precedente-${i}`, ...depuisAncienne(a.nom), enCours: false,
     ...(a.periode ? { debut: a.periode } : {}), ...(a.niveau ? { niveau: a.niveau } : {}),
   }));
@@ -91,7 +91,6 @@ export function historiqueActivites(ap: ActivitePhysiqueData | undefined): Activ
 
 /** Les deux anciennes rubriques, réécrites depuis l'historique pour les écrans qui les lisent encore. */
 export function rubriquesHeritees(historique: ActiviteHistorique[]): { activitesActuelles: string[]; activitesPrecedentes: ActivitePrecedente[] } {
-  const libelle = (a: ActiviteHistorique) => a.nom.trim() || a.categorie || '';
   return {
     activitesActuelles: historique.filter(a => a.enCours && libelle(a)).map(libelle),
     activitesPrecedentes: historique.filter(a => !a.enCours && libelle(a)).map(a => ({
@@ -102,6 +101,11 @@ export function rubriquesHeritees(historique: ActiviteHistorique[]): { activites
   };
 }
 
+/** Nom affiché d'une activité ; tolère une ancienne valeur sans nom. */
+function libelle(a: ActiviteHistorique): string {
+  return (a.nom ?? '').trim() || a.categorie || '';
+}
+
 const AIMEES: AppreciationActivite[] = ['aime_beaucoup', 'aime_bien'];
 const NON_AIMEES: AppreciationActivite[] = ['naime_pas', 'naime_pas_du_tout'];
 
@@ -110,13 +114,20 @@ const NON_AIMEES: AppreciationActivite[] = ['naime_pas', 'naime_pas_du_tout'];
  * sont toujours appréciées), puis les autres appréciées, « aime beaucoup » avant « aime bien ».
  */
 export function activitesPreferees(historique: ActiviteHistorique[], classement: string[] | undefined): ActiviteHistorique[] {
-  const aimees = historique.filter(a => a.appreciation && AIMEES.includes(a.appreciation) && (a.nom.trim() || a.categorie));
+  const aimees = historique.filter(a => a.appreciation && AIMEES.includes(a.appreciation) && libelle(a));
   const parId = new Map(aimees.map(a => [a.id, a]));
-  const classees = (classement ?? []).map(id => parId.get(id)).filter((a): a is ActiviteHistorique => a != null);
+  const classees = [...new Set(classement ?? [])].map(id => parId.get(id)).filter((a): a is ActiviteHistorique => a != null);
   const restantes = aimees
     .filter(a => !classees.includes(a))
     .sort((x, y) => AIMEES.indexOf(x.appreciation!) - AIMEES.indexOf(y.appreciation!));
   return [...classees, ...restantes];
+}
+
+/** Classement réduit aux activités encore présentes, pour ne pas garder d'identifiants morts. */
+export function classementNettoye(classement: string[] | undefined, historique: ActiviteHistorique[]): string[] | undefined {
+  if (!classement) return undefined;
+  const ids = new Set(historique.map(a => a.id));
+  return [...new Set(classement)].filter(id => ids.has(id));
 }
 
 /** Activités que le bénéficiaire n'aime pas (à distinguer des précautions de santé). */
@@ -129,9 +140,11 @@ export function activitesNonAimees(historique: ActiviteHistorique[]): ActiviteHi
  * pour les reprendre en un clic, jamais copiés en silence (éviter le doublon, retour de Pierre).
  */
 export function pathologiesChroniquesAReprendre(antecedents: AntecedentMedical[], pathologies: PathologieActuelle[]): AntecedentMedical[] {
-  const noms = new Set(pathologies.map(p => p.nom.trim().toLowerCase()));
+  const noms = new Set(pathologies.map(p => (p.nom ?? '').trim().toLowerCase()).filter(Boolean));
+  const reprises = new Set(pathologies.map(p => p.antecedentOrigine).filter(Boolean));
   return antecedents.filter(a =>
     (a.type === 'pathologie_chronique' || a.typesAssocies?.includes('pathologie_chronique'))
+    && !reprises.has(a.id)
     && !noms.has((a.titre ?? '').trim().toLowerCase()));
 }
 
@@ -140,6 +153,7 @@ export function pathologieDepuisAntecedent(a: AntecedentMedical): PathologieActu
   return {
     id: nouvelId(),
     nom: a.titre?.trim() || 'Pathologie chronique',
+    antecedentOrigine: a.id,
     ...(a.date ? { diagnostic: a.date } : {}),
     ...(a.consequence ? { retentissement: a.consequence } : {}),
     ...(a.notes ? { observations: a.notes } : {}),
@@ -159,7 +173,6 @@ export function resumeActivites(ap: ActivitePhysiqueData | undefined, aDecouvrir
   enCours: string[]; preferees: string[]; nonAimees: string[]; aDecouvrir: string[];
 } {
   const historique = historiqueActivites(ap);
-  const libelle = (a: ActiviteHistorique) => a.nom.trim() || a.categorie || '';
   return {
     enCours: historique.filter(a => a.enCours).map(libelle).filter(Boolean),
     preferees: activitesPreferees(historique, ap?.classementPreferences).map(libelle),

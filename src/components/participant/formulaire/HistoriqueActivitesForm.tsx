@@ -75,8 +75,8 @@ export function HistoriqueActivitesForm({ value, onChange, classement, onClassem
 
             <div className="grid sm:grid-cols-2 gap-2">
               <div>
-                <span className="block text-xs font-medium text-gray-600 mb-1">Niveau</span>
-                <div className="flex gap-1.5">
+                <span id={`niveau-${a.id}`} className="block text-xs font-medium text-gray-600 mb-1">Niveau</span>
+                <div className="flex gap-1.5" role="group" aria-labelledby={`niveau-${a.id}`}>
                   {NIVEAUX.map(n => (
                     <button key={n} type="button" aria-pressed={a.niveau === n}
                       onClick={() => maj(a.id, { niveau: a.niveau === n ? null : n })}
@@ -92,8 +92,8 @@ export function HistoriqueActivitesForm({ value, onChange, classement, onClassem
             </div>
 
             <div>
-              <span className="block text-xs font-medium text-gray-600 mb-1">Appréciation</span>
-              <div className="flex flex-wrap gap-1.5">
+              <span id={`appreciation-${a.id}`} className="block text-xs font-medium text-gray-600 mb-1">Appréciation</span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={`appreciation-${a.id}`}>
                 {APPRECIATIONS.map(ap => (
                   <button key={ap.valeur} type="button" aria-pressed={a.appreciation === ap.valeur}
                     onClick={() => maj(a.id, { appreciation: a.appreciation === ap.valeur ? undefined : ap.valeur })}

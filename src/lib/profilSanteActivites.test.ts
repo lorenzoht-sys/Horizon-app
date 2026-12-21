@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { ActiviteHistorique, AntecedentMedical } from '../types';
 import {
   historiqueActivites, rubriquesHeritees, activitesPreferees, activitesNonAimees,
-  pathologiesChroniquesAReprendre, pathologieDepuisAntecedent, sousLignePathologie, resumeActivites, nettoyer,
+  pathologiesChroniquesAReprendre, pathologieDepuisAntecedent, sousLignePathologie, resumeActivites, nettoyer, classementNettoye,
 } from './profilSanteActivites';
 
 describe('historiqueActivites', () => {
@@ -104,5 +104,26 @@ describe('affichage dans la fiche', () => {
 describe('nettoyer', () => {
   it('retire un champ facultatif vidé, jamais un champ obligatoire', () => {
     expect(nettoyer({ id: 'p', nom: 'HTA', severite: 'Légère' }, { severite: '', nom: '' })).toEqual({ id: 'p', nom: '' });
+  });
+});
+
+describe('cas limites relevés en relecture (#336)', () => {
+  it("un antécédent chronique sans titre n'est plus reproposé une fois repris, même renommé", () => {
+    const sansTitre: AntecedentMedical = { id: 'x', type: 'pathologie_chronique' };
+    const reprise = pathologieDepuisAntecedent(sansTitre);
+    expect(reprise).toMatchObject({ nom: 'Pathologie chronique', antecedentOrigine: 'x' });
+    expect(pathologiesChroniquesAReprendre([sansTitre], [{ ...reprise, nom: 'Polyarthrite' }])).toEqual([]);
+  });
+
+  it('le classement perd les activités supprimées et ses doublons', () => {
+    const h: ActiviteHistorique[] = [{ id: 'a', nom: 'Vélo', enCours: true, appreciation: 'aime_bien' }];
+    expect(classementNettoye(['b', 'a', 'a'], h)).toEqual(['a']);
+    expect(classementNettoye(undefined, h)).toBeUndefined();
+    expect(activitesPreferees(h, ['a', 'a']).map(x => x.id)).toEqual(['a']);
+  });
+
+  it('une ancienne valeur mal formée ne fait pas planter la lecture', () => {
+    const malFormee = { activitesActuelles: [null, 'Marche'], activitesPrecedentes: [{}, { nom: 'Judo' }] } as unknown;
+    expect(historiqueActivites(malFormee as Parameters<typeof historiqueActivites>[0]).map(a => a.nom)).toEqual(['Marche', 'Judo']);
   });
 });

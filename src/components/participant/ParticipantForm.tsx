@@ -18,7 +18,7 @@ import { EMPTY_SED, computeSedScore, computeFSSScore, getSedProfil, getFSSProfil
 import { EtatPartageQuestionnaires } from '../bilan/EtatPartageBeneficiaire';
 import { HistoriqueActivitesForm } from './formulaire/HistoriqueActivitesForm';
 import { AntecedentsFamiliauxForm, PathologiesActuellesForm } from './formulaire/ProfilSanteForms';
-import { CATEGORIES_ACTIVITES, historiqueActivites, rubriquesHeritees } from '../../lib/profilSanteActivites';
+import { CATEGORIES_ACTIVITES, classementNettoye, historiqueActivites, rubriquesHeritees } from '../../lib/profilSanteActivites';
 import { ChoixMultiple, ChoixOuTexte, ChoixUnique, Echelle10, Echelle5, ToggleOuiNon } from './formulaire/Champs';
 import { ChutesForm } from './formulaire/ChutesForm';
 import { ContactsSanteForm } from './formulaire/ContactsSanteForm';
@@ -123,6 +123,9 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
 
   // ── Anamnèse (état de santé général) ────────────────────────────
   const [anamnese, setAnamnese] = useState<AnamneseData>({
+    // Tout ce que la fiche contient d'abord (21/12/2026) : les cases de partage sédentarité et
+    // fatigue n'étaient pas reprises, et réenregistrer la fiche retirait le partage sans le dire.
+    ...seed.anamnese,
     douleurQuotidienne: seed.anamnese?.douleurQuotidienne ?? null,
     fatigueQuotidienne: seed.anamnese?.fatigueQuotidienne ?? null,
     chutes: seed.anamnese?.chutes ?? {},
@@ -1134,7 +1137,10 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
       <Carte id="rubrique-activite" titre="Activité physique" aide="Activités pratiquées aujourd'hui et par le passé, et ce que le bénéficiaire en pense.">
         <HistoriqueActivitesForm
           value={anamnese.activitePhysique?.historique ?? []}
-          onChange={h => setAnamnese(a => ({ ...a, activitePhysique: { ...a.activitePhysique, historique: h, ...rubriquesHeritees(h) } }))}
+          onChange={h => setAnamnese(a => ({ ...a, activitePhysique: {
+            ...a.activitePhysique, historique: h, ...rubriquesHeritees(h),
+            classementPreferences: classementNettoye(a.activitePhysique?.classementPreferences, h),
+          } }))}
           classement={anamnese.activitePhysique?.classementPreferences}
           onClassementChange={ids => setAnamnese(a => ({ ...a, activitePhysique: { ...a.activitePhysique, classementPreferences: ids } }))}
         />
