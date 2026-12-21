@@ -62,11 +62,8 @@ export function prochaineSeanceDe<S extends Pick<Seance, 'participantId' | 'stat
     .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
 }
 
-export function formatDateLongue(date: string): string {
-  return new Date(date + 'T12:00').toLocaleDateString('fr-FR', {
-    day: 'numeric', month: 'long', year: 'numeric',
-  });
-}
+// « 5 mars 2026 » : copie identique regroupée dans dates.ts (lot Q-30) ; le nom reste exporté ici pour ses appelants.
+export { jourMoisAnnee as formatDateLongue } from './dates';
 
 interface ExerciceAffiche {
   id: string; nom: string; series?: number; repetitions?: number;

@@ -4,6 +4,7 @@ import type { CompteRenduSeance, ExerciceRealise } from '../../types/seance';
 import { entreeAUneAlerte, type JournalEntry } from '../../lib/journalAlertes';
 import type { EntreeCours } from '../../lib/coursCollectifs';
 import { niveauEffort, niveauBienEtre } from '../../lib/ressentiCours';
+import { jourSemaineMoisAbrege as formatDateCourte } from '../../lib/dates';
 
 export type { JournalEntry };
 
@@ -22,10 +23,6 @@ const PROGRESSION_CONFIG: Record<string, { emoji: string; label: string; color: 
 const HUMEUR_EMOJI: Record<string, string> = {
   'très bien': '😊', bien: '🙂', moyen: '😐', fatigué: '😓',
 };
-
-function formatDateCourte(date: string): string {
-  return new Date(date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
-}
 
 function ligneExercice(ex: ExerciceRealise): string {
   const parts: string[] = [];

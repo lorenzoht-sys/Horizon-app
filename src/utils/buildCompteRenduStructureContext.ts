@@ -6,12 +6,7 @@ import type { ChampFormulaire } from './detecterTypeTemplate';
 import { MARQUEURS, identiteDe, libelleAgeIA, masquerIdentiteConnue, versParticipantIA, type ParticipantIA } from './pseudonymiserIA';
 import { distanceTm6, resultatTm6 } from '../lib/tm6';
 import type { ProgressionContrat } from '../lib/progressionContrat';
-
-function fmtDate(d: string): string {
-  return new Date(d + (d.includes('T') ? '' : 'T12:00')).toLocaleDateString('fr-FR', {
-    day: 'numeric', month: 'long', year: 'numeric',
-  });
-}
+import { jourMoisAnneeSouple as fmtDate } from '../lib/dates';
 
 function buildBilanText(bilan: Bilan): string {
   const lines: string[] = [];

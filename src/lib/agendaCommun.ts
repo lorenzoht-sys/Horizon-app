@@ -114,9 +114,8 @@ export function heureToDate(date: string, heure: string): Date {
   return d;
 }
 
-export function formatDate(d: string): string {
-  return new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-}
+// « 12 janv. 2026 » : copie identique regroupée dans dates.ts (lot Q-30) ; le nom reste exporté ici pour ses appelants.
+export { jourMoisAbregeAnnee as formatDate } from './dates';
 
 // Jour de semaine JS (Date.getDay(), 0=dim) → clé attendue par
 // genererDatesSeances. Équivalent local de CLE_JOUR_PAR_DOW (PlanningGrilleView.tsx,

@@ -2,10 +2,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { useTarifsContrat } from '../../hooks/useTarifsContrat';
 import { dateCivileParis, totalFactureSeance } from '../../lib/tarifsContrats';
-
-function formatDateCourt(date: string): string {
-  return new Date(date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-}
+import { jourMoisAbregeAnnee as formatDateCourt } from '../../lib/dates';
 
 /**
  * Tarif d'un contrat (bug 07) — praticien uniquement, desktop uniquement,

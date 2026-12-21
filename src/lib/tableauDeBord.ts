@@ -2,6 +2,7 @@ import type { Bilan, Seance, SuiviBilans } from '../types';
 import { calculerNote, NORMES_SCORING } from '../data/norms';
 import { resultatTm6 } from './tm6';
 import { libelleEcheanceContrat } from './contratsARenouveler';
+import { dernierJourDuMois } from './dates';
 
 /**
  * Calculs du tableau de bord praticien (refonte du 23/11/2026, maquette validée par Lorenzo).
@@ -65,7 +66,7 @@ export interface ContexteBilan {
 function plusMois(iso: string, mois: number): string {
   const a = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)) - 1 + mois, j = Number(iso.slice(8, 10));
   const annee = a + Math.floor(m / 12), moisCible = ((m % 12) + 12) % 12;
-  const dernierJour = new Date(Date.UTC(annee, moisCible + 1, 0)).getUTCDate();
+  const dernierJour = dernierJourDuMois(annee, moisCible + 1);
   return new Date(Date.UTC(annee, moisCible, Math.min(j, dernierJour))).toISOString().slice(0, 10);
 }
 

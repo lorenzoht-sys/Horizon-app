@@ -2,9 +2,8 @@ export function formatDateLong(d: Date) {
   return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-export function formatDateCourt(d: string) {
-  return new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-}
+// « 12 janv. » : copie identique regroupée dans lib/dates.ts (lot Q-30) ; le nom reste exporté ici pour les écrans.
+export { jourMoisAbrege as formatDateCourt } from '../../../lib/dates';
 
 export const C = { // colors
   dark:    'var(--color-ink)',

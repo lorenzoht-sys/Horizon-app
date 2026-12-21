@@ -18,6 +18,7 @@ import {
   type IdentiteBeneficiaire, type ParticipantIA,
 } from './pseudonymiserIA';
 import type { ProgressionContrat } from '../lib/progressionContrat';
+import { jourMoisAnneeSouple as fmt } from '../lib/dates';
 
 export type ActionType = 'contre_indications' | 'compte_rendu' | 'compte_rendu_famille' | 'programme' | 'interpretation' | 'libre';
 
@@ -57,12 +58,6 @@ export function masquerExtrasIA<T extends ContexteExtrasIA>(extras: T, identite:
       messageMotivation: masquerIdentiteConnue(p.messageMotivation, identite),
     },
   };
-}
-
-function fmt(d: string): string {
-  return new Date(d + (d.includes('T') ? '' : 'T12:00')).toLocaleDateString('fr-FR', {
-    day: 'numeric', month: 'long', year: 'numeric',
-  });
 }
 
 /** Formate TOUS les scores d'un bilan en texte lisible pour le prompt.

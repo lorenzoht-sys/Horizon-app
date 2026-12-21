@@ -6,10 +6,7 @@ import type {
   Contrat, StatutContrat, StatutSeance, TypeStructure,
 } from '../types';
 import { libelleProgression, type ProgressionContrat } from '../lib/progressionContrat';
-
-function formatDateLongue(date: string): string {
-  return new Date(date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-}
+import { jourMoisAnnee as formatDateLongue } from '../lib/dates';
 
 // ── Contrat de suivi ─────────────────────────────────────────────────────────
 

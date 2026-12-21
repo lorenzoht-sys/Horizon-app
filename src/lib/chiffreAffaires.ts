@@ -7,6 +7,9 @@
 // Les saisies externes (SAP...) s'y ajoutent, rattachées à un bénéficiaire ; ce ne sont pas des pièces
 // comptables.
 
+import { ajouterMois } from './dates';
+import { dateCivileParis } from './tarifsContrats';
+
 /** Une ligne de chiffre_affaires_mensuel : un mois et un bénéficiaire. Montants en HT. */
 export interface LigneCA {
   /** Premier jour du mois, AAAA-MM-01. */
@@ -59,16 +62,12 @@ export function premierDuMois(date: string): string {
 
 /** Premier jour du mois en cours en date civile Paris (la règle de rattachement des factures se règle sur Paris). */
 export function moisCourantParis(instant: Date = new Date()): string {
-  const jour = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
-  return premierDuMois(jour);
+  return premierDuMois(dateCivileParis(instant));
 }
 
-/** Ajoute `n` mois (négatif pour reculer) à un mois AAAA-MM-01. */
-export function ajouterMois(mois: string, n: number): string {
-  const [a, m] = mois.split('-').map(Number);
-  const index = a * 12 + (m - 1) + n;
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}-01`;
-}
+// Ajoute `n` mois à un mois AAAA-MM-01 : regroupé dans dates.ts (lot Q-30) avec moisDecale de statistiques.ts,
+// dont il ne différait que par le suffixe « -01 ». Le nom reste exporté ici pour ses appelants.
+export { ajouterMois };
 
 /** « octobre 2026 » pour 2026-10-01. */
 export function libelleMois(mois: string): string {

@@ -15,6 +15,7 @@ import { ChevauchementError } from '../../utils/horaires';
 import { getAuthHeader } from '../../lib/supabase';
 import { PRESENTATIONS_FACTURE } from '../../lib/profilFacturation';
 import { progressionContrat, ratioProgression } from '../../lib/progressionContrat';
+import { jourMoisAbregeAnnee as formatDateCourt } from '../../lib/dates';
 
 const STATUT_BADGE: Record<string, { label: string; class: string }> = {
   actif:    { label: 'Actif',    class: 'bg-green-100 text-green-700' },
@@ -22,10 +23,6 @@ const STATUT_BADGE: Record<string, { label: string; class: string }> = {
   suspendu: { label: 'Suspendu', class: 'bg-orange-100 text-orange-700' },
   a_venir:  { label: 'À venir',  class: 'bg-blue-100 text-blue-700' },
 };
-
-function formatDateCourt(date: string): string {
-  return new Date(date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-}
 
 // Modification de la date de fin d'un contrat — en deux temps : d'abord la
 // saisie de la nouvelle date, puis (si des séances planifiées existent

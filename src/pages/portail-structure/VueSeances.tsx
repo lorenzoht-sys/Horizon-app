@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CalendarCheck, CalendarClock, CalendarDays, Download, FileText, TableProperties } from 'lucide-react';
 import { resumeMois, seancesAVenir, seancesRealiseesDuMois } from '../../lib/portailStructure';
+import { moisLocal } from '../../lib/dates';
 import { Carte, PaveDate, Vide } from './communs';
 import { T, dateCourte, dateLongue, dureeTexte, moisLong, styleBoutonLien } from './style';
 import { LIBELLES_DOCUMENTS, telechargerDocument, type DonneesPortail } from './donnees';
@@ -10,7 +11,7 @@ function moisPrecedents(mois: string, n: number): string[] {
   const [a, m] = mois.split('-').map(Number);
   return Array.from({ length: n }, (_, i) => {
     const d = new Date(a, m - 1 - i, 1);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    return moisLocal(d);
   });
 }
 

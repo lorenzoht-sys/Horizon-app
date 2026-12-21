@@ -17,6 +17,7 @@ import type { Bilan, Contrat, CoursCollectif, Participant, RaisonAnnulation, Sea
 import { distanceTm6 } from './tm6';
 import { LABEL_RAISON_ANNULATION } from './agendaCommun';
 import { trouverTarifApplicable, totalFactureSeance } from './tarifsContrats';
+import { dernierJourDuMois, moisDecale } from './dates';
 
 type SeanceStat = Pick<Seance, 'participantId' | 'date' | 'statut'> & Partial<Pick<Seance, 'dureeMinutes' | 'contratId' | 'motifAnnulation'>>;
 type CoursStat = Pick<CoursCollectif, 'date' | 'statut' | 'dureeMinutes'> & Partial<Pick<CoursCollectif, 'structureId'>>;
@@ -42,12 +43,8 @@ export function lundiDe(jour: string): string {
   return ajouterJours(jour, -((dow + 6) % 7));
 }
 
-/** « AAAA-MM » décalé de n mois. */
-export function moisDecale(cle: string, n: number): string {
-  const [a, m] = cle.split('-').map(Number);
-  const i = a * 12 + (m - 1) + n;
-  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
-}
+// « AAAA-MM » décalé de n mois : regroupé dans dates.ts (lot Q-30) ; le nom reste exporté ici pour ses appelants.
+export { moisDecale };
 
 /** Les `n` derniers mois « AAAA-MM », le mois de `aujourdhui` compris, du plus ancien au plus récent. */
 export function derniersMois(aujourdhui: string, n = 12): string[] {
@@ -114,7 +111,7 @@ export function activiteMoisADate(seances: readonly SeanceStat[], cours: readonl
   const j = Number(aujourdhui.slice(8, 10));
   const prec = moisDecale(aujourdhui.slice(0, 7), -1);
   const [pa, pm] = prec.split('-').map(Number);
-  const dernierJourPrec = new Date(Date.UTC(pa, pm, 0)).getUTCDate();
+  const dernierJourPrec = dernierJourDuMois(pa, pm);
   const finMois = `${aujourdhui.slice(0, 8)}31`;
   const prevuesInd = seances.filter(s => s.statut === 'planifiee' && s.date > aujourdhui && s.date <= finMois);
   const prevuesCol = cours.filter(c => c.statut === 'planifie' && c.date > aujourdhui && c.date <= finMois);

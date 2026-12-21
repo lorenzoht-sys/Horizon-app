@@ -193,10 +193,8 @@ export function resumeMois(
   };
 }
 
-/** Date civile AAAA-MM-JJ d'un objet Date, à l'heure locale (toISOString passe en UTC et recule d'un jour la nuit). */
-export function jourLocal(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+// Date civile locale : regroupée dans dates.ts (lot Q-30) ; le nom reste exporté ici pour ses appelants.
+export { jourLocal } from './dates';
 
 type SeanceAVenir =
   | { cle: string; date: string; heure: string; dureeMinutes: number | null; nature: 'collective'; titre: string; inscrits: number }

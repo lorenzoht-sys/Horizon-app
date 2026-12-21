@@ -31,6 +31,7 @@ import {
   partPremierBeneficiaire, portefeuille as calculerPortefeuille, parStructure, derniersMois, moisDecale,
   minutesRealisees, formaterHeures, ajouterJours, phrasesDuMois,
 } from '../lib/statistiques';
+import { jourMoisAbrege as dateCourte } from '../lib/dates';
 
 // Page « Mes stats » refondue le 2026-11-24 pour l'enseignant APA indépendant qui travaille aussi
 // pour des structures : ce qui rentre (le mois en cours vit dans les brouillons), ce qui reste dû, le
@@ -612,10 +613,6 @@ function BandeauDuMois({ prenom, phrases, progres }: {
 }
 
 // ─── Page principale ──────────────────────────────────────────────────────────
-
-function dateCourte(jour: string): string {
-  return new Date(`${jour}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-}
 
 function moisLong(cle: string): string {
   return MOIS_LONGS[Number(cle.slice(5, 7)) - 1].toLowerCase();

@@ -8,6 +8,7 @@ import {
   type LigneCA,
   type SaisieExterne,
 } from '../lib/chiffreAffaires';
+import { moisLocal } from '../lib/dates';
 
 // Suivi du chiffre d'affaires (page /factures/ca) : lecture par supabase.rpc('chiffre_affaires_mensuel')
 // et accès direct à ca_externe, tous deux sous la RLS du praticien connecté. Aucune route /api : le plan
@@ -97,7 +98,7 @@ export function useCaDouzeMois(): { lignes: LigneCA[]; chargement: boolean } {
     let annule = false;
     (async () => {
       const maintenant = new Date();
-      const mois = `${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, '0')}-01`;
+      const mois = `${moisLocal(maintenant)}-01`;
       const { debut, fin } = plageHistorique(mois, 12);
       const { data, error } = await supabase.rpc('chiffre_affaires_mensuel', { p_debut: debut, p_fin: fin });
       if (annule) return;

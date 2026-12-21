@@ -153,11 +153,46 @@ Visibilité de l'étape : aucune.
 ## Étape 3 : dates
 
 ### Q-30 : helper de dates unique (sans changement de comportement)
+- Statut : en revue (`claude/q-30-helper-dates`, 2026-12-20).
 - `src/lib/dates.ts` : `aujourdhui()`, `dernierJourDuMois`,
   `lundiDeLaSemaine`, `ajouterMois`, `jourLocal` ; fusion des formateurs
   dupliqués. Tests avec `TZ=Europe/Paris` et `vi.setSystemTime` : 00 h 30
   l'hiver, 01 h 30 l'été, 31 décembre 23 h 30, février bissextile,
   changement d'heure.
+- Fait : seules les copies identiques au caractère près ont été fusionnées.
+  Les exports existants restent en place, réexportés depuis `dates.ts`.
+  - `jourLocal` (portailStructure) et `moisLocal` (copies dans
+    `VueSeances.tsx` et `useChiffreAffaires.ts`).
+  - `moisDecale` (statistiques) et `ajouterMois` (chiffreAffaires, qui ne
+    s'en distinguait que par « -01 ») ; `dernierJourDuMois` (statistiques,
+    tableauDeBord).
+  - Libellés `fr-FR` lus à `T12:00` : `jourMoisAbregeAnnee` (agendaCommun
+    `formatDate`, ContratsTab, SectionTarifContrat), `jourMoisAnnee`
+    (ficheBeneficiaire, assistantContexte), `jourMoisAnneeSouple`
+    (promptAssistant, buildCompteRenduStructureContext),
+    `jourSemaineMoisAbrege` (CarteJournalSeance, CarteStats),
+    `jourMoisAbrege` (mobile `communs.tsx`, StatsPage).
+  - `moisCourantParis` réutilise `dateCivileParis` (même `Intl`, à
+    l'identique).
+  - `aujourdhui()` et `lundiDeLaSemaine` ne sont pas créés : il n'en
+    existait aucune copie strictement équivalente (knip refuse les exports
+    inutilisés).
+- Laissé volontairement (pas strictement équivalent) :
+  - `jourLocal` de `coursPatient.ts` et `ParticipantProfile.tsx:305`
+    (`toLocaleDateString('sv-SE')`, dépend des données ICU) ;
+  - `lundiDe`/`ajouterJours` (statistiques) contre
+    `lundiDeLaSemaine`/`ajouterJoursCalendaires` (horaires) : `Date.UTC`
+    décale les années 0 à 99 et normalise les dates invalides, ce que ne
+    fait pas l'analyse d'une chaîne ISO ;
+  - `fmt` des deux PDF de bilan (`new Date(d)` lit un jour seul en UTC,
+    relève de Q-32) ; `dateLongue`/`dateCourte` du portail (`slice(0, 10)`
+    de l'entrée) ; `ArchivesPage`, `DocumentsTab`, `AdminComptesPage`
+    (garde contre une date invalide) ; `getMondayISO` (liste blanche,
+    Q-32) ; `plusMois` (tableauDeBord, seul de son espèce) ;
+  - toutes les occurrences de la liste blanche de `dates.garde.test.ts`.
+    Seuls quatre numéros de ligne indicatifs y ont été décalés (ContratsTab,
+    statistiques, tableauDeBord, assistantContexte).
+- Visibilité : aucune.
 
 ### Q-31 : dates écrites en base
 - Après Q-02 et Q-30. Une seule PR.
