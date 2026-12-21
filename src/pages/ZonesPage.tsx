@@ -5,6 +5,7 @@ import '../lib/leafletInit';
 import { useZones } from '../hooks/useZones';
 import { useParticipants } from '../hooks/useParticipants';
 import PageWrapper from '../components/layout/PageWrapper';
+import OngletsCartes from '../components/map/OngletsCartes';
 import { MapPin, Save, RefreshCw, Pencil, Check, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import type { JourSemaine, ZoneGeographique } from '../types';
@@ -143,6 +144,7 @@ export default function ZonesPage() {
 
   return (
     <PageWrapper>
+      <OngletsCartes />
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>

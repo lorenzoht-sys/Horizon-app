@@ -29,7 +29,6 @@ export function OngletBilans({ participant, sortedBilans, latestBilan, onSupprim
             <RadarChart
               initial={sortedBilans.length > 1 ? sortedBilans[0] : null}
               current={latestBilan}
-              testsActifs={participant.testsActifs}
             />
           </div>
         </div>
