@@ -84,6 +84,17 @@ describe('filtrerBilan — résultats physiques', () => {
     expect(JSON.stringify(r)).not.toContain('note clinique');
   });
 
+  it("ne garde que les clés connues des résultats, ni ancien champ libre ni libellé TM6", () => {
+    const r = filtrerBilan(bilanBrut({
+      visible_beneficiaire: { apley: true, endurance: true },
+      apley_data: { score: 3, haut_d: 'C7', commentaire: 'texte libre ancien format', notes: 'x' },
+      tm6_mesures_par_minute: [{ bpm: 90, spo2: 97, kind: 'autre', label: 'texte libre du praticien' }],
+    }), false, false);
+    expect(r.apley_data).toEqual({ score: 3, haut_d: 'C7', notes: '' });
+    expect(r.tm6_mesures_par_minute).toEqual([{ bpm: 90, spo2: 97, kind: 'autre' }]);
+    expect(JSON.stringify(r)).not.toContain('texte libre');
+  });
+
   it('un Apley ou un Tinetti non partagé part à null, notes comprises', () => {
     const r = filtrerBilan(bilanBrut({ apley_data: { score: 3, notes: 'x' }, tinetti_data: { notes: 'y' } }), false, false);
     expect(r.apley_data).toBeNull();

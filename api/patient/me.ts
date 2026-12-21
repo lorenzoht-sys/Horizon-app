@@ -79,7 +79,17 @@ export function retirerColonnes<T extends Record<string, unknown>>(ligne: T, col
   return ligne;
 }
 
-const COLONNES_RESULTAT_AVEC_NOTES = ['apley_data', 'tinetti_data'];
+const CLES_RESULTAT_GARDEES: Record<string, string[]> = {
+  apley_data: ['haut_d', 'haut_g', 'bas_d', 'bas_g', 'score', 'cmDroiteDessus', 'cmGaucheDessus'],
+  tinetti_data: ['equilibre', 'marche'],
+};
+
+/** Copie d'un objet réduite aux clés données ; tout ce qui n'est pas un objet devient null. */
+function garderCles(v: unknown, cles: string[]): Record<string, unknown> | null {
+  if (!v || typeof v !== 'object') return null;
+  const source = v as Record<string, unknown>;
+  return Object.fromEntries(cles.filter(c => c in source).map(c => [c, source[c]]));
+}
 const COLONNES_SEDENTARITE = ['sedentarite_score', 'sedentarite_profil', 'sedentarite_reponses'];
 const COLONNES_FATIGUE = ['fatigue_score', 'fatigue_profil', 'fatigue_reponses'];
 
@@ -105,11 +115,16 @@ export function filtrerBilan(bilan: any, sedentariteVisible: boolean, fatigueVis
       for (const col of colonnes) bilan[col] = null;
     }
   }
-  // Les « Notes cliniques » de l'Apley et du Tinetti voyagent DANS le JSON du résultat : partager
-  // le score ne partage jamais ces notes (relecture de la PR #335). Vidées plutôt que retirées,
-  // le type attend une chaîne.
-  for (const col of COLONNES_RESULTAT_AVEC_NOTES) {
-    if (bilan[col] && typeof bilan[col] === 'object') bilan[col] = { ...bilan[col], notes: '' };
+  // Les JSON de résultat portent aussi du texte saisi par le praticien (« Notes cliniques » de
+  // l'Apley et du Tinetti, libellés des mesures minute par minute du TM6) : partager le résultat
+  // ne partage jamais ce texte (relectures de la PR #335). Liste FERMÉE des clés gardées, pour
+  // qu'une clé d'un ancien format ou ajoutée plus tard ne parte pas par défaut.
+  for (const [col, cles] of Object.entries(CLES_RESULTAT_GARDEES)) {
+    const v = bilan[col];
+    if (v && typeof v === 'object' && !Array.isArray(v)) bilan[col] = { ...garderCles(v, cles), notes: '' };
+  }
+  if (Array.isArray(bilan.tm6_mesures_par_minute)) {
+    bilan.tm6_mesures_par_minute = bilan.tm6_mesures_par_minute.map((m: unknown) => garderCles(m, ['bpm', 'spo2', 'kind']));
   }
   const flat = bilan.bilan_initial_data?.formulaireFlat?.data;
   if (!sedentariteVisible) {
