@@ -43,14 +43,32 @@ describe('axeEvalue', () => {
 
 describe('planRadar', () => {
   it('seules les quatre dimensions évaluées apparaissent, aucune à 0 par défaut', () => {
-    const plan = planRadar(quatreTests, null);
-    expect(plan).toEqual({ mode: 'radar', axes: ['equilibre', 'chairStand', 'tug', 'tm6'], superposerInitial: false, absentsInitial: [] });
+    expect(planRadar(quatreTests, null)).toEqual({
+      mode: 'radar', axes: ['equilibre', 'chairStand', 'tug', 'tm6'], superposerInitial: false, horsComparaison: [], tm6EnPasInitial: false,
+    });
   });
 
-  it("superpose le bilan initial seulement s'il est évalué sur tous les axes", () => {
-    expect(planRadar(quatreTests, quatreTests)).toMatchObject({ superposerInitial: true });
+  it('compare au bilan initial sur les dimensions communes ; un test ajouté ensuite est donné à part', () => {
+    expect(planRadar(quatreTests, quatreTests)).toMatchObject({ superposerInitial: true, horsComparaison: [] });
     const initialSansTm6 = bilan({ equilibre: { droite: 8, gauche: 9 }, chairStand30: 8, tug3m: 12 });
-    expect(planRadar(quatreTests, initialSansTm6)).toMatchObject({ superposerInitial: false, absentsInitial: ['tm6'] });
+    expect(planRadar(quatreTests, initialSansTm6)).toMatchObject({
+      mode: 'radar', axes: ['equilibre', 'chairStand', 'tug'], superposerInitial: true, horsComparaison: ['tm6'], tm6EnPasInitial: false,
+    });
+  });
+
+  it('TM6 initial mesuré en pas : comparaison gardée sur les autres axes, raison donnée (relecture du 21/12/2026)', () => {
+    const initialStepper = bilan({
+      equilibre: { droite: 8, gauche: 9 }, chairStand30: 8, tug3m: 12,
+      tm6: { ...bilan().tm6, mode: 'stepper', repetitions: 300 } as Bilan['tm6'],
+    });
+    expect(planRadar(quatreTests, initialStepper)).toMatchObject({
+      axes: ['equilibre', 'chairStand', 'tug'], superposerInitial: true, horsComparaison: ['tm6'], tm6EnPasInitial: true,
+    });
+  });
+
+  it('aucun test commun avec le bilan initial : bilan affiché seul', () => {
+    const initialAutre = bilan({ mocaScore: 22 });
+    expect(planRadar(quatreTests, initialAutre)).toMatchObject({ mode: 'radar', superposerInitial: false, horsComparaison: [] });
   });
 
   it('moins de 3 dimensions : barres au lieu du radar ; aucune : rien', () => {

@@ -19,25 +19,24 @@ interface Props {
   current: Bilan;
 }
 
+function moyenneMesuree(valeurs: (number | null | undefined)[]): number {
+  const mesurees = valeurs.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  return mesurees.length > 0 ? mesurees.reduce((a, b) => a + b, 0) / mesurees.length : 0;
+}
+
 function bilanAxisValue(key: TestKey, bilan: Bilan, normalize: ReturnType<typeof useNormalize>): number {
   switch (key) {
-    case 'equilibre': {
-      const moy = ((bilan.equilibre.droite ?? 0) + (bilan.equilibre.gauche ?? 0)) / 2;
-      return normalize.equilibre(moy);
-    }
+    // Moyenne des côtés MESURÉS (21/12/2026) : un seul côté saisi divisait le score par deux.
+    case 'equilibre': return normalize.equilibre(moyenneMesuree([bilan.equilibre.droite, bilan.equilibre.gauche]));
     case 'chairStand': return normalize.chairStand30(bilan.chairStand30 ?? 0);
-    case 'handGrip': {
-      const moy = ((bilan.handGrip.droite ?? 0) + (bilan.handGrip.gauche ?? 0)) / 2;
-      return normalize.handGrip(moy);
-    }
+    case 'handGrip': return normalize.handGrip(moyenneMesuree([bilan.handGrip.droite, bilan.handGrip.gauche]));
     case 'tug':       return normalize.tug3m(bilan.tug3m ?? 20);
     case 'souplesse': return normalize.souplesse(bilan.souplesse.valeur ?? -20);
     case 'tm6':       return normalize.tm6(distanceTm6(bilan.tm6) ?? 0);
     case 'memoire': {
       const mis = bilan.memoire.dubois?.scoreMIS;
       if (mis != null) return Math.round((mis / 10) * 100);
-      const moy = ((bilan.memoire.scoreImmediat ?? 0) + (bilan.memoire.scoreDiffere ?? 0)) / 2;
-      return normalize.memoire(moy);
+      return normalize.memoire(moyenneMesuree([bilan.memoire.scoreImmediat, bilan.memoire.scoreDiffere]));
     }
     case 'apley':
       return bilan.apley?.score != null ? Math.round((bilan.apley.score / 4) * 100) : 0;
@@ -64,7 +63,7 @@ function bilanAxisValue(key: TestKey, bilan: Bilan, normalize: ReturnType<typeof
   }
 }
 
-// Axes : ceux du bilan affiché (planRadar, 20/12/2026), plus les tests « actifs » du bénéficiaire.
+// Axes : ceux du bilan affiché, comparés au bilan initial sur les dimensions communes (planRadar).
 export default function RadarChart({ initial, current }: Props) {
   const normalize = useNormalize();
   const plan = planRadar(current, initial);
@@ -73,10 +72,26 @@ export default function RadarChart({ initial, current }: Props) {
     return <p className="text-sm text-gray-400 py-6 text-center">Aucun test de ce bilan ne se représente sur le radar.</p>;
   }
 
-  const absents = plan.absentsInitial.map(k => TEST_RADAR_LABELS[k]).join(', ');
-  const noteInitial = initial && !plan.superposerInitial
-    ? <p className="text-xs text-gray-500 mt-2">Bilan initial non superposé : non évalué au bilan initial ({absents}).</p>
-    : null;
+  // Dimensions du bilan affiché hors de la comparaison : données à part avec leur score, et la
+  // raison (TM6 mesuré en pas au bilan initial, ou test non fait au bilan initial).
+  const horsComparaison = plan.horsComparaison.filter(k => !(k === 'tm6' && plan.tm6EnPasInitial));
+  const noteInitial = initial ? (
+    <div className="text-xs text-gray-500 mt-2 space-y-1">
+      {!plan.superposerInitial && <p>Aucun test en commun avec le bilan initial : ce bilan est affiché seul.</p>}
+      {horsComparaison.length > 0 && (
+        <p>
+          Non évalué au bilan initial, donc hors comparaison :{' '}
+          {horsComparaison.map(k => `${TEST_RADAR_LABELS[k]} ${Math.round(bilanAxisValue(k, current, normalize))}/100`).join(', ')}.
+        </p>
+      )}
+      {plan.tm6EnPasInitial && (
+        <p>
+          Endurance {Math.round(bilanAxisValue('tm6', current, normalize))}/100 : le test de marche du bilan initial
+          a été mesuré en pas ou en tours, il ne se compare pas à une distance.
+        </p>
+      )}
+    </div>
+  ) : null;
 
   if (plan.mode === 'barres') {
     // Moins de 3 dimensions : un radar ne dessinerait qu'un trait. Barres à la place (même échelle 0-100).
