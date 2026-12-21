@@ -74,6 +74,10 @@ test.describe('Création d\'un contrat sur mobile (route fusionnée /contrat/nou
       // Note unique : sert de marqueur pour la vérification ET le nettoyage.
       await page.getByPlaceholder(/séances prescrites par le Dr/).fill(marqueur);
 
+      // Le bénéficiaire partagé peut déjà avoir un contrat sur ce mois : le formulaire avertit alors
+      // (second contrat = deux factures le même mois, 21/12/2026) et demande une confirmation.
+      const secondContrat = page.getByLabel('Créer quand même un second contrat');
+      if (await secondContrat.isVisible()) await secondContrat.check();
       await page.getByRole('button', { name: 'Créer le contrat et générer les séances' }).click();
 
       // Le contrat ne génère plus les séances automatiquement : la génération
