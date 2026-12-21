@@ -28,7 +28,7 @@
 import { addMinutes, genererDatesSeances, jourDeSemaineCalendaire, lundiDeLaSemaine, CYCLE_SEMAINES } from '../utils/horaires.js';
 import type { PeriodiciteContrat } from '../types/index.js';
 
-export type CleJour = 'lun' | 'mar' | 'mer' | 'jeu' | 'ven' | 'sam' | 'dim';
+type CleJour = 'lun' | 'mar' | 'mer' | 'jeu' | 'ven' | 'sam' | 'dim';
 
 const ORDRE: CleJour[] = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
 /** getUTCDay() → clé : 0 = dimanche. */

@@ -13,7 +13,7 @@ import { ajouterJoursCalendaires } from '../utils/horaires';
 import { rythmeReelDuContrat } from '../utils/repriseContrat';
 import { genererSeancesDuRythme, type Rythme, type SeanceGeneree } from './rythmeContrat';
 
-export interface ChoixDuree { libelle: string; dateFin: string }
+interface ChoixDuree { libelle: string; dateFin: string }
 
 /** Durées proposées, comptées depuis la fin actuelle (même jour, fin de mois ramenée), ou depuis aujourd'hui si elle est passée. */
 export function choixDeProlongation(contrat: Pick<Contrat, 'dateFin'>, aujourdhuiStr: string): ChoixDuree[] {
@@ -25,7 +25,7 @@ export function choixDeProlongation(contrat: Pick<Contrat, 'dateFin'>, aujourdhu
   ];
 }
 
-export type PlanProlongation =
+type PlanProlongation =
   | { erreur: string }
   | {
       /** Premier jour des nouvelles séances : lendemain de la fin actuelle, jamais avant aujourd'hui. */
