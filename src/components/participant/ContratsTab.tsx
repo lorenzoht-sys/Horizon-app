@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import type { Contrat, Seance } from '../../types';
 import ModalGenerationContrat from './ModalGenerationContrat';
 import ModalProlongerContrat from './ModalProlongerContrat';
+import { decrireRythme } from '../../lib/rythmeContrat';
 import SectionTarifContrat from './SectionTarifContrat';
 import SectionPayeurContrat from './SectionPayeurContrat';
 import { evaluerReprise, calculerSeancesReprise, rythmeReelDuContrat } from '../../utils/repriseContrat';
@@ -297,10 +298,12 @@ export default function ContratsTab({ participantId }: Props) {
       const partSeances = nb > 0
         ? ` — ${nb} séance${nb > 1 ? 's' : ''} replanifiée${nb > 1 ? 's' : ''}`
         : ' — aucune séance à replanifier';
+      // Le rythme repris est dit au praticien : il est aussi écrit sur le contrat.
+      const partRythme = rythme.source === 'agenda' && nb > 0 ? ` au rythme de votre agenda (${decrireRythme(rythme)})` : '';
       toast.success(
         decision.type === 'prolonge'
-          ? `Contrat repris et prolongé jusqu'au ${formatDateCourt(decision.nouvelleDateFin)}${partSeances}`
-          : `Contrat repris${partSeances}`
+          ? `Contrat repris et prolongé jusqu'au ${formatDateCourt(decision.nouvelleDateFin)}${partSeances}${partRythme}`
+          : `Contrat repris${partSeances}${partRythme}`
       );
     } catch (err) {
       // Un créneau libre avant la pause a pu être attribué à quelqu'un

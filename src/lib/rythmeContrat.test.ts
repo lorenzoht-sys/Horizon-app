@@ -54,6 +54,20 @@ describe('deduireRythme', () => {
     expect(colonnesDuRythme(r)?.nb_seances_semaine).toBe(1);
   });
 
+  it('deux séances par semaine dont une seule régulière : jamais réduit à une, le contrat fait foi', () => {
+    // Seconde relecture du 21/12/2026 : mardi 10:00 fixe + vendredi à une heure qui varie (A),
+    // ou + une deuxième séance dont le jour tourne (B).
+    const c2: ContratRythme = { ...contrat, joursFixe: ['mar', 'ven'], dureesSeances: [45, 45] };
+    const heures = ['10:00', '14:00', '11:00', '16:00'];
+    const a = [...serie('2026-11-03', 7, '10:00'), ...Array.from({ length: 7 }, (_, i) => ({ ...serie('2026-11-06', 7)[i], heureDebut: heures[i % 4] }))];
+    const ra = deduireRythme({ contrat: c2, seances: a, avant: '2026-12-21' });
+    expect(ra).toEqual(rythmeDuContrat(c2));
+    expect(genererSeancesDuRythme({ rythme: ra, debut: '2027-01-04', fin: '2027-01-17', datesCouvertes: [] })).toHaveLength(4);
+    const decalages = [2, 3, -1];
+    const b = [...serie('2026-11-03', 7, '14:00'), ...serie('2026-11-03', 7, '09:00').map((s, i) => ({ ...s, date: ajouterJoursCalendaires(s.date, decalages[i % 3]) }))];
+    expect(deduireRythme({ contrat: c2, seances: b, avant: '2026-12-21' }).source).toBe('contrat');
+  });
+
   it("changement d'heure le même jour : la nouvelle heure l'emporte", () => {
     const seances = [...serie('2026-09-03', 10, '09:00'), ...serie('2026-11-12', 6, '16:30')];
     expect(deduireRythme({ contrat, seances, avant: '2026-12-21' }).creneaux)

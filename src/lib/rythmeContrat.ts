@@ -16,7 +16,8 @@
 // dernières semaines où le contrat a eu des séances. Une séance déplacée une fois ne compte pas ;
 // « cette séance et les suivantes » déplacées du mardi au jeudi depuis 3 semaines font du jeudi le
 // nouveau créneau. Un agenda irrégulier (séance placée un jour différent chaque semaine selon la
-// tournée) ne donne aucun créneau : le contrat fait foi. Cette exigence empêche aussi de doubler la
+// tournée) ne donne aucun créneau : le contrat fait foi. Le rythme lu doit aussi être complet (autant
+// de créneaux que de séances par semaine réellement pratiquées), sinon le contrat fait foi. Cette exigence empêche aussi de doubler la
 // fréquence : chaque créneau retenu est réellement hebdomadaire (relecture du 21/12/2026, qui avait
 // refusé une première règle « 2 fois en 12 semaines » : un jour tournant donnait 3 séances par semaine).
 //
@@ -91,6 +92,17 @@ function dureeDe(s: SeanceRythme, heureDebut: string): number | null {
     if (d > 0) return d;
   }
   return null;
+}
+
+/** Nombre de séances le plus fréquent par semaine observée ; à égalité, le plus grand. */
+function frequenceHabituelle(comptes: number[]): number {
+  const compte = new Map<number, number>();
+  for (const c of comptes) compte.set(c, (compte.get(c) ?? 0) + 1);
+  let meilleure = 0, vue = 0;
+  for (const [valeur, n] of compte) {
+    if (n > vue || (n === vue && valeur > meilleure)) { meilleure = valeur; vue = n; }
+  }
+  return meilleure;
 }
 
 /** Valeur la plus fréquente ; à égalité, la plus récente (les tableaux sont dans l'ordre des dates). */
@@ -175,6 +187,17 @@ export function deduireRythme(params: { contrat: ContratRythme; seances: SeanceR
     if (!actuel || g.derniere > actuel.derniere) parJour.set(g.jour, g);
   }
   if (parJour.size === 0) return declare;
+
+  // Le rythme lu doit être COMPLET : autant de créneaux que de séances par semaine réellement
+  // pratiquées. Sinon (2 séances par semaine dont une seule à jour et heure fixes), il ferait passer
+  // le contrat à 1 séance par semaine, reconduite chaque année par le cron (seconde relecture du
+  // 21/12/2026). Dans le doute, le contrat fait foi.
+  const parSemaine = new Map<number, number>();
+  for (const s of utiles) {
+    const sem = semaineDe(s.date);
+    if (observees.has(sem)) parSemaine.set(sem, (parSemaine.get(sem) ?? 0) + 1);
+  }
+  if (parJour.size !== frequenceHabituelle([...parSemaine.values()])) return declare;
 
   const dureeParDefaut = (jour: CleJour) =>
     declare.creneaux.find(c => c.jour === jour)?.dureeMinutes ?? declare.creneaux[0]?.dureeMinutes ?? contrat.dureeMinutes ?? 45;
