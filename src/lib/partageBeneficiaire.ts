@@ -22,17 +22,33 @@
 
 import type { Bilan } from '../types';
 import { resultatTm6 } from './tm6';
+import { computeBergScore } from '../data/berg';
+import { computeTinettiScores } from '../data/tinetti';
+import { apleyRenseigne } from './apley';
+import { CLES_PARTAGE, type ClePartage } from './colonnesPartage';
 
-/** Les cinq résultats partageables, dans l'ordre d'affichage. */
-const CLES_PARTAGE = ['equilibre', 'force', 'handGrip', 'mobilite', 'endurance'] as const;
-type ClePartage = (typeof CLES_PARTAGE)[number];
 
-const LIBELLES_PARTAGE: Record<ClePartage, string> = {
-  equilibre: 'Équilibre',
-  force: 'Force jambes',
-  handGrip: 'Force mains',
-  mobilite: 'Mobilité',
-  endurance: 'Endurance',
+
+/**
+ * Nom du test tel que le praticien le connaît (« Test de marche de 6 minutes »), et non plus la
+ * catégorie (« Endurance ») : retour de Pierre du 20/12/2026, « retrouver directement les noms des
+ * tests réellement effectués ». Les clés restent celles déjà enregistrées.
+ */
+export const NOMS_TESTS_PARTAGE: Record<ClePartage, string> = {
+  equilibre: 'Équilibre unipodal',
+  force: 'Lever de chaise 30 s',
+  handGrip: 'Hand Grip',
+  mobilite: 'Timed Up and Go',
+  endurance: 'Test de marche de 6 minutes',
+  souplesse: 'Distance doigts-sol',
+  marche10m: 'Marche 10 m',
+  berg: 'Échelle de Berg',
+  tinetti: 'Tinetti (POMA)',
+  apley: 'Souplesse des épaules (Apley)',
+  adl: 'ADL / IADL',
+  memoire: 'Mémoire (Dubois)',
+  moca: 'MoCA',
+  eva: 'Douleur (EVA)',
 };
 
 type EtatResultat = {
@@ -44,19 +60,46 @@ type EtatResultat = {
   partage: boolean;
 };
 
-/** Valeur du test correspondant à une clé de partage, côté modèle React. */
-function valeurResultat(bilan: Bilan, cle: ClePartage): number | null | undefined {
+function nombre(v: number | null | undefined): boolean {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+/** Vrai si le bilan a un résultat pour ce test (côté modèle React ; un objet vide ne compte pas). */
+function testRenseigne(bilan: Bilan, cle: ClePartage): boolean {
   switch (cle) {
-    case 'equilibre': return bilan.equilibre?.droite ?? bilan.equilibre?.gauche;
-    case 'force': return bilan.chairStand30;
-    case 'handGrip': return bilan.handGrip?.droite ?? bilan.handGrip?.gauche;
-    case 'mobilite': return bilan.tug3m;
-    case 'endurance': return resultatTm6(bilan.tm6).valeur;
+    case 'equilibre': return nombre(bilan.equilibre?.droite) || nombre(bilan.equilibre?.gauche);
+    case 'force': return nombre(bilan.chairStand30);
+    case 'handGrip': return nombre(bilan.handGrip?.droite) || nombre(bilan.handGrip?.gauche);
+    case 'mobilite': return nombre(bilan.tug3m);
+    case 'endurance': return bilan.tm6 != null && resultatTm6(bilan.tm6).valeur != null;
+    case 'souplesse': return nombre(bilan.souplesse?.valeur);
+    case 'marche10m': return nombre(bilan.marche10m?.habituel) || nombre(bilan.marche10m?.max);
+    case 'berg': return computeBergScore(bilan.berg) !== null;
+    case 'tinetti': return computeTinettiScores(bilan.tinetti) !== null;
+    case 'apley': return apleyRenseigne(bilan.apley);
+    case 'adl': return bilan.adl != null || bilan.iadl != null;
+    case 'memoire': return nombre(bilan.memoire?.dubois?.scoreMIS) || nombre(bilan.memoire?.scoreImmediat) || nombre(bilan.memoire?.scoreDiffere);
+    case 'moca': return nombre(bilan.mocaScore);
+    case 'eva': return nombre(bilan.douleurEva);
   }
 }
 
+/** Tests remplis dans ce bilan, dans l'ordre du catalogue : la liste des cases à proposer. */
+export function testsRealises(bilan: Bilan): ClePartage[] {
+  return CLES_PARTAGE.filter(cle => testRenseigne(bilan, cle));
+}
+
+/** Nouvelle valeur de `visibleBeneficiaire` avec ces tests cochés (true) ou décochés (false). */
+export function avecPartage(
+  visible: Bilan['visibleBeneficiaire'], cles: readonly ClePartage[], partage: boolean,
+): NonNullable<Bilan['visibleBeneficiaire']> {
+  const suite = { ...(visible ?? {}) };
+  for (const cle of cles) suite[cle] = partage;
+  return suite;
+}
+
 /**
- * État de partage des cinq résultats d'un bilan.
+ * État de partage des résultats d'un bilan, un par test du catalogue.
  *
  * `renseigne` et `partage` sont distincts à dessein : un résultat non saisi et
  * un résultat saisi mais non coché se ressemblent côté bénéficiaire (rien ne
@@ -67,8 +110,8 @@ export function etatPartageBilan(bilan: Bilan): EtatResultat[] {
   const visible = bilan.visibleBeneficiaire ?? {};
   return CLES_PARTAGE.map(cle => ({
     cle,
-    label: LIBELLES_PARTAGE[cle],
-    renseigne: valeurResultat(bilan, cle) != null,
+    label: NOMS_TESTS_PARTAGE[cle],
+    renseigne: testRenseigne(bilan, cle),
     partage: visible[cle] === true,
   }));
 }
@@ -140,10 +183,3 @@ export function etatProgresBeneficiaire(bilans: Bilan[], nbProgressions: number)
   if (bilans.length < 2) return { etat: 'un_seul_bilan' };
   return { etat: 'partage_non_comparable' };
 }
-
-/**
- * Tests partagés sur un bilan mais pas sur l'autre, donc non comparables.
- *
- * Côté praticien uniquement : nomme exactement les cases à cocher pour que la
- * progression apparaisse.
- */

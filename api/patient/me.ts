@@ -11,6 +11,7 @@ import { COLONNES_SEANCE_EXPOSEE } from '../_lib/colonnesSeancesExposees.js';
 import { lireLignesCoursPatient, construireCoursPatient } from '../_lib/coursPatient.js';
 import { captureMessage } from '../_lib/sentry.js';
 import { lireFacturesPatient } from '../_lib/facturesPatient.js';
+import { CLES_PARTAGE, COLONNES_PAR_RESULTAT } from '../../src/lib/colonnesPartage.js';
 
 // Contrôle de partage bénéficiaire — voir supabase/migrations/20260713_visibilite_beneficiaire.sql
 // et src/types/index.ts (VisibiliteBeneficiaire, Bilan.visibleBeneficiaire).
@@ -39,18 +40,8 @@ export const VISIBILITE_DEFAULT = {
 };
 
 // Colonnes DB d'un bilan à retirer quand le résultat correspondant n'est pas
-// explicitement partagé (bilans.visible_beneficiaire, défaut : tout caché).
-const COLONNES_PAR_RESULTAT: Record<string, string[]> = {
-  equilibre: ['equilibre_droite', 'equilibre_gauche'],
-  force: ['chair_stand_30'],
-  handGrip: ['hand_grip_droite', 'hand_grip_gauche'],
-  mobilite: ['tug_3m'],
-  endurance: [
-    'tm6_distance_metres', 'tm6_repetitions', 'tm6_fc_avant', 'tm6_fc_apres',
-    'tm6_fc_1min', 'tm6_fc_2min', 'tm6_spo2_avant', 'tm6_spo2_apres',
-    'tm6_spo2_1min', 'tm6_spo2_2min', 'tm6_borg_rpe',
-  ],
-};
+// explicitement partagé (bilans.visible_beneficiaire, défaut : tout caché) :
+// une case par test depuis le 21/12/2026, voir src/lib/colonnesPartage.ts.
 
 // ── Colonnes internes, jamais envoyées au bénéficiaire (2026-11-12) ───────
 // `participants` et `bilans` sont lus en select('*') : la carte santé et les
@@ -62,8 +53,8 @@ const COLONNES_PAR_RESULTAT: Record<string, string[]> = {
 // DossierPDF en mode « patient », ProgrammePDF, src/lib/anamnese.ts — et qui
 // n'a rien à faire dans son navigateur : coordonnées bancaires, trace du
 // consentement, étiquettes et contexte rédigés par le praticien, code de
-// porte et personne à prévenir (utiles au praticien en tournée), scores
-// cognitifs et notes de travail du bilan.
+// porte et personne à prévenir (utiles au praticien en tournée). Pour les
+// bilans, voir COLONNES_BILAN_INTERNES et COLONNES_PAR_RESULTAT ci-dessous.
 // Avant d'en retirer une : vérifier qu'elle est lue côté bénéficiaire.
 // `profil_handicap` n'y figure PAS : le PDF du programme s'en sert.
 export const COLONNES_PARTICIPANT_INTERNES = [
@@ -71,11 +62,14 @@ export const COLONNES_PARTICIPANT_INTERNES = [
   'code_portail', 'personne_contact', 'coordonnees_lat', 'coordonnees_lng', 'beneficiaire_sap',
 ] as const;
 
+// Depuis le 21/12/2026, les résultats des tests (mémoire, MoCA, Berg, ADL…) ne sont plus
+// dans cette liste : chacun suit la case de son test (COLONNES_PAR_RESULTAT), décochée par
+// défaut. Y entrent en revanche les notes et l'interprétation rédigées pour le praticien et les
+// notes de pauses du TM6 : la carte de santé du bénéficiaire les imprimait, le bénéficiaire voit
+// désormais le message qui lui est destiné (message_client).
 export const COLONNES_BILAN_INTERNES = [
-  'memoire_score_immediat', 'memoire_score_differe', 'memoire_dubois', 'moca_score',
-  'berg_data', 'adl_data', 'iadl_data', 'apley_data', 'douleur_eva',
-  'marche10m_habituel', 'marche10m_max',
   'points_vigilance', 'objectifs_suivants', 'notes_bilan', 'profil_enrichi',
+  'notes_professionnelles', 'interpretation_ia', 'tm6_notes_pauses',
 ] as const;
 
 /** Retire des colonnes d'une ligne DB brute. Mutation en place : la ligne
@@ -85,6 +79,17 @@ export function retirerColonnes<T extends Record<string, unknown>>(ligne: T, col
   return ligne;
 }
 
+const CLES_RESULTAT_GARDEES: Record<string, string[]> = {
+  apley_data: ['haut_d', 'haut_g', 'bas_d', 'bas_g', 'score', 'cmDroiteDessus', 'cmGaucheDessus'],
+  tinetti_data: ['equilibre', 'marche'],
+};
+
+/** Copie d'un objet réduite aux clés données ; tout ce qui n'est pas un objet devient null. */
+function garderCles(v: unknown, cles: string[]): Record<string, unknown> | null {
+  if (!v || typeof v !== 'object') return null;
+  const source = v as Record<string, unknown>;
+  return Object.fromEntries(cles.filter(c => c in source).map(c => [c, source[c]]));
+}
 const COLONNES_SEDENTARITE = ['sedentarite_score', 'sedentarite_profil', 'sedentarite_reponses'];
 const COLONNES_FATIGUE = ['fatigue_score', 'fatigue_profil', 'fatigue_reponses'];
 
@@ -104,10 +109,23 @@ function retirerClesFlat(flat: Record<string, unknown> | undefined, cles: string
 export function filtrerBilan(bilan: any, sedentariteVisible: boolean, fatigueVisible: boolean): any {
   retirerColonnes(bilan, COLONNES_BILAN_INTERNES);
   const visible = bilan.visible_beneficiaire ?? {};
-  for (const [resultat, colonnes] of Object.entries(COLONNES_PAR_RESULTAT)) {
-    if (visible[resultat] !== true) {
+  for (const cle of CLES_PARTAGE) {
+    const colonnes = COLONNES_PAR_RESULTAT[cle];
+    if (visible[cle] !== true) {
       for (const col of colonnes) bilan[col] = null;
     }
+  }
+  // Les JSON de résultat portent aussi du texte saisi par le praticien (« Notes cliniques » de
+  // l'Apley et du Tinetti, libellés des mesures minute par minute du TM6) : partager le résultat
+  // ne partage jamais ce texte (relectures de la PR #335). Liste FERMÉE des clés gardées, pour
+  // qu'une clé d'un ancien format ou ajoutée plus tard ne parte pas par défaut.
+  for (const [col, cles] of Object.entries(CLES_RESULTAT_GARDEES)) {
+    const v = bilan[col];
+    if (v == null) continue;
+    bilan[col] = typeof v === 'object' && !Array.isArray(v) ? { ...garderCles(v, cles), notes: '' } : null;
+  }
+  if (Array.isArray(bilan.tm6_mesures_par_minute)) {
+    bilan.tm6_mesures_par_minute = bilan.tm6_mesures_par_minute.map((m: unknown) => garderCles(m, ['bpm', 'spo2', 'kind']));
   }
   const flat = bilan.bilan_initial_data?.formulaireFlat?.data;
   if (!sedentariteVisible) {

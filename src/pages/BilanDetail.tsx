@@ -10,16 +10,8 @@ import ComparisonTable from '../components/charts/ComparisonTable';
 import { calculerNotesAuto } from '../components/export/FicheBilanPDF';
 import { exportFicheBilanPDF, exportFicheBilanBeneficiairePDF } from '../components/export/pdfALaDemande';
 import { ArrowLeft, Calendar, MessageSquare, StickyNote, Target, AlertTriangle, FileText, TrendingUp, Share2 } from 'lucide-react';
-type CleResultatPartageable = 'equilibre' | 'force' | 'handGrip' | 'mobilite' | 'endurance';
 import { EtatPartageBilan } from '../components/bilan/EtatPartageBeneficiaire';
-
-const PARTAGE_ITEMS: { key: CleResultatPartageable; label: string }[] = [
-  { key: 'equilibre', label: 'Équilibre' },
-  { key: 'force', label: 'Force jambes' },
-  { key: 'handGrip', label: 'Force mains' },
-  { key: 'mobilite', label: 'Mobilité' },
-  { key: 'endurance', label: 'Endurance' },
-];
+import PartageParTest from '../components/bilan/PartageParTest';
 
 
 export default function BilanDetail() {
@@ -127,24 +119,10 @@ export default function BilanDetail() {
         <div className="mb-3">
           <EtatPartageBilan bilan={bilan} />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {PARTAGE_ITEMS
-            .filter(item => (bilan.notesBilan ?? calculerNotesAuto(bilan))[item.key] !== undefined)
-            .map(item => (
-              <label key={item.key}
-                className="flex items-center justify-between bg-gray-50 border border-gray-100 rounded-xl px-4 py-2.5 cursor-pointer">
-                <span className="text-sm font-medium text-gray-600">{item.label}</span>
-                <input
-                  type="checkbox"
-                  checked={bilan.visibleBeneficiaire?.[item.key] === true}
-                  onChange={e => updateBilan(participant.id, bilan.id, {
-                    visibleBeneficiaire: { ...bilan.visibleBeneficiaire, [item.key]: e.target.checked },
-                  })}
-                  className="w-4 h-4 accent-secondary"
-                />
-              </label>
-            ))}
-        </div>
+        <PartageParTest
+          bilan={bilan}
+          onChange={visibleBeneficiaire => updateBilan(participant.id, bilan.id, { visibleBeneficiaire })}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">

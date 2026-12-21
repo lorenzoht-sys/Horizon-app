@@ -392,8 +392,13 @@ export default function DossierPDF({
     })(),
   ].filter((r): r is TestRow => r !== null) : [];
 
-  const interpTextRaw = dernierBilan?.interpretationIA?.textePro
-    ?? (dernierBilan?.notesProfessionnelles?.trim() ? dernierBilan.notesProfessionnelles : null);
+  // Carte de santé du bénéficiaire (mode « patient ») : le message que le praticien lui destine,
+  // jamais l'interprétation professionnelle ni les notes de travail (21/12/2026, retour de Pierre :
+  // « le partage d'un PDF complet ne doit pas rendre accessibles des informations confidentielles »).
+  const interpTextRaw = !isPraticien
+    ? (dernierBilan?.messageClient?.trim() ? dernierBilan.messageClient : null)
+    : dernierBilan?.interpretationIA?.textePro
+      ?? (dernierBilan?.notesProfessionnelles?.trim() ? dernierBilan.notesProfessionnelles : null);
   const interpText = interpTextRaw ? interpTextRaw.replace(/#{1,3} /g, '').replace(/\*\*/g, '').trim() : null;
 
   const derniersCR = compteRendus.slice(0, 5);
@@ -537,7 +542,7 @@ export default function DossierPDF({
             )}
 
             {!!dernierBilan.tm6.nbPauses && (
-              <Row label="Pauses pendant le TM6" value={`${dernierBilan.tm6.nbPauses} pause(s), ${dernierBilan.tm6.dureePausesSecondes ?? 0}s d'arrêt${dernierBilan.tm6.notesPauses ? ` — ${dernierBilan.tm6.notesPauses}` : ''}`} />
+              <Row label="Pauses pendant le TM6" value={`${dernierBilan.tm6.nbPauses} pause(s), ${dernierBilan.tm6.dureePausesSecondes ?? 0}s d'arrêt${isPraticien && dernierBilan.tm6.notesPauses ? ` — ${dernierBilan.tm6.notesPauses}` : ''}`} />
             )}
 
             {interpText && (
@@ -546,8 +551,8 @@ export default function DossierPDF({
               </View>
             )}
 
-            <Row label="Points forts" value={dernierBilan.interpretationIA?.pointsForts?.join(' · ')} />
-            <Row label="Axes de travail" value={dernierBilan.interpretationIA?.pointsATravail?.join(' · ')} />
+            {isPraticien && <Row label="Points forts" value={dernierBilan.interpretationIA?.pointsForts?.join(' · ')} />}
+            {isPraticien && <Row label="Axes de travail" value={dernierBilan.interpretationIA?.pointsATravail?.join(' · ')} />}
           </Card>
         )}
 

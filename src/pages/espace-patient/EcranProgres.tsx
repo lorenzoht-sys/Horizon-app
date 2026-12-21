@@ -3,55 +3,12 @@ import { getTestsAutonomie } from '../../lib/anamnese';
 import { libelleSedentariteBeneficiaire, libelleFatigueBeneficiaire } from '../../lib/formulationBienveillante';
 import { etatSedentarite, etatFatigue, getSedProfil, getFSSProfil } from '../../lib/scoresAutonomie';
 import { etatProgresBeneficiaire } from '../../lib/partageBeneficiaire';
-import { distanceTm6 } from '../../lib/tm6';
+import { calculerProgressions, type ProgItem } from '../../lib/progressionsBeneficiaire';
 import { C, fmtCourt, fmtMoisAnnee } from './communs';
 
 // ── ÉCRAN 2 — Mes progrès ─────────────────────────────────────────────────────
 
-// Traduction des tests en langage patient
-const TEST_LABELS_PATIENT: Record<string, { label: string; emoji: string; description: string }> = {
-  equilibre:  { label: 'Équilibre sur un pied',        emoji: '🦵', description: 'Durée d\'équilibre unipodal' },
-  chairStand: { label: 'Force pour se lever',          emoji: '💪', description: 'Lever de chaise 30 secondes' },
-  handGrip:   { label: 'Force des mains',              emoji: '✊', description: 'Préhension de la main' },
-  tug:        { label: 'Vitesse de marche',            emoji: '🚶', description: 'Test de marche et demi-tour' },
-  tm6:        { label: 'Endurance à la marche',        emoji: '🏃', description: 'Distance de marche en 6 minutes' },
-};
-
-type ProgItem = {
-  key: string;
-  label: string;
-  emoji: string;
-  val0: number;
-  val1: number;
-  unite: string;
-  lowerBetter: boolean;
-};
-
-function calculerProgressions(bilanInitial: Bilan, dernierBilan: Bilan): ProgItem[] {
-  const items: ProgItem[] = [];
-
-  const eq0 = bilanInitial.equilibre?.droite, eq1 = dernierBilan.equilibre?.droite;
-  if (eq0 != null && eq1 != null)
-    items.push({ key: 'equilibre', ...TEST_LABELS_PATIENT.equilibre, val0: +eq0.toFixed(1), val1: +eq1.toFixed(1), unite: 's', lowerBetter: false });
-
-  const cs0 = bilanInitial.chairStand30, cs1 = dernierBilan.chairStand30;
-  if (cs0 != null && cs1 != null)
-    items.push({ key: 'chairStand', ...TEST_LABELS_PATIENT.chairStand, val0: cs0, val1: cs1, unite: ' rép.', lowerBetter: false });
-
-  const hg0 = bilanInitial.handGrip?.droite, hg1 = dernierBilan.handGrip?.droite;
-  if (hg0 != null && hg1 != null)
-    items.push({ key: 'handGrip', ...TEST_LABELS_PATIENT.handGrip, val0: +hg0.toFixed(1), val1: +hg1.toFixed(1), unite: ' kg', lowerBetter: false });
-
-  const tug0 = bilanInitial.tug3m, tug1 = dernierBilan.tug3m;
-  if (tug0 != null && tug1 != null)
-    items.push({ key: 'tug', ...TEST_LABELS_PATIENT.tug, val0: +tug0.toFixed(1), val1: +tug1.toFixed(1), unite: 's', lowerBetter: true });
-
-  const tm0 = distanceTm6(bilanInitial.tm6), tm1 = distanceTm6(dernierBilan.tm6);
-  if (tm0 != null && tm1 != null)
-    items.push({ key: 'tm6', ...TEST_LABELS_PATIENT.tm6, val0: tm0, val1: tm1, unite: ' m', lowerBetter: false });
-
-  return items;
-}
+// Cartes de progression : une par test partagé sur les deux bilans (src/lib/progressionsBeneficiaire.ts).
 
 function CarteProgression({ item }: { item: ProgItem }) {
   const delta = item.lowerBetter ? item.val0 - item.val1 : item.val1 - item.val0;
