@@ -39,6 +39,7 @@ export function rythmeReelDuContrat(contrat: Contrat, seancesDuContrat: Seance[]
       heureDebut: contrat.heureDebut,
       dureeMinutes: contrat.dureeMinutes,
       periodicite: contrat.periodicite,
+      nbSeancesSemaine: contrat.nbSeancesSemaine,
     },
     seances: seancesDuContrat
       .filter(s => s.contratId === contrat.id)

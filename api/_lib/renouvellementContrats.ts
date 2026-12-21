@@ -237,6 +237,7 @@ export async function renouvelerUnContrat(
     dureesSeances: contrat.durees_seances && contrat.durees_seances.length > 0 ? contrat.durees_seances : [45],
     heureDebut: contrat.heure_debut,
     periodicite,
+    nbSeancesSemaine: contrat.nb_seances_semaine,
   };
   const rythme = deduireRythme({
     contrat: contratRythme,

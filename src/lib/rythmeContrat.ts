@@ -72,6 +72,8 @@ export interface ContratRythme {
   heureDebut: string | null;
   dureeMinutes?: number;
   periodicite?: PeriodiciteContrat | null;
+  /** Séances par semaine de cycle déclarées : référence de fréquence quand joursFixe est vide (anciens contrats). */
+  nbSeancesSemaine?: number | null;
 }
 
 /** « 9:30:00 » ou « 09:30 » → « 09:30 » ; '' si illisible. */
@@ -207,7 +209,9 @@ export function deduireRythme(params: { contrat: ContratRythme; seances: SeanceR
   // contrat, ni à la baisse (créneau annulé plusieurs semaines) ni à la hausse (séances reportées :
   // l'originale « reportée » et sa remplaçante comptent toutes deux). Elle ne corrige que les jours,
   // heures et durées ; changer la fréquence reste une décision du praticien (relectures du 21/12/2026).
-  if (declare.creneaux.length > 0 && parJour.size !== declare.creneaux.length) return declare;
+  // Ancien contrat sans jours : la référence est nb_seances_semaine (cinquième relecture du 21/12/2026).
+  const frequenceContrat = declare.creneaux.length > 0 ? declare.creneaux.length : (contrat.nbSeancesSemaine ?? 0);
+  if (frequenceContrat > 0 && parJour.size !== frequenceContrat) return declare;
 
   const dureeParDefaut = (jour: CleJour) =>
     declare.creneaux.find(c => c.jour === jour)?.dureeMinutes ?? declare.creneaux[0]?.dureeMinutes ?? contrat.dureeMinutes ?? 45;

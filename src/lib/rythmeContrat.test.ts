@@ -119,6 +119,17 @@ describe('deduireRythme', () => {
     expect(genererSeancesDuRythme({ rythme: r, debut: '2027-01-04', fin: '2027-01-17', datesCouvertes: [] })).toHaveLength(2);
   });
 
+  it('contrat ancien sans jours : la fréquence déclarée protège aussi contre les reports (cinquième relecture)', () => {
+    const sansJours: ContratRythme = { ...contrat, joursFixe: [], dureesSeances: [45], nbSeancesSemaine: 1 };
+    const mardis = serie('2026-09-01', 16, '10:00').map((s, i) => (i >= 13 ? { ...s, statut: 'reportee' } : s));
+    const jeudis = mardis.slice(13).map(s => ({ ...s, date: ajouterJoursCalendaires(s.date, 2), statut: 'realisee' }));
+    const r = deduireRythme({ contrat: sansJours, seances: [...mardis, ...jeudis], avant: '2026-12-21' });
+    expect(r.creneaux).toEqual([]);
+    // Sans report, l'agenda régulier donne le jour manquant au contrat.
+    const regulier = deduireRythme({ contrat: sansJours, seances: serie('2026-09-01', 16, '10:00'), avant: '2026-12-21' });
+    expect(regulier.creneaux.map(c => `${c.jour} ${c.heureDebut}`)).toEqual(['mar 10:00']);
+  });
+
   it("ne baisse jamais la fréquence du contrat, même si l'agenda est régulier à une séance", () => {
     const c2: ContratRythme = { ...contrat, joursFixe: ['mar', 'ven'], dureesSeances: [45, 45] };
     expect(deduireRythme({ contrat: c2, seances: serie('2026-09-03', 15), avant: '2026-12-21' })).toEqual(rythmeDuContrat(c2));
