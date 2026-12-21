@@ -6,6 +6,9 @@ import { ajouterJoursCalendaires, jourDeSemaineCalendaire } from '../utils/horai
 const contrat: ContratRythme = {
   dateDebut: '2026-09-01', joursFixe: ['mar'], dureesSeances: [45], heureDebut: '08:00', periodicite: 'semaine',
 };
+// Même contrat à 2 séances par semaine (mercredi et samedi 08:00) : la lecture de l'agenda ne change
+// jamais la fréquence, seulement les jours, heures et durées.
+const contrat2: ContratRythme = { ...contrat, joursFixe: ['mer', 'sam'], dureesSeances: [45, 45] };
 
 /** Séances régulières à partir de `premier`, tous les `pas` jours. */
 function serie(premier: string, nb: number, heure = '14:00', duree: number | null = 45, pas = 7): SeanceRythme[] {
@@ -76,7 +79,7 @@ describe('deduireRythme', () => {
 
   it('deux séances par semaine, heures et durées différentes, triées du lundi au dimanche', () => {
     const seances = [...serie('2026-10-09', 8, '10:30', 60), ...serie('2026-10-06', 8, '14:00', 45)];
-    const r = deduireRythme({ contrat, seances, avant: '2026-12-21' });
+    const r = deduireRythme({ contrat: contrat2, seances, avant: '2026-12-21' });
     expect(r.creneaux.map(c => `${c.jour} ${c.heureDebut} ${c.dureeMinutes}`)).toEqual(['mar 14:00 45', 'ven 10:30 60']);
     expect(colonnesDuRythme(r)).toEqual({ jours_fixe: ['mar', 'ven'], durees_seances: [45, 60], nb_seances_semaine: 2, heure_debut: '14:00', duree_minutes: 45 });
   });
@@ -106,6 +109,14 @@ describe('deduireRythme', () => {
     const r = deduireRythme({ contrat: c2, seances: [...serie('2026-09-01', 16, '10:00'), ...vendredis], avant: '2026-12-21' });
     expect(r.creneaux.map(c => c.jour)).toEqual(['mar', 'ven']);
     expect(colonnesDuRythme(r)?.nb_seances_semaine).toBe(2);
+  });
+
+  it('trois reports du mardi au jeudi en 4 semaines ne doublent pas la fréquence (quatrième relecture)', () => {
+    const mardis = serie('2026-09-01', 16, '10:00').map((s, i) => (i >= 13 ? { ...s, statut: 'reportee' } : s));
+    const jeudis = mardis.slice(13).map(s => ({ ...s, date: ajouterJoursCalendaires(s.date, 2), statut: 'realisee' }));
+    const r = deduireRythme({ contrat, seances: [...mardis, ...jeudis], avant: '2026-12-21' });
+    expect(r).toEqual(rythmeDuContrat(contrat));
+    expect(genererSeancesDuRythme({ rythme: r, debut: '2027-01-04', fin: '2027-01-17', datesCouvertes: [] })).toHaveLength(2);
   });
 
   it("ne baisse jamais la fréquence du contrat, même si l'agenda est régulier à une séance", () => {
@@ -139,7 +150,8 @@ describe('deduireRythme', () => {
 
 describe('genererSeancesDuRythme', () => {
   it("garde le jour sur un an, heure d'été comprise, avec l'heure et la durée de chaque créneau", () => {
-    const r = deduireRythme({ contrat, seances: [...serie('2026-10-06', 8, '14:00', 45), ...serie('2026-10-09', 8, '10:30', 60)], avant: '2026-12-21' });
+    const r = deduireRythme({ contrat: contrat2, seances: [...serie('2026-10-06', 8, '14:00', 45), ...serie('2026-10-09', 8, '10:30', 60)], avant: '2026-12-21' });
+    expect(r.source).toBe('agenda');
     const gen = genererSeancesDuRythme({ rythme: r, debut: '2027-01-01', fin: '2027-12-31', datesCouvertes: [] });
     expect(gen.filter(s => jourDeSemaineCalendaire(s.date) === 2).every(s => s.heureDebut === '14:00' && s.heureFin === '14:45')).toBe(true);
     expect(gen.filter(s => jourDeSemaineCalendaire(s.date) === 5).every(s => s.heureDebut === '10:30' && s.heureFin === '11:30')).toBe(true);

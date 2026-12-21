@@ -230,6 +230,25 @@ describe('renouvelerUnContrat (avec faux Supabase)', () => {
     expect(store.contrats[0]).toMatchObject({ jours_fixe: ['lun', 'mer', 'ven'], nb_seances_semaine: 3 });
   });
 
+  it('trois reports au jeudi ne font jamais passer le contrat à 2 séances par semaine', async () => {
+    const c = contrat({ date_fin: '2026-01-05', jours_fixe: ['mar'], nb_seances_semaine: 1, durees_seances: [45], heure_debut: '10:00' });
+    const mardis = ['2025-11-18', '2025-11-25', '2025-12-02', '2025-12-09', '2025-12-16', '2025-12-23', '2025-12-30'];
+    const { client, store } = creerSupabaseFake({
+      participants: [participant()],
+      contrats: [c],
+      seances: [
+        ...mardis.map((date, i) => ({ contrat_id: 'contrat-1', statut: i >= 4 ? 'reportee' : 'realisee', date, heure_debut: '10:00', heure_fin: '10:45', duree_minutes: 45, type: 'seance' })),
+        ...['2025-12-18', '2025-12-25', '2026-01-01'].map(date => ({ contrat_id: 'contrat-1', statut: 'realisee', date, heure_debut: '10:00', heure_fin: '10:45', duree_minutes: 45, type: 'seance' })),
+      ],
+    });
+    const resultat = await renouvelerUnContrat(client, c, '2026-01-02');
+    if (!('seancesCreees' in resultat)) throw new Error('résultat inattendu');
+    expect(resultat.sourceRythme).toBe('contrat');
+    expect(store.contrats[0]).toMatchObject({ jours_fixe: ['mar'], nb_seances_semaine: 1 });
+    // Mardis du 06/01/2026 au 05/01/2027 inclus (deux mardis) : 53, un seul par semaine.
+    expect(store.seances.filter(s => s.statut === 'planifiee')).toHaveLength(53);
+  });
+
   it('une séance annulée occupe sa date mais compte pour le rythme', async () => {
     const mardis = ['2025-12-02', '2025-12-09', '2025-12-16', '2025-12-23', '2025-12-30'];
     const c = contrat({ date_fin: '2026-01-05', jours_fixe: ['lun'], nb_seances_semaine: 1, durees_seances: [45] });
