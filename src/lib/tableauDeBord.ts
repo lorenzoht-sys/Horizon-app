@@ -305,13 +305,14 @@ export function elementsATraiter(e: EntreesATraiter): ElementATraiter[] {
       cle: `contrat-${c.participantId}`, type: 'contrat', gravite: 'normale',
       titre: c.joursRestants < 0 ? 'Plus de contrat en cours' : 'Contrat bientôt terminé',
       detail: `${c.nom} · ${libelleEcheanceContrat(c.joursRestants)}`,
-      action: 'Renouveler', lien: `/participant/${c.participantId}/contrat/nouveau`,
+      // « Prolonger » le contrat existant plutôt qu'en créer un second (deux factures le même mois, 21/12/2026).
+      action: 'Prolonger', lien: `/participant/${c.participantId}?onglet=contrats`,
     });
   }
   for (const c of e.contratsSansJours) {
     liste.push({
       cle: `jours-${c.participantId}`, type: 'contrat_jours', gravite: 'normale',
-      titre: 'Jours de séance manquants', detail: `${c.nom} · le contrat ne se renouvellera pas seul`,
+      titre: 'Jours de séance manquants', detail: `${c.nom} · jours de séance du contrat à compléter`,
       action: 'Compléter', lien: `/participant/${c.participantId}`,
     });
   }

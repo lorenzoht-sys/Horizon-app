@@ -6,16 +6,18 @@
 // aucune notification à Pierre, le contrat existant est prolongé (même id,
 // jamais de nouveau contrat créé).
 //
-// Motif hebdomadaire : dérivé EXCLUSIVEMENT des colonnes du contrat
-// (jours_fixe, nb_seances_semaine, durees_seances, heure_debut) — jamais des
-// séances déjà générées, même quand elles existent et semblent exploitables.
-// Une séance déplacée manuellement (PlanningGrilleView) ou un historique
-// récent qui ne correspond plus à la fréquence déclarée sur le contrat ne
-// doivent jamais influencer la génération : le contrat est la seule source
-// de vérité. jours_fixe[i] et durees_seances[i] se correspondent dans
-// l'ordre chronologique de la semaine (lundi → dimanche) — voir
-// ORDRE_JOURS_SEMAINE. Si jours_fixe est vide (contrat créé avant que ce
-// champ soit obligatoire, jamais rétro-rempli — voir
+// Rythme : lu dans l'agenda du contrat (deduireRythme, src/lib/rythmeContrat.ts)
+// depuis le 21/12/2026. Jusque-là, il venait EXCLUSIVEMENT des colonnes du
+// contrat (jours_fixe, durees_seances, heure_debut), saisies à la création et
+// jamais mises à jour : le renouvellement recréait une année de séances sur des
+// jours et à une heure (souvent 08:00) que le praticien n'utilisait plus
+// (retour de Pierre du 20/12, « des jours qui sautent » ; 15 suivis sur 20
+// concernés au 08/12). Une séance déplacée une seule fois ne compte toujours
+// pas (un créneau doit revenir 3 semaines sur les 4 dernières) ; un agenda
+// irrégulier laisse le contrat faire foi. Les colonnes du contrat
+// restent le repli quand l'agenda ne dit rien de net, et sont remises d'accord
+// avec le rythme lu. Si ni l'agenda ni jours_fixe ne donnent de rythme
+// (contrat créé avant que ce champ soit obligatoire, jamais rétro-rempli — voir
 // supabase/migrations/20260911_02_jours_fixe_contrats.sql), le contrat
 // n'est PAS renouvelé : ni date_fin ni séances ne sont touchées, et
 // l'anomalie remonte dans le résultat pour que l'appelant la signale
@@ -43,8 +45,9 @@
 // sélection et n'est plus resélectionné avant sa prochaine échéance réelle.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { addDays, addYears, format } from 'date-fns';
-import { genererDatesSeances, addMinutes } from '../../src/utils/horaires.js';
+import { ajouterJoursCalendaires } from '../../src/utils/horaires.js';
+import { ajouterAns, aujourdhui } from '../../src/lib/dates.js';
+import { deduireRythme, genererSeancesDuRythme, colonnesDuRythme, contratDiffereDuRythme, type Rythme } from '../../src/lib/rythmeContrat.js';
 import { chargerIdsParticipantsArchives, exclureBeneficiairesArchives } from './participantsArchives.js';
 
 // Marge de sécurité avant l'échéance réelle : le job sélectionne les
@@ -54,12 +57,6 @@ import { chargerIdsParticipantsArchives, exclureBeneficiairesArchives } from './
 export const MARGE_RENOUVELLEMENT_JOURS = 5;
 
 export type Periodicite = 'semaine' | 'deux_semaines' | 'trois_semaines';
-
-// Ordre chronologique de la semaine (lundi → dimanche), utilisé pour faire
-// correspondre jours_fixe[i] à durees_seances[i].
-const ORDRE_JOURS_SEMAINE: Record<string, number> = {
-  lun: 0, mar: 1, mer: 2, jeu: 3, ven: 4, sam: 5, dim: 6,
-};
 
 export interface ContratEligible {
   id: string;
@@ -94,14 +91,19 @@ export type ResultatRenouvellement =
       ancienneDateFin: string;
       nouvelleDateFin: string;
       seancesCreees: number;
+      /** 'agenda' si le rythme a été lu dans les séances, 'contrat' sinon. */
+      sourceRythme: 'agenda' | 'contrat';
     }
   | { contratId: string; anomalie: 'jours_fixe_manquant' }
   | { contratId: string; erreur: string };
 
 // Nouvelle échéance : +1 an, jour et mois identiques (cohérent avec la
-// génération initiale du formulaire — voir ContratNouveauPage.tsx).
+// génération initiale du formulaire — voir ContratNouveauPage.tsx). Calcul de
+// calendrier pur (src/lib/dates.ts, 20/12/2026) : `new Date('AAAA-MM-JJ')` relu
+// à l'heure locale reculait d'un jour sur un serveur à l'ouest de Greenwich, et
+// l'écran ne donnait pas la même échéance pour un 29/02.
 export function calculerNouvelleDateFin(dateFinActuelle: string): string {
-  return format(addYears(new Date(dateFinActuelle), 1), 'yyyy-MM-dd');
+  return ajouterAns(dateFinActuelle, 1);
 }
 
 // Point de départ de la génération pour la nouvelle période : le lendemain
@@ -111,66 +113,40 @@ export function calculerNouvelleDateFin(dateFinActuelle: string): string {
 // creerDatesRecurrentes (PlanningGrilleView.tsx) : `dateDebut > today ?
 // dateDebut : today`.
 export function calculerDebutGeneration(ancienneDateFin: string, aujourdhuiStr: string): string {
-  const lendemain = format(addDays(new Date(ancienneDateFin), 1), 'yyyy-MM-dd');
+  const lendemain = ajouterJoursCalendaires(ancienneDateFin, 1);
   return lendemain > aujourdhuiStr ? lendemain : aujourdhuiStr;
 }
 
-// Fonction pure : calcule les séances à créer pour prolonger un contrat, à
-// partir UNIQUEMENT du motif déclaré (jours/durées/heure), sans aucun accès
-// réseau — testable directement (voir renouvellementContrats.test.ts).
+// Fonction pure : séances à créer pour prolonger un contrat selon son rythme
+// (deduireRythme), sans aucun accès réseau — testable directement (voir
+// renouvellementContrats.test.ts).
 export function calculerSeancesARenouveler(params: {
   datesCouvertes: Set<string> | string[];
   debutGeneration: string;
   finGeneration: string;
-  dateAncrage: string;
   periodicite: Periodicite;
-  joursFixe: string[];
-  dureesSeances: number[];
-  heureDebut: string;
+  rythme: Rythme;
   participantId: string;
   praticienId: string | null;
   contratId: string;
   adresse: string | null;
   coordonnees: { lat: number; lng: number } | null;
 }): NouvelleSeance[] {
-  const {
-    datesCouvertes, debutGeneration, finGeneration, dateAncrage, periodicite,
-    joursFixe, dureesSeances, heureDebut, participantId, praticienId, contratId,
-    adresse, coordonnees,
-  } = params;
-  if (debutGeneration > finGeneration) return [];
-
-  const couvertes = datesCouvertes instanceof Set ? datesCouvertes : new Set(datesCouvertes);
-
-  // jours_fixe[i] correspond à durees_seances[i] dans l'ordre chronologique
-  // de la semaine, quel que soit l'ordre de saisie (voir ORDRE_JOURS_SEMAINE).
-  const joursOrdonnes = [...new Set(joursFixe)].sort(
-    (a, b) => (ORDRE_JOURS_SEMAINE[a] ?? 99) - (ORDRE_JOURS_SEMAINE[b] ?? 99)
-  );
-
-  const nouvelles: NouvelleSeance[] = [];
-  joursOrdonnes.forEach((jour, index) => {
-    const duree = dureesSeances[index] ?? dureesSeances[0] ?? 45;
-    const heureFin = addMinutes(heureDebut, duree);
-    const dates = genererDatesSeances(debutGeneration, finGeneration, jour, periodicite, dateAncrage);
-    for (const date of dates) {
-      if (couvertes.has(date)) continue;
-      nouvelles.push({
-        participant_id: participantId,
-        praticien_id: praticienId,
-        contrat_id: contratId,
-        date,
-        heure_debut: heureDebut,
-        heure_fin: heureFin,
-        duree_minutes: duree,
-        type: 'seance',
-        statut: 'planifiee',
-        adresse,
-        coordonnees,
-      });
-    }
-  });
-  return nouvelles;
+  const { datesCouvertes, debutGeneration, finGeneration, periodicite, rythme, participantId, praticienId, contratId, adresse, coordonnees } = params;
+  return genererSeancesDuRythme({ rythme, debut: debutGeneration, fin: finGeneration, periodicite, datesCouvertes })
+    .map(s => ({
+      participant_id: participantId,
+      praticien_id: praticienId,
+      contrat_id: contratId,
+      date: s.date,
+      heure_debut: s.heureDebut,
+      heure_fin: s.heureFin,
+      duree_minutes: s.dureeMinutes,
+      type: 'seance' as const,
+      statut: 'planifiee' as const,
+      adresse,
+      coordonnees,
+    }));
 }
 
 // Contrats candidats : durée indéterminée, actifs, dont date_fin tombe à ou
@@ -231,43 +207,53 @@ async function chargerAdresseParticipant(supabase: SupabaseClient, participantId
 // idempotente, sans effet si rejouée), puis prolonge date_fin — dans cet
 // ordre précis pour qu'un échec entre les deux étapes laisse le contrat
 // resélectionnable au prochain passage plutôt que "renouvelé" sans aucune
-// séance pour la nouvelle période. Si jours_fixe est vide, ne touche rien
-// (ni séances ni date_fin) et renvoie l'anomalie.
+// séance pour la nouvelle période. Le rythme lu dans l'agenda est écrit sur
+// le contrat dans la même mise à jour que date_fin. Sans rythme (ni agenda
+// ni jours_fixe), ne touche rien (ni séances ni date_fin) et renvoie l'anomalie.
 export async function renouvelerUnContrat(
   supabase: SupabaseClient,
   contrat: ContratEligible,
   aujourdhuiStr: string,
 ): Promise<ResultatRenouvellement> {
-  const joursFixe = (contrat.jours_fixe ?? []).filter((j): j is string => !!j);
-  if (joursFixe.length === 0) {
-    return { contratId: contrat.id, anomalie: 'jours_fixe_manquant' };
-  }
-
   const nouvelleDateFin = calculerNouvelleDateFin(contrat.date_fin);
   const debutGeneration = calculerDebutGeneration(contrat.date_fin, aujourdhuiStr);
 
   const [seancesResult, adresseParticipant] = await Promise.all([
-    supabase.from('seances').select('date').eq('contrat_id', contrat.id).neq('statut', 'annulee'),
+    // Annulées comprises : elles comptent pour le rythme (deduireRythme), pas pour les dates déjà pourvues.
+    supabase.from('seances').select('date, heure_debut, heure_fin, duree_minutes, statut, type').eq('contrat_id', contrat.id),
     chargerAdresseParticipant(supabase, contrat.participant_id),
   ]);
 
   if (seancesResult.error) return { contratId: contrat.id, erreur: seancesResult.error.message };
 
-  const datesCouvertes = new Set((seancesResult.data ?? []).map((r: { date: string }) => r.date));
+  type LigneSeance = { date: string; heure_debut: string | null; heure_fin: string | null; duree_minutes: number | null; statut: string; type: string | null };
+  const lignes = (seancesResult.data ?? []) as LigneSeance[];
+  const datesCouvertes = new Set(lignes.filter(r => r.statut !== 'annulee').map(r => r.date));
 
-  const dureesSeances = contrat.durees_seances && contrat.durees_seances.length > 0
-    ? contrat.durees_seances
-    : [45];
+  const periodicite = (contrat.periodicite as Periodicite) ?? 'semaine';
+  const contratRythme = {
+    dateDebut: contrat.date_debut,
+    joursFixe: (contrat.jours_fixe ?? []).filter((j): j is string => !!j),
+    dureesSeances: contrat.durees_seances && contrat.durees_seances.length > 0 ? contrat.durees_seances : [45],
+    heureDebut: contrat.heure_debut,
+    periodicite,
+    nbSeancesSemaine: contrat.nb_seances_semaine,
+  };
+  const rythme = deduireRythme({
+    contrat: contratRythme,
+    seances: lignes.map(r => ({ date: r.date, heureDebut: r.heure_debut ?? '', heureFin: r.heure_fin, dureeMinutes: r.duree_minutes, statut: r.statut, type: r.type ?? 'seance' })),
+    avant: debutGeneration,
+  });
+  if (rythme.creneaux.length === 0) {
+    return { contratId: contrat.id, anomalie: 'jours_fixe_manquant' };
+  }
 
   const nouvellesSeances = calculerSeancesARenouveler({
     datesCouvertes,
     debutGeneration,
     finGeneration: nouvelleDateFin,
-    dateAncrage: contrat.date_debut,
-    periodicite: (contrat.periodicite as Periodicite) ?? 'semaine',
-    joursFixe,
-    dureesSeances,
-    heureDebut: contrat.heure_debut ?? '08:00',
+    periodicite,
+    rythme,
     participantId: contrat.participant_id,
     praticienId: contrat.praticien_id,
     contratId: contrat.id,
@@ -280,9 +266,10 @@ export async function renouvelerUnContrat(
     if (insertError) return { contratId: contrat.id, erreur: insertError.message };
   }
 
+  const colonnes = rythme.source === 'agenda' && contratDiffereDuRythme(contratRythme, rythme) ? colonnesDuRythme(rythme) : null;
   const { error: updateError } = await supabase
     .from('contrats')
-    .update({ date_fin: nouvelleDateFin })
+    .update({ date_fin: nouvelleDateFin, ...(colonnes ?? {}) })
     .eq('id', contrat.id);
   if (updateError) return { contratId: contrat.id, erreur: updateError.message };
 
@@ -291,6 +278,7 @@ export async function renouvelerUnContrat(
     ancienneDateFin: contrat.date_fin,
     nouvelleDateFin,
     seancesCreees: nouvellesSeances.length,
+    sourceRythme: rythme.source,
   };
 }
 
@@ -302,7 +290,7 @@ export async function renouvelerUnContrat(
 export async function renouvelerContratsEligibles(
   supabase: SupabaseClient,
   seuilDateFin: string,
-  aujourdhuiStr: string = format(new Date(), 'yyyy-MM-dd'),
+  aujourdhuiStr: string = aujourdhui(),
 ): Promise<ResultatRenouvellement[]> {
   const contrats = await chargerContratsEligibles(supabase, seuilDateFin);
   const resultats: ResultatRenouvellement[] = [];

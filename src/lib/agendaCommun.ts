@@ -1,12 +1,12 @@
 import type { Seance, StatutSeance, TypeSeance, RaisonAnnulation, EvenementAgenda, TypeEvenementAgenda, CoursCollectif, OrganisationData } from '../types';
 import type { OptionPortee } from './planificationManuelle';
+import { aujourdhui, instantLocal } from './dates';
 
 // Logique métier pure et types partagés d'AgendaV2Page.tsx, extraits pour
 // être réutilisables indépendamment de react-big-calendar (par le futur
 // écran mobile natif de l'Agenda) — sans changement de comportement, copie
 // exacte de ce qui vivait directement dans AgendaV2Page.tsx.
 
-const TODAY = new Date().toISOString().slice(0, 10);
 
 export const LABEL_TYPE: Record<TypeSeance, string> = {
   seance: 'Séance',
@@ -47,7 +47,7 @@ export function getCouleurEvenement(seance: Seance, couleurCategorie?: string): 
   if (couleurCategorie) return couleurCategorie;
   if (seance.statut === 'realisee') return '#3B6D11';
   if (seance.type === 'bilan' || seance.type === 'bilan_initial') return '#8B5CF6';
-  return seance.date === TODAY ? '#1A5F9E' : '#5B9BD5';
+  return seance.date === aujourdhui() ? '#1A5F9E' : '#5B9BD5';
 }
 
 // Le signalement d'absence patient (absence_signalee_par_patient_le, lecture
@@ -107,11 +107,10 @@ export const LABEL_TYPE_EVENEMENT: Record<TypeEvenementAgenda, string> = {
 // que ceux créés avant l'ajout du sélecteur.
 export const COULEUR_EVENEMENT_PAR_DEFAUT = '#6B7280';
 
+// `new Date(date)` (minuit UTC) puis setHours local plaçait chaque séance la veille dans
+// l'agenda à l'ouest de Greenwich (Antilles, Guyane) ; corrigé le 20/12/2026.
 export function heureToDate(date: string, heure: string): Date {
-  const [h, m] = heure.split(':').map(Number);
-  const d = new Date(date);
-  d.setHours(h, m, 0, 0);
-  return d;
+  return instantLocal(date, heure);
 }
 
 export function formatDate(d: string): string {

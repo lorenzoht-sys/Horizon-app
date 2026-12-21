@@ -8,10 +8,13 @@ import { Plus, PauseCircle, XCircle, RefreshCw, FileText, Pencil, AlertTriangle 
 import { toast } from 'sonner';
 import type { Contrat, Seance } from '../../types';
 import ModalGenerationContrat from './ModalGenerationContrat';
+import ModalProlongerContrat from './ModalProlongerContrat';
+import { decrireRythme } from '../../lib/rythmeContrat';
 import SectionTarifContrat from './SectionTarifContrat';
 import SectionPayeurContrat from './SectionPayeurContrat';
-import { evaluerReprise, calculerSeancesReprise } from '../../utils/repriseContrat';
+import { evaluerReprise, calculerSeancesReprise, rythmeReelDuContrat } from '../../utils/repriseContrat';
 import { ChevauchementError } from '../../utils/horaires';
+import { aujourdhui } from '../../lib/dates';
 import { getAuthHeader } from '../../lib/supabase';
 import { PRESENTATIONS_FACTURE } from '../../lib/profilFacturation';
 import { progressionContrat, ratioProgression } from '../../lib/progressionContrat';
@@ -166,7 +169,7 @@ function ModalMettreEnPause({ seancesASupprimer, onConfirmer, onCancel }: {
           <input
             type="date"
             value={dateReprise}
-            min={new Date().toISOString().split('T')[0]}
+            min={aujourdhui()}
             onChange={e => setDateReprise(e.target.value)}
             className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary"
           />
@@ -209,10 +212,11 @@ interface Props {
 }
 
 export default function ContratsTab({ participantId }: Props) {
-  const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, modifierDateFin, toggleExclureTournee, modifierPresentationFacture, supprimerContrat } = useContrats();
+  const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, prolongerContrat, modifierDateFin, toggleExclureTournee, modifierPresentationFacture, supprimerContrat } = useContrats();
   const { seances, bulkCreerSeances, retirerPlanifieesLocales } = useAgenda();
   const { participants } = useParticipants();
   const [modalPDF, setModalPDF] = useState<Contrat | null>(null);
+  const [modalProlonger, setModalProlonger] = useState<Contrat | null>(null);
   const [modalDateFin, setModalDateFin] = useState<Contrat | null>(null);
   const [modalPause, setModalPause] = useState<Contrat | null>(null);
   const [confirmSuppr, setConfirmSuppr] = useState<{ contratId: string; nbSeances: number } | null>(null);
@@ -226,7 +230,8 @@ export default function ContratsTab({ participantId }: Props) {
   const [blocageReprise, setBlocageReprise] = useState<{ contrat: Contrat; dateFinExpiree: string } | null>(null);
   const [reprenant, setReprenant] = useState(false);
 
-  const today = new Date().toISOString().split('T')[0];
+  // Date de Paris : en UTC, une reprise ou une fin cliquée entre minuit et 1 h (2 h l'été) partait de la veille.
+  const today = aujourdhui();
   const participant = participants.find(p => p.id === participantId);
 
   const contrats = contratsDeParticipant(participantId);
@@ -266,12 +271,16 @@ export default function ContratsTab({ participantId }: Props) {
         .filter(s => s.contratId === contrat.id && s.statut !== 'annulee')
         .map(s => s.date);
 
+      // Rythme de l'agenda d'avant la pause (rythmeContrat.ts, 21/12/2026), écrit aussi sur le contrat.
+      const seancesDuContrat = seances.filter(s => s.contratId === contrat.id);
+      const rythme = rythmeReelDuContrat(contrat, seancesDuContrat, decision.debutGeneration);
       const nouvelles = calculerSeancesReprise({
         contrat,
         participant,
         debutGeneration: decision.debutGeneration,
         finGeneration: decision.finGeneration,
         datesDejaCouvertes: dejaCouvertes,
+        seancesDuContrat,
       });
 
       if (nouvelles.length > 0) {
@@ -281,6 +290,7 @@ export default function ContratsTab({ participantId }: Props) {
       const ok = await reprendreContrat(
         contrat.id,
         decision.type === 'prolonge' ? decision.nouvelleDateFin : undefined,
+        rythme,
       );
       if (!ok) return;
 
@@ -288,10 +298,12 @@ export default function ContratsTab({ participantId }: Props) {
       const partSeances = nb > 0
         ? ` — ${nb} séance${nb > 1 ? 's' : ''} replanifiée${nb > 1 ? 's' : ''}`
         : ' — aucune séance à replanifier';
+      // Le rythme repris est dit au praticien : il est aussi écrit sur le contrat.
+      const partRythme = rythme.source === 'agenda' && nb > 0 ? ` au rythme de votre agenda (${decrireRythme(rythme)})` : '';
       toast.success(
         decision.type === 'prolonge'
-          ? `Contrat repris et prolongé jusqu'au ${formatDateCourt(decision.nouvelleDateFin)}${partSeances}`
-          : `Contrat repris${partSeances}`
+          ? `Contrat repris et prolongé jusqu'au ${formatDateCourt(decision.nouvelleDateFin)}${partSeances}${partRythme}`
+          : `Contrat repris${partSeances}${partRythme}`
       );
     } catch (err) {
       // Un créneau libre avant la pause a pu être attribué à quelqu'un
@@ -700,14 +712,26 @@ export default function ContratsTab({ participantId }: Props) {
                     <XCircle size={12} />
                     Terminer
                   </button>
-                  <Link
-                    to={`/participant/${participantId}/contrat/nouveau`}
+                  {/* « Prolonger » remplace « Renouveler » (21/12/2026) : même contrat, une seule facture par mois. */}
+                  <button
+                    onClick={() => setModalProlonger(contrat)}
                     className="flex items-center gap-1.5 text-xs border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+                    title="Nouvelle date de fin sur ce même contrat, séances créées au rythme de votre agenda"
                   >
                     <RefreshCw size={12} />
-                    Renouveler
-                  </Link>
+                    Prolonger
+                  </button>
                 </>
+              )}
+              {contrat.statut === 'termine' && contrat.id === contrats[0]?.id && (
+                <button
+                  onClick={() => setModalProlonger(contrat)}
+                  className="flex items-center gap-1.5 text-xs border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+                  title="Reprendre le suivi sur ce même contrat, avec une nouvelle date de fin"
+                >
+                  <RefreshCw size={12} />
+                  Prolonger
+                </button>
               )}
               {contrat.statut === 'suspendu' && (
                 <button
@@ -724,6 +748,17 @@ export default function ContratsTab({ participantId }: Props) {
           </div>
         );
       })}
+
+      {modalProlonger && (
+        <ModalProlongerContrat
+          contrat={modalProlonger}
+          participant={participant}
+          seancesDuContrat={seances.filter(s => s.contratId === modalProlonger.id)}
+          creerSeances={bulkCreerSeances}
+          prolonger={prolongerContrat}
+          onClose={() => setModalProlonger(null)}
+        />
+      )}
 
       {/* Modal génération PDF */}
       {modalPDF && participant && (

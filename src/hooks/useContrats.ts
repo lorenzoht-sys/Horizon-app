@@ -8,6 +8,7 @@ import { dbToContrat, contratToDb } from '../lib/mappers';
 import { lireToutesLesPages } from '../lib/acces/pagination';
 import { contratsARenouveler as calculerContratsARenouveler } from '../lib/contratsARenouveler';
 import { dateCivileParis } from '../lib/tarifsContrats';
+import { colonnesDuRythme, type Rythme } from '../lib/rythmeContrat';
 
 interface CreerContratData {
   participantId: string;
@@ -100,6 +101,19 @@ export function useContrats() {
   }
   const COLONNES_LUES = 'statut, date_fin, duree_indeterminee';
 
+  /** Colonnes du rythme à écrire : seulement s'il vient de l'agenda (sinon le contrat le dit déjà). */
+  function colonnesRythmeAgenda(rythme?: Rythme): Record<string, unknown> {
+    return rythme?.source === 'agenda' ? (colonnesDuRythme(rythme) ?? {}) : {};
+  }
+  function patchRythme(rythme?: Rythme): Partial<Contrat> {
+    const cols = rythme?.source === 'agenda' ? colonnesDuRythme(rythme) : null;
+    if (!cols) return {};
+    return {
+      joursFixe: cols.jours_fixe, dureesSeances: cols.durees_seances, nbSeancesSemaine: cols.nb_seances_semaine,
+      heureDebut: cols.heure_debut, dureeMinutes: cols.duree_minutes,
+    };
+  }
+
   /**
    * Terminer un contrat, c'est fixer sa fin (audit du 2026-12-01) : la date de fin est ramenée à
    * aujourd'hui si elle était plus tard, la durée devient déterminée (plus de renouvellement automatique),
@@ -140,12 +154,31 @@ export function useContrats() {
   // retrouver 'actif' avec une échéance déjà dépassée, même une fraction de
   // seconde — c'est exactement l'état que le blocage de la reprise existe
   // pour empêcher.
-  async function reprendreContrat(id: string, nouvelleDateFin?: string): Promise<boolean> {
-    const patch: Record<string, unknown> = { statut: 'actif', date_reprise_prevue: null };
+  //
+  // `rythme` : le rythme réellement pratiqué, lu dans l'agenda à la reprise
+  // (src/lib/rythmeContrat.ts) ; ses jours, durées et heure sont écrits sur le
+  // contrat dans la même écriture, pour que le contrat dise ce que fait l'agenda.
+  async function reprendreContrat(id: string, nouvelleDateFin?: string, rythme?: Rythme): Promise<boolean> {
+    const patch: Record<string, unknown> = { statut: 'actif', date_reprise_prevue: null, ...colonnesRythmeAgenda(rythme) };
     if (nouvelleDateFin) patch.date_fin = nouvelleDateFin;
     const { data, error } = await supabase.from('contrats').update(patch).eq('id', id).select(COLONNES_LUES).single();
     if (error) { console.error('Erreur reprise contrat:', error); toast.error('Erreur : ' + error.message); return false; }
-    appliquerLu(id, data, { dateReprisePrevue: undefined });
+    appliquerLu(id, data, { dateReprisePrevue: undefined, ...patchRythme(rythme) });
+    return true;
+  }
+
+  /**
+   * Prolonger un contrat (21/12/2026) : nouvelle date de fin sur le MÊME contrat, au lieu de
+   * « Renouveler », qui créait un second contrat sans terminer le premier. Deux contrats le même
+   * mois donnaient deux factures (une facture = un contrat et un mois) : retour de Pierre du
+   * 20/12. Le rythme lu dans l'agenda est écrit sur le contrat dans la même écriture.
+   */
+  async function prolongerContrat(id: string, dateFin: string, rythme?: Rythme): Promise<boolean> {
+    // Un contrat terminé repasse « actif » par la base elle-même (contrats_statut_dates, 20261201120000).
+    const patch: Record<string, unknown> = { date_fin: dateFin, ...colonnesRythmeAgenda(rythme) };
+    const { data, error } = await supabase.from('contrats').update(patch).eq('id', id).select(COLONNES_LUES).single();
+    if (error) { console.error('Erreur prolongation contrat:', error); toast.error('Erreur : ' + error.message); return false; }
+    appliquerLu(id, data, patchRythme(rythme));
     return true;
   }
 
@@ -205,6 +238,7 @@ export function useContrats() {
     terminerContrat,
     mettreEnPause,
     reprendreContrat,
+    prolongerContrat,
     modifierDateFin,
     toggleExclureTournee,
     modifierPresentationFacture,

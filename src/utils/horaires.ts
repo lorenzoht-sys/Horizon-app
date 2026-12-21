@@ -1,4 +1,5 @@
 import type { Contrat, PeriodiciteContrat, Seance } from '../types/index.js';
+import { aujourdhui } from '../lib/dates.js';
 
 export function heureEnMinutes(heure: string): number {
   const [h, m] = heure.split(':').map(Number);
@@ -196,7 +197,7 @@ interface BlocRecurrent {
 // venir) ; l'historique déjà réalisé n'a pas sa place ici et se consulte
 // via l'agenda ou la fiche bénéficiaire — le supprimer de ce regroupement
 // élimine la confusion à la source plutôt que de la documenter seulement.
-export function regrouperParCreneau(seancesDuJour: Seance[], aujourdHui: string = new Date().toISOString().split('T')[0]): BlocRecurrent[] {
+export function regrouperParCreneau(seancesDuJour: Seance[], aujourdHui: string = aujourdhui()): BlocRecurrent[] {
   const parCle = new Map<string, Seance[]>();
   for (const s of seancesDuJour) {
     const cle = cleSerieRecurrente(s);
@@ -389,7 +390,7 @@ export type StatutSeancesSemaine =
 export function calculerStatutSeancesSemaine(
   contrat: Contrat | null,
   seances: Seance[],
-  dateReference: string = new Date().toISOString().split('T')[0],
+  dateReference: string = aujourdhui(),
 ): StatutSeancesSemaine {
   if (!contrat) return { etat: 'sans_contrat' };
   const prevu = contrat.nbSeancesSemaine;
