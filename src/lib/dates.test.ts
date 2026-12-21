@@ -126,3 +126,21 @@ describe('libellés français (jour lu à midi local)', () => {
     expect(jourSemaineMoisAbrege('2026-12-31')).toBe('jeu. 31 déc.');
   });
 });
+
+// Remarque de relecture (2026-12-21) : à Paris, un jour seul lu à minuit UTC
+// tombe à 01 h, le même jour, donc retirer le suffixe 'T12:00' ne ferait
+// rougir aucun test ci-dessus. Sous un fuseau négatif, minuit UTC est la
+// veille : ce bloc verrouille le suffixe des libellés.
+describe('libellés sous un fuseau négatif (America/New_York)', () => {
+  let tzAvant: string | undefined;
+  beforeAll(() => { tzAvant = process.env.TZ; process.env.TZ = 'America/New_York'; });
+  afterAll(() => { if (tzAvant === undefined) delete process.env.TZ; else process.env.TZ = tzAvant; });
+
+  it('le jour affiché reste celui de la chaîne, pas la veille', () => {
+    expect(jourMoisAnnee('2026-03-01')).toBe('1 mars 2026');
+    expect(jourMoisAnneeSouple('2026-03-01')).toBe('1 mars 2026');
+    expect(jourMoisAbregeAnnee('2026-01-01')).toBe('1 janv. 2026');
+    expect(jourMoisAbrege('2026-01-01')).toBe('1 janv.');
+    expect(jourSemaineMoisAbrege('2026-01-01')).toBe('jeu. 1 janv.');
+  });
+});
