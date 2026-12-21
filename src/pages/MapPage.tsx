@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useParticipants } from '../hooks/useParticipants';
 import MapView from '../components/map/MapView';
+import OngletsCartes from '../components/map/OngletsCartes';
 import PageWrapper from '../components/layout/PageWrapper';
 import { TAG_CONFIG, TAG_ORDER } from '../data/profiles';
 import type { TagPatient } from '../types';
@@ -42,6 +43,7 @@ export default function MapPage() {
 
   return (
     <PageWrapper>
+      <OngletsCartes />
       <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="font-heading font-bold text-dark text-2xl">🗺️ Carte des bénéficiaires</h1>

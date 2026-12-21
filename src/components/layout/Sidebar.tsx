@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
-  Home, Calendar, Layers, Settings,
+  Home, Calendar, Settings,
   LogOut, Map, BarChart2, Bot, Library, ShieldCheck, User, Receipt,
 } from 'lucide-react';
 import { initialesPraticien } from '../../lib/initiales';
@@ -30,8 +30,8 @@ const NAV_ITEMS: ItemNav[] = [
   { path: '/agenda-v2', icon: Calendar,  label: 'Agenda',          end: false },
   { path: '/bibliotheque', icon: Library, label: 'Bibliothèque',    end: false },
   { path: '/assistant',  icon: Bot,       label: 'Mon assistant',   end: false },
-  { path: '/zones',      icon: Layers,    label: 'Zones',           end: false },
-  { path: '/map',       icon: Map,       label: 'Carte',           end: false },
+  // « Cartes » réunit la carte des bénéficiaires et les zones d'intervention (21/12/2026, retour de Pierre).
+  { path: '/map', prefixe: '/zones', icon: Map, label: 'Cartes', end: false },
   { path: '/stats',     icon: BarChart2, label: 'Mes stats',       end: false },
   // Facturation : on arrive sur « Mon mois » (2026-12-03, lot 3), l'écran de fin de mois qui mène aux
   // autres (à valider, émises, chiffre d'affaires, contrôle) ; l'entrée reste active sur tout /factures.

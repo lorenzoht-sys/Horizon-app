@@ -9,35 +9,34 @@ import {
 } from 'recharts';
 import type { Bilan, TestKey } from '../../types';
 import { useNormalize } from '../../hooks/useNormalize';
-import { TEST_RADAR_LABELS, ALL_TESTS } from '../../data/profiles';
+import { TEST_RADAR_LABELS } from '../../data/profiles';
+import { planRadar } from '../../lib/radarBilan';
 import { computeBergScore } from '../../data/berg';
-import { distanceTm6, tm6NonComparableADistance } from '../../lib/tm6';
+import { distanceTm6 } from '../../lib/tm6';
 
 interface Props {
   initial: Bilan | null;
   current: Bilan;
-  testsActifs?: TestKey[];
+}
+
+function moyenneMesuree(valeurs: (number | null | undefined)[]): number {
+  const mesurees = valeurs.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  return mesurees.length > 0 ? mesurees.reduce((a, b) => a + b, 0) / mesurees.length : 0;
 }
 
 function bilanAxisValue(key: TestKey, bilan: Bilan, normalize: ReturnType<typeof useNormalize>): number {
   switch (key) {
-    case 'equilibre': {
-      const moy = ((bilan.equilibre.droite ?? 0) + (bilan.equilibre.gauche ?? 0)) / 2;
-      return normalize.equilibre(moy);
-    }
+    // Moyenne des côtés MESURÉS (21/12/2026) : un seul côté saisi divisait le score par deux.
+    case 'equilibre': return normalize.equilibre(moyenneMesuree([bilan.equilibre.droite, bilan.equilibre.gauche]));
     case 'chairStand': return normalize.chairStand30(bilan.chairStand30 ?? 0);
-    case 'handGrip': {
-      const moy = ((bilan.handGrip.droite ?? 0) + (bilan.handGrip.gauche ?? 0)) / 2;
-      return normalize.handGrip(moy);
-    }
+    case 'handGrip': return normalize.handGrip(moyenneMesuree([bilan.handGrip.droite, bilan.handGrip.gauche]));
     case 'tug':       return normalize.tug3m(bilan.tug3m ?? 20);
     case 'souplesse': return normalize.souplesse(bilan.souplesse.valeur ?? -20);
     case 'tm6':       return normalize.tm6(distanceTm6(bilan.tm6) ?? 0);
     case 'memoire': {
       const mis = bilan.memoire.dubois?.scoreMIS;
       if (mis != null) return Math.round((mis / 10) * 100);
-      const moy = ((bilan.memoire.scoreImmediat ?? 0) + (bilan.memoire.scoreDiffere ?? 0)) / 2;
-      return normalize.memoire(moy);
+      return normalize.memoire(moyenneMesuree([bilan.memoire.scoreImmediat, bilan.memoire.scoreDiffere]));
     }
     case 'apley':
       return bilan.apley?.score != null ? Math.round((bilan.apley.score / 4) * 100) : 0;
@@ -64,32 +63,81 @@ function bilanAxisValue(key: TestKey, bilan: Bilan, normalize: ReturnType<typeof
   }
 }
 
-export default function RadarChart({ initial, current, testsActifs }: Props) {
+// Axes : ceux du bilan affiché, comparés au bilan initial sur les dimensions communes (planRadar).
+export default function RadarChart({ initial, current }: Props) {
   const normalize = useNormalize();
+  const plan = planRadar(current, initial);
 
-  // N'afficher que les axes des tests actifs (ou tous si non précisé, ou si
-  // testsActifs est un tableau vide — voir diagnostic TM6 : [] ne veut pas
-  // dire "aucun test actif" mais "aucun choix jamais fait")
-  //
-  // Axe TM6 : jamais comparer pas <-> distance (cf. tm6.ts, useBilanDelta.ts). Cet axe est à
-  // l'échelle des mètres (normalize.tm6) ; un résultat en pas/tours n'y a pas de valeur
-  // comparable. Avant : bilanAxisValue plaçait le point au pire score possible (0/100) via
-  // `distanceTm6(...) ?? 0`, comme si le test n'avait jamais été fait — alors qu'il l'avait
-  // été, juste dans une autre unité. On omet l'axe plutôt que de mentir sur le score, dès que
-  // l'un des deux bilans affichés (actuel ou initial) a un résultat non comparable.
-  const tm6NonComparable =
-    tm6NonComparableADistance(current.tm6) || (initial != null && tm6NonComparableADistance(initial.tm6));
-  const axes = (testsActifs?.length ? testsActifs : ALL_TESTS)
-    .filter(k => TEST_RADAR_LABELS[k])
-    .filter(k => k !== 'tm6' || !tm6NonComparable);
+  if (plan.mode === 'vide') {
+    return <p className="text-sm text-gray-400 py-6 text-center">Aucun test de ce bilan ne se représente sur le radar.</p>;
+  }
 
-  const data = axes.map(key => ({
+  // Dimensions du bilan affiché hors de la comparaison : données à part avec leur score, et la
+  // raison (TM6 mesuré en pas au bilan initial, ou test non fait au bilan initial).
+  const horsComparaison = plan.horsComparaison.filter(k => !(k === 'tm6' && plan.tm6EnPasInitial));
+  const score = (k: TestKey, b: Bilan) => Math.round(bilanAxisValue(k, b, normalize));
+  // Radar non superposé faute de 3 dimensions communes : les quelques dimensions communes sont
+  // comparées en texte. En barres, la valeur initiale est sur la barre elle-même.
+  const radarSeul = plan.mode === 'radar' && !plan.superposerInitial;
+  const lignes: string[] = [];
+  if (initial && radarSeul) {
+    lignes.push(plan.communs.length === 0
+      ? 'Aucun test en commun avec le bilan initial : ce bilan est affiché seul.'
+      : `Moins de trois tests en commun avec le bilan initial : radar de ce bilan seul. Comparaison : ${plan.communs.map(k => `${TEST_RADAR_LABELS[k]} ${score(k, initial)} → ${score(k, current)}/100`).join(', ')}.`);
+  }
+  if (initial && plan.mode === 'barres' && plan.communs.length === 0) {
+    lignes.push('Aucun test en commun avec le bilan initial.');
+  }
+  if (initial && horsComparaison.length > 0) {
+    lignes.push(`Non évalué au bilan initial, donc hors comparaison : ${horsComparaison.map(k => `${TEST_RADAR_LABELS[k]} ${score(k, current)}/100`).join(', ')}.`);
+  }
+  // En barres et en radar seul, l'endurance est déjà dessinée : la note ne donne que la raison.
+  if (initial && plan.tm6EnPasInitial) {
+    lignes.push(plan.superposerInitial
+      ? `Endurance ${score('tm6', current)}/100 : le test de marche du bilan initial a été mesuré en pas ou en tours, il ne se compare pas à une distance.`
+      : 'Endurance : le test de marche du bilan initial a été mesuré en pas ou en tours, il ne se compare pas à une distance.');
+  }
+  const noteInitial = lignes.length > 0 ? (
+    <div className="text-xs text-gray-500 mt-2 space-y-1">
+      {lignes.map(l => <p key={l}>{l}</p>)}
+    </div>
+  ) : null;
+
+  if (plan.mode === 'barres') {
+    // Moins de 3 dimensions : un radar ne dessinerait qu'un trait. Barres à la place (même échelle 0-100).
+    return (
+      <div className="space-y-3 py-2">
+        {plan.axes.map(key => {
+          const actuel = Math.round(bilanAxisValue(key, current, normalize));
+          const init = initial && plan.communs.includes(key) ? score(key, initial) : null;
+          return (
+            <div key={key}>
+              <div className="flex justify-between text-xs text-gray-600 mb-1">
+                <span className="font-medium">{TEST_RADAR_LABELS[key]}</span>
+                <span>{init !== null ? `${init} → ` : ''}{actuel}/100</span>
+              </div>
+              <div className="h-2 bg-gray-100 rounded-full overflow-hidden relative">
+                {init !== null && <div className="absolute inset-y-0 left-0 bg-slate-300" style={{ width: `${init}%` }} />}
+                <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${actuel}%`, background: '#1A5F9E', opacity: 0.85 }} />
+              </div>
+            </div>
+          );
+        })}
+        <p className="text-xs text-gray-400">Moins de trois dimensions évaluées dans ce bilan : affichage en barres plutôt qu'en radar.</p>
+        {noteInitial}
+      </div>
+    );
+  }
+
+  const data = plan.axes.map(key => ({
     subject: TEST_RADAR_LABELS[key]!,
     Actuel: Math.round(bilanAxisValue(key, current, normalize)),
-    ...(initial ? { Initial: Math.round(bilanAxisValue(key, initial, normalize)) } : {}),
+    ...(plan.superposerInitial && initial ? { Initial: Math.round(bilanAxisValue(key, initial, normalize)) } : {}),
   }));
+  const superposer = plan.superposerInitial && initial != null;
 
   return (
+    <>
     <ResponsiveContainer width="100%" height={300}>
       {/* outerRadius réduit (défaut recharts : 80%) : à 390px de large, les
           labels des axes de bord (« Force Mains »…) débordaient de la carte
@@ -113,7 +161,7 @@ export default function RadarChart({ initial, current, testsActifs }: Props) {
             );
           }}
         />
-        {initial && (
+        {superposer && (
           <Radar name="Initial" dataKey="Initial"
             stroke="#94A3B8" fill="#94A3B8" fillOpacity={0.15} strokeDasharray="4 2" />
         )}
@@ -122,5 +170,7 @@ export default function RadarChart({ initial, current, testsActifs }: Props) {
         <Legend wrapperStyle={{ fontSize: 12 }} />
       </ReRadarChart>
     </ResponsiveContainer>
+    {noteInitial}
+    </>
   );
 }
