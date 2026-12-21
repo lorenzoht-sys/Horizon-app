@@ -121,7 +121,8 @@ export function filtrerBilan(bilan: any, sedentariteVisible: boolean, fatigueVis
   // qu'une clé d'un ancien format ou ajoutée plus tard ne parte pas par défaut.
   for (const [col, cles] of Object.entries(CLES_RESULTAT_GARDEES)) {
     const v = bilan[col];
-    if (v && typeof v === 'object' && !Array.isArray(v)) bilan[col] = { ...garderCles(v, cles), notes: '' };
+    if (v == null) continue;
+    bilan[col] = typeof v === 'object' && !Array.isArray(v) ? { ...garderCles(v, cles), notes: '' } : null;
   }
   if (Array.isArray(bilan.tm6_mesures_par_minute)) {
     bilan.tm6_mesures_par_minute = bilan.tm6_mesures_par_minute.map((m: unknown) => garderCles(m, ['bpm', 'spo2', 'kind']));

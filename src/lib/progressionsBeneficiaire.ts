@@ -46,7 +46,7 @@ const MESURES: Record<ClePartage, Mesure> = {
   // Seulement les 14 items saisis, comme le Tinetti : sinon un Berg partiel passerait pour une baisse.
   berg: {
     label: 'Équilibre (échelle de Berg)', emoji: '⚖️', unite: '/56', lowerBetter: false,
-    valeur: b => (b.berg && b.berg.items.length === BERG_ITEMS.length && b.berg.items.every(v => v !== null)) ? computeBergScore(b.berg) : null,
+    valeur: b => (Array.isArray(b.berg?.items) && b.berg.items.length === BERG_ITEMS.length && b.berg.items.every(v => v !== null)) ? computeBergScore(b.berg) : null,
   },
   tinetti: {
     label: 'Équilibre et marche (Tinetti)', emoji: '⚖️', unite: '/28', lowerBetter: false,

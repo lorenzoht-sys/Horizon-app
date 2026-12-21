@@ -95,6 +95,15 @@ describe('filtrerBilan — résultats physiques', () => {
     expect(JSON.stringify(r)).not.toContain('texte libre');
   });
 
+  it("un résultat d'une forme inattendue (tableau, texte) part à null", () => {
+    const r = filtrerBilan(bilanBrut({
+      visible_beneficiaire: { apley: true, tinetti: true },
+      apley_data: ['texte libre'], tinetti_data: 'texte libre',
+    }), false, false);
+    expect(r.apley_data).toBeNull();
+    expect(r.tinetti_data).toBeNull();
+  });
+
   it('un Apley ou un Tinetti non partagé part à null, notes comprises', () => {
     const r = filtrerBilan(bilanBrut({ apley_data: { score: 3, notes: 'x' }, tinetti_data: { notes: 'y' } }), false, false);
     expect(r.apley_data).toBeNull();
