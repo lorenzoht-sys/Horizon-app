@@ -7,8 +7,8 @@ const contrat: ContratRythme = {
   dateDebut: '2026-09-01', joursFixe: ['mar'], dureesSeances: [45], heureDebut: '08:00', periodicite: 'semaine',
 };
 
-/** Séances hebdomadaires à partir de `premier` (un jour de la semaine voulue). */
-function serie(premier: string, nb: number, heure = '14:00', duree = 45, pas = 7): SeanceRythme[] {
+/** Séances régulières à partir de `premier`, tous les `pas` jours. */
+function serie(premier: string, nb: number, heure = '14:00', duree: number | null = 45, pas = 7): SeanceRythme[] {
   return Array.from({ length: nb }, (_, i) => ({
     date: ajouterJoursCalendaires(premier, i * pas), heureDebut: heure, dureeMinutes: duree, statut: 'realisee', type: 'seance',
   }));
@@ -16,7 +16,6 @@ function serie(premier: string, nb: number, heure = '14:00', duree = 45, pas = 7
 
 describe('deduireRythme', () => {
   it("lit le jour et l'heure de l'agenda, pas ceux du contrat", () => {
-    // Le contrat dit mardi 08:00 ; l'agenda, jeudi 14:00 depuis septembre.
     const r = deduireRythme({ contrat, seances: serie('2026-09-03', 15), avant: '2026-12-21' });
     expect(r.source).toBe('agenda');
     expect(r.creneaux).toEqual([{ jour: 'jeu', heureDebut: '14:00', dureeMinutes: 45, ancrage: '2026-12-10' }]);
@@ -24,15 +23,35 @@ describe('deduireRythme', () => {
 
   it('une séance déplacée une seule fois ne change pas le rythme', () => {
     const seances = serie('2026-09-03', 15);
-    seances[10] = { ...seances[10], date: ajouterJoursCalendaires(seances[10].date, 1) }; // un vendredi isolé
+    seances[13] = { ...seances[13], date: ajouterJoursCalendaires(seances[13].date, 1) }; // un vendredi, dans les 4 dernières semaines
     const r = deduireRythme({ contrat, seances, avant: '2026-12-21' });
     expect(r.creneaux.map(c => c.jour)).toEqual(['jeu']);
   });
 
-  it('« cette séance et les suivantes » déplacées du mardi au jeudi : le jeudi remplace le mardi', () => {
-    const seances = [...serie('2026-09-01', 8, '10:00'), ...serie('2026-10-29', 7, '10:00')];
+  it('« cette séance et les suivantes » déplacées du mardi au jeudi depuis 3 semaines : le jeudi remplace le mardi', () => {
+    const seances = [...serie('2026-09-01', 11, '10:00'), ...serie('2026-11-19', 4, '10:00')];
     const r = deduireRythme({ contrat, seances, avant: '2026-12-21' });
     expect(r.creneaux.map(c => `${c.jour} ${c.heureDebut}`)).toEqual(['jeu 10:00']);
+  });
+
+  it('déplacement vers un jour plus tôt, trop récent (2 semaines sur 4) : pas de doublement, le contrat fait foi', () => {
+    // Relecture du 21/12/2026, scénario B : mardis jusqu'au 17/11, lundis les 23 et 30/11.
+    const seances = [...serie('2026-09-01', 12, '10:00'), ...serie('2026-11-23', 2, '10:00')];
+    const r = deduireRythme({ contrat, seances, avant: '2026-12-21' });
+    expect(r.source).toBe('contrat');
+    expect(genererSeancesDuRythme({ rythme: r, debut: '2027-01-04', fin: '2027-01-31', datesCouvertes: [] })).toHaveLength(4);
+  });
+
+  it('séance hebdomadaire placée un jour différent selon la tournée : aucune fréquence inventée', () => {
+    // Relecture du 21/12/2026, scénario A : lundi 10h, mercredi 14h, jeudi 9h en rotation.
+    const rotation: [number, string][] = [[0, '10:00'], [2, '14:00'], [3, '09:00']];
+    const seances: SeanceRythme[] = Array.from({ length: 12 }, (_, i) => {
+      const [decalage, heure] = rotation[i % 3];
+      return { date: ajouterJoursCalendaires('2026-09-28', i * 7 + decalage), heureDebut: heure, dureeMinutes: 45, statut: 'realisee', type: 'seance' };
+    });
+    const r = deduireRythme({ contrat, seances, avant: '2026-12-21' });
+    expect(r).toEqual(rythmeDuContrat(contrat));
+    expect(colonnesDuRythme(r)?.nb_seances_semaine).toBe(1);
   });
 
   it("changement d'heure le même jour : la nouvelle heure l'emporte", () => {
@@ -45,7 +64,19 @@ describe('deduireRythme', () => {
     const seances = [...serie('2026-10-09', 8, '10:30', 60), ...serie('2026-10-06', 8, '14:00', 45)];
     const r = deduireRythme({ contrat, seances, avant: '2026-12-21' });
     expect(r.creneaux.map(c => `${c.jour} ${c.heureDebut} ${c.dureeMinutes}`)).toEqual(['mar 14:00 45', 'ven 10:30 60']);
-    expect(colonnesDuRythme(r)).toEqual({ jours_fixe: ['mar', 'ven'], durees_seances: [45, 60], nb_seances_semaine: 2, heure_debut: '14:00' });
+    expect(colonnesDuRythme(r)).toEqual({ jours_fixe: ['mar', 'ven'], durees_seances: [45, 60], nb_seances_semaine: 2, heure_debut: '14:00', duree_minutes: 45 });
+  });
+
+  it("durée absente : relue dans l'heure de fin, sinon celle du contrat, jamais 0 ni null", () => {
+    const avecFin = serie('2026-10-01', 8, '10:00', null).map(s => ({ ...s, heureFin: '11:00:00' }));
+    expect(deduireRythme({ contrat, seances: avecFin, avant: '2026-12-21' }).creneaux[0].dureeMinutes).toBe(60);
+    const sansRien = serie('2026-10-01', 8, '10:00', 0);
+    expect(deduireRythme({ contrat, seances: sansRien, avant: '2026-12-21' }).creneaux[0].dureeMinutes).toBe(45);
+  });
+
+  it('heures au format de la base (« 9:30:00 ») ramenées à « 09:30 »', () => {
+    const r = deduireRythme({ contrat, seances: serie('2026-10-01', 8, '9:30:00'), avant: '2026-12-21' });
+    expect(r.creneaux[0].heureDebut).toBe('09:30');
   });
 
   it("ignore les séances annulées, les autres types et tout ce qui est à partir de « avant »", () => {
@@ -56,9 +87,14 @@ describe('deduireRythme', () => {
     expect(r.creneaux.map(c => c.jour)).toEqual(['jeu']);
   });
 
-  it("repli sur le contrat quand l'agenda ne dit rien de net", () => {
+  it("repli sur le contrat tant que l'agenda n'a pas 4 semaines de séances", () => {
     expect(deduireRythme({ contrat, seances: [], avant: '2026-12-21' })).toEqual(rythmeDuContrat(contrat));
-    expect(deduireRythme({ contrat, seances: serie('2026-12-03', 1), avant: '2026-12-21' }).source).toBe('contrat');
+    expect(deduireRythme({ contrat, seances: serie('2026-11-26', 3), avant: '2026-12-21' }).source).toBe('contrat');
+  });
+
+  it('les semaines sans séance (vacances) ne comptent pas', () => {
+    const seances = [...serie('2026-11-05', 2), ...serie('2026-12-10', 2)]; // 3 semaines de vacances au milieu
+    expect(deduireRythme({ contrat, seances, avant: '2026-12-21' }).creneaux.map(c => c.jour)).toEqual(['jeu']);
   });
 
   it("après une longue pause, lit les dernières semaines d'avant la pause", () => {

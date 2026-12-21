@@ -110,7 +110,7 @@ export function useContrats() {
     if (!cols) return {};
     return {
       joursFixe: cols.jours_fixe, dureesSeances: cols.durees_seances, nbSeancesSemaine: cols.nb_seances_semaine,
-      heureDebut: cols.heure_debut, dureeMinutes: cols.durees_seances[0],
+      heureDebut: cols.heure_debut, dureeMinutes: cols.duree_minutes,
     };
   }
 

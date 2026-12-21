@@ -12,14 +12,18 @@
 // Règle : le rythme se lit dans l'agenda du contrat ; les colonnes du contrat ne servent que de
 // repli quand l'agenda ne dit rien de net (contrat neuf, aucune séance). Ce qui reste vrai de
 // l'ancienne règle (« une séance déplacée à la main ne doit pas déformer le rythme ») est garanti
-// autrement : un créneau doit revenir au moins deux fois et être encore pratiqué à la fin de la
-// période observée. Une séance déplacée une fois ne compte pas ; « cette séance et les suivantes »
-// déplacées du mardi au jeudi font du jeudi le nouveau créneau, et le mardi tombe en désuétude.
+// autrement : un créneau (jour et heure) n'est retenu que s'il revient au moins 3 semaines sur les 4
+// dernières semaines où le contrat a eu des séances. Une séance déplacée une fois ne compte pas ;
+// « cette séance et les suivantes » déplacées du mardi au jeudi depuis 3 semaines font du jeudi le
+// nouveau créneau. Un agenda irrégulier (séance placée un jour différent chaque semaine selon la
+// tournée) ne donne aucun créneau : le contrat fait foi. Cette exigence empêche aussi de doubler la
+// fréquence : chaque créneau retenu est réellement hebdomadaire (relecture du 21/12/2026, qui avait
+// refusé une première règle « 2 fois en 12 semaines » : un jour tournant donnait 3 séances par semaine).
 //
 // Logique pure (aucun accès réseau), partagée par l'écran (reprise, prolongation) et le serveur
 // (api/_lib/renouvellementContrats.ts) : imports relatifs en `.js` (NodeNext).
 
-import { addMinutes, ajouterJoursCalendaires, genererDatesSeances, jourDeSemaineCalendaire, CYCLE_SEMAINES } from '../utils/horaires.js';
+import { addMinutes, genererDatesSeances, jourDeSemaineCalendaire, lundiDeLaSemaine, CYCLE_SEMAINES } from '../utils/horaires.js';
 import type { PeriodiciteContrat } from '../types/index.js';
 
 export type CleJour = 'lun' | 'mar' | 'mer' | 'jeu' | 'ven' | 'sam' | 'dim';
@@ -28,12 +32,10 @@ const ORDRE: CleJour[] = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
 /** getUTCDay() → clé : 0 = dimanche. */
 const PAR_INDICE_JS: CleJour[] = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 
-/** Semaines observées pour lire le rythme, par semaine du cycle (×2 pour « une semaine sur deux »). */
-const FENETRE_SEMAINES = 12;
-/** Un créneau dont la dernière séance date de plus de 2 cycles avant la séance la plus récente est abandonné. */
-const CYCLES_AVANT_ABANDON = 2;
-/** Nombre minimal de séances pour qu'un créneau soit retenu : une séance isolée ne fait pas un rythme. */
-const OCCURRENCES_MIN = 2;
+/** Semaines de cycle observées : les 4 dernières où le contrat a eu au moins une séance (vacances sautées). */
+const SEMAINES_OBSERVEES = 4;
+/** Présence exigée d'un créneau sur ces semaines : 3 sur 4 tolère une seule exception (séance déplacée, absence). */
+const PRESENCES_MIN = 3;
 
 interface Creneau {
   jour: CleJour;
@@ -53,7 +55,9 @@ export interface Rythme {
 export interface SeanceRythme {
   date: string;
   heureDebut: string;
-  dureeMinutes: number;
+  /** Peut manquer en base (seances.duree_minutes sans NOT NULL) : relue alors dans heureFin. */
+  dureeMinutes: number | null | undefined;
+  heureFin?: string | null;
   statut: string;
   type: string;
 }
@@ -68,8 +72,37 @@ export interface ContratRythme {
   periodicite?: PeriodiciteContrat | null;
 }
 
-function heureCourte(h: string): string {
-  return (h || '').slice(0, 5);
+/** « 9:30:00 » ou « 09:30 » → « 09:30 » ; '' si illisible. */
+function heureCourte(h: string | null | undefined): string {
+  const m = /^(\d{1,2}):(\d{2})/.exec(h ?? '');
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '';
+}
+
+function minutes(h: string): number {
+  return Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+}
+
+/** Durée connue d'une séance (colonne, sinon heure de fin − heure de début), ou null. */
+function dureeDe(s: SeanceRythme, heureDebut: string): number | null {
+  if (typeof s.dureeMinutes === 'number' && s.dureeMinutes > 0) return s.dureeMinutes;
+  const fin = heureCourte(s.heureFin);
+  if (fin && heureDebut) {
+    const d = minutes(fin) - minutes(heureDebut);
+    if (d > 0) return d;
+  }
+  return null;
+}
+
+/** Valeur la plus fréquente ; à égalité, la plus récente (les tableaux sont dans l'ordre des dates). */
+function plusFrequente(valeurs: number[]): number | undefined {
+  const compte = new Map<number, number>();
+  let meilleure: number | undefined;
+  for (const v of valeurs) {
+    const n = (compte.get(v) ?? 0) + 1;
+    compte.set(v, n);
+    if (meilleure === undefined || n >= (compte.get(meilleure) ?? 0)) meilleure = v;
+  }
+  return meilleure;
 }
 
 function trierCreneaux(creneaux: Creneau[]): Creneau[] {
@@ -98,51 +131,60 @@ export function rythmeDuContrat(contrat: ContratRythme): Rythme {
  * celui du contrat. `seances` : les séances de CE contrat (les autres sont ignorées par l'appelant).
  *
  * Sont lues les séances non annulées de type « séance » (un bilan posé sur la séance habituelle
- * garde ce type), sur les 12 semaines (× cycle) qui précèdent la plus récente d'entre elles.
- * Un créneau (jour, heure, durée) est retenu s'il revient au moins 2 fois et si sa dernière séance
- * date d'au plus 2 cycles avant la plus récente. Pour un même jour, le créneau le plus récent
- * l'emporte (changement d'heure), à égalité le plus fréquent.
+ * garde ce type) des 4 dernières semaines de cycle où le contrat en a eu. Un créneau (jour, heure)
+ * est retenu s'il est présent au moins 3 de ces 4 semaines ; sa durée est la plus fréquente parmi
+ * ses séances (relue dans l'heure de fin si la colonne est vide, sinon celle du contrat). Pour un
+ * même jour, le créneau le plus récent l'emporte. Si l'agenda n'a pas encore 4 semaines de séances,
+ * ou si aucun créneau n'est régulier, le contrat fait foi.
  */
 export function deduireRythme(params: { contrat: ContratRythme; seances: SeanceRythme[]; avant: string }): Rythme {
   const { contrat, seances, avant } = params;
   const cycle = CYCLE_SEMAINES[contrat.periodicite ?? 'semaine'] ?? 1;
+  const declare = rythmeDuContrat(contrat);
 
-  const utiles = seances.filter(s => s.statut !== 'annulee' && s.type === 'seance' && s.date < avant && !!s.heureDebut);
-  if (utiles.length === 0) return rythmeDuContrat(contrat);
+  const utiles = seances
+    .filter(s => s.statut !== 'annulee' && s.type === 'seance' && s.date < avant && heureCourte(s.heureDebut) !== '')
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (utiles.length === 0) return declare;
 
-  const plusRecente = utiles.reduce((m, s) => (s.date > m ? s.date : m), utiles[0].date);
-  const debutFenetre = ajouterJoursCalendaires(plusRecente, -(FENETRE_SEMAINES * 7 * cycle) + 1);
-  const seuilAbandon = ajouterJoursCalendaires(plusRecente, -(CYCLES_AVANT_ABANDON * 7 * cycle));
+  // Semaine de cycle : lundi de la semaine, regroupé par paquets de `cycle` semaines.
+  const semaineDe = (date: string) => Math.floor(Math.round((Date.parse(`${lundiDeLaSemaine(date)}T00:00:00Z`) / 86_400_000) / 7) / cycle);
+  const semainesActives = [...new Set(utiles.map(s => semaineDe(s.date)))].sort((a, b) => a - b);
+  if (semainesActives.length < SEMAINES_OBSERVEES) return declare;
+  const observees = new Set(semainesActives.slice(-SEMAINES_OBSERVEES));
 
-  const groupes = new Map<string, { jour: CleJour; heureDebut: string; dureeMinutes: number; nb: number; derniere: string }>();
+  const groupes = new Map<string, { jour: CleJour; heureDebut: string; semaines: Set<number>; durees: number[]; derniere: string }>();
   for (const s of utiles) {
-    if (s.date < debutFenetre) continue;
+    const sem = semaineDe(s.date);
+    if (!observees.has(sem)) continue;
     const jour = PAR_INDICE_JS[jourDeSemaineCalendaire(s.date)];
     const heureDebut = heureCourte(s.heureDebut);
-    const cle = `${jour}|${heureDebut}|${s.dureeMinutes}`;
-    const g = groupes.get(cle);
-    if (g) {
-      g.nb += 1;
-      if (s.date > g.derniere) g.derniere = s.date;
-    } else {
-      groupes.set(cle, { jour, heureDebut, dureeMinutes: s.dureeMinutes, nb: 1, derniere: s.date });
-    }
+    const cle = `${jour}|${heureDebut}`;
+    const g = groupes.get(cle) ?? { jour, heureDebut, semaines: new Set<number>(), durees: [], derniere: s.date };
+    g.semaines.add(sem);
+    const d = dureeDe(s, heureDebut);
+    if (d !== null) g.durees.push(d);
+    if (s.date > g.derniere) g.derniere = s.date;
+    groupes.set(cle, g);
   }
 
-  const parJour = new Map<CleJour, { jour: CleJour; heureDebut: string; dureeMinutes: number; nb: number; derniere: string }>();
+  const parJour = new Map<CleJour, { jour: CleJour; heureDebut: string; semaines: Set<number>; durees: number[]; derniere: string }>();
   for (const g of groupes.values()) {
-    if (g.nb < OCCURRENCES_MIN || g.derniere < seuilAbandon) continue;
+    if (g.semaines.size < PRESENCES_MIN) continue;
     const actuel = parJour.get(g.jour);
-    if (!actuel || g.derniere > actuel.derniere || (g.derniere === actuel.derniere && g.nb > actuel.nb)) {
-      parJour.set(g.jour, g);
-    }
+    if (!actuel || g.derniere > actuel.derniere) parJour.set(g.jour, g);
   }
+  if (parJour.size === 0) return declare;
 
-  if (parJour.size === 0) return rythmeDuContrat(contrat);
+  const dureeParDefaut = (jour: CleJour) =>
+    declare.creneaux.find(c => c.jour === jour)?.dureeMinutes ?? declare.creneaux[0]?.dureeMinutes ?? contrat.dureeMinutes ?? 45;
   return {
     source: 'agenda',
     creneaux: trierCreneaux([...parJour.values()].map(g => ({
-      jour: g.jour, heureDebut: g.heureDebut, dureeMinutes: g.dureeMinutes, ancrage: g.derniere,
+      jour: g.jour,
+      heureDebut: g.heureDebut,
+      dureeMinutes: plusFrequente(g.durees) ?? dureeParDefaut(g.jour),
+      ancrage: g.derniere,
     }))),
   };
 }
@@ -185,7 +227,7 @@ export function genererSeancesDuRythme(params: {
  * reprise, un renouvellement ou une prolongation. Le contrat ne garde qu'une heure : celle du
  * premier créneau de la semaine (les autres heures restent lues dans l'agenda à la fois suivante).
  */
-export function colonnesDuRythme(rythme: Rythme): { jours_fixe: CleJour[]; durees_seances: number[]; nb_seances_semaine: number; heure_debut: string } | null {
+export function colonnesDuRythme(rythme: Rythme): { jours_fixe: CleJour[]; durees_seances: number[]; nb_seances_semaine: number; heure_debut: string; duree_minutes: number } | null {
   if (rythme.creneaux.length === 0) return null;
   const tries = trierCreneaux(rythme.creneaux);
   return {
@@ -193,6 +235,7 @@ export function colonnesDuRythme(rythme: Rythme): { jours_fixe: CleJour[]; duree
     durees_seances: tries.map(c => c.dureeMinutes),
     nb_seances_semaine: tries.length,
     heure_debut: tries[0].heureDebut,
+    duree_minutes: tries[0].dureeMinutes,
   };
 }
 

@@ -21,7 +21,8 @@
 //      heure_debut souvent 08:00), jamais mises à jour : la reprise replaçait
 //      les séances sur des jours que le praticien n'utilisait plus (retour de
 //      Pierre du 20/12). Une séance déplacée une seule fois avant la pause ne
-//      compte toujours pas ; sans rythme net dans l'agenda, le contrat fait foi.
+//      compte toujours pas (3 semaines sur 4 exigées) ; sans rythme régulier
+//      dans l'agenda, le contrat fait foi.
 
 import type { Contrat, Seance, Participant } from '../types';
 import { calculerDebutReprise } from './horaires';
@@ -41,7 +42,7 @@ export function rythmeReelDuContrat(contrat: Contrat, seancesDuContrat: Seance[]
     },
     seances: seancesDuContrat
       .filter(s => s.contratId === contrat.id)
-      .map(s => ({ date: s.date, heureDebut: s.heureDebut, dureeMinutes: s.dureeMinutes, statut: s.statut, type: s.type })),
+      .map(s => ({ date: s.date, heureDebut: s.heureDebut, heureFin: s.heureFin, dureeMinutes: s.dureeMinutes, statut: s.statut, type: s.type })),
     avant,
   });
 }

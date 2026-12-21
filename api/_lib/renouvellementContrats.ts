@@ -13,7 +13,8 @@
 // jours et à une heure (souvent 08:00) que le praticien n'utilisait plus
 // (retour de Pierre du 20/12, « des jours qui sautent » ; 15 suivis sur 20
 // concernés au 08/12). Une séance déplacée une seule fois ne compte toujours
-// pas (un créneau doit revenir au moins deux fois). Les colonnes du contrat
+// pas (un créneau doit revenir 3 semaines sur les 4 dernières) ; un agenda
+// irrégulier laisse le contrat faire foi. Les colonnes du contrat
 // restent le repli quand l'agenda ne dit rien de net, et sont remises d'accord
 // avec le rythme lu. Si ni l'agenda ni jours_fixe ne donnent de rythme
 // (contrat créé avant que ce champ soit obligatoire, jamais rétro-rempli — voir
@@ -218,13 +219,13 @@ export async function renouvelerUnContrat(
   const debutGeneration = calculerDebutGeneration(contrat.date_fin, aujourdhuiStr);
 
   const [seancesResult, adresseParticipant] = await Promise.all([
-    supabase.from('seances').select('date, heure_debut, duree_minutes, statut, type').eq('contrat_id', contrat.id).neq('statut', 'annulee'),
+    supabase.from('seances').select('date, heure_debut, heure_fin, duree_minutes, statut, type').eq('contrat_id', contrat.id).neq('statut', 'annulee'),
     chargerAdresseParticipant(supabase, contrat.participant_id),
   ]);
 
   if (seancesResult.error) return { contratId: contrat.id, erreur: seancesResult.error.message };
 
-  type LigneSeance = { date: string; heure_debut: string | null; duree_minutes: number | null; statut: string; type: string | null };
+  type LigneSeance = { date: string; heure_debut: string | null; heure_fin: string | null; duree_minutes: number | null; statut: string; type: string | null };
   const lignes = (seancesResult.data ?? []) as LigneSeance[];
   const datesCouvertes = new Set(lignes.map(r => r.date));
 
@@ -238,7 +239,7 @@ export async function renouvelerUnContrat(
   };
   const rythme = deduireRythme({
     contrat: contratRythme,
-    seances: lignes.map(r => ({ date: r.date, heureDebut: r.heure_debut ?? '', dureeMinutes: r.duree_minutes ?? 0, statut: r.statut, type: r.type ?? 'seance' })),
+    seances: lignes.map(r => ({ date: r.date, heureDebut: r.heure_debut ?? '', heureFin: r.heure_fin, dureeMinutes: r.duree_minutes, statut: r.statut, type: r.type ?? 'seance' })),
     avant: debutGeneration,
   });
   if (rythme.creneaux.length === 0) {
