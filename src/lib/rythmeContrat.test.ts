@@ -93,12 +93,24 @@ describe('deduireRythme', () => {
     expect(r.creneaux[0].heureDebut).toBe('09:30');
   });
 
-  it("ignore les séances annulées, les autres types et tout ce qui est à partir de « avant »", () => {
-    const annulees = serie('2026-09-04', 12).map(s => ({ ...s, statut: 'annulee' }));
+  it("ignore les autres types et tout ce qui est à partir de « avant »", () => {
     const bilans = serie('2026-09-07', 12).map(s => ({ ...s, type: 'bilan' }));
     const futures = serie('2027-01-06', 5);
-    const r = deduireRythme({ contrat, seances: [...annulees, ...bilans, ...futures, ...serie('2026-09-03', 15)], avant: '2026-12-21' });
+    const r = deduireRythme({ contrat, seances: [...bilans, ...futures, ...serie('2026-09-03', 15)], avant: '2026-12-21' });
     expect(r.creneaux.map(c => c.jour)).toEqual(['jeu']);
+  });
+
+  it('un créneau annulé plusieurs semaines de suite reste dans le rythme (troisième relecture du 21/12/2026)', () => {
+    const c2: ContratRythme = { ...contrat, joursFixe: ['mar', 'ven'], dureesSeances: [45, 45], heureDebut: '10:00' };
+    const vendredis = serie('2026-09-04', 15, '10:00').map((s, i) => (i >= 12 ? { ...s, statut: 'annulee' } : s));
+    const r = deduireRythme({ contrat: c2, seances: [...serie('2026-09-01', 16, '10:00'), ...vendredis], avant: '2026-12-21' });
+    expect(r.creneaux.map(c => c.jour)).toEqual(['mar', 'ven']);
+    expect(colonnesDuRythme(r)?.nb_seances_semaine).toBe(2);
+  });
+
+  it("ne baisse jamais la fréquence du contrat, même si l'agenda est régulier à une séance", () => {
+    const c2: ContratRythme = { ...contrat, joursFixe: ['mar', 'ven'], dureesSeances: [45, 45] };
+    expect(deduireRythme({ contrat: c2, seances: serie('2026-09-03', 15), avant: '2026-12-21' })).toEqual(rythmeDuContrat(c2));
   });
 
   it("repli sur le contrat tant que l'agenda n'a pas 4 semaines de séances", () => {

@@ -17,7 +17,8 @@
 // « cette séance et les suivantes » déplacées du mardi au jeudi depuis 3 semaines font du jeudi le
 // nouveau créneau. Un agenda irrégulier (séance placée un jour différent chaque semaine selon la
 // tournée) ne donne aucun créneau : le contrat fait foi. Le rythme lu doit aussi être complet (autant
-// de créneaux que de séances par semaine réellement pratiquées), sinon le contrat fait foi. Cette exigence empêche aussi de doubler la
+// de créneaux que de séances par semaine réellement pratiquées), sinon le contrat fait foi. Les séances
+// annulées comptent (elles étaient prévues), et la lecture ne baisse jamais la fréquence du contrat. Cette exigence empêche aussi de doubler la
 // fréquence : chaque créneau retenu est réellement hebdomadaire (relecture du 21/12/2026, qui avait
 // refusé une première règle « 2 fois en 12 semaines » : un jour tournant donnait 3 séances par semaine).
 //
@@ -141,8 +142,9 @@ export function rythmeDuContrat(contrat: ContratRythme): Rythme {
 /**
  * Rythme réellement pratiqué avant `avant` (exclu), lu dans les séances du contrat, ou à défaut
  * celui du contrat. `seances` : les séances de CE contrat (les autres sont ignorées par l'appelant).
+ * Jamais moins de séances par semaine que le contrat.
  *
- * Sont lues les séances non annulées de type « séance » (un bilan posé sur la séance habituelle
+ * Sont lues les séances de type « séance », annulées comprises, (un bilan posé sur la séance habituelle
  * garde ce type) des 4 dernières semaines de cycle où le contrat en a eu. Un créneau (jour, heure)
  * est retenu s'il est présent au moins 3 de ces 4 semaines ; sa durée est la plus fréquente parmi
  * ses séances (relue dans l'heure de fin si la colonne est vide, sinon celle du contrat). Pour un
@@ -154,8 +156,11 @@ export function deduireRythme(params: { contrat: ContratRythme; seances: SeanceR
   const cycle = CYCLE_SEMAINES[contrat.periodicite ?? 'semaine'] ?? 1;
   const declare = rythmeDuContrat(contrat);
 
+  // Les séances ANNULÉES comptent : elles étaient prévues à ce créneau. Les ignorer faisait perdre un
+  // créneau annulé plusieurs semaines de suite (maladie, cure) et baissait la fréquence du contrat
+  // (troisième relecture du 21/12/2026).
   const utiles = seances
-    .filter(s => s.statut !== 'annulee' && s.type === 'seance' && s.date < avant && heureCourte(s.heureDebut) !== '')
+    .filter(s => s.type === 'seance' && s.date < avant && heureCourte(s.heureDebut) !== '')
     .sort((a, b) => a.date.localeCompare(b.date));
   if (utiles.length === 0) return declare;
 
@@ -198,6 +203,9 @@ export function deduireRythme(params: { contrat: ContratRythme; seances: SeanceR
     if (observees.has(sem)) parSemaine.set(sem, (parSemaine.get(sem) ?? 0) + 1);
   }
   if (parJour.size !== frequenceHabituelle([...parSemaine.values()])) return declare;
+  // Garde-fou : la lecture de l'agenda ne baisse jamais le nombre de séances par semaine prévu au
+  // contrat. Une baisse de fréquence est une décision du praticien, pas une déduction.
+  if (declare.creneaux.length > 0 && parJour.size < declare.creneaux.length) return declare;
 
   const dureeParDefaut = (jour: CleJour) =>
     declare.creneaux.find(c => c.jour === jour)?.dureeMinutes ?? declare.creneaux[0]?.dureeMinutes ?? contrat.dureeMinutes ?? 45;

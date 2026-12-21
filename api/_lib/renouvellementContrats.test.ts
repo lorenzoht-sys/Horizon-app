@@ -200,20 +200,54 @@ describe('renouvelerUnContrat (avec faux Supabase)', () => {
   });
 
   it('suit le rythme réel de l\'agenda et remet le contrat d\'accord (retour de Pierre du 20/12/2026)', async () => {
-    // Contrat déclaré lun/mer/ven 09:00 ; l'agenda dit jeudi 14:00, 60 min, depuis 8 semaines.
+    // Contrat déclaré lundi 09:00, 1 par semaine ; l'agenda dit jeudi 14:00, 60 min, depuis 8 semaines.
     const jeudis = ['2025-11-13', '2025-11-20', '2025-11-27', '2025-12-04', '2025-12-11', '2025-12-18', '2025-12-25', '2026-01-01'];
+    const c = contrat({ date_fin: '2026-01-05', jours_fixe: ['lun'], nb_seances_semaine: 1, durees_seances: [45] });
     const { client, store } = creerSupabaseFake({
       participants: [participant()],
-      contrats: [contrat({ date_fin: '2026-01-05' })],
+      contrats: [c],
       seances: jeudis.map(date => ({ contrat_id: 'contrat-1', statut: 'realisee', date, heure_debut: '14:00:00', heure_fin: '15:00:00', duree_minutes: 60, type: 'seance' })),
     });
-    const resultat = await renouvelerUnContrat(client, contrat({ date_fin: '2026-01-05' }), '2026-01-02');
+    const resultat = await renouvelerUnContrat(client, c, '2026-01-02');
     if (!('seancesCreees' in resultat)) throw new Error('résultat inattendu');
     expect(resultat.sourceRythme).toBe('agenda');
     const nouvelles = store.seances.filter(s => s.statut === 'planifiee');
     expect(nouvelles.length).toBe(52);
     expect(nouvelles.every(s => new Date((s.date as string) + 'T12:00').getDay() === 4 && s.heure_debut === '14:00' && s.heure_fin === '15:00' && s.duree_minutes === 60)).toBe(true);
     expect(store.contrats[0]).toMatchObject({ date_fin: '2027-01-05', jours_fixe: ['jeu'], durees_seances: [60], nb_seances_semaine: 1, heure_debut: '14:00' });
+  });
+
+  it("ne baisse jamais la fréquence : agenda régulier à 1 séance, contrat à 3, le contrat fait foi", async () => {
+    const jeudis = ['2025-11-13', '2025-11-20', '2025-11-27', '2025-12-04', '2025-12-11', '2025-12-18', '2025-12-25', '2026-01-01'];
+    const { client, store } = creerSupabaseFake({
+      participants: [participant()],
+      contrats: [contrat({ date_fin: '2026-01-05' })],
+      seances: jeudis.map(date => ({ contrat_id: 'contrat-1', statut: 'realisee', date, heure_debut: '14:00', heure_fin: '15:00', duree_minutes: 60, type: 'seance' })),
+    });
+    const resultat = await renouvelerUnContrat(client, contrat({ date_fin: '2026-01-05' }), '2026-01-02');
+    if (!('seancesCreees' in resultat)) throw new Error('résultat inattendu');
+    expect(resultat.sourceRythme).toBe('contrat');
+    expect(store.contrats[0]).toMatchObject({ jours_fixe: ['lun', 'mer', 'ven'], nb_seances_semaine: 3 });
+  });
+
+  it('une séance annulée occupe sa date mais compte pour le rythme', async () => {
+    const mardis = ['2025-12-02', '2025-12-09', '2025-12-16', '2025-12-23', '2025-12-30'];
+    const c = contrat({ date_fin: '2026-01-05', jours_fixe: ['lun'], nb_seances_semaine: 1, durees_seances: [45] });
+    const { client, store } = creerSupabaseFake({
+      participants: [participant()],
+      contrats: [c],
+      seances: [
+        ...mardis.map((date, i) => ({ contrat_id: 'contrat-1', statut: i >= 3 ? 'annulee' : 'realisee', date, heure_debut: '10:00', heure_fin: '10:45', duree_minutes: 45, type: 'seance' })),
+        { contrat_id: 'contrat-1', statut: 'annulee', date: '2026-01-13', heure_debut: '10:00', heure_fin: '10:45', duree_minutes: 45, type: 'seance' },
+      ],
+    });
+    const resultat = await renouvelerUnContrat(client, c, '2026-01-02');
+    if (!('seancesCreees' in resultat)) throw new Error('résultat inattendu');
+    expect(resultat.sourceRythme).toBe('agenda');
+    const creees = store.seances.filter(s => s.statut === 'planifiee').map(s => s.date as string);
+    // L'annulation du 13/01 ne bloque pas la date : une séance planifiée y est recréée.
+    expect(creees).toContain('2026-01-13');
+    expect(creees.every(d => new Date(d + 'T12:00').getDay() === 2)).toBe(true);
   });
 
   it('des séances isolées (une seule par créneau) ne remplacent pas le rythme du contrat', async () => {

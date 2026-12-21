@@ -219,7 +219,8 @@ export async function renouvelerUnContrat(
   const debutGeneration = calculerDebutGeneration(contrat.date_fin, aujourdhuiStr);
 
   const [seancesResult, adresseParticipant] = await Promise.all([
-    supabase.from('seances').select('date, heure_debut, heure_fin, duree_minutes, statut, type').eq('contrat_id', contrat.id).neq('statut', 'annulee'),
+    // Annulées comprises : elles comptent pour le rythme (deduireRythme), pas pour les dates déjà pourvues.
+    supabase.from('seances').select('date, heure_debut, heure_fin, duree_minutes, statut, type').eq('contrat_id', contrat.id),
     chargerAdresseParticipant(supabase, contrat.participant_id),
   ]);
 
@@ -227,7 +228,7 @@ export async function renouvelerUnContrat(
 
   type LigneSeance = { date: string; heure_debut: string | null; heure_fin: string | null; duree_minutes: number | null; statut: string; type: string | null };
   const lignes = (seancesResult.data ?? []) as LigneSeance[];
-  const datesCouvertes = new Set(lignes.map(r => r.date));
+  const datesCouvertes = new Set(lignes.filter(r => r.statut !== 'annulee').map(r => r.date));
 
   const periodicite = (contrat.periodicite as Periodicite) ?? 'semaine';
   const contratRythme = {
