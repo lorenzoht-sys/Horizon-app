@@ -942,11 +942,39 @@ export interface ActivitePrecedente {
   niveau?: NiveauActivite | null;
 }
 
+/** Appréciation d'une activité par le bénéficiaire ; absente = non renseignée (21/12/2026). */
+export type AppreciationActivite = 'aime_beaucoup' | 'aime_bien' | 'neutre' | 'naime_pas' | 'naime_pas_du_tout';
+
+/**
+ * Une activité de l'historique sportif (21/12/2026, retour de Pierre) : remplace les deux rubriques
+ * « pratiquées actuellement » et « pratiquées avant ». Les dates sont libres (« 2018 », « pendant
+ * l'enfance », « depuis cinq ans »). Les anciennes saisies sont relues par historiqueActivites().
+ */
+export interface ActiviteHistorique {
+  id: string;
+  /** Grande catégorie (« Marche et randonnée ») ; vide pour une activité libre. */
+  categorie?: string;
+  /** Activité précise (« Marche nordique ») ou libre. */
+  nom: string;
+  debut?: string;
+  fin?: string;
+  enCours: boolean;
+  niveau?: NiveauActivite | null;
+  frequence?: string;
+  observations?: string;
+  appreciation?: AppreciationActivite;
+}
+
 export interface ActivitePhysiqueData {
   niveauActivite?: string | null;
+  /** Lu par les écrans d'avant le 21/12/2026 ; réécrit depuis `historique` à chaque enregistrement. */
   activitesActuelles?: string[];
+  /** Lu par les écrans d'avant le 21/12/2026 ; réécrit depuis `historique` à chaque enregistrement. */
   activitesPrecedentes?: ActivitePrecedente[];
   materielDisponible?: string[];
+  historique?: ActiviteHistorique[];
+  /** Activités préférées, la première d'abord (ids de `historique`). */
+  classementPreferences?: string[];
 }
 
 // ── COGNITION & HUMEUR ────────────────────────────────────────────────────────
@@ -1001,7 +1029,32 @@ export type SedentariteReponses = {
   c_etages: number | null;
 };
 
+/** Pathologie avec laquelle le bénéficiaire vit aujourd'hui (21/12/2026) ; tout est facultatif sauf le nom. */
+export interface PathologieActuelle {
+  id: string;
+  nom: string;
+  categorie?: string;
+  /** Date ou année du diagnostic, si connue. */
+  diagnostic?: string;
+  /** Ancienneté approximative quand la date est inconnue (« depuis 10 ans »). */
+  anciennete?: string;
+  severite?: string;
+  retentissement?: string;
+  limitations?: string;
+  precautions?: string;
+  observations?: string;
+}
+
+export interface AntecedentFamilial {
+  id: string;
+  pathologie: string;
+  lien: string;
+  precisions?: string;
+}
+
 export interface AnamneseData {
+  pathologiesActuelles?: PathologieActuelle[];
+  antecedentsFamiliaux?: AntecedentFamilial[];
   douleurQuotidienne?: number | null;
   fatigueQuotidienne?: number | null;
   chutes?: ChutesData;

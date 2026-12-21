@@ -16,13 +16,15 @@ import { ListeOrdonnee } from './formulaire/ListeOrdonnee';
 import GIRWidget from '../bilan/GIRWidget';
 import { EMPTY_SED, computeSedScore, computeFSSScore, getSedProfil, getFSSProfil, SectionSedentarite, SectionFatigue } from '../bilan/TestsAutonomie';
 import { EtatPartageQuestionnaires } from '../bilan/EtatPartageBeneficiaire';
-import { ActivitesPrecedentesForm } from './formulaire/ActivitesPrecedentesForm';
+import { HistoriqueActivitesForm } from './formulaire/HistoriqueActivitesForm';
+import { AntecedentsFamiliauxForm, PathologiesActuellesForm } from './formulaire/ProfilSanteForms';
+import { CATEGORIES_ACTIVITES, historiqueActivites, rubriquesHeritees } from '../../lib/profilSanteActivites';
 import { ChoixMultiple, ChoixOuTexte, ChoixUnique, Echelle10, Echelle5, ToggleOuiNon } from './formulaire/Champs';
 import { ChutesForm } from './formulaire/ChutesForm';
 import { ContactsSanteForm } from './formulaire/ContactsSanteForm';
 import { CreneauxParJourForm } from './formulaire/CreneauxParJourForm';
 import { ListeAntecedentsForm, ListeTraitementsForm } from './formulaire/ListesSante';
-import { CLS_INPUT, CLS_LABEL, OPTIONS_ACTIVITES } from './formulaire/communs';
+import { CLS_INPUT, CLS_LABEL } from './formulaire/communs';
 
 // ─── Options des champs autonomie / habitudes de vie / activité physique ──────
 
@@ -128,7 +130,11 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
     contreIndicationsDetail: seed.anamnese?.contreIndicationsDetail ?? '',
     autonomie: seed.anamnese?.autonomie ?? {},
     habitudesVie: seed.anamnese?.habitudesVie ?? {},
-    activitePhysique: seed.anamnese?.activitePhysique ?? {},
+    // L'historique sportif est construit depuis les anciennes rubriques s'il n'existe pas encore
+    // (21/12/2026) ; les anciennes rubriques ne sont réécrites qu'à la première modification.
+    activitePhysique: { ...seed.anamnese?.activitePhysique, historique: historiqueActivites(seed.anamnese?.activitePhysique) },
+    pathologiesActuelles: seed.anamnese?.pathologiesActuelles ?? [],
+    antecedentsFamiliaux: seed.anamnese?.antecedentsFamiliaux ?? [],
     sedentariteReponses: seed.anamnese?.sedentariteReponses ?? EMPTY_SED,
     sedentariteScore: seed.anamnese?.sedentariteScore ?? null,
     sedentariteProfil: seed.anamnese?.sedentariteProfil ?? null,
@@ -847,13 +853,28 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
       </Carte>
 
       {/* ── ANTÉCÉDENTS MÉDICAUX ── */}
-      <Carte id="rubrique-antecedents" titre="Antécédents médicaux" aide="Pathologies, chirurgies, fractures, prothèses, hospitalisations, accidents…">
+      <Carte id="rubrique-pathologies" titre="Pathologies actuelles" aide="Ce avec quoi le bénéficiaire vit aujourd'hui : sévérité, retentissement, précautions pendant les séances.">
+        <PathologiesActuellesForm
+          value={anamnese.pathologiesActuelles ?? []}
+          onChange={v => setAnamnese(a => ({ ...a, pathologiesActuelles: v }))}
+          antecedents={antecedents}
+        />
+      </Carte>
+
+      <Carte id="rubrique-antecedents" titre="Antécédents médicaux" aide="Chirurgies, fractures, prothèses, hospitalisations, accidents, pathologies passées…">
         <div>
           <label className={CLS_LABEL}>Allergies connues</label>
           <input name="allergies" value={form.allergies} onChange={handleChange}
             placeholder="Aspirine, latex..." className={CLS_INPUT} />
         </div>
         <ListeAntecedentsForm value={antecedents} onChange={setAntecedents} />
+      </Carte>
+
+      <Carte id="rubrique-antecedents-familiaux" titre="Antécédents familiaux" aide="Pathologies connues dans la famille proche (cardiovasculaires, diabète, cancers…).">
+        <AntecedentsFamiliauxForm
+          value={anamnese.antecedentsFamiliaux ?? []}
+          onChange={v => setAnamnese(a => ({ ...a, antecedentsFamiliaux: v }))}
+        />
       </Carte>
 
       {/* ── ANTÉCÉDENTS DE CHUTES ── */}
@@ -1110,18 +1131,21 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
       </Carte>
 
       {/* ── ACTIVITÉ PHYSIQUE ── */}
-      <Carte id="rubrique-activite" titre="Activité physique" aide="Activités pratiquées aujourd'hui et par le passé.">
-        <ChoixMultiple
-          label="Activités pratiquées actuellement"
-          options={OPTIONS_ACTIVITES}
-          value={anamnese.activitePhysique?.activitesActuelles ?? []}
-          onChange={v => setAnamnese(a => ({ ...a, activitePhysique: { ...a.activitePhysique, activitesActuelles: v } }))}
-          avecChampLibre
+      <Carte id="rubrique-activite" titre="Activité physique" aide="Activités pratiquées aujourd'hui et par le passé, et ce que le bénéficiaire en pense.">
+        <HistoriqueActivitesForm
+          value={anamnese.activitePhysique?.historique ?? []}
+          onChange={h => setAnamnese(a => ({ ...a, activitePhysique: { ...a.activitePhysique, historique: h, ...rubriquesHeritees(h) } }))}
+          classement={anamnese.activitePhysique?.classementPreferences}
+          onClassementChange={ids => setAnamnese(a => ({ ...a, activitePhysique: { ...a.activitePhysique, classementPreferences: ids } }))}
         />
         <div className="border-t border-gray-100 pt-3">
-          <ActivitesPrecedentesForm
-            value={anamnese.activitePhysique?.activitesPrecedentes ?? []}
-            onChange={v => setAnamnese(a => ({ ...a, activitePhysique: { ...a.activitePhysique, activitesPrecedentes: v } }))}
+          <ChoixMultiple
+            label="Activités à découvrir"
+            options={CATEGORIES_ACTIVITES.map(c => c.categorie)}
+            value={profilActivite.activitesSouhaitees}
+            onChange={v => setProfilActivite(p => ({ ...p, activitesSouhaitees: v }))}
+            avecChampLibre
+            placeholderCustom="Autre activité à essayer..."
           />
         </div>
       </Carte>
@@ -1186,6 +1210,9 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
             </LigneRecap>
             {imc !== null && <LigneRecap terme="IMC">{imc.toLocaleString('fr-FR')}</LigneRecap>}
             <LigneRecap terme="Traitements">{traitements.length > 0 ? `${traitements.length} renseigné(s)` : 'aucun'}</LigneRecap>
+            {(anamnese.pathologiesActuelles ?? []).some(p => p.nom.trim() !== '') && (
+              <LigneRecap terme="Pathologies actuelles">{(anamnese.pathologiesActuelles ?? []).filter(p => p.nom.trim() !== '').map(p => p.nom).join(', ')}</LigneRecap>
+            )}
             <LigneRecap terme="Antécédents médicaux">{antecedents.length > 0 ? `${antecedents.length} renseigné(s)` : 'aucun'}</LigneRecap>
             {anamnese.contreIndications === 'oui' && (
               <LigneRecap terme="Contre-indications" alerte>{anamnese.contreIndicationsDetail || 'oui (détail non précisé)'}</LigneRecap>
