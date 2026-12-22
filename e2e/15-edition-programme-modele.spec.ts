@@ -39,6 +39,9 @@ test.describe('Édition programme et modèle (wizard partagé)', () => {
         await page.getByRole('button', { name: /Suivant/ }).click();
       }
       await page.getByRole('button', { name: '✅ Enregistrer les modifications' }).click();
+      // Le message d'abord (22/12/2026) : l'objectif est déjà affiché dans le récapitulatif, donc le chercher
+      // seul réussissait même quand l'enregistrement échouait.
+      await expect(page.getByText('Programme mis à jour !')).toBeVisible();
       await expect(page.getByText(objectifModifie)).toBeVisible();
     } finally {
       const admin = clientAdminTest();
@@ -76,6 +79,7 @@ test.describe('Édition programme et modèle (wizard partagé)', () => {
         await page.getByRole('button', { name: /Suivant/ }).click();
       }
       await page.getByRole('button', { name: '✅ Enregistrer les modifications' }).click();
+      await expect(page.getByText('Modèle mis à jour !')).toBeVisible();
       await expect(page.getByText(objectifModifie)).toBeVisible();
     } finally {
       const admin = clientAdminTest();
