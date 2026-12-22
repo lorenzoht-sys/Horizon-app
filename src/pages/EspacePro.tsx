@@ -1,5 +1,5 @@
 import { Suspense, useState, useEffect, useRef } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { PageTransition } from '../components/ui/PageTransition';
 import { useDevice } from '../hooks/useDevice';
@@ -121,9 +121,13 @@ function DesktopContent({ onLogout }: { onLogout: () => void }) {
             <Route path="/zones" element={<PageTransition><Suspense fallback={<Chargement />}><ZonesPage /></Suspense></PageTransition>} />
             {/* Ancienne page Tournée (retirée 2026-10-25) : les anciens liens/favoris ouvrent l'agenda. */}
             <Route path="/tournee" element={<Navigate to="/agenda-v2" replace />} />
+            {/* L'agenda a deux adresses (/agenda sur téléphone, /agenda-v2 sur ordinateur). Une notification
+                ou un lien ouvert sur l'autre appareil donnait une page blanche (22/12/2026). */}
+            <Route path="/agenda" element={<Navigate to={{ pathname: '/agenda-v2', search: location.search }} replace />} />
             <Route path="/agenda-v2" element={<PageTransition><Suspense fallback={<Chargement />}><AgendaV2Page /></Suspense></PageTransition>} />
             <Route path="/map" element={<PageTransition><Suspense fallback={<Chargement />}><MapPage /></Suspense></PageTransition>} />
             <Route path="/archives" element={<PageTransition><Suspense fallback={<Chargement />}><ArchivesPage /></Suspense></PageTransition>} />
+            <Route path="*" element={<PageIntrouvable />} />
           </Routes>
         </AnimatePresence>
       </div>
@@ -153,6 +157,17 @@ export default function EspacePro({ onLogout }: { onLogout: () => void }) {
   const { pathname } = useLocation();
   if (isMobile && !estRouteInterfaceUnique(pathname)) return <Suspense fallback={<Chargement />}><AppMobile onLogout={onLogout} /></Suspense>;
   return <DesktopContent onLogout={onLogout} />;
+}
+
+/** Adresse inconnue (ancien favori, lien mal recopié) : la page restait blanche. */
+function PageIntrouvable() {
+  return (
+    <div className="px-6 py-24 text-center">
+      <h1 className="font-heading font-bold text-2xl text-dark">Cette page n’existe pas</h1>
+      <p className="text-sm text-gray-500 mt-2 mb-6">Le lien est peut-être ancien. Vos données ne sont pas concernées.</p>
+      <Link to="/" className="inline-flex items-center bg-primary-dark text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-dark transition-colors">Revenir à l’accueil</Link>
+    </div>
+  );
 }
 
 function Chargement() {

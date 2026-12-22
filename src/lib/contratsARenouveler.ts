@@ -31,7 +31,10 @@ export function contratsARenouveler(contrats: readonly Contrat[], jour: string):
   for (const c of contrats) {
     if (c.dureeIndeterminee) continue;
     const joursRestants = ecartJours(jour, c.dateFin);
-    const finitBientot = c.statut === 'actif' && joursRestants >= 0 && joursRestants <= JOURS_AVANT_FIN;
+    // La suite est déjà prévue : un autre contrat va plus loin (retour de Pierre, 21/12/2026).
+    const suitePrevue = contrats.some(a => a.id !== c.id && a.participantId === c.participantId
+      && (a.statut === 'actif' || a.statut === 'a_venir') && (a.dureeIndeterminee || a.dateFin > c.dateFin));
+    const finitBientot = c.statut === 'actif' && joursRestants >= 0 && joursRestants <= JOURS_AVANT_FIN && !suitePrevue;
     const vientDeFinir = c.statut === 'termine' && joursRestants < 0 && joursRestants >= -JOURS_APRES_FIN && !relais.has(c.participantId);
     if (finitBientot || vientDeFinir) resultat.push({ ...c, joursRestants });
   }

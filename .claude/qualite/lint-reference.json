@@ -28,7 +28,6 @@
   "src/hooks/useFacturesAValider.ts :: react-hooks/set-state-in-effect": 1,
   "src/hooks/usePrevisionMois.ts :: react-hooks/set-state-in-effect": 1,
   "src/hooks/useProfilFacturation.ts :: react-hooks/set-state-in-effect": 1,
-  "src/hooks/useProgramme.ts :: react-hooks/set-state-in-effect": 1,
   "src/hooks/useProgrammesModeles.ts :: react-hooks/set-state-in-effect": 1,
   "src/hooks/useProgrammeV2.ts :: react-hooks/set-state-in-effect": 1,
   "src/hooks/useRappelPreferences.ts :: react-hooks/set-state-in-effect": 1,

@@ -1,11 +1,11 @@
 import React from 'react';
 import { pdf } from '@react-pdf/renderer';
-import type { Bilan, Participant, NotesBilan, Programme, ProgrammeV2, Exercice } from '../../types';
+import type { Bilan, Participant, NotesBilan, ProgrammeV2, Exercice } from '../../types';
 import type { PdfPraticienSettings } from './PdfShared';
 import FicheBilanPDF from './FicheBilanPDF';
 import FicheBilanBeneficiairePDF from './FicheBilanBeneficiairePDF';
 import ProgrammePDF from './ProgrammePDF';
-import { normaliserProgrammeV1, normaliserProgrammeV2 } from '../../lib/programmePDF';
+import { normaliserProgrammeV2 } from '../../lib/programmePDF';
 import QRCode from 'qrcode';
 
 // ─── Export fiche bilan — @react-pdf/renderer ─────────────────────────────────
@@ -53,18 +53,15 @@ export async function exportFicheBilanBeneficiairePDF(
 
 // ─── Export programme — @react-pdf/renderer ───────────────────────────────────
 //
-// Accepte un programme V1 (`Programme`, une seule liste d'exercices à plat)
-// ou V2 (`ProgrammeV2`, plusieurs séances nommées) : les deux sont
-// normalisés vers la même forme avant le rendu (src/lib/programmePDF.ts),
-// ProgrammePDF.tsx ne connaît que cette forme unique.
+// Le programme est d'abord résolu avec le catalogue (src/lib/programmePDF.ts),
+// ProgrammePDF.tsx ne fait que le rendu.
 
 interface ExportProgrammeData {
-  programme: Programme | ProgrammeV2;
+  programme: ProgrammeV2;
   exercices: Exercice[];
   participant: Participant;
   settings: PdfPraticienSettings;
-  /** V2 uniquement : restreint l'export à ces séances (undefined = toutes).
-   *  Sans effet sur un programme V1, qui n'a qu'une séance implicite. */
+  /** Restreint l'export à ces séances (undefined = toutes). */
   seanceIds?: string[];
 }
 
@@ -74,9 +71,7 @@ export async function exportProgrammePDF(
 ): Promise<void> {
   const { programme, exercices, participant, settings, seanceIds } = data;
 
-  const programmeNormalise = 'seances' in programme
-    ? normaliserProgrammeV2(programme, exercices, participant.profilHandicap, seanceIds)
-    : normaliserProgrammeV1(programme, exercices, participant.profilHandicap);
+  const programmeNormalise = normaliserProgrammeV2(programme, exercices, participant.profilHandicap, seanceIds);
 
   // Pré-générer les QR codes pour les exercices avec vidéo, toutes séances
   // retenues confondues.

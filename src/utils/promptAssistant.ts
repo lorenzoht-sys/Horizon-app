@@ -25,8 +25,7 @@ export type ActionType = 'contre_indications' | 'compte_rendu' | 'compte_rendu_f
  *  sans l'indicateur de chargement). */
 export interface ContexteExtrasIA {
   compteRendus: DicteeResume[];
-  /** Programme d'exercices actif, V1 (legacy) ou V2 (séances + planning) — les deux
-   *  systèmes partagent la même table `programmes` et le même flag `actif`. */
+  /** Programme d'exercices actif. */
   programme: ProgrammeResume | null;
   /** Assiduité aux EXERCICES du programme (auto-déclarée côté patient) — distincte de planningReel. */
   adherence?: {

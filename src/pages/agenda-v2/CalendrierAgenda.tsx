@@ -5,8 +5,9 @@ import type { DragFromOutsideItemArgs, EventInteractionArgs } from 'react-big-ca
 import { format, parse, startOfWeek, getDay } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import type { CalEvent } from '../../lib/agendaCommun';
-import { styleEvenementCalendrier } from '../../lib/agendaV2';
+import { styleEvenementCalendrier, titreSemaine } from '../../lib/agendaV2';
 import type { Participant } from '../../types';
+import { dePrenom } from '../../lib/elision';
 import MenuAjouter from './MenuAjouter';
 
 // Légende, boutons de création et calendrier react-big-calendar de l'agenda
@@ -39,6 +40,8 @@ const localizer = dateFnsLocalizer({
 
 interface Props {
   events: CalEvent[];
+  /** Jour à ouvrir (lien d'une notification) ; aujourd'hui sinon. */
+  dateInitiale?: Date;
   participantSelectionne: Participant | null;
   categories: { id: string; couleur: string }[];
   onNouvelleSeance: () => void;
@@ -53,7 +56,7 @@ interface Props {
 }
 
 export default function CalendrierAgenda({
-  events, participantSelectionne, categories, onNouvelleSeance, onNouveauCoursCollectif, onNouvelEvenement,
+  events, dateInitiale, participantSelectionne, categories, onNouvelleSeance, onNouveauCoursCollectif, onNouvelEvenement,
   onSelectEvent, onDropFromOutside, dragFromOutsideItem, onEventDrop, onSelectSlot, slotPropGetter,
 }: Props) {
   return (
@@ -73,18 +76,23 @@ export default function CalendrierAgenda({
                 {label}
               </div>
             ))}
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: 'rgba(13, 148, 136, 0.16)', border: '1px solid rgba(13, 148, 136, 0.4)' }} />
-              Dispo bénéficiaire sélectionné
-            </div>
+            {/* Ces deux couleurs n'apparaissent qu'une fois un bénéficiaire sélectionné. */}
+            {participantSelectionne && (
+              <div className="flex items-center gap-1.5">
+                <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: 'rgba(13, 148, 136, 0.16)', border: '1px solid rgba(13, 148, 136, 0.4)' }} />
+                Disponibilités {dePrenom(participantSelectionne.prenom)}
+              </div>
+            )}
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ background: 'repeating-linear-gradient(45deg,#fee2e2,#fee2e2 3px,#fef2f2 3px,#fef2f2 9px)' }} />
               Mes indisponibilités
             </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: '#0d9488' }} />
-              Séance du bénéficiaire sélectionné
-            </div>
+            {participantSelectionne && (
+              <div className="flex items-center gap-1.5">
+                <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: '#0d9488' }} />
+                Séances {dePrenom(participantSelectionne.prenom)}
+              </div>
+            )}
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: '#6B7280', border: '1px dashed rgba(0,0,0,0.45)' }} />
               Autre rendez-vous
@@ -105,6 +113,7 @@ export default function CalendrierAgenda({
             localizer={localizer}
             events={events}
             defaultView={Views.WEEK}
+            defaultDate={dateInitiale}
             views={[Views.MONTH, Views.WEEK, Views.DAY]}
             culture="fr"
             messages={{
@@ -132,6 +141,8 @@ export default function CalendrierAgenda({
             min={new Date(0, 0, 0, 7, 0)}
             max={new Date(0, 0, 0, 21, 0)}
             formats={{
+              // Par défaut : « décembre 21 – 27 », ordre anglais et sans l'année.
+              dayRangeHeaderFormat: ({ start, end }: { start: Date; end: Date }) => titreSemaine(start, end),
               dayHeaderFormat: (date: Date) => date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
             }}
             popup

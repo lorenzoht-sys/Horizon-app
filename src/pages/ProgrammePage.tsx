@@ -9,7 +9,6 @@ import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { ArrowLeft, Plus, Bot, Trash2, X, Activity, LayoutTemplate } from 'lucide-react';
 import { useDossier } from '../hooks/useParticipants';
-import { useProgramme } from '../hooks/useProgramme';
 import { useProgrammeV2 } from '../hooks/useProgrammeV2';
 import { useActivitesHorsProgramme } from '../hooks/useActivitesHorsProgramme';
 import { useProgrammeWizard } from '../hooks/useProgrammeWizard';
@@ -402,8 +401,7 @@ export default function ProgrammePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { participant, loading: chargementParticipants } = useDossier(id);
-  const { programmes: progsV2, loading, seancesAutonomesStats, createProgramme, updateProgramme, toggleActif, deleteProgrammeV2, reload: recharger } = useProgrammeV2(id!);
-  const { programmes: progsV1, programmeActif: progV1Actif } = useProgramme(id!);
+  const { programmes: progsV2, loading, erreurLecture, seancesAutonomesStats, createProgramme, updateProgramme, toggleActif, deleteProgrammeV2, reload: recharger } = useProgrammeV2(id!);
   const activitesHorsProgramme = useActivitesHorsProgramme(id!);
 
   // Export PDF programme (V2) — catalogue chargé séparément ici, celui de
@@ -540,12 +538,7 @@ export default function ProgrammePage() {
     return <PageWrapper><div className="text-center py-20 text-gray-400">{chargementParticipants ? 'Chargement…' : 'Participant introuvable'}</div></PageWrapper>;
   }
 
-  // V1 programmes without a type (old flat structure)
-  const progsV1Only = progsV1.filter(p => !progsV2.some(p2 => p2.id === p.id));
-  // Compte des cartes réellement affichées comme actives (22/12/2026) : un programme V1 déjà repris en V2
-  // était compté deux fois.
-  const nbActifs = progsV2.filter(p => p.actif).length
-    + (progV1Actif && progsV1Only.some(p => p.id === progV1Actif.id) ? 1 : 0);
+  const nbActifs = progsV2.filter(p => p.actif).length;
 
   return (
     <PageWrapper>
@@ -582,7 +575,12 @@ export default function ProgrammePage() {
       {/* Programmes V2 */}
       {loading ? (
         <div style={{ textAlign: 'center', padding: '40px', color: '#94A3B8', fontSize: 14 }}>Chargement…</div>
-      ) : progsV2.length === 0 && progsV1Only.length === 0 ? (
+      ) : progsV2.length === 0 && erreurLecture ? (
+        <div style={{ textAlign: 'center', padding: '40px 20px', background: 'white', border: '1px dashed #E0EEEE', borderRadius: 18 }}>
+          <div style={{ fontSize: 14, color: '#0D2B2B', marginBottom: 14 }}>Les programmes n’ont pas pu être chargés.</div>
+          <button onClick={() => void recharger()} style={btnSecondary}>Réessayer</button>
+        </div>
+      ) : progsV2.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '60px 20px', background: 'white', border: '1px dashed #E0EEEE', borderRadius: 18 }}>
           <Activity size={40} style={{ margin: '0 auto 12px', display: 'block', opacity: 0.2 }} />
           <div style={{ fontSize: 16, fontWeight: 700, color: '#0D2B2B', marginBottom: 8 }}>Aucun programme</div>
@@ -604,7 +602,7 @@ export default function ProgrammePage() {
                   prog={prog}
                   seancesAutonomes={seancesAutonomesStats[prog.id] ?? null}
                   onToggle={() => toggleActif(prog.id, false)}
-                  onDelete={() => deleteProgrammeV2(prog.id).then(() => toast.success('Programme supprimé'))}
+                  onDelete={() => deleteProgrammeV2(prog.id).then(ok => { if (ok) toast.success('Programme supprimé'); })}
                   onEdit={() => openEditWizard(prog)}
                   onTelecharger={() => handleTelechargerProgramme(prog)}
                   telechargeant={pdfLoadingId === prog.id}
@@ -624,29 +622,11 @@ export default function ProgrammePage() {
                   prog={prog}
                   seancesAutonomes={seancesAutonomesStats[prog.id] ?? null}
                   onToggle={() => toggleActif(prog.id, true)}
-                  onDelete={() => deleteProgrammeV2(prog.id).then(() => toast.success('Programme supprimé'))}
+                  onDelete={() => deleteProgrammeV2(prog.id).then(ok => { if (ok) toast.success('Programme supprimé'); })}
                   onEdit={() => openEditWizard(prog)}
                   onTelecharger={() => handleTelechargerProgramme(prog)}
                   telechargeant={pdfLoadingId === prog.id}
                 />
-              ))}
-            </section>
-          )}
-
-          {/* Anciens programmes V1 (sans planning) */}
-          {progsV1Only.length > 0 && (
-            <section>
-              <h2 style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12 }}>
-                Anciens programmes
-              </h2>
-              {progsV1Only.map(p => (
-                <div key={p.id} style={{ background: 'white', border: '1px solid #E5E7EB', borderRadius: 12, padding: '14px 16px', marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: '#0D2B2B' }}>{p.titre}</div>
-                    <div style={{ fontSize: 12, color: '#94A3B8' }}>{p.exercices.length} exercice{p.exercices.length > 1 ? 's' : ''}</div>
-                  </div>
-                  <span style={{ fontSize: 11, color: '#CBD5E1' }}>Ancien format</span>
-                </div>
               ))}
             </section>
           )}

@@ -2,8 +2,9 @@ import { useState, useMemo } from 'react';
 import { X, Loader } from 'lucide-react';
 import { format } from 'date-fns';
 import type { Participant, Seance } from '../../types';
-import { genererDatesSeances, datesManquantes, trouveChevauchements, addMinutes } from '../../utils/horaires';
-import { CLE_JOUR_PAR_DOW, formatDate, type DropPendant } from '../../lib/agendaCommun';
+import { datesManquantes, trouveChevauchements, addMinutes } from '../../utils/horaires';
+import { formatDate, type DropPendant } from '../../lib/agendaCommun';
+import { datesDuDepot } from '../../lib/agendaV2';
 
 // ── Confirmation de création (équivalent de ModalConfirmDrop, non exporté
 //    depuis PlanningGrilleView.tsx — nouvelle implémentation, même logique
@@ -14,25 +15,20 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
   seances: Seance[];
   participantMap: Map<string, Participant>;
   // datesExclues : occurrences en conflit que l'enseignant a choisi de ne pas créer.
-  onConfirm: (heureDebut: string, duree: number, datesExclues: string[]) => Promise<void>;
+  onConfirm: (heureDebut: string, duree: number, datesExclues: string[], seulementCeJour: boolean) => Promise<void>;
   onCancel: () => void;
 }) {
   const { participant, contrat, date } = info;
   const [heureDebut, setHeureDebut] = useState(format(date, 'HH:mm'));
   const [duree, setDuree] = useState(contrat.dureeMinutes);
   const [loading, setLoading] = useState(false);
+  // Retour de Pierre (21/12/2026) : déposer une personne sur un jour créait toute la série, et il fallait
+  // supprimer les autres une à une. La séance du jour visé d'abord ; la série reste à un clic.
+  const [seulementCeJour, setSeulementCeJour] = useState(true);
 
   const heureFin = addMinutes(heureDebut, duree);
-  const jourKey = CLE_JOUR_PAR_DOW[date.getDay()];
-  const dateDebutStr = format(date, 'yyyy-MM-dd');
 
-  // Même génération que creerDatesRecurrentes (PlanningGrilleView.tsx), mais
-  // ancrée sur la vraie date déposée plutôt que sur "aujourd'hui" — un
-  // agenda daté connaît la date exacte visée, pas seulement "le jeudi".
-  const datesGenerees = useMemo(
-    () => genererDatesSeances(dateDebutStr, contrat.dateFin, jourKey, contrat.periodicite ?? 'semaine', contrat.dateDebut),
-    [dateDebutStr, contrat, jourKey],
-  );
+  const datesGenerees = useMemo(() => datesDuDepot(info, seulementCeJour), [info, seulementCeJour]);
   const dates = useMemo(
     () => datesManquantes(seances, participant.id, contrat.id, datesGenerees),
     [seances, participant.id, contrat.id, datesGenerees],
@@ -57,7 +53,7 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
     if (exclureConflits && nbSansConflit === 0) return;
     setLoading(true);
     try {
-      await onConfirm(heureDebut, duree, exclureConflits ? datesEnConflit : []);
+      await onConfirm(heureDebut, duree, exclureConflits ? datesEnConflit : [], seulementCeJour);
     } catch {
       // Déjà signalé par un toast (message humain, voir messageErreurSeance
       // dans useAgenda) — on absorbe juste l'exception pour ne pas la
@@ -81,9 +77,18 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
             <p className="text-sm font-semibold text-dark">{participant.prenom} {participant.nom}</p>
           </div>
 
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Séances à créer">
+            {[{ v: true, l: 'Cette séance seulement' }, { v: false, l: 'Toute la série du contrat' }].map(({ v, l }) => (
+              <button key={l} type="button" aria-pressed={seulementCeJour === v} onClick={() => setSeulementCeJour(v)}
+                className={`px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-colors ${seulementCeJour === v ? 'border-primary bg-primary/5 text-dark' : 'border-gray-200 text-gray-600 hover:border-primary/40'}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div className="bg-gray-50 rounded-xl px-4 py-3">
-              <p className="text-xs text-gray-500 mb-0.5">Jour (chaque semaine)</p>
+              <p className="text-xs text-gray-500 mb-0.5">{seulementCeJour ? 'Jour' : 'À partir du'}</p>
               <p className="text-sm font-semibold text-dark">
                 {date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' })}
               </p>
@@ -112,10 +117,10 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
             <div className="bg-primary/5 border border-primary/20 rounded-xl px-4 py-3">
               <p className="text-xs text-gray-600">
                 <span className="font-semibold text-primary">{dates.length} séance{dates.length > 1 ? 's' : ''}</span>
-                {' '}à créer sur la durée du contrat
+                {seulementCeJour ? ' à créer ce jour-là' : ' à créer sur la durée du contrat'}
               </p>
               <p className="text-xs text-gray-400 mt-0.5">
-                {formatDate(dates[0])} → {formatDate(dates[dates.length - 1])}
+                {seulementCeJour ? formatDate(dates[0]) : `${formatDate(dates[0])} → ${formatDate(dates[dates.length - 1])}`}
               </p>
               {datesGenerees.length > dates.length && (
                 <p className="text-xs text-gray-400 mt-0.5">
@@ -126,16 +131,15 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
           ) : (
             <p className="text-xs text-orange-700 bg-orange-50 rounded-xl px-4 py-3">
               {datesGenerees.length === 0
-                ? 'Aucune date disponible dans ce contrat.'
-                : `${participant.prenom} a déjà une séance planifiée à chacune de ces dates pour ce contrat.`}
+                ? seulementCeJour ? 'Ce jour est en dehors des dates du contrat.' : 'Aucune date disponible dans ce contrat.'
+                : `${participant.prenom} a déjà une séance ${seulementCeJour ? 'ce jour-là' : 'planifiée à chacune de ces dates'} pour ce contrat.`}
             </p>
           )}
 
           {conflits.length > 0 && (
             <div className="bg-amber-light border border-amber/20 rounded-xl px-4 py-3" data-testid="avertissement-conflits-serie">
               <p className="text-xs font-semibold text-ink">
-                Attention, {conflits.length > 1 ? `${conflits.length} conflits ont été détectés` : 'un conflit a été détecté'} sur {conflits.length > 1 ? 'des occurrences' : 'une occurrence'} de cette série.
-                Souhaitez-vous tout de même créer vos séances ?
+                Attention, {seulementCeJour ? 'ce créneau est déjà pris.' : `${conflits.length > 1 ? `${conflits.length} conflits ont été détectés` : 'un conflit a été détecté'} sur ${conflits.length > 1 ? 'des occurrences' : 'une occurrence'} de cette série. Souhaitez-vous tout de même créer vos séances ?`}
               </p>
               <ul className="mt-2 space-y-1 max-h-32 overflow-y-auto">
                 {conflits.map(({ creneau, existante }) => {

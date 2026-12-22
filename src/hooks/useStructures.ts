@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
+import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
+import { erreurEcriture } from '../lib/ecritureCiblee';
 import { utilisateurCourant } from '../lib/session';
 import { dbToStructure, structureToDb, structureMiseAJourToDb } from '../lib/mappers';
 import type { Structure } from '../types';
@@ -21,12 +23,17 @@ export function useStructures() {
     if (!praticienId) return;
     setLoading(true);
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('structures')
         .select('*')
         .eq('praticien_id', praticienId)
         .order('nom');
-      if (data) setStructures(data.map(dbToStructure));
+      if (error) {
+        console.error('Erreur chargement structures:', error.message);
+        toast.error('Vos structures n’ont pas pu être chargées. Vérifiez votre connexion et rechargez la page.', { id: 'structures-lecture' });
+        return;
+      }
+      setStructures(data.map(dbToStructure));
     } finally {
       setLoading(false);
     }
@@ -88,16 +95,27 @@ export function useStructures() {
     return s;
   }
 
-  async function mettreAJour(id: string, data: Partial<Omit<Structure, 'id' | 'praticienId' | 'tokenAcces' | 'createdAt'>>): Promise<void> {
-    const { error } = await supabase.from('structures').update(structureMiseAJourToDb(data)).eq('id', id);
-    if (!error) {
-      setStructures(prev => prev.map(s => s.id === id ? { ...s, ...data } : s));
+  /** Vrai si la modification est enregistrée ; sinon l'erreur est déjà affichée. Idem pour la suppression. */
+  async function mettreAJour(id: string, data: Partial<Omit<Structure, 'id' | 'praticienId' | 'tokenAcces' | 'createdAt'>>): Promise<boolean> {
+    const erreur = erreurEcriture(await supabase.from('structures').update(structureMiseAJourToDb(data)).eq('id', id).select('id'));
+    if (erreur) {
+      console.error('Erreur modification structure:', erreur.message);
+      toast.error('La structure n’a pas pu être enregistrée. Réessayez.');
+      return false;
     }
+    setStructures(prev => prev.map(s => s.id === id ? { ...s, ...data } : s));
+    return true;
   }
 
-  async function supprimerStructure(id: string): Promise<void> {
-    await supabase.from('structures').delete().eq('id', id);
+  async function supprimerStructure(id: string): Promise<boolean> {
+    const erreur = erreurEcriture(await supabase.from('structures').delete().eq('id', id).select('id'));
+    if (erreur) {
+      console.error('Erreur suppression structure:', erreur.message);
+      toast.error('La structure n’a pas pu être supprimée. Réessayez.');
+      return false;
+    }
     setStructures(prev => prev.filter(s => s.id !== id));
+    return true;
   }
 
   async function regenererToken(id: string): Promise<string | null> {

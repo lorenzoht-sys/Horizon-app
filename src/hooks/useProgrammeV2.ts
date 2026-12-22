@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
-import { v4 as uuidv4 } from 'uuid';
+import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
+import { erreurEcriture } from '../lib/ecritureCiblee';
 import {
-  enregistrerModificationProgramme, type ClientProgrammes, type ProgrammeAEnregistrer, type ResultatEnregistrement,
+  creerProgramme, enregistrerModificationProgramme, type ClientProgrammes, type ProgrammeAEnregistrer, type ResultatEnregistrement,
 } from '../lib/acces/programmesV2';
 import type {
   ProgrammeV2, ProgrammeSeanceV2, ProgrammeExerciceV2,
@@ -88,19 +89,30 @@ export function useProgrammeV2(participantId: string) {
   const [loading, setLoading] = useState(true);
   const [seancesAutonomesStats, setSeancesAutonomesStats] = useState<Record<string, SeancesAutonomesStats>>({});
 
+  const [erreurLecture, setErreurLecture] = useState(false);
+
   const load = useCallback(async () => {
     if (!participantId) { setLoading(false); return; }
     setLoading(true);
 
-    // Load programmes that have the 'type' column set (= V2 programmes)
-    const { data: progRows } = await supabase
+    // Une lecture ratée ne doit jamais ressembler à « aucun programme » ni à un programme vide : le
+    // praticien le recréerait, ou l'enregistrerait sans ses séances. On garde ce qui est affiché.
+    const lectureRatee = (erreur: { message: string }) => {
+      console.error('Erreur chargement programmes:', erreur.message);
+      toast.error('Les programmes n’ont pas pu être chargés. Vérifiez votre connexion et rechargez la page.', { id: 'programmes-lecture' });
+      setErreurLecture(true);
+      setLoading(false);
+    };
+
+    const { data: progRows, error: erreurProgrammes } = await supabase
       .from('programmes')
       .select('*')
       .eq('participant_id', participantId)
-      .not('type', 'is', null)
       .order('created_at', { ascending: false });
 
-    if (!progRows || progRows.length === 0) { setProgrammes([]); setSeancesAutonomesStats({}); setLoading(false); return; }
+    if (erreurProgrammes) { lectureRatee(erreurProgrammes); return; }
+    setErreurLecture(false);
+    if (progRows.length === 0) { setProgrammes([]); setSeancesAutonomesStats({}); setLoading(false); return; }
 
     // Load seances + planning for all programmes in parallel
     const [seancesRes, planningRes] = await Promise.all([
@@ -108,17 +120,21 @@ export function useProgrammeV2(participantId: string) {
       supabase.from('programme_planning').select('*').in('programme_id', progRows.map(p => p.id)),
     ]);
 
+    const erreurContenu = seancesRes.error ?? planningRes.error;
+    if (erreurContenu) { lectureRatee(erreurContenu); return; }
+
     const allSeanceRows = (seancesRes.data ?? []) as Record<string, unknown>[];
     const allPlanningRows = (planningRes.data ?? []) as Record<string, unknown>[];
 
     // Load exercices for all seances in parallel
     let allExerciceRows: Record<string, unknown>[] = [];
     if (allSeanceRows.length > 0) {
-      const { data: exRows } = await supabase
+      const { data: exRows, error: erreurExercices } = await supabase
         .from('programme_exercices')
         .select('*')
         .in('seance_id', allSeanceRows.map(s => s.id as string))
         .order('ordre');
+      if (erreurExercices) { lectureRatee(erreurExercices); return; }
       allExerciceRows = (exRows ?? []) as Record<string, unknown>[];
     }
 
@@ -164,98 +180,8 @@ export function useProgrammeV2(participantId: string) {
 
   // ── Create ──────────────────────────────────────────────────────────────────
 
-  const createProgramme = useCallback(async (data: {
-    nom: string;
-    objectif?: string;
-    objectifSeancesAutonomes?: number;
-    messageMotivation?: string;
-    type: TypeProgramme;
-    seances: Array<{
-      tempId: string;
-      nom: string;
-      description?: string;
-      exercices: Array<{
-        nom: string;
-        categorie?: string;
-        description?: string;
-        conseilSecurite?: string;
-        series?: number;
-        repetitions?: number;
-        dureeSecondes?: number;
-      }>;
-    }>;
-    planning: Partial<Record<JourProgramme, string | null>>;
-  }): Promise<boolean> => {
-    const progId = uuidv4();
-
-    // 1. Create programme
-    const { error: progError } = await supabase.from('programmes').insert({
-      id: progId,
-      participant_id: participantId,
-      nom: data.nom,
-      titre: data.nom, // backward compat with old hook
-      objectif: data.objectif ?? null,
-      objectif_seances_autonomes: data.objectifSeancesAutonomes ?? null,
-      message_motivation: data.messageMotivation ?? null,
-      type: data.type,
-      actif: true,
-      date_creation: new Date().toISOString().slice(0, 10),
-      date_debut: new Date().toISOString().slice(0, 10),
-      exercices: [],
-      suivi_semaines: [],
-    });
-    if (progError) { console.error('Erreur création programme:', progError); return false; }
-
-    // 2. Create seances + exercices
-    const tempIdToRealId: Record<string, string> = {};
-    for (let i = 0; i < data.seances.length; i++) {
-      const seance = data.seances[i];
-      const seanceId = uuidv4();
-      tempIdToRealId[seance.tempId] = seanceId;
-
-      const { error: seanceError } = await supabase.from('programme_seances').insert({
-        id: seanceId,
-        programme_id: progId,
-        nom: seance.nom,
-        description: seance.description ?? null,
-        ordre: i + 1,
-      });
-      if (seanceError) { console.error('Erreur création séance:', seanceError); }
-
-      for (let j = 0; j < seance.exercices.length; j++) {
-        const ex = seance.exercices[j];
-        const { error: exError } = await supabase.from('programme_exercices').insert({
-          id: uuidv4(),
-          seance_id: seanceId,
-          nom: ex.nom,
-          categorie: ex.categorie ?? null,
-          description: ex.description ?? null,
-          conseil_securite: ex.conseilSecurite ?? null,
-          series: ex.series ?? null,
-          repetitions: ex.repetitions ?? null,
-          duree_secondes: ex.dureeSecondes ?? null,
-          ordre: j + 1,
-        });
-        if (exError) { console.error('Erreur création exercice:', exError); }
-      }
-    }
-
-    // 3. Create planning
-    const JOURS: JourProgramme[] = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-    for (const jour of JOURS) {
-      const tempId = data.planning[jour];
-      if (!tempId) continue;
-      const seanceId = tempIdToRealId[tempId];
-      if (!seanceId) continue;
-      const { error: planError } = await supabase.from('programme_planning').insert({
-        id: uuidv4(),
-        programme_id: progId,
-        seance_id: seanceId,
-        jour,
-      });
-      if (planError) { console.error('Erreur création planning:', planError); }
-    }
-
+  const createProgramme = useCallback(async (data: ProgrammeAEnregistrer): Promise<boolean> => {
+    if (!await creerProgramme(clientProgrammes, participantId, data)) return false;
     await load();
     return true;
   }, [participantId, load]);
@@ -276,16 +202,27 @@ export function useProgrammeV2(participantId: string) {
   // ── Toggle actif ─────────────────────────────────────────────────────────────
 
   const toggleActif = useCallback(async (id: string, actif: boolean) => {
-    await supabase.from('programmes').update({ actif }).eq('id', id);
+    const error = erreurEcriture(await supabase.from('programmes').update({ actif }).eq('id', id).select('id'));
+    if (error) {
+      console.error('Erreur activation programme:', error);
+      toast.error('Le programme n’a pas pu être modifié. Réessayez.');
+      return;
+    }
     setProgrammes(prev => prev.map(p => p.id === id ? { ...p, actif } : p));
   }, []);
 
   // ── Delete ───────────────────────────────────────────────────────────────────
 
-  const deleteProgrammeV2 = useCallback(async (id: string) => {
-    // Cascade handles seances, planning, exercices
-    await supabase.from('programmes').delete().eq('id', id);
+  /** Vrai si le programme a été supprimé (séances, planning et exercices suivent en cascade). */
+  const deleteProgrammeV2 = useCallback(async (id: string): Promise<boolean> => {
+    const error = erreurEcriture(await supabase.from('programmes').delete().eq('id', id).select('id'));
+    if (error) {
+      console.error('Erreur suppression programme:', error);
+      toast.error('Le programme n’a pas pu être supprimé. Réessayez.');
+      return false;
+    }
     setProgrammes(prev => prev.filter(p => p.id !== id));
+    return true;
   }, []);
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -311,6 +248,8 @@ export function useProgrammeV2(participantId: string) {
   return {
     programmes,
     loading,
+    /** La dernière lecture a échoué : ne pas annoncer « aucun programme ». */
+    erreurLecture,
     seancesAutonomesStats,
     createProgramme,
     updateProgramme,

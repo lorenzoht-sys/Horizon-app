@@ -3,7 +3,6 @@ import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useDossier } from '../hooks/useParticipants';
-import { useProgramme } from '../hooks/useProgramme';
 import { useProgrammeV2 } from '../hooks/useProgrammeV2';
 import { useDevice } from '../hooks/useDevice';
 import { useContrats } from '../hooks/useContrats';
@@ -62,8 +61,8 @@ import { useCreationProgrammeFiche } from '../hooks/useCreationProgrammeFiche';
 export default function ParticipantProfile() {
   const { id } = useParams<{ id: string }>();
   const { participant, loading: chargementParticipants, updateParticipant, deleteParticipant, deleteBilan, geocodeParticipant, archiverParticipant } = useDossier(id);
-  const { programmeActif, deleteProgramme, reload: reloadProgrammeActif } = useProgramme(id ?? '');
-  const { programmes: programmesV2, seancesAutonomesStats, loading: chargementProgrammesV2, reload: reloadProgrammesV2, createProgramme } = useProgrammeV2(id ?? '');
+  const { programmes: programmesV2, seancesAutonomesStats, loading: chargementProgrammesV2, erreurLecture: erreurProgrammes, reload: reloadProgrammesV2, createProgramme, deleteProgrammeV2 } = useProgrammeV2(id ?? '');
+  const programmeActif = programmesV2.find(p => p.actif) ?? null;
   const { isMobile } = useDevice();
   const { contrats, contratsCharges } = useContrats();
   const { structures } = useStructures();
@@ -113,7 +112,6 @@ export default function ParticipantProfile() {
 
   const creationProgramme = useCreationProgrammeFiche(
     participant, programmesV2, createProgramme,
-    () => Promise.all([reloadProgrammeActif(), reloadProgrammesV2()]),
   );
   const { compteRendus, ajouterCompteRendu } = useCompteRenduSeance(participant?.id ?? '');
   // Avant le retour anticipé ci-dessous : un hook ne peut pas être appelé après un `return`.
@@ -190,9 +188,6 @@ export default function ParticipantProfile() {
           bilans: sortedBilans,
           contratActif,
           programmeActif,
-          // Corrige le compte d'exercices pour un programme créé via V2 —
-          // voir lib/programmeActifV2.ts.
-          programmesV2,
           compteRendus,
           // Cours RÉALISÉS de ce bénéficiaire, avec présence constatée, effort, bien-être et note.
           coursRealises: entreesCours.filter(e => e.cours.statut === 'realise'),
@@ -240,9 +235,9 @@ export default function ParticipantProfile() {
   ];
 
   // Nouvelle personne : par où commencer (22/12/2026). Attend les lectures, pour ne pas proposer une étape déjà faite.
-  const debut = contratsCharges && !chargementProgrammesV2 ? etapesDebutSuivi({
+  const debut = contratsCharges && !chargementProgrammesV2 && !erreurProgrammes ? etapesDebutSuivi({
     dateCreation: participant.dateCreation, aujourdhui: today, archive: participant.archive,
-    bilans: participant.bilans.length, contrats: contratsCount, programmes: programmesV2.length + (programmeActif ? 1 : 0),
+    bilans: participant.bilans.length, contrats: contratsCount, programmes: programmesV2.length,
   }) : null;
   const carteDebut = debut && (
     <CarteDebutSuivi debut={debut} prenom={participant.prenom}
@@ -280,9 +275,10 @@ export default function ParticipantProfile() {
     <CarteProgramme
       participant={participant}
       programmeActif={programmeActif}
-      programmesV2={programmesV2}
       seancesAutonomesStats={seancesAutonomesStats}
       chargementProgrammesV2={chargementProgrammesV2}
+      erreurLecture={erreurProgrammes}
+      onReessayer={() => void reloadProgrammesV2()}
       isMobile={isMobile}
       onSupprimer={() => setConfirmDeleteProg(true)}
       // Téléphone : l'assistant s'ouvre ici, sans détour par la page (même parcours que « Utiliser un modèle »).
@@ -497,7 +493,7 @@ export default function ParticipantProfile() {
       {confirmDeleteProg && programmeActif && (
         <ModalSupprimerProgramme
           programme={programmeActif}
-          supprimer={deleteProgramme}
+          supprimer={deleteProgrammeV2}
           onFermer={() => setConfirmDeleteProg(false)}
         />
       )}
@@ -563,14 +559,8 @@ export default function ParticipantProfile() {
             // change aussi pour le desktop, qui reste désormais sur place
             // au lieu d'être redirigé — AppliquerModeleModal n'est appelé
             // que d'ici, ProgrammePage.tsx ne l'utilise pas.
-            //
-            // Les deux rechargements sont nécessaires : la carte "Programme
-            // en cours" bascule sur programmeActif (V1, useProgramme) —
-            // resté périmé sans son propre reload — puis lit les exercices
-            // via programmesV2 (V2, useProgrammeV2) quand il existe (voir
-            // lib/programmeActifV2.ts).
             setShowModeleModal(false);
-            await Promise.all([reloadProgrammeActif(), reloadProgrammesV2()]);
+            await reloadProgrammesV2();
           }}
         />
       )}

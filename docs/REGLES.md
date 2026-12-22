@@ -176,6 +176,16 @@ L'auto-vérification embarquée dans la migration (le bloc `DO` qui lève une
 exception) ne remplace pas ces deux étapes : si la migration n'a pas été
 exécutée du tout, son auto-vérification ne l'a pas été non plus.
 
+## RÈGLE — SQL à coller : encodé, puis base comparée (22/12/2026)
+
+`enregistrer_programme` manquait sur le staging depuis le 15/12 sans que personne ne le voie : l'éditeur prend
+`SELECT … INTO v_variable` pour une création de table et, avec « Run and enable RLS », ajoute un `ALTER TABLE`
+au texte. L'e2e qui aurait dû le voir réussissait à tort.
+
+- Préparer le fichier : `node scripts/sql-editeur.mjs encoder <migrations…>` (l'éditeur ne peut plus le modifier).
+- Après chaque migration, sur le staging PUIS en production : coller la requête en lecture seule produite par
+  `node scripts/sql-editeur.mjs comparer`. Seul écart attendu : `declencher_pdf_facture`.
+
 ## RÈGLE — jamais de `$$` nu dans du SQL collé dans le SQL Editor
 
 **Toujours un délimiteur nommé : `$verif$`, `$fn$`, `$trg$`. Jamais `$$`.**

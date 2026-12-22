@@ -14,6 +14,10 @@
 //     suppression (verrous FOR UPDATE), et un programme à moitié modifié après
 //     une erreur en cours de route (il n'y a plus de statut « partiel »).
 //
+//   - 26/12/2026 : la création suit le même chemin (creer_programme, migration
+//     20261226100000). Avant, une séance ou un exercice refusé était ignoré et
+//     l'écran annonçait quand même « Programme créé ».
+//
 // Le client ne calcule plus ce qui est conservé ou retiré : la base le décide
 // à partir des identifiants qu'elle connaît, sous verrou. Il envoie le
 // formulaire tel quel ; `ref` est l'identifiant en base d'un élément existant
@@ -109,4 +113,18 @@ export async function enregistrerModificationProgramme(
   if (error.code === CODE_REFUS_HISTORIQUE) return { ok: false, message: error.message };
   console.error('Erreur update programme:', error);
   return { ok: false, message: MESSAGE_ERREUR_MISE_A_JOUR };
+}
+
+/** Crée le programme complet, ou rien. */
+export async function creerProgramme(
+  client: ClientProgrammes,
+  participantId: string,
+  data: ProgrammeAEnregistrer,
+): Promise<boolean> {
+  const { error } = await client.rpc('creer_programme', {
+    p_participant_id: participantId,
+    p_contenu: contenuPourLaBase(data),
+  });
+  if (error) console.error('Erreur création programme:', error);
+  return !error;
 }

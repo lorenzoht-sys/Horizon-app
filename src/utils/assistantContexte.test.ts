@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Contrat } from '../types';
 import {
   formatContratContexte,
-  formatProgrammeContexte, formatExerciceV1Ligne, formatExerciceV2Ligne, type ProgrammeResume,
+  formatProgrammeContexte, formatExerciceLigne, type ProgrammeResume,
   formatStructureContexte,
   calculerPlanningReel, formatPlanningReelContexte,
   formatDicteesContexte,
@@ -87,18 +87,9 @@ describe('formatProgrammeContexte', () => {
   });
 });
 
-describe('formatExerciceV1Ligne / formatExerciceV2Ligne', () => {
-  it('V1 : combine niveau, séries, répétitions, durée, fréquence', () => {
-    const ligne = formatExerciceV1Ligne('Squats', { niveau: 'intermediaire', series: 3, repetitions: 12, dureeSecondes: null, frequenceParSemaine: [1, 3, 5] });
-    expect(ligne).toBe('Squats — intermédiaire, 3 séries, 12 rép., 3x/semaine');
-  });
-
-  it('V1 : nom seul si aucun détail', () => {
-    expect(formatExerciceV1Ligne('Marche', {})).toBe('Marche');
-  });
-
-  it('V2 : combine séries/répétitions/durée + jours de la séance', () => {
-    const ligne = formatExerciceV2Ligne({ nom: 'Fentes', series: 3, repetitions: 10 }, ['lundi', 'jeudi']);
+describe('formatExerciceLigne', () => {
+  it('combine séries/répétitions/durée + jours de la séance', () => {
+    const ligne = formatExerciceLigne({ nom: 'Fentes', series: 3, repetitions: 10 }, ['lundi', 'jeudi']);
     expect(ligne).toBe('Fentes — 3 séries, 10 rép., lundi/jeudi');
   });
 });

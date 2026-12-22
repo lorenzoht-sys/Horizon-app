@@ -37,6 +37,15 @@ describe('contratsARenouveler', () => {
     }
   });
 
+  it('finit bientôt, mais le contrat suivant existe déjà : rien à signaler', () => {
+    const finissant = contrat({ participantId: 'a', dateFin: '2026-12-10' });
+    expect(contratsARenouveler([finissant, contrat({ participantId: 'a', statut: 'a_venir', dateFin: '2027-06-30' })], JOUR)).toEqual([]);
+    expect(contratsARenouveler([finissant, contrat({ participantId: 'a', dureeIndeterminee: true, dateFin: '2026-12-05' })], JOUR)).toEqual([]);
+    // Un contrat arrêté, ou celui d'une autre personne, ne prend pas le relais.
+    expect(contratsARenouveler([finissant, contrat({ participantId: 'a', statut: 'termine', dateFin: '2027-06-30' })], JOUR)).toHaveLength(1);
+    expect(contratsARenouveler([finissant, contrat({ participantId: 'b', dateFin: '2027-06-30' })], JOUR)).toHaveLength(1);
+  });
+
   it('durée indéterminée : jamais (renouvellement automatique)', () => {
     expect(contratsARenouveler([contrat({ dureeIndeterminee: true, dateFin: '2026-12-05' })], JOUR)).toEqual([]);
   });

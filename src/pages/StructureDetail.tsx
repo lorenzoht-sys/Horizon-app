@@ -165,7 +165,7 @@ export default function StructureDetail() {
                 <div className="flex gap-2">
                   <button
                     onClick={async () => {
-                      await mettreAJour(structure.id, {
+                      const ok = await mettreAJour(structure.id, {
                         nom: editForm.nom,
                         contactNom: editForm.contactNom || undefined,
                         contactEmail: editForm.contactEmail,
@@ -174,6 +174,7 @@ export default function StructureDetail() {
                         tarifSeance: editForm.tarifSeance,
                         frequenceFacturation: editForm.frequenceFacturation,
                       });
+                      if (!ok) return;
                       toast.success('Structure mise à jour');
                       setEditMode(false);
                     }}
@@ -249,7 +250,7 @@ export default function StructureDetail() {
                 <div className="flex gap-2">
                   <button
                     onClick={async () => {
-                      await supprimerStructure(structure.id);
+                      if (!await supprimerStructure(structure.id)) return;
                       toast.success('Structure supprimée');
                       navigate('/');
                     }}

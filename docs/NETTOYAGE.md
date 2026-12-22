@@ -56,9 +56,9 @@ l'instant.
    serveur n'utilise que 8 (Supabase, pdf-lib, fontkit, date-fns, Sentry,
    web-push, jose, ical-generator) : ≈ 136 Mo. Déploiements plus lents, sans
    effet sur la mémoire.
-4. **Deux formats de programme (V1 et V2)** cohabitent : l'espace patient, les
-   PDF et l'assistant gardent un repli V1. Ne peut être retiré que si la
-   production ne contient plus aucun programme V1 actif (comptage à faire).
+4. **Un seul format de programme** depuis le 22/12/2026 : le dernier ancien programme
+   actif a été converti en production, et le code de l'ancien format retiré. Restent les
+   colonnes `programmes.exercices` et `suivi_semaines`, à retirer dans une étape à part.
 5. **Documents de travail.** `docs/PLAN-BETA.md` (1 948 lignes, en partie sur
    l'historique de son propre suivi), `docs/archive/` (≈ 2 000 lignes), une
    dizaine de scripts ponctuels déjà appliqués. Sans effet sur l'application,
@@ -96,7 +96,7 @@ accord de Lorenzo. Aucun lot ne touche au schéma de la base.
 | 1 | Chargement à la demande : PDF, Excel, carte et pages lourdes chargés seulement quand on les ouvre | non (sauf un bref « Chargement… » à la première ouverture) | démarrage ≈ divisé par deux (estimation à confirmer avec `npm run poids`) | faible, couvert par l'e2e |
 | 2 | Image Docker : bibliothèques du serveur seules | non | 545 → ≈ 136 Mo | moyen tant que l'image n'a jamais été construite : à valider en recette Clever Cloud |
 | 3 | Documents et scripts : archiver `PLAN-BETA`, `docs/archive/`, scripts ponctuels (l'historique reste dans git) | non | lisibilité du dépôt | nul |
-| 4 | Programmes V1 : retrait du repli si le comptage en production donne zéro | oui si des V1 subsistent | code plus simple | à décider après comptage |
+| 4 | Programmes V1 : retrait du repli si le comptage en production donne zéro | non | code plus simple | fait le 22/12/2026 |
 | 5 | PDF : converger vers une ou deux bibliothèques | **oui** (rendu des PDF) | ≈ 2 Mo de moins au total | à valider document par document par Pierre |
 
 Ordre proposé : 0 → 1 → 3 avant l'arrivée du prestataire ; 2 pendant la

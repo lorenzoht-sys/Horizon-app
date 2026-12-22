@@ -554,7 +554,7 @@ export function phrasesDuMois(m: {
   const heures = formaterHeures(m.minutes);
   const euros = `${Math.round(m.realise).toLocaleString('fr-FR')} €`;
   const elan = m.minutes === 0
-    ? `${m.mois.charAt(0).toUpperCase()}${m.mois.slice(1)} commence : vos premières séances vont s’afficher ici.`
+    ? `${m.mois.charAt(0).toUpperCase()}${m.mois.slice(1)} : vos séances réalisées s’afficheront ici.`
     : m.minutes >= m.minutesMoisPrecedent
       ? `${m.mois.charAt(0).toUpperCase()}${m.mois.slice(1)} avance bien : ${heures} de séance et ${euros} déjà réalisés.`
       : `${m.mois.charAt(0).toUpperCase()}${m.mois.slice(1)} est un peu plus calme que le mois dernier : ${heures} de séance et ${euros} déjà réalisés.`;

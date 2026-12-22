@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import type { Participant, Bilan, Programme } from '../../types';
+import type { Participant, Bilan, ProgrammeV2 } from '../../types';
 import { patientUrlPdfFacture } from '../../lib/patientApi';
 import { etatPourBeneficiaire, trierFacturesPatient, type FacturePatient } from '../../lib/facturesPatient';
 import { exportCarteSantePatient } from '../../components/export/pdfALaDemande';
@@ -76,7 +76,7 @@ function SectionFactures({ factures, token, avecMarge }: { factures: FacturePati
 export function EcranDocuments({ bilans, participant, programmeActif, documentsPatient, factures, token }: {
   bilans: Bilan[];
   participant: Participant;
-  programmeActif: Programme | null;
+  programmeActif: ProgrammeV2 | null;
   documentsPatient: { id: string; titre: string; contenu: string; date_creation: string }[];
   factures: FacturePatient[];
   token: string;

@@ -78,7 +78,7 @@ export const URLS_MOBILE = {
 // bas (arbitrage de Pierre) ; sa page est une mise en page simple, servie par l'interface unique.
 // /stats en est sorti le 2026-12-02 (retour de Pierre) : la page est construite en grilles d'une
 // colonne sous 640 px et son tableau défile horizontalement ; elle est servie par l'interface unique.
-const PREFIXES_DESKTOP_SEULEMENT = ['/agenda-v2', '/zones', '/admin'];
+const PREFIXES_DESKTOP_SEULEMENT = ['/zones', '/admin'];
 
 /**
  * Routes servies par l'interface UNIQUE (responsive) même sous 768 px.
@@ -141,7 +141,7 @@ export function estRouteInterfaceUnique(pathname: string): boolean {
  * 2026-02-31, que `new Date` ferait silencieusement glisser en mars) ; null
  * sinon, et l'agenda s'ouvre sur aujourd'hui comme avant.
  */
-function dateAgendaValide(valeur: string | null): string | null {
+export function dateAgendaValide(valeur: string | null): string | null {
   if (!valeur || !/^\d{4}-\d{2}-\d{2}$/.test(valeur)) return null;
   const [a, m, j] = valeur.split('-').map(Number);
   const d = new Date(a, m - 1, j);
@@ -174,7 +174,8 @@ export function ecranMobileDepuisUrl(pathname: string, search: string): EcranMob
   }
   // Ancienne Tournée (retirée 2026-10-25) : un lien ou favori /tournee ouvre l'agenda.
   if (chemin === '/tournee') return { ecran: 'agenda', date: null };
-  if (chemin === '/agenda') {
+  // /agenda-v2 est l'adresse de l'ordinateur : un lien copié de là ouvre l'agenda du téléphone.
+  if (chemin === '/agenda' || chemin === '/agenda-v2') {
     const retour = params.get('retour');
     const seanceId = params.get('seance');
     return {
