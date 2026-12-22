@@ -7,7 +7,7 @@
  *
  * Rend null si l'écriture a eu lieu, sinon l'erreur à présenter.
  */
-export interface ErreurEcriture { message: string; code?: string }
+interface ErreurEcriture { message: string; code?: string }
 
 export const MESSAGE_LIGNE_INTROUVABLE = 'Rien n’a été enregistré : cet élément n’existe plus ou n’est plus accessible. Rechargez la page.';
 export const CODE_LIGNE_INTROUVABLE = 'ligne-introuvable';
