@@ -62,6 +62,11 @@ Voir `supabase/migrations/README.md` ("Générer un instantané de référence d
 schéma actuel") — ce fichier n'est pas une migration, juste une référence
 pour comparer/diagnostiquer en cas de problème.
 
+## Étape 5 — Sauvegarde chiffrée des données, hors de Supabase
+
+Depuis le 2026-12-22 : `scripts/sauvegarde/` écrit une copie chiffrée de la base
+et vérifie qu'elle se restaure. Mode d'emploi : `scripts/sauvegarde/README.md`.
+
 ## Quand utiliser PITR
 
 - Une migration appliquée par erreur (`supabase db push`) corrompt des

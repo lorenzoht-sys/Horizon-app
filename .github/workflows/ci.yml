@@ -102,6 +102,26 @@ jobs:
           CIBLE_URI: postgresql://addon:repetition@localhost:5432/cible
           CIBLE: staging
 
+      # Sauvegarde chiffrée puis restauration (2026-12-22), par les scripts que
+      # Lorenzo lance sur son poste. Phrase secrète tirée au hasard. Le second
+      # passage donne une archive tronquée : la vérification doit échouer,
+      # sinon elle ne prouve rien.
+      - name: Sauvegarde chiffrée et restauration
+        run: |
+          openssl rand -hex 32 > "$RUNNER_TEMP/phrase"
+          export GPG_OPTIONS="--batch --pinentry-mode loopback --passphrase-file $RUNNER_TEMP/phrase"
+          mkdir "$RUNNER_TEMP/sauvegardes"
+          DOSSIER="$RUNNER_TEMP/sauvegardes" SOURCE_URI="$PGURI" scripts/sauvegarde/sauvegarder.sh
+          ARCHIVE="$(ls "$RUNNER_TEMP"/sauvegardes/*.tar.gpg)"
+          export ARCHIVE CIBLE_URI=postgresql://postgres:repetition@localhost:5432/verif_sauvegarde
+          psql "$PGURI" -X -q -c "CREATE DATABASE verif_sauvegarde"
+          scripts/sauvegarde/verifier.sh
+          psql "$PGURI" -X -q -c "DROP DATABASE verif_sauvegarde" -c "CREATE DATABASE verif_sauvegarde"
+          head -c 20000 "$ARCHIVE" > "$RUNNER_TEMP/abimee.tar.gpg"
+          if ARCHIVE="$RUNNER_TEMP/abimee.tar.gpg" scripts/sauvegarde/verifier.sh; then
+            echo "Une archive tronquée a été acceptée." >&2; exit 1
+          fi
+
       # Même image et mêmes réglages que clevercloud/postgrest/, sauf le secret
       # des jetons (de test) et le port. PostgREST lit la base TRANSFÉRÉE, avec
       # l'utilisateur sans privilège : il doit pouvoir endosser les trois rôles.
