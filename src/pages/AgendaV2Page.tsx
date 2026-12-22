@@ -10,8 +10,8 @@ import { useContrats } from '../hooks/useContrats';
 import { useIndispos } from '../hooks/useIndispos';
 import { useEvenementsAgenda } from '../hooks/useEvenementsAgenda';
 import { useCategoriesSeance } from '../hooks/useCategoriesSeance';
-import { useNavigate } from 'react-router-dom';
-import { URLS_MOBILE } from '../lib/routesMobile';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { URLS_MOBILE, dateAgendaValide } from '../lib/routesMobile';
 import ModalCategoriesSeance from '../components/agenda/ModalCategoriesSeance';
 import { useZones } from '../hooks/useZones';
 import { useCoursCollectifs } from '../hooks/useCoursCollectifs';
@@ -104,6 +104,10 @@ export default function AgendaV2Page() {
   const { categories, creerCategorie, modifierCategorie, supprimerCategorie, definirCategorieBilan } = useCategoriesSeance();
   const [categoriesOuvert, setCategoriesOuvert] = useState(false);
   const navigate = useNavigate();
+  // ?date=AAAA-MM-JJ : jour visé par une notification (« absence signalée »).
+  const [parametres] = useSearchParams();
+  const jourVise = dateAgendaValide(parametres.get('date'));
+  const dateInitiale = jourVise ? new Date(`${jourVise}T12:00:00`) : undefined;
   // Zones géographiques définies par le praticien dans l'onglet Zones — la
   // zone d'un bénéficiaire est stockée sur la zone elle-même (participantIds),
   // pas sur le participant. zoneDePatient est la fonction déjà écrite dans ce
@@ -190,7 +194,7 @@ export default function AgendaV2Page() {
       <div className="mb-4">
         <h1 className="font-heading font-bold text-2xl text-dark">Agenda</h1>
         <p className="text-xs text-gray-400 mt-0.5">
-          Glissez un bénéficiaire sur le calendrier pour planifier une séance, ou cliquez sur un rendez-vous pour le modifier.
+          Cliquez sur un créneau libre pour ajouter un rendez-vous, ou sur un rendez-vous pour le modifier.
         </p>
       </div>
 
@@ -208,6 +212,7 @@ export default function AgendaV2Page() {
 
         <CalendrierAgenda
           events={events}
+          dateInitiale={dateInitiale}
           participantSelectionne={participantSelectionne}
           categories={categories}
           onNouvelleSeance={() => { setSlotInitialSeance(undefined); setNouvelleSeanceOuverte(true); }}

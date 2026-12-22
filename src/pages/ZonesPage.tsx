@@ -6,7 +6,7 @@ import { useZones } from '../hooks/useZones';
 import { useParticipants } from '../hooks/useParticipants';
 import PageWrapper from '../components/layout/PageWrapper';
 import OngletsCartes from '../components/map/OngletsCartes';
-import { MapPin, Save, RefreshCw, Pencil, Check, Users } from 'lucide-react';
+import { MapPin, RefreshCw, Pencil, Check, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import type { JourSemaine, ZoneGeographique } from '../types';
 import { Link } from 'react-router-dom';
@@ -124,13 +124,13 @@ export default function ZonesPage() {
   }, [avecCoords]);
 
   function handleCalculer() {
+    if (zones.length > 0 && !window.confirm('Recalculer remplace vos zones actuelles, avec leurs noms et leurs jours. Continuer ?')) return;
     if (avecCoords.length < 2) { toast.error('Au moins 2 bénéficiaires géolocalisés requis'); return; }
     setCalcul(true);
-    setTimeout(() => {
-      calculerZones(participants, Math.min(nbZones, avecCoords.length));
+    void calculerZones(participants, Math.min(nbZones, avecCoords.length)).then(ok => {
       setCalcul(false);
-      toast.success('Zones calculées');
-    }, 300);
+      if (ok) toast.success('Zones enregistrées');
+    });
   }
 
   function toggleJour(zoneId: string, jour: JourSemaine) {
@@ -360,17 +360,10 @@ export default function ZonesPage() {
         </div>
       )}
 
-      {/* Bouton sauvegarder */}
       <div className="mt-6 flex items-center gap-4">
-        <button
-          onClick={() => toast.success('Zones enregistrées')}
-          className="flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-dark transition-colors"
-        >
-          <Save size={15} />
-          Enregistrer les zones
-        </button>
-        <Link to="/agenda/planifier" className="text-sm text-primary hover:text-dark transition-colors underline">
-          Planifier ma semaine avec ces zones →
+        <p className="text-sm text-gray-500">Chaque changement est enregistré tout de suite.</p>
+        <Link to="/agenda-v2" className="text-sm text-primary hover:text-dark transition-colors underline">
+          Ouvrir l’agenda →
         </Link>
       </div>
     </PageWrapper>

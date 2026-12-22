@@ -58,6 +58,8 @@ export default function SettingsPage() {
   const [form, setForm]     = useState<SettingsPraticien>(DEFAULTS);
   const [errors, setErrors] = useState<Partial<Record<keyof SettingsPraticien, string>>>({});
   const [loading, setLoading] = useState(true);
+  // Profil non lu : pas de formulaire vide, l'enregistrer effacerait le logo, le SIRET et le reste (22/12/2026).
+  const [erreurLecture, setErreurLecture] = useState(false);
   const logoPraticienRef = useRef<HTMLInputElement>(null);
   // Le SIRET tel qu'il etait en base a l'ouverture de la page. Sert a
   // distinguer un numero HERITE d'un numero SAISI ici — voir `validate()`.
@@ -67,7 +69,13 @@ export default function SettingsPage() {
     void (async () => {
       const user = await utilisateurCourant();
       if (!user) { setLoading(false); return; }
-      const { data } = await lirePraticien(user.id, '*');
+      const { data, error } = await lirePraticien(user.id, '*');
+      if (error) {
+        console.error('Erreur chargement des paramètres:', error.message);
+        setErreurLecture(true);
+        setLoading(false);
+        return;
+      }
       if (data) {
         const charge = rowToSettings(data);
         setForm(charge);
@@ -173,6 +181,17 @@ export default function SettingsPage() {
       return;
     }
     toast.success('Paramètres enregistrés');
+  }
+
+  if (erreurLecture) {
+    return (
+      <PageWrapper>
+        <div className="text-center py-20">
+          <p className="text-sm text-gray-600 mb-4">Vos paramètres n’ont pas pu être chargés. Rien n’est perdu : vérifiez votre connexion.</p>
+          <button onClick={() => window.location.reload()} className="border border-gray-200 bg-white text-gray-700 px-4 py-2 rounded-xl text-sm font-semibold hover:bg-gray-50">Réessayer</button>
+        </div>
+      </PageWrapper>
+    );
   }
 
   if (loading) {

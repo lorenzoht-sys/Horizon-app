@@ -1,3 +1,4 @@
+import { libelleBilan } from './libelleBilan';
 import type { Bilan, Seance, SuiviBilans } from '../types';
 import { calculerNote, NORMES_SCORING } from '../data/norms';
 import { resultatTm6 } from './tm6';
@@ -356,6 +357,15 @@ export function prochainRendezVous(seances: readonly Seance[], aujourdhui: strin
     .sort((a, b) => a.date.localeCompare(b.date) || a.heureDebut.localeCompare(b.heureDebut))[0] ?? null;
 }
 
+/**
+ * Délai avant le prochain rendez-vous du jour, séances et cours collectifs confondus ; null s'il n'y en
+ * a plus. Les cours comptaient dans le nombre mais pas ici : un cours l'après-midi donnait « déjà passé ».
+ */
+export function delaiProchainDuJour(heuresDebut: readonly string[], maintenant: string): string | null {
+  const suivante = heuresDebut.map(h => h.slice(0, 5)).filter(h => h >= maintenant).sort()[0];
+  return suivante ? libelleDelai(minutesEntre(maintenant, suivante)) : null;
+}
+
 interface ResumeJournee {
   nbRendezVous: number;
   /** Délai avant le prochain rendez-vous du jour, null s'il n'y en a plus. */
@@ -475,7 +485,7 @@ export interface BilanAPrevoir {
   participantId: string;
   etat: EtatEcheance;
   libelle: string;
-  /** « Bilan initial », « 3e bilan » */
+  /** « Bilan initial », « Bilan de suivi n° 2 » : même numéro que sur le bilan lui-même. */
   type: string;
 }
 
@@ -490,7 +500,7 @@ export function prochainsBilans(
     .map(p => {
       const e = echeanceBilan(p.bilans, aujourdhui, contextes.get(p.id));
       const rang = p.bilans.length + 1;
-      return { participantId: p.id, etat: e.etat, libelle: e.libelle, type: rang === 1 ? 'Bilan initial' : `${rang}e bilan`, dernier: [...p.bilans].map(b => b.date).sort().at(-1) ?? '' };
+      return { participantId: p.id, etat: e.etat, libelle: e.libelle, type: rang === 1 ? 'Bilan initial' : libelleBilan({ type: 'trimestriel', trimestre: rang - 1 }), dernier: [...p.bilans].map(b => b.date).sort().at(-1) ?? '' };
     })
     .filter(b => b.etat !== 'aucun')
     .sort((a, b) => RANG_ECHEANCE[a.etat] - RANG_ECHEANCE[b.etat] || a.dernier.localeCompare(b.dernier))

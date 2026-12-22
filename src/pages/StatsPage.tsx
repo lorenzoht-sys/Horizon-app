@@ -307,7 +307,7 @@ function SectionAFaire({ groupes }: {
       <div className="rounded-2xl border px-5 py-3.5 mb-5 flex items-center gap-3 text-sm font-medium"
         style={{ background: '#E6F5F1', borderColor: VERT_PALE, color: VERT_FONCE }}>
         <CheckCircle size={18} />
-        Rien à rattraper : bilans, contrats et séances sont à jour. Bien joué !
+        Rien à rattraper : bilans, contrats et séances sont à jour.
       </div>
     );
   }
@@ -891,7 +891,7 @@ export default function StatsPage() {
               <div className="text-xs text-gray-400">Présence sur 30 jours</div>
               <div className="text-sm font-bold text-gray-900">{presence.taux === null ? '—' : `${presence.taux} %`}</div>
               {presence.nonPointees > 0 && (
-                <Link to="/agenda" className="text-xs font-medium hover:underline" style={{ color: '#B7791F' }}>
+                <Link to="/agenda-v2" className="text-xs font-medium hover:underline" style={{ color: '#B7791F' }}>
                   {presence.nonPointees} séance{presence.nonPointees > 1 ? 's' : ''} à pointer
                 </Link>
               )}

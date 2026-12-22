@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
+import { libelleBilan } from '../../../lib/libelleBilan';
 import { useDossier, useParticipants } from '../../../hooks/useParticipants';
 import BilanStepper from '../../../components/bilan/BilanStepper';
 import ModalSelectionTests from '../../../components/bilan/ModalSelectionTests';
@@ -105,7 +106,7 @@ export function BilanMobile({ participantId, onTermine }: { participantId: strin
         </button>
         <div>
           <div style={{ fontSize: 16, fontWeight: 700, color: C.text }}>Bilan — {participant.prenom} {participant.nom}</div>
-          <div style={{ fontSize: 12, color: C.muted }}>Bilan n° {participant.bilans.length + 1}</div>
+          <div style={{ fontSize: 12, color: C.muted }}>{libelleBilan({ type: participant.bilans.length === 0 ? 'initial' : 'trimestriel', trimestre: participant.bilans.length })}</div>
         </div>
       </div>
       <BilanStepper

@@ -258,6 +258,16 @@ export function styleEvenementCalendrier(
 }
 
 /**
+ * Dates visées par un bénéficiaire déposé sur le calendrier : ce jour seulement, ou le rythme du
+ * contrat à partir de là. Jamais hors des dates du contrat.
+ */
+export function datesDuDepot({ contrat, date }: DropPendant, seulementCeJour: boolean): string[] {
+  const jour = format(date, 'yyyy-MM-dd');
+  if (seulementCeJour) return jour >= contrat.dateDebut && jour <= contrat.dateFin ? [jour] : [];
+  return genererDatesSeances(jour, contrat.dateFin, CLE_JOUR_PAR_DOW[date.getDay()], contrat.periodicite ?? 'semaine', contrat.dateDebut);
+}
+
+/**
  * Séances à créer après un dépôt confirmé : dates de la série du contrat à
  * partir du jour déposé, moins celles déjà planifiées et celles écartées dans
  * la modale de confirmation.
@@ -269,11 +279,10 @@ export function seancesACreerDepuisDepot(
   heureFin: string,
   duree: number,
   datesExclues: string[],
+  seulementCeJour: boolean,
 ): Omit<Seance, 'id'>[] {
-  const { participant, contrat, date } = depot;
-  const jourKey = CLE_JOUR_PAR_DOW[date.getDay()];
-  const dateDebutStr = format(date, 'yyyy-MM-dd');
-  const datesGenerees = genererDatesSeances(dateDebutStr, contrat.dateFin, jourKey, contrat.periodicite ?? 'semaine', contrat.dateDebut);
+  const { participant, contrat } = depot;
+  const datesGenerees = datesDuDepot(depot, seulementCeJour);
   const exclues = new Set(datesExclues);
   const dates = datesManquantes(seances, participant.id, contrat.id, datesGenerees).filter(d => !exclues.has(d));
   const adresse = [participant.adresseRue, participant.adresseCodePostal, participant.adresseVille].filter(Boolean).join(', ');
@@ -327,4 +336,14 @@ export function contratDeSeance<C extends Pick<Contrat, 'id' | 'participantId' |
   return contrats.find(c => c.id === seance.contratId)
     ?? contrats.find(c => c.participantId === seance.participantId && c.statut === 'actif')
     ?? null;
+}
+
+/** Titre de la vue Semaine : « 21 – 27 décembre 2026 » ; mois abrégés à cheval sur deux mois, pour tenir sur une ligne. */
+export function titreSemaine(debut: Date, fin: Date): string {
+  if (debut.getMonth() === fin.getMonth()) {
+    return `${debut.getDate()} – ${fin.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  }
+  const court = { day: 'numeric', month: 'short' } as const;
+  const memeAnnee = debut.getFullYear() === fin.getFullYear();
+  return `${debut.toLocaleDateString('fr-FR', memeAnnee ? court : { ...court, year: 'numeric' })} – ${fin.toLocaleDateString('fr-FR', { ...court, year: 'numeric' })}`;
 }

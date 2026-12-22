@@ -31,6 +31,8 @@ import { CarteJournee } from '../components/tableau-de-bord/CarteJournee';
 import { CarteAConfirmer } from '../components/tableau-de-bord/CarteAConfirmer';
 import { CarteProchainsBilans } from '../components/tableau-de-bord/CarteProchainsBilans';
 import ModalArchiverBeneficiaire from '../components/participant/ModalArchiverBeneficiaire';
+import { addMinutes } from '../utils/horaires';
+import { useCoursCollectifs } from '../hooks/useCoursCollectifs';
 import { useContextesBilans } from '../hooks/useContextesBilans';
 import { CarteFactures } from '../components/tableau-de-bord/CarteFactures';
 import { CarteProgres } from '../components/tableau-de-bord/CarteProgres';
@@ -40,7 +42,7 @@ import { ChoixBeneficiaire } from '../components/tableau-de-bord/ChoixBeneficiai
 import { DialogueConfirmation } from '../components/ui/DialogueConfirmation';
 import type { Participant, Seance } from '../types';
 import {
-  astuceDuJour, contexteBeneficiaire, delaiRendezVous, elementsATraiter, libelleRendezVous, phraseDuJour,
+  astuceDuJour, contexteBeneficiaire, delaiProchainDuJour, delaiRendezVous, elementsATraiter, libelleRendezVous, phraseDuJour,
   prochainRendezVous, prochaineSeance, prochainsBilans, progresDepuisInitial, resumeFactures, seancesNonConfirmees,
   type Progres,
 } from '../lib/tableauDeBord';
@@ -89,6 +91,7 @@ export default function Dashboard() {
   // Un bénéficiaire archivé n'est plus suivi : ses contrats n'appellent aucune action.
   const contratsARenouveler = contratsDesBeneficiairesActifs(contratsARenouvelerTous, participants);
   const contratsSansJours = contratsDesBeneficiairesActifs(contratsSansJoursTous, participants);
+  const { coursCollectifs, participationsDuCours } = useCoursCollectifs();
   const { structures, creerStructure } = useStructures();
   // Factures : lecture seule, pour les compteurs du bloc « Factures en attente ».
   const { brouillons: brouillonsFactures, chargement: chargementBrouillons } = useFacturesAValider();
@@ -221,6 +224,11 @@ export default function Dashboard() {
   };
 
   const journee = seancesDuJour(aujourdhui).filter(s => s.statut !== 'annulee');
+  // Les cours collectifs font partie de la journée, comme sur le téléphone (oubliés ici jusqu'au 22/12/2026).
+  const coursDuJour = coursCollectifs.filter(c => c.date === aujourdhui && c.statut !== 'annule');
+  const coursAConfirmer = coursCollectifs
+    .filter(c => c.statut === 'planifie' && (c.date < aujourdhui || (c.date === aujourdhui && addMinutes(c.heureDebut.slice(0, 5), c.dureeMinutes) <= heure)))
+    .sort((a, b) => b.date.localeCompare(a.date));
   const prochain = prochainRendezVous(seances.filter(s => actifs.has(s.participantId)), aujourdhui, heure);
   const participantProchain = prochain ? participants.find(p => p.id === prochain.participantId) ?? null : null;
   const prochainAujourdhui = prochain && prochain.date === aujourdhui ? prochain : null;
@@ -274,8 +282,8 @@ export default function Dashboard() {
               </h1>
               <p className="m-0 mt-1.5 text-[15px] leading-relaxed" style={{ color: '#3D4C5A' }}>
                 {guide.premiersPas ? PHRASE_PREMIERS_PAS : phraseDuJour({
-                  nbRendezVous: journee.length,
-                  prochainDans: prochainAujourdhui ? delaiRendezVous(prochainAujourdhui, aujourdhui, heure) : null,
+                  nbRendezVous: journee.length + coursDuJour.length,
+                  prochainDans: delaiProchainDuJour([...journee.filter(s => s.statut === 'planifiee'), ...coursDuJour.filter(c => c.statut === 'planifie')].map(x => x.heureDebut), heure),
                   nbAConfirmer: aConfirmer.length,
                   nbBilansAujourdhui,
                 })}
@@ -321,13 +329,13 @@ export default function Dashboard() {
               />
             </div>
             <div className="lg:col-span-7 flex flex-col [&>section]:flex-1">
-              <CarteJournee seances={journee} participants={participants} maintenant={heure} prochaineId={prochainAujourdhui?.id ?? null} />
+              <CarteJournee seances={journee} cours={coursDuJour} nbInscrits={id => participationsDuCours(id).length} participants={participants} maintenant={heure} prochaineId={prochainAujourdhui?.id ?? null} />
             </div>
           </div>
 
           {/* Ce qui attend un geste */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-[18px] items-start">
-            <CarteAConfirmer seances={aConfirmer} participants={participants} aujourdhui={aujourdhui}
+            <CarteAConfirmer seances={aConfirmer} coursAConfirmer={coursAConfirmer} participants={participants} aujourdhui={aujourdhui}
               enCours={confirmationEnCours} onMarquerRealisee={s => setAValider(s)} onToutConfirmer={toutConfirmer.ouvrir} />
             <CarteProchainsBilans bilans={bilansAPrevoir} participants={participants} />
             <CarteFactures resume={resume} chargement={chargementBrouillons || chargementFactures} />

@@ -27,10 +27,17 @@ export function useProgrammesModeles() {
     setLoading(true);
 
     // RLS scope déjà à praticien_id = auth.uid(), pas de filtre applicatif nécessaire.
-    const { data: modeleRows } = await supabase
+    const { data: modeleRows, error } = await supabase
       .from('programmes_modeles')
       .select('*')
       .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Erreur chargement modèles:', error.message);
+      toast.error('Vos modèles n’ont pas pu être chargés. Vérifiez votre connexion et rechargez la page.', { id: 'modeles-lecture' });
+      setLoading(false);
+      return;
+    }
 
     // Séances, exercices et planning arrivent avec la ligne (colonne `contenu`).
     setModeles((modeleRows ?? []).map(row => rowToProgrammeModele(row as Record<string, unknown>)));

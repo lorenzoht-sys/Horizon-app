@@ -165,11 +165,18 @@ html, body {
 }
 
 /* ── react-big-calendar overrides ── */
-.rbc-toolbar button:hover,
-.rbc-toolbar button.rbc-active {
-  background: var(--color-teal);
+/* Préfixe .rbc-calendar : la feuille de react-big-calendar, chargée après celle-ci, l'emportait et la vue
+   choisie s'affichait en blanc sur gris clair, illisible (22/12/2026). */
+.rbc-calendar .rbc-toolbar button:hover {
+  background: var(--color-teal-light);
+  color: var(--color-ink);
+}
+.rbc-calendar .rbc-toolbar button.rbc-active,
+.rbc-calendar .rbc-toolbar button.rbc-active:hover {
+  background: #147A64;
   color: white;
-  border-color: var(--color-teal);
+  border-color: #147A64;
+  box-shadow: none;
 }
 .rbc-toolbar button {
   border-radius: var(--radius-sm);

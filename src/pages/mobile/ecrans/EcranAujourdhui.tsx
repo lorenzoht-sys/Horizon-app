@@ -21,7 +21,7 @@ import { separerBrouillons } from '../../../lib/facturesAValider';
 import { dateCivileParis } from '../../../lib/tarifsContrats';
 import { niveauBienEtre, niveauEffort } from '../../../lib/ressentiCours';
 import {
-  astuceDuJour, contexteBeneficiaire, delaiRendezVous, echeanceBilan, estSeanceBilan, libelleRendezVous, phraseDuJour,
+  astuceDuJour, contexteBeneficiaire, delaiProchainDuJour, delaiRendezVous, echeanceBilan, estSeanceBilan, libelleRendezVous, phraseDuJour,
   prochainRendezVous, progresDepuisInitial, resumeFactures, type EtatEcheance,
 } from '../../../lib/tableauDeBord';
 import { formatDateCourt } from './communs';
@@ -197,7 +197,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
   const prenom = praticienSettings.prenom?.trim();
   const phrase = phraseDuJour({
     nbRendezVous: seances.length + coursDuJour.length,
-    prochainDans: principale && principale.heureDebut.slice(0, 5) > currentTimeStr ? delaiRendezVous(principale, today, currentTimeStr) : null,
+    prochainDans: delaiProchainDuJour([...seances.filter(s => s.statut === 'planifiee'), ...coursDuJour.filter(c => c.statut === 'planifie')].map(x => x.heureDebut), currentTimeStr),
     nbAConfirmer: aConfirmer.length,
     nbBilansAujourdhui: seances.filter(s => s.type !== 'seance' && s.statut === 'planifiee' && s.heureDebut.slice(0, 5) > currentTimeStr).length,
   });

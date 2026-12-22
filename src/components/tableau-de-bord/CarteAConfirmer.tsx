@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Check, CheckCheck } from 'lucide-react';
-import type { Participant, Seance } from '../../types';
+import type { CoursCollectif, Participant, Seance } from '../../types';
 import { LABEL_TYPE } from '../../lib/agendaCommun';
 import { libelleRendezVous } from '../../lib/tableauDeBord';
 import { Carte, Pastille } from '../ui/Carte';
@@ -11,8 +11,10 @@ import { Carte, Pastille } from '../ui/Carte';
 
 const VISIBLES = 3;
 
-export function CarteAConfirmer({ seances, participants, aujourdhui, enCours, onMarquerRealisee, onToutConfirmer }: {
+export function CarteAConfirmer({ seances, coursAConfirmer, participants, aujourdhui, enCours, onMarquerRealisee, onToutConfirmer }: {
   seances: Seance[];
+  /** Cours collectifs passés encore « planifiés » : les présences se notent dans l'agenda. */
+  coursAConfirmer: CoursCollectif[];
   participants: Participant[];
   aujourdhui: string;
   /** Séance en cours d'enregistrement (bouton désactivé). */
@@ -32,9 +34,14 @@ export function CarteAConfirmer({ seances, participants, aujourdhui, enCours, on
         ? 'Un clic par séance, et votre facture du mois est juste. Une séance qui n’a pas eu lieu s’annule depuis l’agenda.'
         : undefined}
     >
-      {seances.length === 0 ? (
+      {coursAConfirmer.length > 0 && (
+        <Link to={`/agenda-v2?date=${coursAConfirmer[0].date}`} className="block text-sm font-semibold text-primary-dark hover:underline mb-2">
+          {coursAConfirmer.length === 1 ? `Cours « ${coursAConfirmer[0].titre} » : notez les présences →` : `${coursAConfirmer.length} cours collectifs : notez les présences →`}
+        </Link>
+      )}
+      {seances.length === 0 ? coursAConfirmer.length === 0 && (
         <p className="m-0 flex items-center gap-2 text-sm" style={{ color: '#147A64' }}>
-          <Check size={16} aria-hidden="true" /> Tout est confirmé : vos factures sont à jour.
+          <Check size={16} aria-hidden="true" /> Aucune séance en attente.
         </p>
       ) : (
         <ul className="list-none m-0 p-0 flex flex-col gap-2.5">

@@ -2,10 +2,13 @@ import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Plus, Trash2, Activity } from 'lucide-react';
 import { toast } from 'sonner';
+import { useNavigate } from 'react-router-dom';
+import { useParticipants } from '../hooks/useParticipants';
+import { ChoixBeneficiaire } from '../components/tableau-de-bord/ChoixBeneficiaire';
 import PageWrapper from '../components/layout/PageWrapper';
 import { useProgrammesModeles, type ProgrammeModeleFormData } from '../hooks/useProgrammesModeles';
 import { useProgrammeWizard } from '../hooks/useProgrammeWizard';
-import type { ProgrammeModele, JourProgramme } from '../types';
+import type { Participant, ProgrammeModele, JourProgramme } from '../types';
 import { JOURS_PROGRAMME as JP } from '../types';
 import CatalogueModelesMouvApa from '../components/programme/CatalogueModelesMouvApa';
 import { MODELES_MOUVAPA, versDonneesModele } from '../data/modelesMouvApa';
@@ -100,8 +103,9 @@ const btnSmall: CSSProperties = {
   cursor: 'pointer',
 };
 
-function ModeleCard({ modele, onEdit, onDelete }: {
+function ModeleCard({ modele, onDonner, onEdit, onDelete }: {
   modele: ProgrammeModele;
+  onDonner: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -129,6 +133,9 @@ function ModeleCard({ modele, onEdit, onDelete }: {
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' as const }}>
+        <button onClick={onDonner} style={{ ...btnSmall, background: '#147A64', color: 'white', border: '1px solid #147A64' }}>
+          Donner à un bénéficiaire
+        </button>
         <button onClick={onEdit} style={{ ...btnSmall, background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE' }}>
           ✏️ Modifier
         </button>
@@ -150,7 +157,7 @@ function ModeleCard({ modele, onEdit, onDelete }: {
 }
 
 export default function ModelesProgrammePage() {
-  const { modeles, loading, createModele, updateModele, deleteModele } = useProgrammesModeles();
+  const { modeles, loading, createModele, updateModele, deleteModele, appliquerModele } = useProgrammesModeles();
   const {
     showWizard, step, setStep, wizardData, saving, editingId: editingModeleId,
     updateWizard, openWizard, openEditWizard: openEditWizardBase, closeWizard, handleSave: handleSaveBase,
@@ -163,6 +170,23 @@ export default function ModelesProgrammePage() {
   // « Mes modèles » (les siens, en base) et « Modèles Mouv'APA » (catalogue partagé, lecture seule).
   // Les modèles Mouv'APA n'arrivent jamais seuls dans « Mes modèles » : seulement par « Ajouter ».
   const [onglet, setOnglet] = useState<'mes' | 'mouvapa'>('mes');
+
+  // « Donner à un bénéficiaire » (retour de Pierre, 21/12/2026) : il fallait quitter la bibliothèque et passer
+  // par la fiche de la personne. Le programme créé est une copie : le modèle ne change pas.
+  const { participantsActifs } = useParticipants();
+  const navigate = useNavigate();
+  const [aDonner, setADonner] = useState<ProgrammeModele | null>(null);
+  const [enCours, setEnCours] = useState(false);
+
+  async function donner(participant: Participant) {
+    if (!aDonner || enCours) return;
+    setEnCours(true);
+    const programmeId = await appliquerModele(aDonner.id, participant.id);
+    setEnCours(false);
+    if (!programmeId) { toast.error('Le programme n’a pas pu être créé. Réessayez.'); return; }
+    toast.success(`« ${aDonner.nom} » donné à ${participant.prenom}`);
+    navigate(`/participant/${participant.id}`);
+  }
 
   async function ajouterDepuisCatalogue(modele: (typeof MODELES_MOUVAPA)[number]) {
     const nouveauId = await createModele(versDonneesModele(modele, EXERCICES_BASE));
@@ -234,10 +258,21 @@ export default function ModelesProgrammePage() {
           <ModeleCard
             key={modele.id}
             modele={modele}
+            onDonner={() => setADonner(modele)}
             onEdit={() => openEditWizard(modele)}
             onDelete={() => deleteModele(modele.id).then(ok => { if (ok) toast.success('Modèle supprimé'); })}
           />
         ))
+      )}
+
+      {aDonner && (
+        <ChoixBeneficiaire
+          titre={`Donner « ${aDonner.nom} » à qui ?`}
+          participants={participantsActifs}
+          suggeres={[]}
+          onChoisir={p => void donner(p)}
+          onFermer={() => setADonner(null)}
+        />
       )}
 
       {showWizard && (

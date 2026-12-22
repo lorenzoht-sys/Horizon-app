@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import BadgeSeancesRestantes from '../../components/ui/BadgeSeancesRestantes';
 import { calculerStatutSeancesSemaine } from '../../utils/horaires';
@@ -97,7 +98,7 @@ export default function ColonneBeneficiaires({
       </div>
 
       <p className="text-[11px] text-gray-400 px-1">
-        Glissez un bénéficiaire sur le calendrier pour planifier une séance. Cliquez sur sa fiche pour voir ses disponibilités en fond.
+        Cliquez sur une personne pour voir ses disponibilités. Glissez-la sur le calendrier pour planifier une séance de son contrat.
       </p>
       <div className="space-y-1.5 overflow-y-auto" style={{ maxHeight: 600 }}>
         {patientsFiltres.map(p => {
@@ -135,7 +136,9 @@ export default function ColonneBeneficiaires({
           );
         })}
         {patientsFiltres.length === 0 && (
-          <p className="text-xs text-gray-400 text-center py-4">Aucun bénéficiaire trouvé</p>
+          participantsActifs.length === 0
+            ? <Link to="/participants/nouveau" className="block text-center text-sm font-semibold text-primary-dark border border-dashed border-gray-300 rounded-xl py-3 hover:bg-gray-50">+ Ajouter un bénéficiaire</Link>
+            : <p className="text-xs text-gray-400 text-center py-4">Aucun bénéficiaire trouvé</p>
         )}
       </div>
     </div>

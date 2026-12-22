@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { v4 as uuidv4 } from 'uuid';
 import type { ZoneGeographique, JourSemaine, Participant } from '../types';
 import { COULEURS_ZONES } from '../types';
 import { kMeans } from '../utils/kmeans';
 import { supabase } from '../lib/supabase';
+import { erreurEcriture } from '../lib/ecritureCiblee';
 import { dbToZone, zoneToDb } from '../lib/mappers';
 
 export function useZones() {
@@ -22,7 +24,20 @@ export function useZones() {
     return () => { cancelled = true; };
   }, []);
 
-  async function calculerZones(participants: Participant[], k: number): Promise<ZoneGeographique[]> {
+  function signaler(erreur: { message: string }) {
+    console.error('Erreur enregistrement zones:', erreur.message);
+    toast.error('Vos zones n’ont pas pu être enregistrées. Vérifiez votre connexion et réessayez.');
+  }
+
+  /** Faux si rien n'a été enregistré (l'erreur est déjà affichée) : l'écran garde alors l'ancienne valeur. */
+  async function modifierZone(id: string, valeurs: { nom?: string; jours_assignes?: JourSemaine[]; participant_ids?: string[] }): Promise<boolean> {
+    const erreur = erreurEcriture(await supabase.from('zones_geographiques').update(valeurs).eq('id', id).select('id'));
+    if (erreur) { signaler(erreur); return false; }
+    return true;
+  }
+
+  /** Vrai si les nouvelles zones sont enregistrées. */
+  async function calculerZones(participants: Participant[], k: number): Promise<boolean> {
     const points = participants
       .filter(p => p.coordonnees && !p.geocodeFailed)
       .map(p => ({ id: p.id, lat: p.coordonnees!.lat, lng: p.coordonnees!.lng }));
@@ -85,21 +100,27 @@ export function useZones() {
       };
     });
 
-    await supabase.from('zones_geographiques').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+    // Les nouvelles zones d'abord, puis le retrait des anciennes par identifiant : l'inverse effaçait
+    // noms et jours choisis avant de savoir si les nouvelles étaient enregistrées (22/12/2026).
     if (nouvelles.length > 0) {
-      await supabase.from('zones_geographiques').insert(nouvelles.map(zoneToDb));
+      const erreur = erreurEcriture(await supabase.from('zones_geographiques').insert(nouvelles.map(zoneToDb)).select('id'));
+      if (erreur) { signaler(erreur); return false; }
+    }
+    if (zones.length > 0) {
+      const erreur = erreurEcriture(await supabase.from('zones_geographiques').delete().in('id', zones.map(z => z.id)).select('id'));
+      if (erreur) { signaler(erreur); return false; }
     }
     setZones(nouvelles);
-    return nouvelles;
+    return true;
   }
 
   async function renommerZone(id: string, nom: string) {
-    await supabase.from('zones_geographiques').update({ nom }).eq('id', id);
+    if (!await modifierZone(id, { nom })) return;
     setZones(prev => prev.map(z => z.id === id ? { ...z, nom } : z));
   }
 
   async function assignerJours(id: string, jours: JourSemaine[]) {
-    await supabase.from('zones_geographiques').update({ jours_assignes: jours }).eq('id', id);
+    if (!await modifierZone(id, { jours_assignes: jours })) return;
     setZones(prev => prev.map(z => z.id === id ? { ...z, joursAssignes: jours } : z));
   }
 
@@ -111,8 +132,12 @@ export function useZones() {
         : z.participantIds.filter(id => id !== participantId),
     }));
 
-    for (const z of newZones) {
-      await supabase.from('zones_geographiques').update({ participant_ids: z.participantIds }).eq('id', z.id);
+    // La zone d'arrivée d'abord : en cas de coupure, la personne est dans deux zones, jamais dans aucune.
+    const changees = newZones
+      .filter(z => z.participantIds.join() !== zones.find(a => a.id === z.id)?.participantIds.join())
+      .sort((a, b) => Number(b.id === versZoneId) - Number(a.id === versZoneId));
+    for (const z of changees) {
+      if (!await modifierZone(z.id, { participant_ids: z.participantIds })) return;
     }
     setZones(newZones);
   }
