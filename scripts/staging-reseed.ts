@@ -101,9 +101,6 @@ const TABLE_COUNTS: [string, string][] = [
   ['programme_exercices', `SELECT count(*) FROM programme_exercices pe JOIN programme_seances ps ON ps.id = pe.seance_id JOIN programmes p ON p.id = ps.programme_id WHERE p.praticien_id = $1`],
   ['seances_patient', `SELECT count(*) FROM seances_patient sp JOIN participants pa ON pa.id = sp.participant_id WHERE pa.praticien_id = $1`],
   ['programmes_modeles', `SELECT count(*) FROM programmes_modeles WHERE praticien_id = $1`],
-  ['programme_modele_seances', `SELECT count(*) FROM programme_modele_seances pms JOIN programmes_modeles pm ON pm.id = pms.modele_id WHERE pm.praticien_id = $1`],
-  ['programme_modele_planning', `SELECT count(*) FROM programme_modele_planning pmp JOIN programmes_modeles pm ON pm.id = pmp.modele_id WHERE pm.praticien_id = $1`],
-  ['programme_modele_exercices', `SELECT count(*) FROM programme_modele_exercices pme JOIN programme_modele_seances pms ON pms.id = pme.seance_id JOIN programmes_modeles pm ON pm.id = pms.modele_id WHERE pm.praticien_id = $1`],
 ];
 
 async function getPraticienId(client: Client, email: string): Promise<string | null> {

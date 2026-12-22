@@ -130,17 +130,6 @@ BEGIN
 
   -- Une seule requête par table, sur les deux praticiens à la fois (ANY(array)
   -- ignore silencieusement les id NULL manquants — aucune ligne ne matche).
-  DELETE FROM programme_modele_exercices WHERE seance_id IN (
-    SELECT pms.id FROM programme_modele_seances pms
-    JOIN programmes_modeles pm ON pm.id = pms.modele_id
-    WHERE pm.praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id])
-  );
-  DELETE FROM programme_modele_planning WHERE modele_id IN (
-    SELECT id FROM programmes_modeles WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id])
-  );
-  DELETE FROM programme_modele_seances WHERE modele_id IN (
-    SELECT id FROM programmes_modeles WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id])
-  );
   DELETE FROM programmes_modeles WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
 
   DELETE FROM dossier_exercice_membres WHERE praticien_id = ANY(ARRAY[v_praticien_a_id, v_praticien_d2_id]);
@@ -463,18 +452,16 @@ BEGIN
   INSERT INTO dossier_exercice_membres (praticien_id, dossier_id, exercice_ref, type_exercice, ordre)
   VALUES (v_praticien_id, v_dossier_id, 'equilibre-unipodal', 'base', 1);
 
-  -- ── programmes_modeles + programme_modele_seances/planning/exercices ──
-  INSERT INTO programmes_modeles (id, praticien_id, nom, type, objectif, objectif_seances_autonomes, message_motivation)
-  VALUES (v_modele_id, v_praticien_id, 'Modèle Démo — Équilibre', 'seance', 'Prévention des chutes', 8, 'Modèle de démonstration.');
-
-  INSERT INTO programme_modele_seances (id, modele_id, nom, description, ordre)
-  VALUES (v_modele_seance_id, v_modele_id, 'Séance modèle — Équilibre', 'Séance type du modèle de démonstration.', 1);
-
-  INSERT INTO programme_modele_planning (modele_id, seance_id, jour)
-  VALUES (v_modele_id, v_modele_seance_id, 'mardi');
-
-  INSERT INTO programme_modele_exercices (seance_id, nom, categorie, description, conseil_securite, series, repetitions, duree_secondes, ordre)
-  VALUES (v_modele_seance_id, 'Équilibre unipodal (modèle)', 'equilibre', 'Description de démonstration.', 'Se tenir près d''un support', 3, NULL, 30, 1);
+  -- ── programmes_modeles (séances, exercices et planning dans `contenu`) ──
+  INSERT INTO programmes_modeles (id, praticien_id, nom, type, objectif, objectif_seances_autonomes, message_motivation, contenu)
+  VALUES (v_modele_id, v_praticien_id, 'Modèle Démo — Équilibre', 'seance', 'Prévention des chutes', 8, 'Modèle de démonstration.',
+    jsonb_build_object(
+      'seances', jsonb_build_array(jsonb_build_object(
+        'id', v_modele_seance_id, 'nom', 'Séance modèle — Équilibre', 'description', 'Séance type du modèle de démonstration.',
+        'exercices', jsonb_build_array(jsonb_build_object(
+          'id', gen_random_uuid(), 'nom', 'Équilibre unipodal (modèle)', 'categorie', 'equilibre', 'description', 'Description de démonstration.',
+          'conseil_securite', 'Se tenir près d''un support', 'series', 3, 'repetitions', NULL, 'duree_secondes', 30)))),
+      'planning', jsonb_build_array(jsonb_build_object('jour', 'mardi', 'seance_id', v_modele_seance_id))));
 
   RAISE NOTICE 'Praticien A (staging.praticien@example.com) seedé avec succès — 20 tables testedDirect + 4 tables TABLE_OVERRIDES couvertes.';
 END $$;

@@ -1,65 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { enregistrerModele, type ClientModeles, type ModeleAEnregistrer } from '../lib/acces/modelesProgramme';
-import type {
-  ProgrammeModele, ModeleSeance, ModeleExercice,
-  ModelePlanning, TypeProgramme, JourProgramme,
-} from '../types';
-
-// ── Mappers DB → TS ──────────────────────────────────────────────────────────
-
-function rowToModeleExercice(row: Record<string, unknown>): ModeleExercice {
-  return {
-    id: row.id as string,
-    seanceId: row.seance_id as string,
-    nom: (row.nom as string) ?? '',
-    categorie: (row.categorie as string | null) ?? undefined,
-    description: (row.description as string | null) ?? undefined,
-    conseilSecurite: (row.conseil_securite as string | null) ?? undefined,
-    series: (row.series as number | null) ?? undefined,
-    repetitions: (row.repetitions as number | null) ?? undefined,
-    dureeSecondes: (row.duree_secondes as number | null) ?? undefined,
-    ordre: (row.ordre as number) ?? 0,
-  };
-}
-
-function rowToModeleSeance(row: Record<string, unknown>, exercices: ModeleExercice[]): ModeleSeance {
-  return {
-    id: row.id as string,
-    modeleId: row.modele_id as string,
-    nom: (row.nom as string) ?? '',
-    description: (row.description as string | null) ?? undefined,
-    ordre: (row.ordre as number) ?? 0,
-    exercices,
-  };
-}
-
-function rowToModelePlanning(row: Record<string, unknown>): ModelePlanning {
-  return {
-    id: row.id as string,
-    modeleId: row.modele_id as string,
-    seanceId: row.seance_id as string,
-    jour: row.jour as JourProgramme,
-  };
-}
-
-function rowToProgrammeModele(
-  row: Record<string, unknown>,
-  seances: ModeleSeance[],
-  planning: ModelePlanning[],
-): ProgrammeModele {
-  return {
-    id: row.id as string,
-    nom: (row.nom as string) ?? '',
-    objectif: (row.objectif as string | null) ?? undefined,
-    messageMotivation: (row.message_motivation as string | null) ?? undefined,
-    type: ((row.type as TypeProgramme | null) ?? 'domicile') as TypeProgramme,
-    createdAt: (row.created_at as string | null) ?? '',
-    seances,
-    planning,
-    objectifSeancesAutonomes: (row.objectif_seances_autonomes as number | null) ?? undefined,
-  };
-}
+import { rowToProgrammeModele } from '../lib/modelesProgrammeLecture';
+import type { ProgrammeModele } from '../types';
 
 // ── Hook ─────────────────────────────────────────────────────────────────────
 
@@ -87,42 +30,8 @@ export function useProgrammesModeles() {
       .select('*')
       .order('created_at', { ascending: false });
 
-    if (!modeleRows || modeleRows.length === 0) { setModeles([]); setLoading(false); return; }
-
-    const [seancesRes, planningRes] = await Promise.all([
-      supabase.from('programme_modele_seances').select('*').in('modele_id', modeleRows.map(m => m.id)).order('ordre'),
-      supabase.from('programme_modele_planning').select('*').in('modele_id', modeleRows.map(m => m.id)),
-    ]);
-
-    const allSeanceRows = (seancesRes.data ?? []) as Record<string, unknown>[];
-    const allPlanningRows = (planningRes.data ?? []) as Record<string, unknown>[];
-
-    let allExerciceRows: Record<string, unknown>[] = [];
-    if (allSeanceRows.length > 0) {
-      const { data: exRows } = await supabase
-        .from('programme_modele_exercices')
-        .select('*')
-        .in('seance_id', allSeanceRows.map(s => s.id as string))
-        .order('ordre');
-      allExerciceRows = (exRows ?? []) as Record<string, unknown>[];
-    }
-
-    const full = modeleRows.map(modeleRow => {
-      const seanceRows = allSeanceRows.filter(s => s.modele_id === modeleRow.id);
-      const planningRows = allPlanningRows.filter(p => p.modele_id === modeleRow.id);
-
-      const seances = seanceRows.map(seanceRow => {
-        const exerciceRows = allExerciceRows.filter(e => e.seance_id === seanceRow.id);
-        const exercices = exerciceRows.map(rowToModeleExercice);
-        return rowToModeleSeance(seanceRow, exercices);
-      });
-
-      const planning = planningRows.map(rowToModelePlanning);
-
-      return rowToProgrammeModele(modeleRow as Record<string, unknown>, seances, planning);
-    });
-
-    setModeles(full);
+    // Séances, exercices et planning arrivent avec la ligne (colonne `contenu`).
+    setModeles((modeleRows ?? []).map(row => rowToProgrammeModele(row as Record<string, unknown>)));
     setLoading(false);
   }, []);
 
@@ -149,7 +58,6 @@ export function useProgrammesModeles() {
   // ── Delete ───────────────────────────────────────────────────────────────────
 
   const deleteModele = useCallback(async (id: string) => {
-    // Cascade gère seances, planning, exercices.
     await supabase.from('programmes_modeles').delete().eq('id', id);
     setModeles(prev => prev.filter(m => m.id !== id));
   }, []);

@@ -22,6 +22,13 @@ async function resoudrePraticienId(admin: SupabaseClient): Promise<string> {
   return praticien.id;
 }
 
+/** Séances, exercices et planning d'un modèle (colonne `contenu`, migration 20261222100000). */
+async function contenuModele(admin: SupabaseClient, id: string) {
+  const { data, error } = await admin.from('programmes_modeles').select('contenu').eq('id', id).single();
+  if (error) throw new Error(`Lecture du modèle échouée : ${error.message}`);
+  return data.contenu as { seances: { exercices: { series: number | null }[] }[]; planning: { jour: string }[] };
+}
+
 async function idsModeles(admin: SupabaseClient, praticienId: string, nom: string): Promise<string[]> {
   const { data } = await admin.from('programmes_modeles').select('id').eq('praticien_id', praticienId).eq('nom', nom);
   return (data ?? []).map(r => r.id as string);
@@ -100,12 +107,10 @@ test.describe.serial('Modèles Horizon — copie et application (390×844)', () 
 
     const nouveaux = (await idsModeles(admin!, praticienId, NOM_MODELE_COPIE)).filter(id => !modelesAvant.get(NOM_MODELE_COPIE)!.has(id));
     expect(nouveaux).toHaveLength(1);
-    const { data: seances } = await admin!.from('programme_modele_seances').select('id').eq('modele_id', nouveaux[0]);
-    expect(seances ?? []).toHaveLength(1);
-    const { data: exos } = await admin!.from('programme_modele_exercices').select('id').eq('seance_id', seances![0].id);
-    expect(exos ?? []).toHaveLength(9);
-    const { data: planning } = await admin!.from('programme_modele_planning').select('jour').eq('modele_id', nouveaux[0]);
-    expect((planning ?? []).map(p => p.jour).sort()).toEqual(['lundi', 'mercredi', 'vendredi']);
+    const contenu = await contenuModele(admin!, nouveaux[0]);
+    expect(contenu.seances).toHaveLength(1);
+    expect(contenu.seances[0].exercices).toHaveLength(9);
+    expect(contenu.planning.map(p => p.jour)).toEqual(['lundi', 'mercredi', 'vendredi']);
 
     await page.getByRole('tab', { name: /Mes modèles/ }).click();
     await expect(page.getByText(NOM_MODELE_COPIE).first()).toBeVisible();
@@ -137,8 +142,8 @@ test.describe.serial('Modèles Horizon — copie et application (390×844)', () 
     // …et la copie du modèle chez l'enseignant reste intacte.
     const copies = (await idsModeles(admin!, praticienId, NOM_MODELE_APPLIQUE)).filter(id => !modelesAvant.get(NOM_MODELE_APPLIQUE)!.has(id));
     expect(copies).toHaveLength(1);
-    const { data: seancesModele } = await admin!.from('programme_modele_seances').select('id').eq('modele_id', copies[0]);
-    const { data: exosModele } = await admin!.from('programme_modele_exercices').select('series').eq('seance_id', seancesModele![0].id);
-    expect((exosModele ?? []).some(e => e.series === 9)).toBe(false);
+    const { seances } = await contenuModele(admin!, copies[0]);
+    expect(seances[0].exercices).toHaveLength(6);
+    expect(seances[0].exercices.some(e => e.series === 9)).toBe(false);
   });
 });

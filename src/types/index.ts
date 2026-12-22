@@ -1167,10 +1167,9 @@ export interface ProgrammeV2 {
 }
 
 // ── PROGRAMMES MODÈLES (contenu personnel du praticien, sans bénéficiaire) ────
-// Structure miroir de ProgrammeSeanceV2/ProgrammeExerciceV2/ProgrammePlanningV2,
-// sans participantId. Voir supabase/migrations/20260717_programmes_modeles.sql.
+// Stocké en UNE ligne de programmes_modeles (colonne `contenu`), voir src/lib/modelesProgrammeLecture.ts.
 
-export interface ModeleExercice {
+interface ModeleExercice {
   id: string;
   seanceId: string;
   nom: string;

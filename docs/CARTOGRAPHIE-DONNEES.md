@@ -1,19 +1,19 @@
 # Cartographie des données d'Horizon (générée)
 
-Générée par `node scripts/cartographie.mjs` le 2026-12-20.
+Générée par `node scripts/cartographie.mjs` le 2026-12-22.
 Ne pas modifier à la main : relancer le script après chaque chantier.
 
 ## Chiffres clés
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 437 (75 035 lignes) |
+| Fichiers du front (hors tests) | 455 (76 757 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 4 |
-| Tables (schéma public) | 53 |
-| Tables lues ou écrites directement par le front | 44 |
+| Tables (schéma public) | 50 |
+| Tables lues ou écrites directement par le front | 41 |
 | Fonctions SQL appelées en RPC par le front | 17 |
-| Tests unitaires | 149 fichiers |
+| Tests unitaires | 162 fichiers |
 | Scénarios e2e | 46 fichiers |
 
 ## Table par table
@@ -56,9 +56,6 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `praticien_push_subscriptions` | 1 | 0 | lib/praticienPush | api/_lib/notifications |
 | `praticiens` | 1 | 3 | App, hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, hooks/useProfilFacturation, lib/acces/demarrage, lib/acces/praticien, lib/acces/releveMois, lib/settingsPraticien | api/_lib/planningIcs, api/admin, api/patient/me, api/structure/data |
 | `programme_exercices` | 1 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
-| `programme_modele_exercices` | 1 | 0 | hooks/useProgrammesModeles | — |
-| `programme_modele_planning` | 1 | 0 | hooks/useProgrammesModeles | — |
-| `programme_modele_seances` | 1 | 0 | hooks/useProgrammesModeles | — |
 | `programme_planning` | 1 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me |
 | `programme_seances` | 1 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
 | `programmes` | 1 | 2 | hooks/useProgramme, hooks/useProgrammeV2, lib/acces/assistant, lib/acces/sauvegarde | api/patient/me, api/patient/seance |
@@ -111,7 +108,7 @@ Plus les accès sont regroupés dans `hooks/`, plus un changement de source de d
 
 | Couche | Fichiers avec accès direct | Appels `.from()` |
 | --- | --- | --- |
-| `src/hooks/` | 26 | 130 |
+| `src/hooks/` | 26 | 128 |
 | `src/pages/` | 0 | 0 |
 | `src/components/` | 0 | 0 |
 | `src/lib/` | 13 | 64 |
@@ -167,16 +164,16 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 | Fichier | Lignes | Tables touchées directement |
 | --- | --- | --- |
 | `src/data/exercices.ts` | 1 947 | — |
-| `src/components/participant/ParticipantForm.tsx` | 1 301 | — |
-| `src/types/index.ts` | 1 169 | — |
+| `src/components/participant/ParticipantForm.tsx` | 1 334 | — |
+| `src/types/index.ts` | 1 222 | — |
 | `src/pages/StatsPage.tsx` | 953 | — |
 | `src/data/exercicesMouvApa.ts` | 943 | — |
+| `src/components/participant/ContratsTab.tsx` | 917 | — |
 | `src/pages/AssistantPage.tsx` | 884 | — |
-| `src/components/participant/ContratsTab.tsx` | 882 | — |
 | `src/components/bilan/FormulaireBilanInitial.tsx` | 813 | — |
 | `src/pages/ExercicesPage.tsx` | 807 | — |
 
 ## Couverture de tests
 
-- 149 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
-- Modules de `src/lib/` sans test unitaire à côté (24 sur 102) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/factureLien`, `lib/acces/fauxClientProgrammes`, `lib/acces/indisponibilites`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/configProgrammeIA`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.
+- 162 fichiers de tests unitaires (Vitest), 46 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
+- Modules de `src/lib/` sans test unitaire à côté (25 sur 113) : `lib/acces/archivage`, `lib/acces/assistant`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/factureLien`, `lib/acces/fauxClientProgrammes`, `lib/acces/indisponibilites`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/sauvegarde`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/colonnesPartage`, `lib/configProgrammeIA`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/patientApi`, `lib/push`, `lib/sentry`, `lib/settingsPraticien`, `lib/structureApi`.

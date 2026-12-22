@@ -1,5 +1,5 @@
-// Écritures des modèles de programme (programmes_modeles → programme_modele_seances →
-// programme_modele_exercices, planning dans programme_modele_planning).
+// Écritures des modèles de programme : une ligne de programmes_modeles, séances, exercices et planning dans
+// sa colonne `contenu` (depuis le 2026-12-22 ; quatre tables avant).
 //
 // Historique : jusqu'au lot Q-51 (second volet, 2026-12-16), useProgrammesModeles.ts écrivait un modèle par
 // une suite de requêtes. La modification supprimait toutes les séances puis les réinsérait une par une sans
