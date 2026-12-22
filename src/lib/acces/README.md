@@ -14,3 +14,9 @@ Les fonctions de ce dossier renvoient la requête Supabase telle quelle
 (`{ data, error }` une fois attendue) : extraites à l'identique des pages,
 elles n'ajoutent ni logique ni transformation. L'appelant vérifie que
 Supabase est configuré (`supabase` non nul) avant de les appeler.
+
+## Périmètre : « mes données » se demandent, elles ne se déduisent pas
+
+Règle (2026-12-22) : **une lecture en liste d'une table du dossier passe par `mesDonnees.ts`**, qui précise à
+quel praticien elle appartient. Les règles d'accès (RLS) disent ce qu'on a le DROIT de voir ; ce n'est pas la
+même question que ce qui est À MOI. Le test `perimetre.test.ts` échoue si une liste est lue sans périmètre.
