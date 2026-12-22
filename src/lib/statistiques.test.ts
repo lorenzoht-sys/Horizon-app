@@ -252,6 +252,6 @@ describe('phrasesDuMois', () => {
   });
   it('accueille un mois qui commence', () => {
     expect(phrasesDuMois({ ...base, minutes: 0, presence: null, progressent: 0, arrivees: 0 }))
-      .toEqual(['Novembre commence : vos premières séances vont s’afficher ici.']);
+      .toEqual(['Novembre : vos séances réalisées s’afficheront ici.']);
   });
 });

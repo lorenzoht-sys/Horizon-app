@@ -12,6 +12,7 @@ import PageWrapper from '../components/layout/PageWrapper';
 import { ArrowLeft } from 'lucide-react';
 import type { Bilan, TestKey } from '../types';
 import { toast } from 'sonner';
+import { libelleBilan } from '../lib/libelleBilan';
 import { utilisateurCourant } from '../lib/session';
 import { bilanDeLaSeance, idSeanceDepuisRecherche, messageErreurLienBilan } from '../lib/liaisonSeanceBilan';
 
@@ -138,7 +139,7 @@ export default function NewBilan() {
       <div className="mb-6">
         <h1 className="font-heading font-bold text-dark text-2xl">Nouveau bilan</h1>
         <p className="text-gray-500 text-sm mt-1">
-          {participant.prenom} {participant.nom} — Bilan n° {participant.bilans.length + 1}
+          {participant.prenom} {participant.nom} — {libelleBilan({ type: participant.bilans.length === 0 ? 'initial' : 'trimestriel', trimestre: participant.bilans.length })}
           {brouillonPourReprise && (
             <span className="ml-2 text-amber-600 font-medium">· Reprise du brouillon</span>
           )}

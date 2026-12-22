@@ -119,7 +119,8 @@ describe('ecranMobileDepuisUrl', () => {
 
   it('/agenda : écran natif mobile (sous-chantier 1), distinct de /agenda-v2 (desktop seulement)', () => {
     expect(ecran(URLS_MOBILE.agenda)).toEqual({ ecran: 'agenda', date: null });
-    expect(ecran('/agenda-v2')).toEqual({ ecran: 'paysage', retour: URLS_MOBILE.plus });
+    // Adresse de l'ordinateur ouverte sur le téléphone : l'agenda, pas « Bientôt en version mobile » (22/12/2026).
+    expect(ecran('/agenda-v2')).toEqual({ ecran: 'agenda', date: null });
   });
 
   it('/agenda?date=AAAA-MM-JJ : jour à ouvrir (lien de la notification « absence signalée »)', () => {
@@ -151,7 +152,7 @@ describe('ecranMobileDepuisUrl', () => {
   it('écrans desktop seulement : écran « bientôt en version mobile », avec un retour sensé', () => {
     expect(ecran('/participant/p1/programme')).toEqual({ ecran: 'paysage', retour: '/participant/p1' });
     expect(ecran('/participant/p1/bilan/b9/edit')).toEqual({ ecran: 'paysage', retour: '/participant/p1' });
-    for (const p of ['/agenda-v2', '/zones', '/admin/comptes']) {
+    for (const p of ['/zones', '/admin/comptes']) {
       expect(ecran(p)).toEqual({ ecran: 'paysage', retour: URLS_MOBILE.plus });
     }
   });

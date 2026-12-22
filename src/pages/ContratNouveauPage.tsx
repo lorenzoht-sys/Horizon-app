@@ -5,7 +5,7 @@ import { useContrats } from '../hooks/useContrats';
 import { fermerEtCreerNouvelleVersion } from '../hooks/useTarifsContrat';
 import { useAgenda } from '../hooks/useAgenda';
 import PageWrapper from '../components/layout/PageWrapper';
-import { ArrowLeft, Check, Calendar, Hash } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { calculerNbSeancesEstime, calculerDateFinParFrequence, trouveChevauchements, CYCLE_SEMAINES } from '../utils/horaires';
 import { validerNouveauContrat } from '../utils/contratValidation';
@@ -265,10 +265,10 @@ export default function ContratNouveauPage() {
         {creneauxSuggeres.length > 0 && (
           <div className="bg-blue-50 border border-blue-200 rounded-2xl px-5 py-4 mb-6">
             <div className="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-1.5">
-              💡 Créneaux disponibles dans votre planning
+              Créneaux libres près de chez cette personne
             </div>
             <p className="text-sm text-blue-800 mb-2">
-              Ce bénéficiaire habite <span className="font-semibold">{participant.adresseVille}</span>. Dans votre planning actuel, vous avez des trous récurrents dans cette zone :
+              Vous intervenez déjà vers <span className="font-semibold">{participant.adresseVille}</span>, et vous êtes libre chaque semaine :
             </p>
             <ul className="space-y-0.5">
               {creneauxSuggeres.map((c, i) => (
@@ -284,142 +284,72 @@ export default function ContratNouveauPage() {
 
         <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-6">
 
-          {/* Mode durée vs nombre de séances */}
+          {/* Jusqu'au 22/12/2026, la durée se demandait deux fois (« Définir la durée par », puis « Durée du
+              suivi ») : une seule question, trois réponses. */}
           <div>
-            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
-              Définir la durée par
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setMode('duree')}
-                className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border-2 text-sm font-semibold transition-colors"
-                style={{
-                  borderColor: mode === 'duree' ? '#1A5F9E' : '#E2EEF9',
-                  background: mode === 'duree' ? '#E6F1FB' : 'white',
-                  color: mode === 'duree' ? '#1A5F9E' : '#4A6080',
-                }}
-              >
-                <Calendar size={15} />
-                Date de fin
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('seances')}
-                className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border-2 text-sm font-semibold transition-colors"
-                style={{
-                  borderColor: mode === 'seances' ? '#1A5F9E' : '#E2EEF9',
-                  background: mode === 'seances' ? '#E6F1FB' : 'white',
-                  color: mode === 'seances' ? '#1A5F9E' : '#4A6080',
-                }}
-              >
-                <Hash size={15} />
-                Nombre de séances
-              </button>
-            </div>
+            <label htmlFor="contrat-date-debut" className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Date de début *</label>
+            <input
+              id="contrat-date-debut"
+              type="date"
+              value={dateDebut}
+              onChange={e => setDateDebut(e.target.value)}
+              required
+              className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-primary"
+            />
           </div>
 
-          {/* Période */}
           <div>
-            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Période</div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs text-gray-500 mb-1.5">Date de début *</label>
-                <input
-                  type="date"
-                  value={dateDebut}
-                  onChange={e => setDateDebut(e.target.value)}
-                  required
-                  className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-primary"
-                />
-              </div>
-
-              {mode === 'seances' && (
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1.5">
-                    Séances prescrites *
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={500}
-                    value={nbSeancesPrescrites}
-                    onChange={e => setNbSeancesPrescrites(Math.max(1, Number(e.target.value)))}
-                    required
-                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-primary"
-                  />
-                  <div className="text-xs text-gray-400 mt-1">
-                    Fin : {dateFinEffective
-                      ? new Date(dateFinEffective + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-                      : '—'}
-                  </div>
-                </div>
-              )}
+            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Le suivi s’arrête *</div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="group" aria-label="Fin du suivi">
+              {([
+                { cle: 'date', titre: 'À une date', detail: 'Par exemple dans 3 mois', actif: mode === 'duree' && !dureeIndeterminee, choisir: () => { setMode('duree'); setDureeIndeterminee(false); } },
+                { cle: 'nombre', titre: 'Après un nombre de séances', detail: 'Selon la prescription', actif: mode === 'seances', choisir: () => { setMode('seances'); setDureeIndeterminee(false); } },
+                { cle: 'jamais', titre: 'Sans date de fin', detail: 'Tant que vous ne l’arrêtez pas', actif: mode === 'duree' && dureeIndeterminee, choisir: () => { setMode('duree'); setDureeIndeterminee(true); } },
+              ]).map(o => (
+                <button
+                  key={o.cle}
+                  type="button"
+                  aria-pressed={o.actif}
+                  onClick={o.choisir}
+                  className="text-left px-4 py-2.5 rounded-xl border-2 transition-colors"
+                  style={{ borderColor: o.actif ? '#1A5F9E' : '#E2EEF9', background: o.actif ? '#E6F1FB' : 'white' }}
+                >
+                  <div className="text-sm font-semibold" style={{ color: o.actif ? '#1A5F9E' : '#374151' }}>{o.titre}</div>
+                  <div className="text-xs text-gray-500 mt-0.5">{o.detail}</div>
+                </button>
+              ))}
             </div>
 
-            {mode === 'duree' && nbSeances > 0 && (
-              <div className="mt-2 text-xs text-primary font-medium">
-                → {nbSeances} séances sur cette période
-              </div>
+            {mode === 'duree' && !dureeIndeterminee && (
+              <input
+                type="date"
+                aria-label="Date de fin"
+                value={dateFin}
+                onChange={e => setDateFin(e.target.value)}
+                required
+                className="mt-2 w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-primary"
+              />
             )}
-          </div>
-
-          {/* Durée du suivi — deux choix mutuellement exclusifs (jamais une
-              case à cocher à côté d'un champ toujours visible) : aucun état
-              ambigu n'est représentable. */}
-          {mode === 'duree' && (
-            <div>
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Durée du suivi *</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDureeIndeterminee(true)}
-                  className="text-left px-4 py-2.5 rounded-xl border-2 transition-colors"
-                  style={{
-                    borderColor: dureeIndeterminee ? '#1A5F9E' : '#E2EEF9',
-                    background: dureeIndeterminee ? '#E6F1FB' : 'white',
-                  }}
-                >
-                  <div className="text-sm font-semibold" style={{ color: dureeIndeterminee ? '#1A5F9E' : '#374151' }}>
-                    Sans date de fin
-                  </div>
-                  <div className="text-xs text-gray-400 mt-0.5">
-                    Les séances continuent tant que le suivi n'est pas arrêté
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDureeIndeterminee(false)}
-                  className="text-left px-4 py-2.5 rounded-xl border-2 transition-colors"
-                  style={{
-                    borderColor: !dureeIndeterminee ? '#1A5F9E' : '#E2EEF9',
-                    background: !dureeIndeterminee ? '#E6F1FB' : 'white',
-                  }}
-                >
-                  <div className="text-sm font-semibold" style={{ color: !dureeIndeterminee ? '#1A5F9E' : '#374151' }}>
-                    Jusqu'à une date précise
-                  </div>
-                  <div className="text-xs text-gray-400 mt-0.5">
-                    Les séances s'arrêtent à la date choisie
-                  </div>
-                </button>
-              </div>
-
-              {dureeIndeterminee ? (
-                <div className="text-xs text-gray-400 mt-2">
-                  1 an de séances générées initialement — renouvelé automatiquement ensuite
-                </div>
-              ) : (
-                <input
-                  type="date"
-                  value={dateFin}
-                  onChange={e => setDateFin(e.target.value)}
-                  required
-                  className="mt-2 w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-primary"
-                />
-              )}
+            {mode === 'seances' && (
+              <input
+                type="number"
+                aria-label="Nombre de séances prescrites"
+                min={1}
+                max={500}
+                value={nbSeancesPrescrites}
+                onChange={e => setNbSeancesPrescrites(Math.max(1, Number(e.target.value)))}
+                required
+                className="mt-2 w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-primary"
+              />
+            )}
+            <div className="mt-2 text-xs text-gray-500">
+              {mode === 'seances'
+                ? `Fin prévue : ${dateFinEffective ? new Date(dateFinEffective + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}`
+                : dureeIndeterminee
+                  ? 'Un an de séances est placé d’abord, puis prolongé automatiquement.'
+                  : nbSeances > 0 ? `Environ ${nbSeances} séance${nbSeances > 1 ? 's' : ''} sur cette période.` : null}
             </div>
-          )}
+          </div>
 
           {/* Fréquence */}
           <div>

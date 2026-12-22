@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   filtrerBeneficiaires, libelleFiltreZones, construireEvenementsCalendrier, nomBeneficiaireDe,
   messageConflitSerie, messageCreneauOccupe, evenementFantome, styleCreneau, styleEvenementCalendrier,
-  seancesACreerDepuisDepot, messageSeancesPlanifiees, seanceReportee, contratDeSeance,
+  seancesACreerDepuisDepot, titreSemaine, messageSeancesPlanifiees, seanceReportee, contratDeSeance,
 } from './agendaV2';
 import type { CalEvent } from './agendaCommun';
 import type { Seance, Participant, Contrat, CoursCollectif, ParticipationCoursCollectif, EvenementAgenda, Indisponibilite } from '../types';
@@ -243,7 +243,7 @@ describe('seancesACreerDepuisDepot', () => {
       seance({ id: 'a', date: '2026-10-12', contratId: 'c1' }),
       seance({ id: 'b', date: '2026-10-19', contratId: 'c1', statut: 'annulee' }),
     ];
-    const data = seancesACreerDepuisDepot(depot, existantes, '10:00', '11:00', 60, ['2026-10-26']);
+    const data = seancesACreerDepuisDepot(depot, existantes, '10:00', '11:00', 60, ['2026-10-26'], false);
     expect(data.map(d => d.date)).toEqual(['2026-10-05', '2026-10-19']);
     expect(data[0]).toEqual({
       participantId: 'p1', contratId: 'c1', date: '2026-10-05', heureDebut: '10:00', heureFin: '11:00', dureeMinutes: 60,
@@ -252,7 +252,14 @@ describe('seancesACreerDepuisDepot', () => {
   });
 
   it('aucune date restante : tableau vide', () => {
-    expect(seancesACreerDepuisDepot({ ...depot, date: new Date(2026, 10, 2, 9, 0) }, [], '10:00', '11:00', 60, [])).toEqual([]);
+    expect(seancesACreerDepuisDepot({ ...depot, date: new Date(2026, 10, 2, 9, 0) }, [], '10:00', '11:00', 60, [], false)).toEqual([]);
+  });
+
+  it('« cette séance seulement » : une seule date, celle visée', () => {
+    expect(seancesACreerDepuisDepot(depot, [], '10:00', '11:00', 60, [], true).map(d => d.date)).toEqual(['2026-10-05']);
+    // Un mardi, hors du rythme du contrat : accepté. Après la fin du contrat : rien.
+    expect(seancesACreerDepuisDepot({ ...depot, date: new Date(2026, 9, 6, 9, 0) }, [], '10:00', '11:00', 60, [], true).map(d => d.date)).toEqual(['2026-10-06']);
+    expect(seancesACreerDepuisDepot({ ...depot, date: new Date(2030, 0, 1, 9, 0) }, [], '10:00', '11:00', 60, [], true)).toEqual([]);
   });
 });
 
@@ -276,5 +283,13 @@ describe('contratDeSeance', () => {
     expect(contratDeSeance([c2, c1], { contratId: 'c1', participantId: 'p1' })).toBe(c1);
     expect(contratDeSeance([c1, c2], { contratId: undefined, participantId: 'p1' })).toBe(c2);
     expect(contratDeSeance([c1], { contratId: 'zz', participantId: 'p1' })).toBeNull();
+  });
+});
+
+describe('titreSemaine', () => {
+  it('ordre français, avec l’année', () => {
+    expect(titreSemaine(new Date(2026, 11, 21), new Date(2026, 11, 27))).toBe('21 – 27 décembre 2026');
+    expect(titreSemaine(new Date(2026, 10, 30), new Date(2026, 11, 6))).toBe('30 nov. – 6 déc. 2026');
+    expect(titreSemaine(new Date(2026, 11, 28), new Date(2027, 0, 3))).toBe('28 déc. 2026 – 3 janv. 2027');
   });
 });

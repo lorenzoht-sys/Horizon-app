@@ -48,11 +48,11 @@ export function useActionsSeances({
     toast.error(messageConflitSerie(conflits, participantMap));
   }
 
-  async function handleConfirmerCreation(heureDebut: string, duree: number, datesExclues: string[]) {
+  async function handleConfirmerCreation(heureDebut: string, duree: number, datesExclues: string[], seulementCeJour: boolean) {
     if (!dropPendant) return;
     const { participant } = dropPendant;
     const heureFin = addMinutes(heureDebut, duree);
-    const data = seancesACreerDepuisDepot(dropPendant, seances, heureDebut, heureFin, duree, datesExclues);
+    const data = seancesACreerDepuisDepot(dropPendant, seances, heureDebut, heureFin, duree, datesExclues, seulementCeJour);
     if (!data.length) { toast.error('Aucune séance à créer (déjà planifiées ou aucune date disponible).'); setDropPendant(null); return; }
 
     // Chevauchement déjà présenté dans la modale, qui laisse l'enseignant

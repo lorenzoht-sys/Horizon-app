@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Bilan, Seance } from '../types';
 import {
-  libelleDelai, delaiRendezVous, prochainRendezVous, phraseDuJour, contexteBeneficiaire,
+  libelleDelai, delaiRendezVous, prochainRendezVous, delaiProchainDuJour, phraseDuJour, contexteBeneficiaire,
   progresDepuisInitial, prochainsBilans, resumeFactures, astuceDuJour, ASTUCES,
 } from './tableauDeBord';
 
@@ -96,7 +96,7 @@ describe('prochainsBilans', () => {
     ], JOUR);
     expect(r.map(x => x.participantId)).toEqual(['retard', 'initial', 'bientot', 'ajour']);
     expect(r[1].type).toBe('Bilan initial');
-    expect(r[0].type).toBe('2e bilan');
+    expect(r[0].type).toBe('Bilan de suivi n° 1');
   });
 });
 
@@ -115,5 +115,13 @@ describe('astuceDuJour', () => {
     expect(astuceDuJour(JOUR, toutes)).toBeNull();
     const sauf = new Set([...toutes].filter(c => c !== 'dictee'));
     expect(astuceDuJour(JOUR, sauf)?.cle).toBe('dictee');
+  });
+});
+
+describe('delaiProchainDuJour', () => {
+  it('séances et cours confondus ; null quand tout est passé', () => {
+    expect(delaiProchainDuJour(['09:00:00', '15:00'], '14:30')).toBe('dans 30 min');
+    expect(delaiProchainDuJour(['09:00', '10:00'], '14:30')).toBeNull();
+    expect(delaiProchainDuJour([], '14:30')).toBeNull();
   });
 });
