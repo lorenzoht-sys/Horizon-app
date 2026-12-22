@@ -5,9 +5,7 @@ import { PdfHeader, PdfFooter, type PdfPraticienSettings } from './PdfShared';
 
 interface ProgrammePDFData {
   participant: Participant;
-  /** Déjà normalisé (V1 → une séance implicite, ou V2 filtré aux séances
-   *  voulues) — voir src/lib/programmePDF.ts. Ce composant ne connaît plus
-   *  la distinction V1/V2, une seule forme à rendre. */
+  /** Déjà résolu avec le catalogue : voir src/lib/programmePDF.ts. */
   programme: ProgrammePourPDF;
   settings: PdfPraticienSettings;
   qrCodes?: Record<string, string>; // videoYoutubeId → dataURL
@@ -123,11 +121,6 @@ function PageExercices({ participant, programme, settings }: Omit<ProgrammePDFDa
         </Text>
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={{ fontSize: 12, color: '#1A5F9E', fontFamily: 'Helvetica-Bold' }}>{programme.titre}</Text>
-          {programme.dateDebut && (
-            <Text style={{ fontSize: 10, color: '#888888' }}>
-              Depuis le {new Date(programme.dateDebut).toLocaleDateString('fr-FR')}
-            </Text>
-          )}
         </View>
       </View>
 
@@ -166,9 +159,6 @@ function PageExercices({ participant, programme, settings }: Omit<ProgrammePDFDa
                     <Text style={S.exAlertIcon}>!</Text>
                     <Text style={S.exAlertText}>{ex.consigneSecurite}</Text>
                   </View>
-                )}
-                {ex.notePersonnalisee && (
-                  <Text style={S.exNote}>"{ex.notePersonnalisee}"</Text>
                 )}
                 {ex.adaptationTexte && (
                   <View style={S.exAdaptation}>

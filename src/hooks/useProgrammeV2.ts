@@ -89,19 +89,30 @@ export function useProgrammeV2(participantId: string) {
   const [loading, setLoading] = useState(true);
   const [seancesAutonomesStats, setSeancesAutonomesStats] = useState<Record<string, SeancesAutonomesStats>>({});
 
+  const [erreurLecture, setErreurLecture] = useState(false);
+
   const load = useCallback(async () => {
     if (!participantId) { setLoading(false); return; }
     setLoading(true);
 
-    // Load programmes that have the 'type' column set (= V2 programmes)
-    const { data: progRows } = await supabase
+    // Une lecture ratée ne doit jamais ressembler à « aucun programme » ni à un programme vide : le
+    // praticien le recréerait, ou l'enregistrerait sans ses séances. On garde ce qui est affiché.
+    const lectureRatee = (erreur: { message: string }) => {
+      console.error('Erreur chargement programmes:', erreur.message);
+      toast.error('Les programmes n’ont pas pu être chargés. Vérifiez votre connexion et rechargez la page.', { id: 'programmes-lecture' });
+      setErreurLecture(true);
+      setLoading(false);
+    };
+
+    const { data: progRows, error: erreurProgrammes } = await supabase
       .from('programmes')
       .select('*')
       .eq('participant_id', participantId)
-      .not('type', 'is', null)
       .order('created_at', { ascending: false });
 
-    if (!progRows || progRows.length === 0) { setProgrammes([]); setSeancesAutonomesStats({}); setLoading(false); return; }
+    if (erreurProgrammes) { lectureRatee(erreurProgrammes); return; }
+    setErreurLecture(false);
+    if (progRows.length === 0) { setProgrammes([]); setSeancesAutonomesStats({}); setLoading(false); return; }
 
     // Load seances + planning for all programmes in parallel
     const [seancesRes, planningRes] = await Promise.all([
@@ -109,17 +120,21 @@ export function useProgrammeV2(participantId: string) {
       supabase.from('programme_planning').select('*').in('programme_id', progRows.map(p => p.id)),
     ]);
 
+    const erreurContenu = seancesRes.error ?? planningRes.error;
+    if (erreurContenu) { lectureRatee(erreurContenu); return; }
+
     const allSeanceRows = (seancesRes.data ?? []) as Record<string, unknown>[];
     const allPlanningRows = (planningRes.data ?? []) as Record<string, unknown>[];
 
     // Load exercices for all seances in parallel
     let allExerciceRows: Record<string, unknown>[] = [];
     if (allSeanceRows.length > 0) {
-      const { data: exRows } = await supabase
+      const { data: exRows, error: erreurExercices } = await supabase
         .from('programme_exercices')
         .select('*')
         .in('seance_id', allSeanceRows.map(s => s.id as string))
         .order('ordre');
+      if (erreurExercices) { lectureRatee(erreurExercices); return; }
       allExerciceRows = (exRows ?? []) as Record<string, unknown>[];
     }
 
@@ -233,6 +248,8 @@ export function useProgrammeV2(participantId: string) {
   return {
     programmes,
     loading,
+    /** La dernière lecture a échoué : ne pas annoncer « aucun programme ». */
+    erreurLecture,
     seancesAutonomesStats,
     createProgramme,
     updateProgramme,

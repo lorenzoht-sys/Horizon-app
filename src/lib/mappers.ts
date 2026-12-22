@@ -338,9 +338,7 @@ export function dbToProgramme(row: any): Programme {
     titre: row.titre ?? row.nom ?? '',
     objectif: row.objectif ?? '',
     messageMotivation: row.message_motivation ?? '',
-    exercices: row.exercices ?? [],
     actif: row.actif,
-    suiviSemaines: row.suivi_semaines ?? [],
   };
 }
 
@@ -354,9 +352,7 @@ export function programmeToDb(p: Programme): Record<string, unknown> {
     titre: p.titre,
     objectif: p.objectif ?? null,
     message_motivation: p.messageMotivation ?? null,
-    exercices: p.exercices,
     actif: p.actif,
-    suivi_semaines: p.suiviSemaines,
   };
 }
 

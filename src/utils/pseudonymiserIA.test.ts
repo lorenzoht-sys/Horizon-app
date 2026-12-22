@@ -51,7 +51,7 @@ describe('versParticipantIA — liste blanche', () => {
         pointsForts: [], pointsATravail: [], recommandations: [], genereParIA: true, dateGeneration: '',
       } })],
       programmes: [{ id: 'x', participantId: 'p', dateCreation: '', dateDebut: '', titre: 'Programme Équilibre E2E',
-        objectif: '', messageMotivation: 'Courage E2E', exercices: [], actif: true, suiviSemaines: [] }],
+        objectif: '', messageMotivation: 'Courage E2E', actif: true }],
     });
     expect(identifiantsPresents(JSON.stringify(versParticipantIA(p, REF)))).toEqual([]);
   });

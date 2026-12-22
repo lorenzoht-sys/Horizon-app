@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { normaliserProgrammeV1, normaliserProgrammeV2 } from './programmePDF';
-import type { Exercice, ExerciceProgramme, Programme, ProgrammeExerciceV2, ProgrammeV2 } from '../types';
+import { normaliserProgrammeV2 } from './programmePDF';
+import type { Exercice, ProgrammeExerciceV2, ProgrammeV2 } from '../types';
 
 function exerciceCatalogue(overrides: Partial<Exercice> = {}): Exercice {
   return {
@@ -18,35 +18,6 @@ function exerciceCatalogue(overrides: Partial<Exercice> = {}): Exercice {
       '2': { series: 3, repetitions: 8, duree_secondes: null, description: '8 répétitions', conseil: '' },
       '3': { series: 3, repetitions: 12, duree_secondes: null, description: '12 répétitions', conseil: '' },
     },
-    ...overrides,
-  };
-}
-
-function exerciceProgrammeV1(overrides: Partial<ExerciceProgramme> = {}): ExerciceProgramme {
-  return {
-    exerciceId: 'eq-unipodal',
-    niveau: 'intermediaire',
-    series: 3,
-    repetitions: 10,
-    pauseSecondes: 30,
-    frequenceParSemaine: [3, 1],
-    ordre: 0,
-    ...overrides,
-  };
-}
-
-function programmeV1(overrides: Partial<Programme> = {}): Programme {
-  return {
-    id: 'prog-1',
-    participantId: 'p-1',
-    dateCreation: '2026-09-01',
-    dateDebut: '2026-09-01',
-    titre: 'Programme équilibre',
-    objectif: 'Prévenir les chutes',
-    messageMotivation: 'On y va doucement',
-    exercices: [exerciceProgrammeV1()],
-    actif: true,
-    suiviSemaines: [],
     ...overrides,
   };
 }
@@ -91,75 +62,12 @@ function programmeV2(overrides: Partial<ProgrammeV2> = {}): ProgrammeV2 {
   };
 }
 
-describe('normaliserProgrammeV1', () => {
-  it('produit une seule séance implicite portant le titre du programme', () => {
-    const r = normaliserProgrammeV1(programmeV1(), [exerciceCatalogue()]);
-    expect(r.seances).toHaveLength(1);
-    expect(r.seances[0].nom).toBe('Programme équilibre');
-    expect(r.titre).toBe('Programme équilibre');
-    expect(r.dateDebut).toBe('2026-09-01');
-    expect(r.dateReference).toBe('2026-09-01');
-  });
-
-  it('résout nom/catégorie/description depuis le catalogue', () => {
-    const r = normaliserProgrammeV1(programmeV1(), [exerciceCatalogue()]);
-    const ex = r.seances[0].exercices[0];
-    expect(ex.nom).toBe('Équilibre unipodal');
-    expect(ex.categorie).toBe('equilibre');
-    expect(ex.description).toBe('Tenir en appui sur une jambe.');
-    expect(ex.series).toBe(3);
-    expect(ex.repetitions).toBe(10);
-  });
-
-  it('résout le libellé de niveau avec le texte du catalogue', () => {
-    const r = normaliserProgrammeV1(programmeV1(), [exerciceCatalogue()]);
-    expect(r.seances[0].exercices[0].niveauLabel).toBe('Intermédiaire : 20 secondes');
-  });
-
-  it('trie les jours actifs', () => {
-    const r = normaliserProgrammeV1(programmeV1(), [exerciceCatalogue()]);
-    expect(r.seances[0].exercices[0].joursActifs).toEqual([1, 3]);
-  });
-
-  it('ignore un exercice dont l\'id ne correspond plus à aucun exercice du catalogue', () => {
-    const prog = programmeV1({
-      exercices: [exerciceProgrammeV1({ exerciceId: 'eq-unipodal' }), exerciceProgrammeV1({ exerciceId: 'supprime', ordre: 1 })],
-    });
-    const r = normaliserProgrammeV1(prog, [exerciceCatalogue()]);
-    expect(r.seances[0].exercices).toHaveLength(1);
-    expect(r.seances[0].exercices[0].id).toBe('eq-unipodal');
-  });
-
-  it('ne résout une adaptation que si le profil handicap est fourni et couvert', () => {
-    const sansProfil = normaliserProgrammeV1(programmeV1(), [exerciceCatalogue()]);
-    expect(sansProfil.seances[0].exercices[0].adaptationTexte).toBeUndefined();
-
-    const avecProfil = normaliserProgrammeV1(programmeV1(), [exerciceCatalogue()], 'fauteuil_roulant');
-    expect(avecProfil.seances[0].exercices[0].adaptationTexte).toBe('Réaliser assis, pied levé.');
-
-    const profilNonCouvert = normaliserProgrammeV1(programmeV1(), [exerciceCatalogue()], 'parkinson');
-    expect(profilNonCouvert.seances[0].exercices[0].adaptationTexte).toBeUndefined();
-  });
-
-  it('trie les exercices par ordre', () => {
-    const prog = programmeV1({
-      exercices: [
-        exerciceProgrammeV1({ exerciceId: 'eq-unipodal', ordre: 1 }),
-        exerciceProgrammeV1({ exerciceId: 'eq-unipodal-2', ordre: 0 }),
-      ],
-    });
-    const r = normaliserProgrammeV1(prog, [exerciceCatalogue(), exerciceCatalogue({ id: 'eq-unipodal-2', nom: 'Deuxième' })]);
-    expect(r.seances[0].exercices.map(e => e.nom)).toEqual(['Deuxième', 'Équilibre unipodal']);
-  });
-});
-
 describe('normaliserProgrammeV2', () => {
   it('conserve chaque séance nommée', () => {
     const r = normaliserProgrammeV2(programmeV2(), [exerciceCatalogue()]);
     expect(r.seances.map(s => s.nom)).toEqual(['Séance A', 'Séance B']);
     expect(r.titre).toBe('Programme V2');
     expect(r.dateReference).toBe('2026-09-10');
-    expect(r.dateDebut).toBeUndefined();
   });
 
   it('hérite les jours actifs de la séance pour tous ses exercices (planning par séance, pas par exercice)', () => {

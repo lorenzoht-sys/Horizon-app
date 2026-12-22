@@ -98,7 +98,7 @@ describe('exercicesAffichesProgramme', () => {
         { id: 'e1', seanceId: 'sA', nom: 'Gainage', ordre: 1, series: 2, dureeSecondes: 30, description: 'Sur les genoux', conseilSecurite: 'ignoré' },
       ] },
     ]);
-    expect(exercicesAffichesProgramme(prog, [])).toEqual([
+    expect(exercicesAffichesProgramme(prog)).toEqual([
       { id: 'e1', nom: 'Gainage', series: 2, repetitions: undefined, dureeSecondes: 30, notes: 'Sur les genoux', seanceNom: 'Séance A' },
       { id: 'e2', nom: 'Squat', series: 3, repetitions: 10, dureeSecondes: undefined, notes: 'Dos droit', seanceNom: 'Séance A' },
       { id: 'e3', nom: 'Marche', series: undefined, repetitions: undefined, dureeSecondes: 60, notes: undefined, seanceNom: 'Séance B' },
@@ -110,17 +110,10 @@ describe('exercicesAffichesProgramme', () => {
         { id: 'e1', seanceId: 'sA', nom: 'Gainage', ordre: 1 },
       ] },
     ]);
-    expect(exercicesAffichesProgramme(prog, [])[0].seanceNom).toBeUndefined();
+    expect(exercicesAffichesProgramme(prog)[0].seanceNom).toBeUndefined();
   });
-  it('retombe sur les exercices V1 sans programme V2 actif', () => {
-    expect(exercicesAffichesProgramme(null, [
-      { exerciceId: 'lever-de-chaise', series: 3, repetitions: 8, notePersonnalisee: 'Lentement' },
-    ])).toEqual([
-      { id: 'lever-de-chaise', nom: 'lever de chaise', series: 3, repetitions: 8, dureeSecondes: undefined, notes: 'Lentement' },
-    ]);
-  });
-  it('ignore les exercices V1 quand un programme V2 est actif', () => {
-    expect(exercicesAffichesProgramme(programmeV2([]), [{ exerciceId: 'x', series: 1 }])).toEqual([]);
+  it('sans programme : aucun exercice', () => {
+    expect(exercicesAffichesProgramme(null)).toEqual([]);
   });
 });
 

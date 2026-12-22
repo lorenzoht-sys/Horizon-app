@@ -1,8 +1,8 @@
 import { dePrenom } from '../lib/elision';
 import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, Navigate } from 'react-router-dom';
-import type { Participant, Seance, Bilan, Programme, ProgrammeV2, ProgrammeSeanceV2, JourProgramme } from '../types';
-import { dbToParticipant, dbToBilan, dbToSeance, dbToProgramme } from '../lib/mappers';
+import type { Participant, Seance, Bilan, ProgrammeV2, ProgrammeSeanceV2, JourProgramme } from '../types';
+import { dbToParticipant, dbToBilan, dbToSeance } from '../lib/mappers';
 import { type CoursPatientRecord, type ReponseAnnonceeCours } from '../lib/coursPatient';
 import { patientFetchMe, patientLogin } from '../lib/patientApi';
 import { type FacturePatient } from '../lib/facturesPatient';
@@ -62,7 +62,6 @@ export default function EspacePatient() {
     setCoursCollectifs(prev => prev.map(c => (c.coursId === coursId ? { ...c, presenceAnnoncee: reponse } : c)));
   }
   const [bilans, setBilans]             = useState<Bilan[]>([]);
-  const [programmes, setProgrammes]     = useState<Programme[]>([]);
   const [programmesV2, setProgrammesV2] = useState<ProgrammeV2[]>([]);
   const [documentsPatient, setDocumentsPatient] = useState<{ id: string; titre: string; contenu: string; date_creation: string }[]>([]);
   const [factures, setFactures] = useState<FacturePatient[]>([]);
@@ -126,11 +125,8 @@ export default function EspacePatient() {
       setSeances(data.seances.map(dbToSeance));
       setCoursCollectifs(data.coursCollectifs ?? []);
 
-      const allProgs = data.programmes;
-      setProgrammes(allProgs.map(dbToProgramme));
-
-      // Programmes V2 (avec type != null) + leurs séances/planning/exercices
-      const v2Rows = allProgs.filter((p: Record<string, unknown>) => p.type != null);
+      // Programmes et leurs séances, planning et exercices
+      const v2Rows = data.programmes;
       if (v2Rows.length > 0) {
         const seanceRows = data.programmeSeances;
         const planningRows = data.programmePlanning;
@@ -338,7 +334,6 @@ export default function EspacePatient() {
             onAnnonce={majAnnonce}
             onSignalementAbsence={majSignalementAbsence}
             bilans={bilans}
-            programmes={programmes}
             programmesV2={programmesV2}
             token={token}
           />
@@ -346,7 +341,7 @@ export default function EspacePatient() {
         {tab === 'progres' && <EcranProgres participant={participant} bilans={bilans} />}
         {tab === 'programme' && (
           <>
-            <EcranProgramme participant={participant} programmes={programmes} programmesV2={programmesV2} historiqueSeances={seancesPatient} seancesAutonomesCount={seancesAutonomesCount} token={token} />
+            <EcranProgramme participant={participant} programmesV2={programmesV2} historiqueSeances={seancesPatient} seancesAutonomesCount={seancesAutonomesCount} token={token} />
             <div style={{ marginTop: 28 }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12 }}>
                 Activités complémentaires
@@ -366,7 +361,7 @@ export default function EspacePatient() {
           </>
         )}
         {tab === 'documents' && (
-          <EcranDocuments bilans={bilans} participant={participant} programmeActif={programmes.find(p => p.actif) ?? null} documentsPatient={documentsPatient} factures={factures} token={token} />
+          <EcranDocuments bilans={bilans} participant={participant} programmeActif={programmesV2.find(p => p.actif) ?? null} documentsPatient={documentsPatient} factures={factures} token={token} />
         )}
       </div>
 

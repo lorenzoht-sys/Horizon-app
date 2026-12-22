@@ -3,7 +3,6 @@ import { X, Upload, Download, RefreshCw, AlertTriangle, Loader2, FileSignature }
 import { toast } from 'sonner';
 import type { Participant, Structure } from '../../types';
 import { useContrats } from '../../hooks/useContrats';
-import { useProgramme } from '../../hooks/useProgramme';
 import { useProgrammeV2 } from '../../hooks/useProgrammeV2';
 import { detecterTypeTemplate, type DetectionTemplate } from '../../utils/detecterTypeTemplate';
 import { analyserDonneesDisponibles, buildChampsAcroFormPrompt } from '../../utils/buildCompteRenduStructureContext';
@@ -26,17 +25,13 @@ type Step = 1 | 2 | 3 | 4;
 
 export default function GenererCompteRenduModal({ patient, structure, onClose }: Props) {
   const { contrats } = useContrats();
-  const { programmes } = useProgramme(patient.id);
-  // Corrige la lecture du programme actif pour un compte-rendu : un
-  // programme créé via V2 laisse vide la colonne V1 `exercices` que lit
-  // buildProgrammeText — voir lib/programmeActifV2.ts.
   const { programmes: programmesV2 } = useProgrammeV2(patient.id);
 
   const contratActif = useMemo(
     () => contrats.find(c => c.participantId === patient.id && c.statut === 'actif') ?? null,
     [contrats, patient.id],
   );
-  const programmeActif = useMemo(() => programmes.find(p => p.actif) ?? null, [programmes]);
+  const programmeActif = useMemo(() => programmesV2.find(p => p.actif) ?? null, [programmesV2]);
   const progression = useProgressionContrat(contratActif);
 
   const [step, setStep] = useState<Step>(1);
@@ -79,7 +74,7 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
     setGenerating(true);
     setErreur(null);
     try {
-      const prompt = buildChampsAcroFormPrompt({ champs: templateDetection.champs, patient, structure, contratActif, programmeActif, programmesV2, progression });
+      const prompt = buildChampsAcroFormPrompt({ champs: templateDetection.champs, patient, structure, contratActif, programmeActif, progression });
       const res = await fetch('/api/claude', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },

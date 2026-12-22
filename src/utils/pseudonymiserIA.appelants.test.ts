@@ -20,12 +20,12 @@ import { construirePromptResumeEvolution } from './promptComparaison';
 import { formatHistoriqueConversation } from './assistantContexte';
 import { identiteDe, masquerIdentiteConnue, versParticipantIA } from './pseudonymiserIA';
 import { beneficiaireFictif, identifiantsPresents } from './pseudonymiserIA.fixture';
-import type { Programme, ProgrammeV2, Structure } from '../types';
+import type { ProgrammeV2, Structure } from '../types';
 
 const patient = beneficiaireFictif({
   programmes: [{
     id: 'prog-1', participantId: 'p-fictif', dateCreation: '', dateDebut: '', titre: 'Programme Équilibre E2E',
-    objectif: 'Autonomie de E2E', messageMotivation: 'Bravo E2E Pseudotest', exercices: [], actif: true, suiviSemaines: [],
+    objectif: 'Autonomie de E2E', messageMotivation: 'Bravo E2E Pseudotest', actif: true,
   }],
 });
 const identite = identiteDe(patient);
@@ -143,7 +143,10 @@ describe('6. Formulaire de structure (buildChampsAcroFormPrompt)', () => {
     const prompt = buildChampsAcroFormPrompt({
       champs: [{ nom: 'Nom', type: 'text' }, { nom: 'Prénom', type: 'text' }, { nom: 'Date de naissance', type: 'text' }],
       patient, structure: { id: 's', nom: 'EHPAD Test', token: 't' } as unknown as Structure,
-      contratActif: null, programmeActif: patient.programmes![0] as Programme, programmesV2: [],
+      contratActif: null, programmeActif: {
+        id: 'prog-1', participantId: 'p-fictif', nom: 'Programme Équilibre E2E', objectif: 'Autonomie de E2E',
+        type: 'domicile', actif: true, createdAt: '2026-01-01', seances: [], planning: [],
+      },
     });
     expect(identifiantsPresents(prompt)).toEqual([]);
     for (const m of ['{{NOM}}', '{{PRENOM}}', '{{DATE_NAISSANCE}}', '{{BENEFICIAIRE}}']) expect(prompt).toContain(m);

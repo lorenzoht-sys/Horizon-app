@@ -17,8 +17,6 @@ export function useCreationProgrammeFiche(
   participant: Participant | undefined,
   programmesV2: ProgrammeV2[],
   createProgramme: ReturnType<typeof useProgrammeV2>['createProgramme'],
-  /** Relit le programme actif (V1 et V2) après une création réussie. */
-  recharger: () => Promise<unknown>,
 ) {
   const wizard = useProgrammeWizard();
   const ia = useProgrammeIA();
@@ -31,12 +29,11 @@ export function useCreationProgrammeFiche(
   async function handleSaveWizardCreation() {
     const payload = payloadCreationProgramme(wizard.wizardData);
 
-    const ok = await wizard.handleSave(async () => {
+    await wizard.handleSave(async () => {
       const created = await createProgramme(payload);
       toast[created ? 'success' : 'error'](created ? 'Programme créé et partagé avec le bénéficiaire !' : 'Erreur lors de la création du programme');
       return created;
     });
-    if (ok) await recharger();
   }
 
   // Génération IA — mobile uniquement (bouton de CarteProgramme.tsx), même
@@ -83,14 +80,13 @@ export function useCreationProgrammeFiche(
   }
 
   async function handleValiderEtCreerIA() {
-    const ok = await ia.handleValiderEtCreerIA(async () => {
+    await ia.handleValiderEtCreerIA(async () => {
       if (!ia.programmePreview) return false;
       const payload = versPayloadCreateProgramme(ia.programmePreview, 'domicile', uuidv4);
       const created = await createProgramme(payload);
       toast[created ? 'success' : 'error'](created ? 'Programme généré et créé avec succès 🎉' : 'Erreur lors de la création du programme');
       return created;
     });
-    if (ok) await recharger();
   }
 
   return {

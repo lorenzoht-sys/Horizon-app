@@ -34,10 +34,6 @@ Progression : ${libelleProgression(progression)}` : ''}`;
 
 // ── Programme d'exercices actif ─────────────────────────────────────────────
 
-const LABEL_NIVEAU: Record<string, string> = {
-  debutant: 'débutant', intermediaire: 'intermédiaire', avance: 'avancé',
-};
-
 export interface ProgrammeResume {
   titre: string;
   objectif: string | null;
@@ -45,20 +41,7 @@ export interface ProgrammeResume {
   lignesExercices: string[];
 }
 
-export function formatExerciceV1Ligne(
-  nom: string,
-  ex: { niveau?: string; series?: number; repetitions?: number | null; dureeSecondes?: number | null; frequenceParSemaine?: number[] },
-): string {
-  const detail: string[] = [];
-  if (ex.niveau) detail.push(LABEL_NIVEAU[ex.niveau] ?? ex.niveau);
-  if (ex.series) detail.push(`${ex.series} séries`);
-  if (ex.repetitions != null) detail.push(`${ex.repetitions} rép.`);
-  if (ex.dureeSecondes != null) detail.push(`${ex.dureeSecondes}s`);
-  if (ex.frequenceParSemaine && ex.frequenceParSemaine.length > 0) detail.push(`${ex.frequenceParSemaine.length}x/semaine`);
-  return detail.length > 0 ? `${nom} — ${detail.join(', ')}` : nom;
-}
-
-export function formatExerciceV2Ligne(
+export function formatExerciceLigne(
   ex: { nom: string; series?: number; repetitions?: number; dureeSecondes?: number },
   joursSeance: string[],
 ): string {
