@@ -20,6 +20,13 @@ ARG VITE_APP_URL
 ARG VITE_VAPID_PUBLIC_KEY
 ARG VITE_SENTRY_DSN
 ARG VITE_VERCEL_ENV
+# Fournisseur de connexion des praticiens (src/lib/auth/configAuth.ts). Absents
+# de cette liste jusqu'au 2026-12-22 : Docker ignore un argument non déclaré,
+# l'image serait donc restée sur Supabase Auth sans prévenir. Vides : Supabase.
+ARG VITE_AUTH_FOURNISSEUR
+ARG VITE_KEYCLOAK_URL
+ARG VITE_KEYCLOAK_REALM
+ARG VITE_KEYCLOAK_CLIENT_ID
 
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
