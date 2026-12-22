@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import PageWrapper from '../components/layout/PageWrapper';
+import NavigationFacturation from '../components/factures/NavigationFacturation';
 import { useSuiviSeances } from '../hooks/useSuiviSeances';
 import { ajouterMois, libelleMois, moisCourantParis } from '../lib/chiffreAffaires';
 import { LIBELLES_ETAT, LIBELLES_MOTIF, dateCourte, regrouper, type EtatSeance } from '../lib/suiviSeances';
@@ -62,10 +63,8 @@ export default function SuiviSeancesPage() {
 
   return (
     <PageWrapper>
+      <NavigationFacturation actif="mois" />
       <div className="max-w-2xl">
-        <Link to="/factures/a-valider" className="inline-flex items-center gap-1.5 text-gray-400 hover:text-gray-700 text-sm font-medium mb-2">
-          <ArrowLeft size={16} /> Factures à valider
-        </Link>
         <h1 className="text-xl font-semibold text-gray-900">Contrôle de la facturation</h1>
         <p className="text-sm text-gray-500 mt-0.5">Avant de valider les factures du mois : ce qui est prêt, à vérifier ou bloqué.</p>
 

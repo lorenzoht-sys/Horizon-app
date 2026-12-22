@@ -134,7 +134,7 @@ export default function FicheBilanPDF({ bilan, participant, notes, settings }: P
           <View style={S.titleRow}>
             <View>
               <Text style={S.mainTitle}>FICHE BILAN</Text>
-              <Text style={S.subtitle}>{bilan.type === 'initial' ? 'PREMIER RENDEZ-VOUS' : 'BILAN TRIMESTRIEL'}</Text>
+              <Text style={S.subtitle}>{bilan.type === 'initial' ? 'PREMIER RENDEZ-VOUS' : 'BILAN DE SUIVI'}</Text>
               <Text style={S.appName}>Horizon – Activité Physique Adaptée</Text>
             </View>
             <View style={S.infoRight}>

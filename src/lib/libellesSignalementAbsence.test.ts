@@ -6,6 +6,7 @@ describe('libellesSignalementAbsence', () => {
     const l = libellesSignalementAbsence('Pierre');
     expect(l.bouton).toBe('Prévenir Pierre de mon absence');
     expect(l.confirmation).toBe('✓ Absence signalée à Pierre');
+    expect(l.consequence).toBe('L’information est transmise à Pierre dès que vous confirmez.');
   });
 
   it('retombe sur « mon praticien » sans prénom exploitable', () => {

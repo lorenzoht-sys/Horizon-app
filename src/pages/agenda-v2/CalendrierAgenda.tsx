@@ -7,6 +7,7 @@ import { fr } from 'date-fns/locale';
 import type { CalEvent } from '../../lib/agendaCommun';
 import { styleEvenementCalendrier } from '../../lib/agendaV2';
 import type { Participant } from '../../types';
+import MenuAjouter from './MenuAjouter';
 
 // Légende, boutons de création et calendrier react-big-calendar de l'agenda
 // desktop, sortis d'AgendaV2Page.tsx en décembre 2026 (lots Q-11/Q-71) sans
@@ -86,7 +87,7 @@ export default function CalendrierAgenda({
             </div>
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: '#6B7280', border: '1px dashed rgba(0,0,0,0.45)' }} />
-              Événement d'agenda — couleur libre, bordure en tirets (ni une séance ni un vrai bénéficiaire)
+              Autre rendez-vous
             </div>
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor: '#DB2777' }} />
@@ -95,28 +96,7 @@ export default function CalendrierAgenda({
           </div>
 
           <div className="flex-shrink-0 flex gap-2">
-            <button
-              type="button"
-              onClick={onNouvelleSeance}
-              className="bg-primary text-white text-xs font-semibold rounded-xl px-3 py-2 hover:bg-dark transition-colors"
-            >
-              + Nouvelle séance
-            </button>
-            <button
-              type="button"
-              onClick={onNouveauCoursCollectif}
-              className="text-white text-xs font-semibold rounded-xl px-3 py-2 hover:opacity-90 transition-opacity"
-              style={{ backgroundColor: '#DB2777' }}
-            >
-              + Nouveau cours collectif
-            </button>
-            <button
-              type="button"
-              onClick={onNouvelEvenement}
-              className="bg-dark text-white text-xs font-semibold rounded-xl px-3 py-2 hover:opacity-90 transition-opacity"
-            >
-              + Ajouter un événement
-            </button>
+            <MenuAjouter onSeance={onNouvelleSeance} onCoursCollectif={onNouveauCoursCollectif} onAutre={onNouvelEvenement} />
           </div>
         </div>
 

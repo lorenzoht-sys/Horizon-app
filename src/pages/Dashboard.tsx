@@ -100,7 +100,6 @@ export default function Dashboard() {
   const [showCreateStructure, setShowCreateStructure] = useState(false);
   const [memoOuvert, setMemoOuvert] = useState(false);
   const [activeTab, setActiveTab] = useState<DashTab>('tous');
-  const [minLoadDone, setMinLoadDone] = useState(false);
   const [retours, setRetours] = useState<Record<string, { borgRpe: number; bienEtre: number }[]>>({});
   const retoursCharges = useRef(false);
   const [confirmationEnCours, setConfirmationEnCours] = useState<string | null>(null);
@@ -114,9 +113,8 @@ export default function Dashboard() {
   const location = useLocation();
 
   useEffect(() => {
-    const t = setTimeout(() => setMinLoadDone(true), 900);
     const minute = setInterval(() => setMaintenant(new Date()), 60_000);
-    return () => { clearTimeout(t); clearInterval(minute); };
+    return () => clearInterval(minute);
   }, []);
 
   useEffect(() => {
@@ -140,6 +138,14 @@ export default function Dashboard() {
     const ids = participants.filter(p => !p.archive).map(p => p.id);
     if (ids.length > 0) void chargerRetoursParBeneficiaire(ids).then(setRetours);
   }, [participants, participantsLoading]);
+
+  // Entrée « Bénéficiaires » du menu (22/12/2026) : descend à la liste, une fois celle-ci affichée.
+  // `location.key` : un second clic y ramène aussi, même si l'adresse n'a pas changé.
+  useEffect(() => {
+    if (location.hash !== '#beneficiaires' || participantsLoading) return;
+    const t = setTimeout(() => document.getElementById('beneficiaires')?.scrollIntoView({ block: 'start' }), 50);
+    return () => clearTimeout(t);
+  }, [location.hash, location.key, participantsLoading]);
 
   useEffect(() => {
     if (location.state?.activeTab) {
@@ -203,7 +209,8 @@ export default function Dashboard() {
   const aConfirmer = seancesNonConfirmees(seances, aujourdhui, heure).filter(s => actifs.has(s.participantId));
   const toutConfirmer = useToutConfirmer({ seances: aConfirmer, factures, marquer: marquerRealiseesEnGroupe });
 
-  if (participantsLoading || !minLoadDone) {
+  // Le squelette restait affiché 0,9 s même quand tout était prêt (retiré le 22/12/2026).
+  if (participantsLoading) {
     return <PageWrapper><DashboardSkeleton /></PageWrapper>;
   }
 

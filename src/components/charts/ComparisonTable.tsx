@@ -23,10 +23,10 @@ export default function ComparisonTable({ current, previous }: Props) {
   const rows: { label: string; unit: string; current: number | null; delta: typeof d.tm6Distance; warning?: string | null }[] = [
     { label: 'Équilibre D', unit: 's', current: current.equilibre.droite, delta: d.equilibreDroite },
     { label: 'Équilibre G', unit: 's', current: current.equilibre.gauche, delta: d.equilibreGauche },
-    { label: 'Chair Stand 30s', unit: 'rép.', current: current.chairStand30, delta: d.chairStand30 },
-    { label: 'HandGrip D', unit: 'kg', current: current.handGrip.droite, delta: d.handGripDroite },
-    { label: 'HandGrip G', unit: 'kg', current: current.handGrip.gauche, delta: d.handGripGauche },
-    { label: 'TUG 3m', unit: 's', current: current.tug3m, delta: d.tug3m },
+    { label: TEST_LABELS.chairStand, unit: 'rép.', current: current.chairStand30, delta: d.chairStand30 },
+    { label: `${TEST_LABELS.handGrip} (droite)`, unit: 'kg', current: current.handGrip.droite, delta: d.handGripDroite },
+    { label: `${TEST_LABELS.handGrip} (gauche)`, unit: 'kg', current: current.handGrip.gauche, delta: d.handGripGauche },
+    { label: TEST_LABELS.tug, unit: 's', current: current.tug3m, delta: d.tug3m },
     { label: TEST_LABELS.souplesse, unit: 'cm', current: current.souplesse.valeur, delta: d.souplesse },
     // Ligne présente seulement si l'un des deux bilans a fait le test : c'est un test ponctuel,
     // une ligne « — / — » permanente laisserait croire à un résultat perdu.
@@ -43,7 +43,7 @@ export default function ComparisonTable({ current, previous }: Props) {
     // TMC en pas : ligne dédiée, avec l'unité du mode (jamais « 0 m »)
     ...(resultatTm6(current.tm6).type === 'pas'
       ? [{ label: `TM6 — ${resultatTm6(current.tm6).modeLabel}`, unit: 'pas', current: resultatTm6(current.tm6).valeur, delta: d.tm6Pas, warning: d.tm6DureeMismatch ? 'Durées de test différentes — comparaison indicative' : null }]
-      : [{ label: 'TM6 Distance', unit: 'm', current: distanceTm6(current.tm6), delta: d.tm6Distance, warning: d.tm6DureeMismatch ? 'Durées de test différentes — comparaison indicative' : null }]),
+      : [{ label: TEST_LABELS.tm6, unit: 'm', current: distanceTm6(current.tm6), delta: d.tm6Distance, warning: d.tm6DureeMismatch ? 'Durées de test différentes — comparaison indicative' : null }]),
     { label: 'Mémoire immédiate', unit: '/5', current: current.memoire.scoreImmediat, delta: d.memoireImmediat },
     { label: 'Mémoire différée', unit: '/5', current: current.memoire.scoreDiffere, delta: d.memoireDiffere },
   ];

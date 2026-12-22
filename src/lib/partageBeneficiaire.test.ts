@@ -100,7 +100,7 @@ describe('Partage test par test (retour de Pierre du 20/12/2026)', () => {
       marche10m: { habituel: null, max: null },
     } as Partial<Bilan>);
     expect(testsRealises(b)).toEqual(['equilibre', 'force', 'handGrip', 'mobilite', 'souplesse', 'moca', 'eva']);
-    expect(etatPartageBilan(b).find(e => e.cle === 'mobilite')?.label).toBe('Timed Up and Go');
+    expect(etatPartageBilan(b).find(e => e.cle === 'mobilite')?.label).toBe('Lever et marcher 3 m (TUG)');
   });
 
   it('tout cocher et tout décocher ne touchent qu’aux tests donnés et gardent les autres cases', () => {

@@ -42,7 +42,7 @@ export default function Step4_Notes({ form, update, onGenerateMessage }: Props) 
       />
 
       <TextArea
-        label="Objectifs pour le prochain trimestre"
+        label="Objectifs d'ici au prochain bilan"
         value={form.objectifsSuivants}
         onChange={v => update({ objectifsSuivants: v })}
         placeholder="Ex : Renforcement MI, travail proprioception..."

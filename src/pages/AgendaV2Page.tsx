@@ -190,7 +190,7 @@ export default function AgendaV2Page() {
       <div className="mb-4">
         <h1 className="font-heading font-bold text-2xl text-dark">Agenda</h1>
         <p className="text-xs text-gray-400 mt-0.5">
-          Création par glisser-déposer, déplacement, édition et suppression des séances, disponibilités/indisponibilités en fond, filtre par zone. Vraies dates, vraies données.
+          Glissez un bénéficiaire sur le calendrier pour planifier une séance, ou cliquez sur un rendez-vous pour le modifier.
         </p>
       </div>
 

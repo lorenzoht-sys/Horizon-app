@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AlertTriangle, ArrowRight, Check, Eye, Loader } from 'lucide-react';
 import PageWrapper from '../components/layout/PageWrapper';
+import NavigationFacturation from '../components/factures/NavigationFacturation';
 import BandeauControleMois from '../components/factures/BandeauControleMois';
 import { FenetreBrouillon } from '../components/factures/FenetreBrouillon';
 import { ajouterMois, moisCourantParis } from '../lib/chiffreAffaires';
@@ -177,6 +178,7 @@ export default function FacturesAValiderPage() {
 
   return (
     <PageWrapper>
+      <NavigationFacturation actif="a-valider" />
       <BandeauControleMois mois={ajouterMois(moisCourantParis(), -1)} />
       <BandeauControleMois mois={moisCourantParis()} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-5">
@@ -194,20 +196,6 @@ export default function FacturesAValiderPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to="/factures"
-            data-testid="lien-factures-validees"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary border border-primary/30 hover:bg-primary/5 px-3 py-2 rounded-xl"
-          >
-            Factures validées <ArrowRight size={14} />
-          </Link>
-          <Link
-            to="/factures/ca"
-            data-testid="lien-chiffre-affaires"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary border border-primary/30 hover:bg-primary/5 px-3 py-2 rounded-xl"
-          >
-            Chiffre d'affaires <ArrowRight size={14} />
-          </Link>
           <Link
             to="/factures/seances"
             data-testid="lien-suivi-seances"

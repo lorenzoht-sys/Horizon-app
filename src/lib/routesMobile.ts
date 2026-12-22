@@ -107,6 +107,9 @@ export function estRouteInterfaceUnique(pathname: string): boolean {
     // dossiers) doublé d'une alternative sans drag (modale à cases à
     // cocher), et wizard de modèle déjà mobile (chantiers #87/#88/#89).
     /^\/bibliotheque\/?$/.test(pathname) ||
+    // Programmes d'un bénéficiaire (22/12/2026) : le téléphone n'avait que l'assistant de création,
+    // sans voir ni gérer les programmes existants. Même page des deux côtés.
+    /^\/participant\/[^/]+\/programme\/?$/.test(pathname) ||
     // Structures (liste + détail) — la liste n'existait comme route nulle
     // part avant ce chantier (simple onglet de Dashboard.tsx, jamais
     // fusionné) : nouvelle page StructuresPage.tsx, construite responsive

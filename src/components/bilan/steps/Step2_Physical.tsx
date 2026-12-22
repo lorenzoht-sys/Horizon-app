@@ -419,7 +419,7 @@ export default function Step2_Physical({ form, update, previous, testsActifs, be
       {/* Chair Stand 30s */}
       {active.includes('chairStand') && (
         <section className="bg-white rounded-xl border border-gray-200 p-5">
-          <CardHeader title="Chair Stand 30s" subtitle="Levers de chaise répétés — force des membres inférieurs" badge={badgeChairStand}>
+          <CardHeader title={TEST_LABELS.chairStand} subtitle="Levers de chaise répétés — force des membres inférieurs" badge={badgeChairStand}>
             <DeltaIndicator delta={d.chairStand30} unit="rép." />
           </CardHeader>
           <Num id="chair-stand" label="Nombre de répétitions" value={form.chairStand30} unit="rép." min={0} max={40} step={1}
@@ -430,7 +430,7 @@ export default function Step2_Physical({ form, update, previous, testsActifs, be
       {/* Hand Grip */}
       {active.includes('handGrip') && (
         <section className="bg-white rounded-xl border border-gray-200 p-5">
-          <CardHeader title="Hand Grip" subtitle="Force de préhension au dynamomètre — marqueur sarcopénie (EWGSOP2)" badge={badgeHandGrip}>
+          <CardHeader title={TEST_LABELS.handGrip} subtitle="Force de préhension au dynamomètre — marqueur sarcopénie (EWGSOP2)" badge={badgeHandGrip}>
             <DeltaIndicator delta={d.handGripDroite} unit="kg" />
             <DeltaIndicator delta={d.handGripGauche} unit="kg" />
           </CardHeader>
@@ -456,7 +456,7 @@ export default function Step2_Physical({ form, update, previous, testsActifs, be
       {/* TUG 3m */}
       {active.includes('tug') && (
         <section className="bg-white rounded-xl border border-gray-200 p-5">
-          <CardHeader title="TUG 3m" subtitle="Timed Up &amp; Go — mobilité fonctionnelle et risque de chute (HAS)" badge={badgeTug}>
+          <CardHeader title={TEST_LABELS.tug} subtitle="Timed Up &amp; Go — mobilité fonctionnelle et risque de chute (HAS)" badge={badgeTug}>
             <DeltaIndicator delta={d.tug3m} unit="s" />
           </CardHeader>
           <div className="space-y-2">

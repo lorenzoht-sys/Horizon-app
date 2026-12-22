@@ -1,3 +1,4 @@
+import { libelleBilan } from '../lib/libelleBilan';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useParticipants } from '../hooks/useParticipants';
 import type { BrouillonBilan } from '../hooks/useBrouillonBilan';
@@ -71,7 +72,7 @@ export default function EditBilan() {
         <h1 className="font-heading font-bold text-dark text-2xl">Modifier le bilan</h1>
         <p className="text-gray-500 text-sm mt-1">
           {participant.prenom} {participant.nom} —{' '}
-          {bilan.type === 'initial' ? 'Bilan initial' : `Bilan T${bilan.trimestre}`}
+          {libelleBilan(bilan)}
         </p>
       </div>
 

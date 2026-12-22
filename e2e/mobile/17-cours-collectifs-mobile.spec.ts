@@ -28,7 +28,8 @@ test.describe('Cours collectifs sur mobile (lecture + présence)', () => {
     // ── Création du cours de test, côté desktop (/agenda-v2) ────────────
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.goto('/agenda-v2');
-    await page.getByRole('button', { name: /Nouveau cours collectif/ }).click();
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Cours collectif' }).click();
     // Le nom du bénéficiaire apparaît aussi ailleurs sur AgendaV2Page,
     // toujours dans le DOM derrière la modale (ni ModalNouveauCoursCollectif
     // ni ModalPresenceCoursCollectif n'ont de role="dialog") : on scope sur
@@ -151,7 +152,8 @@ test.describe('Cours collectifs sur mobile (lecture + présence)', () => {
 
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.goto('/agenda-v2');
-    await page.getByRole('button', { name: /Nouveau cours collectif/ }).click();
+    await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Cours collectif' }).click();
     const modaleCreation = page.locator('.rounded-2xl.shadow-xl.max-w-lg');
     await modaleCreation.getByPlaceholder('Gym douce, Équilibre en groupe…').fill(titreCours);
     await modaleCreation.getByPlaceholder('Rechercher…').fill(env.patientPrenom);
