@@ -1,10 +1,5 @@
-// Export et restauration des données du praticien (Paramètres → Sauvegarde).
+// Restauration des données du praticien (Paramètres → Sauvegarde). L'export lit listerMesBeneficiaires (mesDonnees.ts).
 import { supabase } from '../supabase';
-
-export const exporterParticipantsComplets = () => supabase
-  .from('participants')
-  .select('*, bilans(*), programmes(*)')
-  .order('created_at', { ascending: false });
 
 export const restaurerParticipant = (ligne: object) => supabase.from('participants').upsert(ligne);
 

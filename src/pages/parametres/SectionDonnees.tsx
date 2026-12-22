@@ -2,7 +2,8 @@ import { useState, useRef, type ChangeEvent } from 'react';
 import { Download, FileUp } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Participant } from '../../types';
-import { exporterParticipantsComplets, restaurerParticipant, restaurerBilan, restaurerProgramme } from '../../lib/acces/sauvegarde';
+import { listerMesBeneficiaires } from '../../lib/acces/mesDonnees';
+import { restaurerParticipant, restaurerBilan, restaurerProgramme } from '../../lib/acces/sauvegarde';
 import { dbToParticipant, participantToDb, bilanToDb, programmeToDb } from '../../lib/mappers';
 
 // ── Section import / export JSON ───────────────────────────────────────────────
@@ -23,7 +24,7 @@ export function SectionDonnees() {
   async function handleExport() {
     setExporting(true);
     try {
-      const { data, error } = await exporterParticipantsComplets();
+      const { data, error } = await listerMesBeneficiaires();
       if (error) throw error;
       const mapped = (data ?? []).map(dbToParticipant);
       const blob = new Blob([JSON.stringify(mapped, null, 2)], { type: 'application/json' });

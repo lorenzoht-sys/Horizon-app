@@ -3,10 +3,11 @@ import { utilisateurCourant } from '../lib/session';
 import { ajouterMois } from '../lib/chiffreAffaires';
 import { chargerTarifsContrat } from './useTarifsContrat';
 import {
-  annulerHorsHorizon, annulerReglementHorsHorizon, chargerReleve, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, lireBeneficiaires, restaurerBrouillon,
-  lireReglageBilans, lireSeancesAConfirmer, lireSeancesRealisees, modifierHorsHorizon, payerFactureHorizon, reglerHorsHorizon,
+  annulerHorsHorizon, annulerReglementHorsHorizon, chargerReleve, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, restaurerBrouillon,
+  lireReglageBilans, lireSeancesRealisees, modifierHorsHorizon, payerFactureHorizon, reglerHorsHorizon,
   validerFactureHorizon,
 } from '../lib/acces/releveMois';
+import { listerMesSeancesAConfirmer, listerNomsDeMesBeneficiaires } from '../lib/acces/mesDonnees';
 import { messageValidationLisible } from '../lib/facturesAValider';
 import { dateCivileParis } from '../lib/tarifsContrats';
 import {
@@ -42,7 +43,7 @@ export function useReleveMois(mois: string) {
     (async () => {
       setChargement(true);
       const avant = [ajouterMois(mois, 1), dateCivileParis()].sort()[0];
-      const [r, b, c] = await Promise.all([chargerReleve(mois), lireBeneficiaires(), lireSeancesAConfirmer(mois, avant)]);
+      const [r, b, c] = await Promise.all([chargerReleve(mois), listerNomsDeMesBeneficiaires(), listerMesSeancesAConfirmer(mois, avant)]);
       if (annule) return;
       const echec = r.error ?? b.error ?? c.error;
       if (echec) {
