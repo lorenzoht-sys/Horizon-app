@@ -1,5 +1,6 @@
 import type { Contrat, PeriodiciteContrat, Seance } from '../types/index.js';
 import { aujourdhui } from '../lib/dates.js';
+import { CODE_LIGNE_INTROUVABLE } from '../lib/ecritureCiblee.js';
 
 export function heureEnMinutes(heure: string): number {
   const [h, m] = heure.split(':').map(Number);
@@ -121,6 +122,7 @@ export function datesManquantes(seances: Seance[], participantId: string, contra
 // '23505' (unique_violation) est le signal le plus fiable, indépendant du
 // texte exact du message.
 export function messageErreurSeance(error: { message: string; code?: string }): string {
+  if (error.code === CODE_LIGNE_INTROUVABLE) return error.message;
   const estViolationUnicite = error.code === '23505' || error.message.includes('duplicate key value violates unique constraint');
   if (estViolationUnicite) {
     if (error.message.includes('seances_no_double_contrat_idx')) {

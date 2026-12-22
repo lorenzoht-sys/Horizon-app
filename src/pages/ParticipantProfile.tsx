@@ -301,7 +301,9 @@ export default function ParticipantProfile() {
       participant={participant}
       sortedBilans={sortedBilans}
       latestBilan={latestBilan}
-      onSupprimerBilan={(bilanId) => deleteBilan(participant.id, bilanId)}
+      onSupprimerBilan={(bilanId) => {
+        deleteBilan(participant.id, bilanId).catch(() => toast.error('Le bilan n’a pas pu être supprimé. Réessayez.'));
+      }}
     />
   );
   const contenuSuivi = (onglet: TabId) => (

@@ -309,7 +309,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
     const futures = calculerFutures(seances, seance);
 
     const enregistrerUnique = async () => {
-      await executerOperations([planEditerUnique(seance, updates)], modifierSeance, supprimerSeance);
+      if (await executerOperations([planEditerUnique(seance, updates)], modifierSeance, supprimerSeance) === 0) return;
       toast.success('Séance modifiée');
     };
 
@@ -329,33 +329,35 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
         const plan = planEditerSerie(seances, futures, dowCible, updates);
         if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
         const nb = await executerOperations(avecInfosDeLaReference(plan.operations, seance.id, updates), modifierSeance, supprimerSeance);
+        if (nb === 0) return;
         toast.success(`${nb} séances modifiées`);
       },
       onSelection: async (ids) => {
         const plan = planActionSurSelection(seances, ids, { type: 'editer', dowCible, updates });
         if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
         const nb = await executerOperations(avecInfosDeLaReference(plan.operations, seance.id, updates), modifierSeance, supprimerSeance);
+        if (nb === 0) return;
         toast.success(`${nb} séance${nb > 1 ? 's' : ''} modifiée${nb > 1 ? 's' : ''}`);
       },
     });
   }
 
   async function handleRestaurerSeance(seance: Seance) {
-    await executerOperations(
+    const restaurees = await executerOperations(
       [planEditerUnique(seance, {
         date: seance.date, heureDebut: seance.heureDebut, heureFin: seance.heureFin, dureeMinutes: seance.dureeMinutes,
         statut: 'planifiee', motifAnnulation: undefined, motifAnnulationDetail: undefined,
       })],
       modifierSeance, supprimerSeance,
     );
-    toast.success('Séance restaurée');
+    if (restaurees > 0) toast.success('Séance restaurée');
   }
 
   async function handleSupprimerSeance(seance: Seance) {
     const futures = calculerFutures(seances, seance);
 
     if (futures.length <= 1) {
-      await executerOperations([planSupprimerUnique(seance)], modifierSeance, supprimerSeance);
+      if (await executerOperations([planSupprimerUnique(seance)], modifierSeance, supprimerSeance) === 0) return;
       toast.success('Séance supprimée');
       return;
     }
@@ -366,17 +368,19 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
       seanceRefId: seance.id,
       optionsDisponibles: optionsPorteePourAction({ type: 'supprimer' }),
       onUnique: async () => {
-        await executerOperations([planSupprimerUnique(seance)], modifierSeance, supprimerSeance);
+        if (await executerOperations([planSupprimerUnique(seance)], modifierSeance, supprimerSeance) === 0) return;
         toast.success('Séance supprimée');
       },
       onSerie: async () => {
         const nb = await executerOperations(planSupprimerSerie(futures), modifierSeance, supprimerSeance);
+        if (nb === 0) return;
         toast.success(`${nb} séances supprimées`);
       },
       onSelection: async (ids) => {
         const plan = planActionSurSelection(seances, ids, { type: 'supprimer' });
         if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
         const nb = await executerOperations(plan.operations, modifierSeance, supprimerSeance);
+        if (nb === 0) return;
         toast.success(`${nb} séance${nb > 1 ? 's' : ''} supprimée${nb > 1 ? 's' : ''}`);
       },
     });

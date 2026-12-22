@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import { utilisateurCourant } from '../lib/session';
 import { dbToParticipant, participantToDb, bilanToDb } from '../lib/mappers';
 import { champsModifies } from '../lib/champsModifies';
+import { erreurEcriture, MESSAGE_LIGNE_INTROUVABLE } from '../lib/ecritureCiblee';
 import { listerMesBeneficiaires } from '../lib/acces/mesDonnees';
 import { lireDossier } from '../lib/acces/dossier';
 import { separerParArchivage } from '../lib/archivage';
@@ -128,12 +129,12 @@ function useFiches(cle: string, lire: () => Promise<Lecture>) {
 
   const updateParticipant = useCallback(async (id: string, data: Partial<Omit<Participant, 'id'>>) => {
     const current = participantsRef.current.find(p => p.id === id);
-    if (!current) return;
+    if (!current) throw new Error(MESSAGE_LIGNE_INTROUVABLE);
     const merged = { ...current, ...data };
     const modifies = champsModifies(participantToDb(current), participantToDb(merged));
-    const { error } = Object.keys(modifies).length > 0
-      ? await supabase.from('participants').update(modifies).eq('id', id)
-      : { error: null };
+    const error = Object.keys(modifies).length > 0
+      ? erreurEcriture(await supabase.from('participants').update(modifies).eq('id', id).select('id'))
+      : null;
     if (error) {
       console.error('Erreur mise à jour participant:', error);
       throw new Error(error.message);
@@ -181,12 +182,12 @@ function useFiches(cle: string, lire: () => Promise<Lecture>) {
 
   const updateBilan = useCallback(async (participantId: string, bilanId: string, data: Partial<Bilan>) => {
     const current = participantsRef.current.find(p => p.id === participantId)?.bilans.find(b => b.id === bilanId);
-    if (!current) return;
+    if (!current) throw new Error(MESSAGE_LIGNE_INTROUVABLE);
     const merged = { ...current, ...data };
     const modifies = champsModifies(bilanToDb(participantId, current), bilanToDb(participantId, merged));
-    const { error } = Object.keys(modifies).length > 0
-      ? await supabase.from('bilans').update(modifies).eq('id', bilanId)
-      : { error: null };
+    const error = Object.keys(modifies).length > 0
+      ? erreurEcriture(await supabase.from('bilans').update(modifies).eq('id', bilanId).select('id'))
+      : null;
     if (error) {
       console.error('Erreur mise à jour bilan:', error);
       throw new Error(error.message);
@@ -199,7 +200,12 @@ function useFiches(cle: string, lire: () => Promise<Lecture>) {
   }, []);
 
   const deleteBilan = useCallback(async (participantId: string, bilanId: string) => {
-    await supabase.from('bilans').delete().eq('id', bilanId);
+    // Même règle que deleteParticipant : un refus de la base ne doit pas faire disparaître le bilan de l'écran.
+    const error = erreurEcriture(await supabase.from('bilans').delete().eq('id', bilanId).select('id'));
+    if (error) {
+      console.error('Erreur suppression bilan:', error);
+      throw new Error(error.message);
+    }
     setParticipants(prev => prev.map(p =>
       p.id === participantId
         ? { ...p, bilans: p.bilans.filter(b => b.id !== bilanId) }
