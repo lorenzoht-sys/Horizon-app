@@ -1,5 +1,5 @@
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { useParticipants } from '../hooks/useParticipants';
+import { useDossier } from '../hooks/useParticipants';
 import ParticipantFormStepper from '../components/participant/ParticipantFormStepper';
 import PageWrapper from '../components/layout/PageWrapper';
 import { ArrowLeft } from 'lucide-react';
@@ -8,11 +8,10 @@ import { toast } from 'sonner';
 
 export default function ParticipantFormPage() {
   const { id } = useParams<{ id: string }>();
-  const { participants, addParticipant, updateParticipant, loading: chargementParticipants } = useParticipants();
+  const { participant, addParticipant, updateParticipant, loading: chargementParticipants } = useDossier(id);
   const navigate = useNavigate();
 
   const isEdition = Boolean(id);
-  const participant = id ? participants.find(p => p.id === id) : undefined;
 
   if (isEdition && !participant) {
     return (

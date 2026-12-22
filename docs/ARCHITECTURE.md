@@ -41,6 +41,8 @@ Trois règles sont vérifiées par des tests, qui échouent si on les enfreint :
 3. **Une liste du dossier précise à quel praticien elle appartient** : elle se lit par
    `src/lib/acces/mesDonnees.ts` (`src/lib/acces/perimetre.test.ts`). Les droits disent ce qu'on peut
    voir, pas ce qui est à soi : indispensable avant tout partage de dossiers en équipe.
+   À l'inverse, **un écran qui montre un seul dossier le lit par `useDossier(id)`** : c'est le droit
+   d'accès au dossier qui décide, pas son propriétaire.
 
 La session praticien se ferme après une heure sans interaction
 (`src/lib/inactivite.ts`, `src/hooks/useDeconnexionInactivite.ts`).

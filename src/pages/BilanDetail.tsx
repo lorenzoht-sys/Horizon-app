@@ -4,7 +4,7 @@ import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useParticipants } from '../hooks/useParticipants';
+import { useDossier } from '../hooks/useParticipants';
 import PageWrapper from '../components/layout/PageWrapper';
 import RadarChart from '../components/charts/RadarChart';
 import ComparisonTable from '../components/charts/ComparisonTable';
@@ -17,16 +17,15 @@ import PartageParTest from '../components/bilan/PartageParTest';
 
 export default function BilanDetail() {
   const { id, bilanId } = useParams<{ id: string; bilanId: string }>();
-  const { participants, updateBilan, loading: chargementParticipants } = useParticipants();
+  const { participant, updateBilan, loading: chargementParticipants } = useDossier(id);
   const [exporting, setExporting] = useState(false);
   const [exportingBeneficiaire, setExportingBeneficiaire] = useState(false);
   const navigate = useNavigate();
 
-  const participant = participants.find(p => p.id === id);
   const bilan = participant?.bilans.find(b => b.id === bilanId);
 
-  // « Chargement… » tant que la liste n'est pas arrivée (2026-11-12) : cette
-  // page recharge tous les bénéficiaires à l'ouverture, et affichait « Bilan
+  // « Chargement… » tant que le dossier n'est pas arrivé (2026-11-12) : cette
+  // page affichait « Bilan
   // introuvable » pendant ce temps — faux pour l'utilisateur sur une connexion
   // lente, et cause probable des passages au second essai de
   // e2e/04-export-pdf-bilan. Même motif que ParticipantProfile ; appliqué le

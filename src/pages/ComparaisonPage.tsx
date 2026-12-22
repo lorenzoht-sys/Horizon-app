@@ -6,7 +6,7 @@ import {
   LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
 import { ArrowLeft, FileDown, Sparkles, Loader, TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { useParticipants } from '../hooks/useParticipants';
+import { useDossier } from '../hooks/useParticipants';
 import PageWrapper from '../components/layout/PageWrapper';
 import { NORMS } from '../data/norms';
 import { getAuthHeader } from '../lib/supabase';
@@ -330,10 +330,9 @@ function ResumeIA({ participant, bilans }: { participant: Participant; bilans: B
 
 export default function ComparaisonPage() {
   const { id } = useParams<{ id: string }>();
-  const { participants, loading: chargementParticipants } = useParticipants();
+  const { participant, loading: chargementParticipants } = useDossier(id);
   const [exportingPDF, setExportingPDF] = useState(false);
 
-  const participant = participants.find(p => p.id === id);
   if (!participant) return (
     <PageWrapper>
       <div className="text-center py-20 text-gray-400">{chargementParticipants ? 'Chargement…' : 'Participant introuvable'}</div>

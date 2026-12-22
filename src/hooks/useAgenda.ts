@@ -1,9 +1,7 @@
 import { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { differenceInDays } from 'date-fns';
 import { toast } from 'sonner';
 import type { Seance } from '../types';
-import { useParticipants } from './useParticipants';
 import { supabase } from '../lib/supabase';
 import { dbToSeance, seanceToDb } from '../lib/mappers';
 import { champsModifies } from '../lib/champsModifies';
@@ -24,7 +22,6 @@ export function useAgenda() {
   // automatiques avant la fin du chargement répondait « planifiez un premier
   // bilan » alors qu'un bilan de référence existait (vu en e2e, mobile/35).
   const [seancesChargees, setSeancesChargees] = useState(false);
-  const { participants } = useParticipants();
 
   useEffect(() => {
     let cancelled = false;
@@ -170,17 +167,6 @@ export function useAgenda() {
     );
   }
 
-  function patientsARelancer(joursMax = 21): typeof participants {
-    // Un bénéficiaire archivé n'est plus suivi : il n'a pas à être « relancé ».
-    return participants.filter(p => !p.archive).filter(p => {
-      const derniereSeance = seances
-        .filter(s => s.participantId === p.id && s.statut === 'realisee')
-        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
-      if (!derniereSeance) return true;
-      return differenceInDays(new Date(), new Date(derniereSeance.date)) > joursMax;
-    });
-  }
-
   // Retire immédiatement du state local les séances planifiée supprimées côté DB
   // par /api/seances/supprimer-planifiees, pour éviter qu'elles persistent à l'écran
   // jusqu'au prochain rechargement de page.
@@ -202,6 +188,5 @@ export function useAgenda() {
     retirerPlanifieesLocales,
     seancesDuJour,
     detecterConflits,
-    patientsARelancer,
   };
 }

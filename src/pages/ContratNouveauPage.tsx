@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { useParticipants } from '../hooks/useParticipants';
+import { useDossier, useParticipants } from '../hooks/useParticipants';
 import { useContrats } from '../hooks/useContrats';
 import { fermerEtCreerNouvelleVersion } from '../hooks/useTarifsContrat';
 import { useAgenda } from '../hooks/useAgenda';
@@ -32,14 +32,14 @@ type ModePeriode = 'duree' | 'seances';
 export default function ContratNouveauPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { participants, loading: chargementParticipants } = useParticipants();
+  const { participant, loading: chargementParticipants } = useDossier(id);
+  const { participants } = useParticipants();
   const { creerContrat, contrats } = useContrats();
   // Second contrat dans la continuité d'un autre : deux factures le même mois (retour de Pierre du
   // 20/12/2026). On avertit et on propose de prolonger l'existant ; créer reste possible, sur confirmation.
   const [secondContratConfirme, setSecondContratConfirme] = useState(false);
 
   const { seances } = useAgenda();
-  const participant = participants.find(p => p.id === id);
   const bilanInitial = participant?.bilans.find(b => b.type === 'initial');
 
   // Disponibilités : fiche patient (organisation des séances), avec repli sur l'ancien bilan initial.

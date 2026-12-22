@@ -7,7 +7,7 @@ import {
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { ArrowLeft, Plus, Bot, Trash2, X, Activity, LayoutTemplate } from 'lucide-react';
-import { useParticipants } from '../hooks/useParticipants';
+import { useDossier } from '../hooks/useParticipants';
 import { useProgramme } from '../hooks/useProgramme';
 import { useProgrammeV2 } from '../hooks/useProgrammeV2';
 import { useActivitesHorsProgramme } from '../hooks/useActivitesHorsProgramme';
@@ -400,12 +400,10 @@ export default function ProgrammePage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { participants, loading: chargementParticipants } = useParticipants();
+  const { participant, loading: chargementParticipants } = useDossier(id);
   const { programmes: progsV2, loading, seancesAutonomesStats, createProgramme, updateProgramme, toggleActif, deleteProgrammeV2, reload: recharger } = useProgrammeV2(id!);
   const { programmes: progsV1, programmeActif: progV1Actif } = useProgramme(id!);
   const activitesHorsProgramme = useActivitesHorsProgramme(id!);
-
-  const participant = participants.find(p => p.id === id);
 
   // Export PDF programme (V2) — catalogue chargé séparément ici, celui de
   // PickerExerciceLibreModal (plus bas dans ce fichier) est local à une

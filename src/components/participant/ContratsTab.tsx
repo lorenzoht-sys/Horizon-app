@@ -3,10 +3,9 @@ import { Link } from 'react-router-dom';
 import { format, addDays } from 'date-fns';
 import { useContrats } from '../../hooks/useContrats';
 import { useAgenda } from '../../hooks/useAgenda';
-import { useParticipants } from '../../hooks/useParticipants';
 import { Plus, PauseCircle, XCircle, RefreshCw, FileText, Pencil, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Contrat, Seance } from '../../types';
+import type { Contrat, Participant, Seance } from '../../types';
 import ModalGenerationContrat from './ModalGenerationContrat';
 import ModalProlongerContrat from './ModalProlongerContrat';
 import { decrireRythme } from '../../lib/rythmeContrat';
@@ -208,13 +207,13 @@ function labelFrequence(contrat: Contrat): string {
 }
 
 interface Props {
-  participantId: string;
+  participant: Participant;
 }
 
-export default function ContratsTab({ participantId }: Props) {
+export default function ContratsTab({ participant }: Props) {
+  const participantId = participant.id;
   const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, prolongerContrat, modifierDateFin, toggleExclureTournee, modifierPresentationFacture, supprimerContrat } = useContrats();
   const { seances, bulkCreerSeances, retirerPlanifieesLocales } = useAgenda();
-  const { participants } = useParticipants();
   const [modalPDF, setModalPDF] = useState<Contrat | null>(null);
   const [modalProlonger, setModalProlonger] = useState<Contrat | null>(null);
   const [modalDateFin, setModalDateFin] = useState<Contrat | null>(null);
@@ -232,7 +231,6 @@ export default function ContratsTab({ participantId }: Props) {
 
   // Date de Paris : en UTC, une reprise ou une fin cliquée entre minuit et 1 h (2 h l'été) partait de la veille.
   const today = aujourdhui();
-  const participant = participants.find(p => p.id === participantId);
 
   const contrats = contratsDeParticipant(participantId);
 
@@ -687,7 +685,7 @@ export default function ContratsTab({ participantId }: Props) {
 
             {/* Actions */}
             <div className="flex gap-2 flex-wrap">
-              {(contrat.statut === 'actif' || contrat.statut === 'a_venir') && participant && (
+              {(contrat.statut === 'actif' || contrat.statut === 'a_venir') && (
                 <button
                   onClick={() => setModalPDF(contrat)}
                   className="flex items-center gap-1.5 text-xs border border-primary text-primary px-3 py-1.5 rounded-lg hover:bg-primary/5 transition-colors font-medium"
@@ -761,7 +759,7 @@ export default function ContratsTab({ participantId }: Props) {
       )}
 
       {/* Modal génération PDF */}
-      {modalPDF && participant && (
+      {modalPDF && (
         <ModalGenerationContrat
           contrat={modalPDF}
           participant={participant}
