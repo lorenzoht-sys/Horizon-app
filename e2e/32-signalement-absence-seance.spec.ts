@@ -201,10 +201,7 @@ test.describe.serial('Signalement d\'absence — /api/patient/activite (type "se
   // ci-dessus.
   //
   // ── Pourquoi pas d'abonnement praticien réel ici ────────────────────────
-  // Poser un praticien_push_subscriptions de test demanderait de l'insérer :
-  // service_role n'a QUE SELECT + DELETE sur cette table (voulu, voir
-  // 20260929_praticien_push_subscriptions.sql) — `admin` ne peut pas
-  // l'écrire, seule une session praticien authentifiée le peut (RLS). Une
+  // Un vrai abonnement ferait partir une vraie requête vers un service push à chaque run, et une
   // vraie connexion praticien ici sortirait du périmètre demandé (réutiliser
   // l'écriture directe plutôt qu'un nouveau cycle de connexion). Ce test
   // couvre donc le chemin « aucun abonnement » (branche déjà 100% couverte,
