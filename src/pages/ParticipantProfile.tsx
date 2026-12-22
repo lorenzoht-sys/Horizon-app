@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { useParticipants } from '../hooks/useParticipants';
+import { useDossier } from '../hooks/useParticipants';
 import { useProgramme } from '../hooks/useProgramme';
 import { useProgrammeV2 } from '../hooks/useProgrammeV2';
 import { useDevice } from '../hooks/useDevice';
@@ -59,7 +59,7 @@ import { useCreationProgrammeFiche } from '../hooks/useCreationProgrammeFiche';
 
 export default function ParticipantProfile() {
   const { id } = useParams<{ id: string }>();
-  const { participants, loading: chargementParticipants, updateParticipant, deleteParticipant, deleteBilan, geocodeParticipant, archiverParticipant } = useParticipants();
+  const { participant, loading: chargementParticipants, updateParticipant, deleteParticipant, deleteBilan, geocodeParticipant, archiverParticipant } = useDossier(id);
   const { programmeActif, deleteProgramme, reload: reloadProgrammeActif } = useProgramme(id ?? '');
   const { programmes: programmesV2, seancesAutonomesStats, loading: chargementProgrammesV2, reload: reloadProgrammesV2, createProgramme } = useProgrammeV2(id ?? '');
   const { isMobile } = useDevice();
@@ -109,7 +109,6 @@ export default function ParticipantProfile() {
 
   const alerteRessentis = useMemo(() => ressentisPreoccupants(retours), [retours]);
 
-  const participant = participants.find(p => p.id === id);
   const creationProgramme = useCreationProgrammeFiche(
     participant, programmesV2, createProgramme,
     () => Promise.all([reloadProgrammeActif(), reloadProgrammesV2()]),
@@ -296,7 +295,7 @@ export default function ParticipantProfile() {
   const contenuSuivi = (onglet: TabId) => (
     <>
       {onglet === 'contrats' && (
-        <ContratsTab participantId={participant.id} />
+        <ContratsTab participant={participant} />
       )}
       {onglet === 'cours' && (
         <CoursCollectifsTab entrees={entreesCours} aujourdhui={new Date().toLocaleDateString('sv-SE')} />

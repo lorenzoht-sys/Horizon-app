@@ -98,7 +98,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
 
   // ── (d) À vérifier : impact jugé cosmétique (noms de fichiers d'export,
   // date de génération) ou arithmétique dont la correction reste à établir.
-  { fichier: 'hooks/useParticipants.ts', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'nom du fichier de sauvegarde (:204)' },
   { fichier: 'pages/parametres/SectionDonnees.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'nom du fichier de sauvegarde (:33)' },
   { fichier: 'pages/assistant/exportPdf.ts', categorie: 'd: à vérifier', occurrences: 1, pourquoi: "nom du fichier d'export (:9)" },
   { fichier: 'components/participant/ModalGenerationContrat.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'nom du fichier PDF du contrat (:153)' },
@@ -206,14 +205,15 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     expect(aResserrer).toEqual([]);
   });
 
-  it('le total gelé est de 46 occurrences (64 au 2026-12-10)', () => {
+  it('le total gelé est de 45 occurrences (64 au 2026-12-10)', () => {
     // Ce compte ne doit que baisser : le mettre à jour avec la liste blanche.
     // 64 → 56 le 2026-12-14 : le retrait de l'ébauche factures_suivi (#271) a
     // supprimé les 8 occurrences de useFactures, StatsPage et StructureDetail.
+    // 46 → 45 le 2026-12-22 : export JSON jamais appelé, retiré de useParticipants.
     // 47 → 46 le 2026-12-22 : consentement du formulaire téléphone, retiré avec lui.
     // 56 → 47 le 2026-12-20 : dates des contrats et de l'agenda passées par src/lib/dates.ts
     // (horaires, ContratsTab, ContratNouveauPage, agendaCommun, repriseContrat).
     const total = LISTE_BLANCHE.reduce((s, e) => s + e.occurrences, 0);
-    expect(total).toBe(46);
+    expect(total).toBe(45);
   });
 });

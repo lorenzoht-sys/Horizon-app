@@ -2,6 +2,7 @@ import { useState, lazy, Suspense, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useParticipants } from '../hooks/useParticipants';
 import { useAgenda } from '../hooks/useAgenda';
+import { beneficiairesARelancer } from '../lib/beneficiairesARelancer';
 import { useContrats } from '../hooks/useContrats';
 import { useStructures } from '../hooks/useStructures';
 import { useFacturesAValider, useFacturesValidees } from '../hooks/useFacturesAValider';
@@ -80,7 +81,7 @@ export default function Dashboard() {
   // participantsActifs (exclut les archivés) est la seule population de cet écran du quotidien :
   // les archivés ont leur page (/archives).
   const { participants, participantsActifs, participantsArchives, loading: participantsLoading, addParticipant, archiverParticipant } = useParticipants();
-  const { seancesDuJour, seances, modifierSeance, marquerRealiseesEnGroupe, patientsARelancer } = useAgenda();
+  const { seancesDuJour, seances, modifierSeance, marquerRealiseesEnGroupe } = useAgenda();
   // Premiers pas (25/11/2026, voir enPremiersPas) : la phrase d'accueil renvoie au guide, dont le
   // bouton « Voir le guide » brille. Le guide est lu ici et passé à GuideDemarrageVue : un seul chargement.
   const guide = useDemarrage();
@@ -246,7 +247,7 @@ export default function Dashboard() {
   // Repris de l'ancien tableau de bord : la ligne « sans séance depuis plus de 3 semaines », ramenée
   // à une pastille. (La pastille « Douleur signalée aujourd'hui », tirée du journal de séance, est
   // partie avec lui le 02/12/2026 : lot 3 du nettoyage.)
-  const aRelancer = patientsARelancer(21).filter(p => actifs.has(p.id));
+  const aRelancer = beneficiairesARelancer(participants, seances).filter(p => actifs.has(p.id));
   for (const p of aRelancer) {
     aSurveiller.push({
       cle: `relancer-${p.id}`, type: 'relancer', gravite: 'normale',

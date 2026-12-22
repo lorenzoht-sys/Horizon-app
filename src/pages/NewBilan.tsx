@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation, Link, Navigate } from 'react-router-dom';
-import { useParticipants } from '../hooks/useParticipants';
+import { useDossier } from '../hooks/useParticipants';
 import {
   getBrouillon, supprimerBrouillon, sauvegarderBrouillon,
   loadBrouillonFromSupabase, type BrouillonBilan,
@@ -17,7 +17,7 @@ import { bilanDeLaSeance, idSeanceDepuisRecherche, messageErreurLienBilan } from
 
 export default function NewBilan() {
   const { id } = useParams<{ id: string }>();
-  const { participants, addBilan, updateParticipant, loading: chargementParticipants } = useParticipants();
+  const { participant, addBilan, updateParticipant, loading: chargementParticipants } = useDossier(id);
   const navigate = useNavigate();
   const { search } = useLocation();
 
@@ -52,7 +52,6 @@ export default function NewBilan() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const participant = participants.find(p => p.id === id);
   if (!participant) return (
     <PageWrapper>
       <div className="text-center py-20 text-gray-400">{chargementParticipants ? 'Chargement…' : 'Participant introuvable'}</div>

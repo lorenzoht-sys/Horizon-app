@@ -14,6 +14,7 @@ import PageWrapper from '../components/layout/PageWrapper';
 import { useParticipants } from '../hooks/useParticipants';
 import { contratsDesBeneficiairesActifs, separerParArchivage } from '../lib/archivage';
 import { useAgenda } from '../hooks/useAgenda';
+import { beneficiairesARelancer } from '../lib/beneficiairesARelancer';
 import { useContextesBilans } from '../hooks/useContextesBilans';
 import { useContrats } from '../hooks/useContrats';
 import { useStatsPro, type StatsPro } from '../hooks/useStatsPro';
@@ -625,7 +626,7 @@ function moisLong(cle: string): string {
 
 export default function StatsPage() {
   const { participants: rawParticipants } = useParticipants();
-  const { seances: rawSeances, patientsARelancer } = useAgenda();
+  const { seances: rawSeances } = useAgenda();
   const {
     contratActifDeParticipant, contrats: rawContrats,
     contratsARenouveler: contratsARenouvelerTous, contratsSansJours: contratsSansJoursTous,
@@ -733,7 +734,7 @@ export default function StatsPage() {
     },
     {
       cle: 'relancer', titre: 'Sans séance depuis 3 semaines', couleur: ENCRE_2, icone: <UserRoundX size={15} />,
-      lignes: patientsARelancer(21).filter(p => idsSuivis.has(p.id)).map(p => {
+      lignes: beneficiairesARelancer(participants, seances).filter(p => idsSuivis.has(p.id)).map(p => {
         const derniere = seances.filter(s => s.participantId === p.id && s.statut === 'realisee').map(s => s.date).sort().at(-1);
         return { id: p.id, nom: `${p.prenom} ${p.nom}`, detail: derniere ? `Dernière le ${dateCourte(derniere)}` : 'Aucune séance' };
       }),

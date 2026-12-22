@@ -1,6 +1,6 @@
 import { libelleBilan } from '../lib/libelleBilan';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { useParticipants } from '../hooks/useParticipants';
+import { useDossier } from '../hooks/useParticipants';
 import type { BrouillonBilan } from '../hooks/useBrouillonBilan';
 import BilanStepper from '../components/bilan/BilanStepper';
 import PageWrapper from '../components/layout/PageWrapper';
@@ -13,10 +13,9 @@ type BilanForm = Omit<Bilan, 'id'>;
 
 export default function EditBilan() {
   const { id, bilanId } = useParams<{ id: string; bilanId: string }>();
-  const { participants, updateBilan, updateParticipant, loading: chargementParticipants } = useParticipants();
+  const { participant, updateBilan, updateParticipant, loading: chargementParticipants } = useDossier(id);
   const navigate = useNavigate();
 
-  const participant = participants.find(p => p.id === id);
   const bilan       = participant?.bilans.find(b => b.id === bilanId);
 
   if (!participant || !bilan) return (
