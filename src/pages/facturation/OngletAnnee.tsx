@@ -4,6 +4,7 @@ import { BarChart3, Building2, FileText, HandCoins, TrendingUp, Users, Wallet } 
 import { Bandeau, CarteSection, ChiffreCle, ChoixAnnee, TitreSection } from './Elements';
 import { BOUTON_SECONDAIRE } from './styles';
 import { useRecapitulatif } from '../../hooks/useRecapitulatif';
+import { useEnPreparation } from '../../hooks/useEnPreparation';
 import { usePrevisionMois } from '../../hooks/usePrevisionMois';
 import { libelleMois, moisCourantParis } from '../../lib/chiffreAffaires';
 import { formaterEuro } from '../../lib/facturesAValider';
@@ -27,6 +28,10 @@ export function OngletAnnee({ aujourdhui }: { aujourdhui: string }) {
   const indexCourant = annee === anneeCourante ? Number(aujourdhui.slice(5, 7)) - 1 : -1;
   const factureCourant = indexCourant >= 0 ? (mois[indexCourant]?.caSap ?? 0) + (mois[indexCourant]?.caHorsSap ?? 0) : 0;
 
+  // Le mois en cours ne se facture qu'une fois fini : ce qui est déjà fait est « en préparation ». La prévision
+  // l'oubliait jusqu'au 22/12/2026 et n'annonçait que les séances restantes.
+  const dejaFait = factureCourant + (useEnPreparation(annee === anneeCourante ? moisCourant : '')[moisCourant.slice(0, 7)] ?? 0);
+
   return (
     <div className="flex flex-col gap-4">
       {erreur && <div role="alert" className="rounded-[20px] bg-[#FEF0EF] p-4 text-sm text-[#B42318]">Impossible de charger l'année : {erreur}</div>}
@@ -35,7 +40,7 @@ export function OngletAnnee({ aujourdhui }: { aujourdhui: string }) {
         <Bandeau testid="prevision-mois" icone={TrendingUp} surtitre={`Prévision de ${libelleMois(moisCourant)}`}
           titre={<>Encore {prevision.nbSeances} séance{prevision.nbSeances > 1 ? 's' : ''} prévue{prevision.nbSeances > 1 ? 's' : ''} ce mois-ci : environ {formaterEuro(prevision.montant)} de plus.
             <span className="block text-[15px] font-normal text-[#3D4C5A] mt-1">
-              De quoi terminer le mois autour de {formaterEuro(factureCourant + prevision.montant)}, si toutes ont lieu.
+              Déjà réalisé : {formaterEuro(dejaFait)}. De quoi terminer le mois autour de {formaterEuro(dejaFait + prevision.montant)}, si toutes ont lieu.
               {prevision.sansTarif > 0 && <> {prevision.sansTarif} sans tarif, non comptée{prevision.sansTarif > 1 ? 's' : ''}.</>}
             </span></>} />
       )}

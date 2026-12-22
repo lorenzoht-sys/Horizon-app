@@ -127,6 +127,8 @@ interface Totaux {
   realise: number;
   /** Part SAP du réalisé. */
   realiseSap: number;
+  /** Part CESU déclaratif du réalisé : elle n'entre pas dans le chiffre d'affaires. */
+  realiseCesu: number;
   /** Facturé (Horizon ou ailleurs), hors CESU déclaratif. */
   facture: number;
   encaisse: number;
@@ -140,7 +142,7 @@ const centimes = (euros: number) => Math.round(euros * 100);
 const euros = (c: number) => c / 100;
 
 export function totaux(lignes: LigneReleve[]): Totaux {
-  const t = { realise: 0, realiseSap: 0, facture: 0, encaisse: 0, enAttente: 0, cesu: 0, nbSeances: 0 };
+  const t = { realise: 0, realiseSap: 0, realiseCesu: 0, facture: 0, encaisse: 0, enAttente: 0, cesu: 0, nbSeances: 0 };
   for (const l of lignes) {
     // Un brouillon modifié à la main fait foi pour le réalisé aussi (retour de Pierre du 2026-12-05 : 54 € passés
     // à 35 €, le total du mois restait à 789 €). Sinon, la valeur calculée depuis les séances.
@@ -149,6 +151,7 @@ export function totaux(lignes: LigneReleve[]): Totaux {
     const etat = etatLigne(l);
     t.realise += calcule;
     if (l.sap) t.realiseSap += calcule;
+    if (l.reglement === 'cesu_declaratif') t.realiseCesu += calcule;
     t.nbSeances += l.nbSeances;
     if (etat !== 'facture' && etat !== 'regle') continue;
     if (l.reglement === 'cesu_declaratif') { t.cesu += montant; continue; }
@@ -156,9 +159,22 @@ export function totaux(lignes: LigneReleve[]): Totaux {
     if (etat === 'regle') t.encaisse += montant; else t.enAttente += montant;
   }
   return {
-    realise: euros(t.realise), realiseSap: euros(t.realiseSap), facture: euros(t.facture), encaisse: euros(t.encaisse),
+    realise: euros(t.realise), realiseSap: euros(t.realiseSap), realiseCesu: euros(t.realiseCesu), facture: euros(t.facture), encaisse: euros(t.encaisse),
     enAttente: euros(t.enAttente), cesu: euros(t.cesu), nbSeances: t.nbSeances,
   };
+}
+
+/**
+ * Chiffre d'affaires en préparation : séances faites, pas encore facturées, ni dans Horizon ni ailleurs. Seule
+ * définition depuis le 2026-12-22. « Mes stats » ne regardait que les brouillons (il manquait les contrats
+ * facturés dans un autre logiciel) et « Mon année » n'en comptait rien dans sa prévision.
+ * Avec chiffre_affaires_mensuel (le facturé), elle ne compte rien deux fois : une ligne facturée n'est plus ici.
+ */
+export function enPreparation(lignes: LigneReleve[]): number {
+  return euros(lignes.reduce((t, l) => {
+    const aFacturer = l.reglement !== 'cesu_declaratif' && ['a_valider', 'a_facturer'].includes(etatLigne(l));
+    return aFacturer ? t + centimes(montantLigne(l)) : t;
+  }, 0));
 }
 
 // ── Règlement ─────────────────────────────────────────────────────────────────────────────────────

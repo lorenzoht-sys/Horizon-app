@@ -18,6 +18,8 @@ import { useContextesBilans } from '../hooks/useContextesBilans';
 import { useContrats } from '../hooks/useContrats';
 import { useStatsPro, type StatsPro } from '../hooks/useStatsPro';
 import { useCaDouzeMois } from '../hooks/useChiffreAffaires';
+import { useEnPreparation } from '../hooks/useEnPreparation';
+import { usePrevisionMois } from '../hooks/usePrevisionMois';
 import { useFacturesAValider, useFacturesValidees } from '../hooks/useFacturesAValider';
 import { useStructures } from '../hooks/useStructures';
 import type { Participant } from '../types';
@@ -417,7 +419,7 @@ function GraphiqueCA({ mois, objectif, moisCourant }: {
           <Bar dataKey="facture" name="Facturé" stackId="ca" fill={VERT} maxBarSize={34} isAnimationActive={false}>
             {data.map(d => <Cell key={d.mois} fill={d.mois === moisCourant ? VERT_FONCE : VERT} />)}
           </Bar>
-          <Bar dataKey="enPreparation" name="En préparation (brouillons)" stackId="ca" fill={VERT_PALE} radius={[6, 6, 0, 0]} maxBarSize={34} isAnimationActive={false} />
+          <Bar dataKey="enPreparation" name="En préparation (pas encore facturé)" stackId="ca" fill={VERT_PALE} radius={[6, 6, 0, 0]} maxBarSize={34} isAnimationActive={false} />
           {objectif > 0 && (
             <Line dataKey="objectif" name="Objectif mensuel" type="linear" stroke={AMBRE} strokeDasharray="5 4"
               strokeWidth={1.5} dot={false} activeDot={false} isAnimationActive={false} />
@@ -659,15 +661,16 @@ export default function StatsPage() {
 
   // ── Argent
   const douzeMois = derniersMois(aujourdhui, 12);
-  const ca = calculerCaParMois(lignesCA, brouillons, douzeMois);
+  const ca = calculerCaParMois(lignesCA, brouillons, douzeMois, useEnPreparation(`${clePrec}-01,${cleMois}-01`));
   const caCourant = ca[ca.length - 1];
   const caMoisPrec = ca[ca.length - 2];
-  const prevues = seances.filter(s => s.statut === 'planifiee' && s.date > aujourdhui && s.date.startsWith(cleMois));
   const debut90 = ajouterJours(aujourdhui, -90);
   const annulees90 = seances.filter(s => s.statut === 'annulee' && s.date >= debut90 && s.date < aujourdhui);
-  const tarifs = useTarifsDesContrats([...prevues, ...annulees90].map(s => s.contratId).filter((x): x is string => !!x));
-  const valeurPrevue = valeurSeances(prevues, tarifs);
-  const finDeMoisEstimee = caCourant.total + valeurPrevue.montant;
+  const tarifs = useTarifsDesContrats(annulees90.map(s => s.contratId).filter((x): x is string => !!x));
+  // Même prévision que « Mon année » (prevision_mois), pour annoncer la même fin de mois.
+  const prevision = usePrevisionMois(`${cleMois}-01`, true) ?? { nbSeances: 0, montant: 0, sansTarif: 0 };
+  const nbPrevues = prevision.nbSeances - prevision.sansTarif;
+  const finDeMoisEstimee = caCourant.total + prevision.montant;
   const enc = encaissements(factures, aujourdhui);
   const brouillonsAValider = brouillons.filter(b => b.periode.slice(0, 7) < cleMois);
   const montantAValider = brouillonsAValider.reduce((t, b) => t + b.totalHt, 0);
@@ -769,8 +772,8 @@ export default function StatsPage() {
           detail={
             <>
               Fin de mois estimée : <span className="font-semibold text-gray-700">{euros(finDeMoisEstimee)}</span>
-              {valeurPrevue.valorisees > 0 && <> avec {valeurPrevue.valorisees} séance{valeurPrevue.valorisees > 1 ? 's' : ''} prévue{valeurPrevue.valorisees > 1 ? 's' : ''}</>}
-              {valeurPrevue.sansTarif > 0 && <span style={{ color: '#B7791F' }}> · {valeurPrevue.sansTarif} sans tarif, non comptée{valeurPrevue.sansTarif > 1 ? 's' : ''}</span>}
+              {nbPrevues > 0 && <> avec {nbPrevues} séance{nbPrevues > 1 ? 's' : ''} prévue{nbPrevues > 1 ? 's' : ''}</>}
+              {prevision.sansTarif > 0 && <span style={{ color: '#B7791F' }}> · {prevision.sansTarif} sans tarif, non comptée{prevision.sansTarif > 1 ? 's' : ''}</span>}
             </>
           }
           valeurs={ca.slice(0, -1).map(m => m.total)}
