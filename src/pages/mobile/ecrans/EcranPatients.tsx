@@ -116,9 +116,9 @@ export function EcranPatients({ vue, onVoirFiche, onChangerVue }: {
 
   const FILTRES: { id: FiltrePatients; label: string; Icone?: TablerIcon }[] = [
     { id: 'tous',   label: 'Tous' },
-    { id: 'ci',     label: 'CI', Icone: IconAlertTriangle },
-    { id: 'bilan',  label: 'Bilan', Icone: IconClipboardText },
     { id: 'seance', label: 'Aujourd\'hui', Icone: IconCalendarEvent },
+    { id: 'bilan',  label: 'Bilan', Icone: IconClipboardText },
+    { id: 'ci',     label: 'Contre-indication', Icone: IconAlertTriangle },
   ];
 
   const VUES: { id: VueBeneficiaires; label: string; nombre: number }[] = [

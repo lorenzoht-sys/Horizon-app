@@ -78,11 +78,11 @@ test.describe('Création d\'un contrat sur mobile (route fusionnée /contrat/nou
       // (second contrat = deux factures le même mois, 21/12/2026) et demande une confirmation.
       const secondContrat = page.getByLabel('Créer quand même un second contrat');
       if (await secondContrat.isVisible()) await secondContrat.check();
-      await page.getByRole('button', { name: 'Créer le contrat et générer les séances' }).click();
-
-      // Le contrat ne génère plus les séances automatiquement : la génération
-      // est passée sur Tournée → Planifier, et le toast le dit.
-      await expect(page.getByText(/Contrat créé\. Allez sur Agenda/)).toBeVisible();
+      // Heure de chaque jour, puis séances réellement placées (22/12/2026 : le bouton l'annonçait sans le faire).
+      await page.getByLabel('Heure du lundi').fill('06:15');
+      await page.getByLabel('Heure du jeudi').fill('06:45');
+      await page.getByRole('button', { name: 'Créer le contrat et placer les séances' }).click();
+      await expect(page.getByText(/Contrat créé, \d+ séances dans l'agenda\./)).toBeVisible({ timeout: 15000 });
 
       // ── Présence après création ────────────────────────────────────────
       // La page redirige vers la fiche : le contrat doit y être visible dans
@@ -98,6 +98,9 @@ test.describe('Création d\'un contrat sur mobile (route fusionnée /contrat/nou
       // ── Nettoyage : uniquement LE contrat créé par ce run ───────────────
       const admin = clientAdminTest();
       if (admin && participantId) {
+        // Séances d'abord : supprimer le contrat les laisserait sans contrat (ON DELETE SET NULL).
+        const { data: contrats } = await admin.from('contrats').select('id').eq('participant_id', participantId).eq('notes', marqueur);
+        for (const { id } of contrats ?? []) await admin.from('seances').delete().eq('contrat_id', id);
         await admin.from('contrats').delete().eq('participant_id', participantId).eq('notes', marqueur);
       }
     }

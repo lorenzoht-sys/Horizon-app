@@ -19,6 +19,7 @@ import ModalNouvelEvenement from '../../../components/agenda/ModalNouvelEvenemen
 import type { CoursCollectif, Participant, Seance, EvenementAgenda, CategorieSeance } from '../../../types';
 import { calculerFutures, planEditerUnique, planEditerSerie, planSupprimerUnique, planSupprimerSerie, planActionSurSelection, avecInfosDeLaReference, executerOperations, optionsPorteePourAction, type MiseAJourSeance } from '../../../lib/planificationManuelle';
 import { CLE_JOUR_PAR_DOW, LABEL_TYPE_EVENEMENT, formatDate as formatDateAgenda, absenceSignaleeAffichable, couleurCategorieDe, LABEL_TYPE, type ChoixSerie } from '../../../lib/agendaCommun';
+import { dateCivileParis } from '../../../lib/tarifsContrats';
 import { URLS_MOBILE } from '../../../lib/routesMobile';
 import { C, card, formatDateLong } from './communs';
 
@@ -75,7 +76,8 @@ function CarteSeanceAgenda({ seance, participant, categorie, avecDate, onOuvrir,
         </button>
         {!estAnnulee && (
           <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
-            {seance.statut === 'planifiee' && (
+            {/* Pas avant le jour même (22/12/2026) : un appui par erreur comptait une séance à venir comme faite, et la facturait. */}
+            {seance.statut === 'planifiee' && seance.date <= dateCivileParis() && (
               <button onClick={onValider} style={{ ...bouton, background: C.primary, color: 'white', border: 'none' }}>✓ Valider</button>
             )}
             <button onClick={onFiche} style={bouton}>👤 Fiche</button>

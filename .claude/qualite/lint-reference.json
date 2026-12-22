@@ -40,7 +40,7 @@
   "src/pages/AdminComptesPage.tsx :: react-hooks/set-state-in-effect": 1,
   "src/pages/assistant/exportPdf.ts :: @typescript-eslint/no-explicit-any": 1,
   "src/pages/BilanDetail.tsx :: @typescript-eslint/no-explicit-any": 10,
-  "src/pages/ContratNouveauPage.tsx :: react-hooks/set-state-in-effect": 2,
+  "src/pages/ContratNouveauPage.tsx :: react-hooks/set-state-in-effect": 1,
   "src/pages/Dashboard.tsx :: react-hooks/set-state-in-effect": 1,
   "src/pages/EspacePatient.tsx :: react-hooks/set-state-in-effect": 1,
   "src/pages/FactureLienPage.tsx :: react-hooks/set-state-in-effect": 1,

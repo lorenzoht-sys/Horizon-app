@@ -1,3 +1,4 @@
+import { dePrenom } from '../../lib/elision';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import type { Bilan, Participant, TestKey } from '../../types';
@@ -278,7 +279,7 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
             </div>
             <div>
               <p className="text-sm font-semibold text-dark">
-                Bilan de {participant.prenom} {participant.nom}
+                Bilan {dePrenom(participant.prenom)} {participant.nom}
               </p>
               <p className="text-xs text-gray-500">
                 {libelleAge(participant.dateNaissance)}

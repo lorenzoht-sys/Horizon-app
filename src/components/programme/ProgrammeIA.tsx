@@ -1,3 +1,4 @@
+import { dePrenom } from '../../lib/elision';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Bot, X, ChevronLeft, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
@@ -73,7 +74,7 @@ export function ConfigIAModal({
             <div style={{ textAlign: 'center', padding: '32px 0' }}>
               <div style={{ fontSize: 32, marginBottom: 12 }}>🤖</div>
               <p style={{ fontSize: 15, fontWeight: 600, color: '#0D2B2B' }}>L'IA génère le programme…</p>
-              <p style={{ fontSize: 13, color: '#94A3B8', marginTop: 6 }}>Analyse du profil de {participant.prenom} en cours (quelques secondes).</p>
+              <p style={{ fontSize: 13, color: '#94A3B8', marginTop: 6 }}>Analyse du profil {dePrenom(participant.prenom)} en cours (quelques secondes).</p>
             </div>
           ) : (
             <>

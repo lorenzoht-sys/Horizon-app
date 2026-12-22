@@ -67,7 +67,7 @@ export function CarteDisponibilites({
     return (
       <div className="carte-fiche bg-white rounded-xl border border-gray-200/60 p-4 shadow-sm">
         <div className="flex items-center justify-between mb-2">
-          <div className="titre-fiche text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400">Disponibilités · Tournée</div>
+          <div className="titre-fiche text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400">Disponibilités</div>
           <button onClick={handleStartEdit}
             className="text-[12px] text-primary hover:underline font-medium flex items-center gap-0.5">
             <Pencil size={10} className="mr-0.5" />{hasData ? 'Modifier' : 'Saisir'}
@@ -89,7 +89,7 @@ export function CarteDisponibilites({
             )}
           </div>
         ) : (
-          <p className="text-[12px] text-gray-400 italic">Aucune disponibilité — cliquez "Saisir" pour renseigner les jours et créneaux utilisés dans la tournée.</p>
+          <p className="text-[12px] text-gray-400 italic">Aucune disponibilité renseignée. Elles servent de repère pour choisir les jours et l'heure d'un contrat.</p>
         )}
       </div>
     );
@@ -102,7 +102,7 @@ export function CarteDisponibilites({
 
   return (
     <div className="carte-fiche bg-white rounded-xl border border-primary/40 p-4 shadow-sm">
-      <div className="titre-fiche text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400 mb-3">Disponibilités · Tournée</div>
+      <div className="titre-fiche text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400 mb-3">Disponibilités</div>
 
       {/* Jours */}
       <div className="mb-3">

@@ -1,3 +1,4 @@
+import { dePrenom } from '../lib/elision';
 import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, Navigate } from 'react-router-dom';
 import type { Participant, Seance, Bilan, Programme, ProgrammeV2, ProgrammeSeanceV2, JourProgramme } from '../types';
@@ -322,7 +323,7 @@ export default function EspacePatient() {
           textAlign: 'center',
           fontSize: 12, fontWeight: 600, color: 'var(--color-teal)',
         }}>
-          👁 Vous consultez l'espace de {participant.prenom} · consultation seule, les actions restent réservées au bénéficiaire
+          👁 Vous consultez l'espace {dePrenom(participant.prenom)} · consultation seule, les actions restent réservées au bénéficiaire
         </div>
       )}
 
