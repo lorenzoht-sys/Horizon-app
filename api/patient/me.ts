@@ -183,17 +183,18 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       .order('date_creation', { ascending: false }),
     // Activités hors programme (tests étalons + exercices libres) : ne
     // jamais exposer un test/exercice non explicitement activé pour ce
-    // participant (sécurité non négociable).
-    supabase.from('tests_etalons_activations')
-      .select('test_id').eq('participant_id', participantId).eq('actif', true),
-    supabase.from('tests_etalons_resultats')
-      .select('id, test_id, valeur, date_test').eq('participant_id', participantId)
-      .order('date_test', { ascending: false }).limit(200),
-    supabase.from('exercices_libres_activations')
-      .select('id, exercice_id, nom, description, consigne_securite, categorie')
-      .eq('participant_id', participantId).eq('actif', true),
-    supabase.from('exercices_libres_validations')
-      .select('exercice_id, date, fait, note').eq('participant_id', participantId)
+    // participant (sécurité non négociable). Les noms d'avant 20261224100000 sont gardés dans la
+    // réponse (test_id, exercice_id…) : l'application déjà installée chez le bénéficiaire les attend.
+    supabase.from('activites_autonomes')
+      .select('test_id:reference').eq('participant_id', participantId).eq('type', 'test').eq('actif', true),
+    supabase.from('activites_autonomes_resultats')
+      .select('id, test_id:reference, valeur, date_test:date').eq('participant_id', participantId).eq('type', 'test')
+      .order('date', { ascending: false }).limit(200),
+    supabase.from('activites_autonomes')
+      .select('id, exercice_id:reference, nom, description, consigne_securite, categorie')
+      .eq('participant_id', participantId).eq('type', 'exercice').eq('actif', true),
+    supabase.from('activites_autonomes_resultats')
+      .select('exercice_id:reference, date, fait, note').eq('participant_id', participantId).eq('type', 'exercice')
       .order('date', { ascending: false }).limit(200),
     // Cours collectifs de CE bénéficiaire (participant_id du JWT), colonnes listées
     // explicitement : la note du praticien et la facturation n'en font jamais

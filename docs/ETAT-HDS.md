@@ -30,7 +30,7 @@ base et stockage dans la même zone) :
   règles d'accès. Sa place reste à trancher : application à part, ou lancé
   dans la même image que le serveur (les deux marchent sans changer le code,
   voir `clevercloud/BETTER-AUTH.md`) ;
-- **PostgreSQL 17**, 53 tables, toutes avec leurs règles d'accès ;
+- **PostgreSQL 17**, 46 tables, toutes avec leurs règles d'accès ;
 - **Cellar**, le stockage des PDF de factures ;
 - **comptes des praticiens** : **Better Auth**, une bibliothèque qui tourne
   dans le serveur, est l'option recommandée par l'hébergeur. Elle remplacerait
@@ -57,7 +57,10 @@ jetable, remplie de données **fictives** :
 | PDF des factures | générés par l'application elle-même, sans les outils propres à Supabase | oui (tests), recette à faire sur Clever Cloud |
 | Copie des PDF de factures | script de copie vers le stockage Clever Cloud (Cellar), contrôlé fichier par fichier | testé sur de faux services, jamais lancé sur les vraies factures |
 
-Chiffres de la base, relevés le 16/12/2026 dans les journaux de la CI (job
+Fin décembre 2026 : **46 tables et 51 règles d'accès**, après la réunion des modèles de programme (#343) et des
+tables jumelles (20261224100000 et 20261225100000).
+
+Chiffres précédents, relevés le 16/12/2026 dans les journaux de la CI (job
 `repetition-cible`, contenu identique à `main` au commit `ea5ca62`) : 65 migrations,
 53 tables (toutes avec leurs règles d'accès), 57 règles d'accès, 69 fonctions,
 70 triggers. Depuis le 14/12, le nettoyage a retiré 3 tables (PR #269 à #274 et

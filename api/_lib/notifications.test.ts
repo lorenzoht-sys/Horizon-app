@@ -11,14 +11,19 @@ interface Abonnement {
 // Simule juste assez de l'API supabase-js pour le code touché par
 // envoyerRappel : select(...).eq(...) sur push_subscriptions, et
 // delete().eq('id', ...) pour la suppression des abonnements expirés.
-function creerSupabaseFake(abonnements: Abonnement[], table = 'push_subscriptions') {
+// `destinataire` : la colonne sur laquelle la lecture DOIT filtrer. Une seule table pour les deux publics depuis
+// 20261224100000 : se tromper de colonne enverrait l'alerte d'un praticien à un bénéficiaire.
+function creerSupabaseFake(abonnements: Abonnement[], destinataire: 'participant_id' | 'praticien_id' = 'participant_id') {
   const deleted: string[] = [];
   const client = {
     from(t: string) {
-      if (t !== table) throw new Error(`table inattendue: ${t}`);
+      if (t !== 'push_subscriptions') throw new Error(`table inattendue: ${t}`);
       return {
         select: () => ({
-          eq: (_col: string, _val: string) => Promise.resolve({ data: abonnements }),
+          eq: (col: string, _val: string) => {
+            if (col !== destinataire) throw new Error(`filtre inattendu: ${col}`);
+            return Promise.resolve({ data: abonnements });
+          },
         }),
         delete: () => ({
           eq: (_col: string, id: string) => {
@@ -199,7 +204,7 @@ describe('envoyerRappel', () => {
 });
 
 // Chantier « push praticien », lot E : miroir d'envoyerRappel ci-dessus,
-// mais sur praticien_push_subscriptions/praticien_id — mêmes cas, plus la
+// mais par praticien_id — mêmes cas, plus la
 // vérification du payload (url variable, contrairement au patient).
 const MESSAGE_PRATICIEN = { titre: 'Horizon', corps: 'Un bénéficiaire a signalé une absence pour sa prochaine séance.', url: '/agenda' };
 
@@ -220,7 +225,7 @@ describe('envoyerAlertePraticien', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const { envoyerAlertePraticien } = await import('./notifications.js');
-    const { client } = creerSupabaseFake([], 'praticien_push_subscriptions');
+    const { client } = creerSupabaseFake([], 'praticien_id');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
 
@@ -243,7 +248,7 @@ describe('envoyerAlertePraticien', () => {
     const { envoyerAlertePraticien } = await import('./notifications.js');
     const { client } = creerSupabaseFake([
       { id: 'abo-interne', endpoint: 'http://10.0.0.5:5432/', p256dh: 'p1', auth_key: 'a1' },
-    ], 'praticien_push_subscriptions');
+    ], 'praticien_id');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
 
@@ -260,7 +265,7 @@ describe('envoyerAlertePraticien', () => {
     vi.doMock('web-push', () => ({ default: { setVapidDetails: vi.fn(), sendNotification } }));
 
     const { envoyerAlertePraticien } = await import('./notifications.js');
-    const { client } = creerSupabaseFake([], 'praticien_push_subscriptions');
+    const { client } = creerSupabaseFake([], 'praticien_id');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
 
@@ -278,7 +283,7 @@ describe('envoyerAlertePraticien', () => {
     const { client, deleted } = creerSupabaseFake([
       { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
       { id: 'abo-2', endpoint: 'https://fcm.googleapis.com/fcm/send/2', p256dh: 'p2', auth_key: 'a2' },
-    ], 'praticien_push_subscriptions');
+    ], 'praticien_id');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
 
@@ -299,7 +304,7 @@ describe('envoyerAlertePraticien', () => {
     const { envoyerAlertePraticien } = await import('./notifications.js');
     const { client } = creerSupabaseFake([
       { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
-    ], 'praticien_push_subscriptions');
+    ], 'praticien_id');
 
     await envoyerAlertePraticien(client, 'praticien-1', { ...MESSAGE_PRATICIEN, tag: 'absence-seance-42' });
 
@@ -320,7 +325,7 @@ describe('envoyerAlertePraticien', () => {
     const { envoyerAlertePraticien } = await import('./notifications.js');
     const { client } = creerSupabaseFake([
       { id: 'abo-secret-1', endpoint: 'https://fcm.googleapis.com/fcm/send/endpoint-tres-specifique', p256dh: 'p1', auth_key: 'a1' },
-    ], 'praticien_push_subscriptions');
+    ], 'praticien_id');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
 
@@ -344,7 +349,7 @@ describe('envoyerAlertePraticien', () => {
     const { envoyerAlertePraticien } = await import('./notifications.js');
     const { client, deleted } = creerSupabaseFake([
       { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
-    ], 'praticien_push_subscriptions');
+    ], 'praticien_id');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
 
@@ -362,7 +367,7 @@ describe('envoyerAlertePraticien', () => {
     const { envoyerAlertePraticien } = await import('./notifications.js');
     const { client, deleted } = creerSupabaseFake([
       { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
-    ], 'praticien_push_subscriptions');
+    ], 'praticien_id');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
 
@@ -382,7 +387,7 @@ describe('envoyerAlertePraticien', () => {
     const { envoyerAlertePraticien } = await import('./notifications.js');
     const { client } = creerSupabaseFake([
       { id: 'abo-1', endpoint: 'https://fcm.googleapis.com/fcm/send/1', p256dh: 'p1', auth_key: 'a1' },
-    ], 'praticien_push_subscriptions');
+    ], 'praticien_id');
 
     const resultat = await envoyerAlertePraticien(client, 'praticien-1', MESSAGE_PRATICIEN);
 

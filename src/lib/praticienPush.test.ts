@@ -32,7 +32,7 @@ describe('praticienEnregistrerAbonnementPush', () => {
     const { client, from, upsert } = fakeSupabase({ error: null });
     const ok = await praticienEnregistrerAbonnementPush(client, 'praticien-1', subscriptionValide);
     expect(ok).toBe(true);
-    expect(from).toHaveBeenCalledWith('praticien_push_subscriptions');
+    expect(from).toHaveBeenCalledWith('push_subscriptions');
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({ praticien_id: 'praticien-1', endpoint: subscriptionValide.endpoint, p256dh: 'clé-p256dh', auth_key: 'clé-auth' }),
       { onConflict: 'praticien_id,endpoint' },
@@ -58,7 +58,7 @@ describe('praticienSupprimerAbonnementPush', () => {
     const { client, from, eq } = fakeSupabase({ error: null });
     const ok = await praticienSupprimerAbonnementPush(client, 'praticien-1', 'https://push.example/abc');
     expect(ok).toBe(true);
-    expect(from).toHaveBeenCalledWith('praticien_push_subscriptions');
+    expect(from).toHaveBeenCalledWith('push_subscriptions');
     expect(eq).toHaveBeenCalledWith('praticien_id', 'praticien-1');
     expect(eq).toHaveBeenCalledWith('endpoint', 'https://push.example/abc');
   });

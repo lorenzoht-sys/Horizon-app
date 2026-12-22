@@ -47,12 +47,16 @@ export async function validateStructureToken(supabase: SupabaseClient, token: st
   };
 }
 
+const EVENEMENT_ACCES_STRUCTURE = 'structure_acces';
+
 // Journalisation des accès
-// (table supabase/migrations/20260613_structure_access_logs.sql).
+// (journal commun audit_logs, colonne structure_id, depuis 20261224100000).
 export async function logStructureAccess(supabase: SupabaseClient, structureId: string, ip: string): Promise<void> {
   // Un échec d'écriture ne bloque pas le portail, mais ne passe plus inaperçu (2026-12-18) : un trou
   // dans ce journal fausse aussi le rate-limit, qui compte ses lignes. Code seul, jamais l'IP.
-  const { error } = await supabase.from('structure_access_logs').insert({ structure_id: structureId, ip });
+  const { error } = await supabase.from('audit_logs').insert({
+    event_type: EVENEMENT_ACCES_STRUCTURE, structure_id: structureId, ip, success: true,
+  });
   if (error) console.error(`[structure] journal d'accès non écrit (code ${error.code ?? 'inconnu'})`);
 }
 
@@ -64,7 +68,7 @@ export async function logStructureAccess(supabase: SupabaseClient, structureId: 
 // laissent donc une marge large à un établissement dont plusieurs postes
 // rechargent en même temps.
 //
-// Aucune table nouvelle : structure_access_logs journalise déjà chaque accès
+// Aucune table nouvelle : le journal des accès enregistre déjà chaque accès
 // réussi, il suffit de compter. Un jeton invalide ne journalise rien et n'est
 // donc pas compté ; il ne renvoie de toute façon aucune donnée.
 export const STRUCTURE_RATE_LIMIT_MAX = 60;
@@ -76,10 +80,11 @@ const STRUCTURE_RATE_LIMIT_WINDOW_SECONDS = 60;
 export async function checkStructureRateLimit(supabase: SupabaseClient, structureId: string): Promise<boolean> {
   const since = new Date(Date.now() - STRUCTURE_RATE_LIMIT_WINDOW_SECONDS * 1000).toISOString();
   const { count, error } = await supabase
-    .from('structure_access_logs')
+    .from('audit_logs')
     .select('id', { count: 'exact', head: true })
+    .eq('event_type', EVENEMENT_ACCES_STRUCTURE)
     .eq('structure_id', structureId)
-    .gte('accessed_at', since);
+    .gte('created_at', since);
   if (error) console.error(`[structure] comptage du rate-limit en échec, requête laissée passer (code ${error.code ?? 'inconnu'})`);
   return (count ?? 0) < STRUCTURE_RATE_LIMIT_MAX;
 }

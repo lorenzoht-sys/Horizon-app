@@ -2,8 +2,9 @@
 //
 // Une règle par table au lieu d'une par commande (migration 20261218100000_regles_regroupees.sql), contre
 // une VRAIE pile Supabase locale :
-//   * evenements_agenda, indisponibilites, praticien_push_subscriptions, praticiens et zones_geographiques
-//     n'ont plus que proprietaire_<table> ; tm6_variantes a proprietaire_tm6_variantes et sa lecture
+//   * evenements_agenda, indisponibilites, praticiens et zones_geographiques n'ont plus que
+//     proprietaire_<table> ; push_subscriptions a en plus la lecture des appareils de SES bénéficiaires
+//     (20261224100000, voir tables-jumelles.spec.ts) ; tm6_variantes a proprietaire_tm6_variantes et sa lecture
 //     ouverte praticien_select_tm6_variantes ;
 //   * le propriétaire lit, ajoute, modifie et supprime ses lignes ; un autre praticien ne voit ni ne
 //     touche rien, n'écrit rien au nom du propriétaire, et le propriétaire ne donne pas sa ligne à un
@@ -24,7 +25,7 @@ import { API_URL, clesLocales, creerPraticien, pg, pileDisponible, type Praticie
 const DISPONIBLE = await pileDisponible();
 const decrire = describe.skipIf(!DISPONIBLE);
 
-type TablePraticien = 'evenements_agenda' | 'indisponibilites' | 'praticien_push_subscriptions' | 'zones_geographiques' | 'tm6_variantes';
+type TablePraticien = 'evenements_agenda' | 'indisponibilites' | 'push_subscriptions' | 'zones_geographiques' | 'tm6_variantes';
 
 /** Une ligne minimale de chaque table, au nom du praticien donné. */
 const LIGNE: Record<TablePraticien, (praticienId: string) => Record<string, unknown>> = {
@@ -32,7 +33,7 @@ const LIGNE: Record<TablePraticien, (praticienId: string) => Record<string, unkn
     praticien_id: praticienId, type: 'autre', titre: 'Règles regroupées', date: '2099-02-01', heure_debut: '10:00', heure_fin: '11:00',
   }),
   indisponibilites: praticienId => ({ praticien_id: praticienId, jour: 'lundi', heure_debut: '10:00', heure_fin: '11:00', label: 'Règles regroupées' }),
-  praticien_push_subscriptions: praticienId => ({
+  push_subscriptions: praticienId => ({
     praticien_id: praticienId, endpoint: `https://push.invalid/${randomUUID()}`, p256dh: 'cle-test', auth_key: 'auth-test',
   }),
   zones_geographiques: praticienId => ({ praticien_id: praticienId, nom: 'Règles regroupées' }),
@@ -42,7 +43,7 @@ const LIGNE: Record<TablePraticien, (praticienId: string) => Record<string, unkn
 const MODIF: Record<TablePraticien, Record<string, unknown>> = {
   evenements_agenda: { titre: 'Modifié' },
   indisponibilites: { label: 'Modifié' },
-  praticien_push_subscriptions: { user_agent: 'Modifié' },
+  push_subscriptions: { user_agent: 'Modifié' },
   zones_geographiques: { nom: 'Modifié' },
   tm6_variantes: { nom: 'Modifié (test)' },
 };
@@ -76,6 +77,9 @@ decrire('Une règle par table : accès du propriétaire inchangés, rien pour le
         qual: t === 'praticiens' ? '(id = auth.uid())' : '(praticien_id = auth.uid())',
         with_check: t === 'praticiens' ? '(id = auth.uid())' : '(praticien_id = auth.uid())',
       };
+      if (t === 'push_subscriptions') {
+        return [{ tablename: t, policyname: 'lecture_beneficiaire_push_subscriptions', cmd: 'SELECT', roles: '{authenticated}', qual: 'acces_participant(participant_id)', with_check: null }, proprietaire];
+      }
       return t === 'tm6_variantes'
         ? [{ tablename: t, policyname: 'praticien_select_tm6_variantes', cmd: 'SELECT', roles: '{authenticated}', qual: 'true', with_check: null }, proprietaire]
         : [proprietaire];

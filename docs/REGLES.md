@@ -492,6 +492,9 @@ vert sans rien vérifier, ce qui est pire qu'un échec.
 
 ## Procédure de purge RGPD sur `audit_logs`
 
+Depuis `20261224100000`, ce journal contient aussi les accès au portail des structures
+(`event_type = 'structure_acces'`, colonne `structure_id`) : la purge ci-dessous les couvre.
+
 Depuis `20260817_securite_03_audit_logs_immuable.sql`, la table `public.audit_logs`
 est protégée par un trigger `BEFORE UPDATE OR DELETE` (`trg_audit_logs_immuable`)
 qui lève systématiquement une exception — y compris pour `service_role`, qui

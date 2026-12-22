@@ -1,7 +1,7 @@
 // POST /api/patient/activite
 // Enregistre une activité autonome du patient. Le champ `type` discrimine :
 //   'test-etalon'    → résultat chronométré (insert non modifiable)
-//   'exercice-libre' → case togglable (upsert sur participant+exercice+date)
+//   'exercice-libre' → case togglable (une ligne par exercice et par jour)
 //   'cours-presence' → réponse « Je viens / Je ne viens pas » à un cours collectif
 //   'seance-absence' → signale (ou annule le signalement d') une absence pour
 //                       la prochaine séance individuelle planifiée
@@ -20,6 +20,7 @@
 // participant_id provient exclusivement du JWT, jamais du body.
 
 import { getServiceClient, lireJetonPatient, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken, getClientIp, logAuditEvent, type AuditEventType } from '../_lib/patientAuth.js';
+import { enregistrerValidationExercice } from '../_lib/activitesAutonomes.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import {
@@ -116,10 +117,11 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     }
 
     const { data: activation } = await supabase
-      .from('tests_etalons_activations')
+      .from('activites_autonomes')
       .select('actif')
       .eq('participant_id', participantId)
-      .eq('test_id', testId)
+      .eq('type', 'test')
+      .eq('reference', testId)
       .maybeSingle();
 
     if (!activation?.actif) {
@@ -127,11 +129,12 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       return res.status(403).json({ error: 'Ce test n\'est pas activé pour ce patient' });
     }
 
-    const { error: insErr } = await supabase.from('tests_etalons_resultats').insert({
+    const { error: insErr } = await supabase.from('activites_autonomes_resultats').insert({
       participant_id: participantId,
-      test_id: testId,
+      type: 'test',
+      reference: testId,
       valeur,
-      date_test: dateTest ?? new Date().toISOString().split('T')[0],
+      date: dateTest ?? new Date().toISOString().split('T')[0],
     });
 
     if (insErr) {
@@ -347,10 +350,11 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   }
 
   const { data: activation } = await supabase
-    .from('exercices_libres_activations')
+    .from('activites_autonomes')
     .select('actif')
     .eq('participant_id', participantId)
-    .eq('exercice_id', exerciceId)
+    .eq('type', 'exercice')
+    .eq('reference', exerciceId)
     .maybeSingle();
 
   if (!activation?.actif) {
@@ -358,15 +362,15 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     return res.status(403).json({ error: 'Cet exercice n\'est pas activé pour ce patient' });
   }
 
-  const { error: upsertErr } = await supabase.from('exercices_libres_validations').upsert({
+  const { error: enregistrementErr } = await enregistrerValidationExercice(supabase, {
     participant_id: participantId,
-    exercice_id: exerciceId,
-    date: date ?? new Date().toISOString().split('T')[0],
+    reference: exerciceId,
+    date: typeof date === 'string' ? date : new Date().toISOString().split('T')[0],
     fait: fait ?? true,
     note: typeof note === 'string' && note.trim() ? note.trim() : null,
-  }, { onConflict: 'participant_id,exercice_id,date' });
+  });
 
-  if (upsertErr) {
+  if (enregistrementErr) {
     await logAuditEvent(supabase, 'patient_exercice_libre_submit', participantId, getClientIp(req), false);
     return res.status(500).json({ error: 'Erreur enregistrement' });
   }

@@ -4,7 +4,7 @@
 // documents partagés, infos de contact du praticien) pour la structure
 // correspondant au token transmis dans l'en-tête "x-structure-token". Le token est validé côté serveur
 // (clé service_role) et chaque accès est journalisé
-// (supabase/migrations/20260613_structure_access_logs.sql).
+// (audit_logs, api/_lib/structureAuth.ts).
 
 import { getServiceClient, getClientIp } from '../_lib/patientAuth.js';
 import { validateStructureToken, logStructureAccess, getStructureToken, checkStructureRateLimit } from '../_lib/structureAuth.js';

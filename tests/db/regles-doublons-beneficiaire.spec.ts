@@ -1,6 +1,6 @@
 // tests/db/regles-doublons-beneficiaire.spec.ts
 //
-// Une seule règle d'accès sur dix tables rattachées à un bénéficiaire (migration
+// Une seule règle d'accès sur les tables rattachées à un bénéficiaire (migration
 // 20261219100000_regles_doublons_beneficiaire.sql), contre une VRAIE pile Supabase locale :
 //   * chaque table n'a plus que acces_beneficiaire_<table> ou lecture_beneficiaire_<table> ;
 //   * le praticien du bénéficiaire lit (et, sur les tables qu'il gère, ajoute, modifie et supprime) ;
@@ -21,22 +21,19 @@ const decrire = describe.skipIf(!DISPONIBLE);
 
 /** Règle gardée, par table. */
 const REGLE = {
+  activites_autonomes: 'acces_beneficiaire_activites_autonomes',
+  activites_autonomes_resultats: 'lecture_beneficiaire_activites_autonomes_resultats',
   audit_logs: 'lecture_beneficiaire_audit_logs',
   documents_patient: 'acces_beneficiaire_documents_patient',
-  exercices_libres_activations: 'acces_beneficiaire_exercices_libres_activations',
-  exercices_libres_validations: 'lecture_beneficiaire_exercices_libres_validations',
-  push_subscriptions: 'lecture_beneficiaire_push_subscriptions',
   rappels_envoyes: 'lecture_beneficiaire_rappels_envoyes',
   retours_seance: 'lecture_beneficiaire_retours_seance',
   tarifs_contrats: 'acces_beneficiaire_tarifs_contrats',
-  tests_etalons_activations: 'acces_beneficiaire_tests_etalons_activations',
-  tests_etalons_resultats: 'lecture_beneficiaire_tests_etalons_resultats',
 } as const;
 
 /** Code Postgres d'une écriture refusée par la RLS : toute autre erreur ne prouverait rien. */
 const REFUS_RLS = '42501';
 
-decrire('Une seule règle d\'accès sur dix tables du bénéficiaire', () => {
+decrire('Une seule règle d\'accès sur les tables du bénéficiaire', () => {
   const { service, anon } = clesLocales() ?? { service: 'absente', anon: 'absente' };
   const serviceClient = createClient(API_URL, service, { auth: { persistSession: false }, realtime: { transport: class {} as unknown as typeof WebSocket } });
   let A: Praticien;
@@ -69,14 +66,12 @@ decrire('Une seule règle d\'accès sur dix tables du bénéficiaire', () => {
     const lignes: Record<string, Record<string, unknown>> = {
       documents_patient: { participant_id: pA, titre: 'Doublons', contenu: 'Texte' },
       tarifs_contrats: { contrat_id: contratA, tarif_seance: 45, date_debut_validite: '2099-02-01' },
-      exercices_libres_activations: { participant_id: pA, praticien_id: A.id, exercice_id: `ex-${randomUUID()}`, nom: 'Doublons' },
-      tests_etalons_activations: { participant_id: pA, praticien_id: A.id, test_id: `test-${randomUUID()}` },
+      activites_autonomes: { participant_id: pA, praticien_id: A.id, type: 'exercice', reference: `ex-${randomUUID()}`, nom: 'Doublons' },
     };
     const modif: Record<string, Record<string, unknown>> = {
       documents_patient: { titre: 'Modifié' },
       tarifs_contrats: { tarif_seance: 50 },
-      exercices_libres_activations: { actif: false },
-      tests_etalons_activations: { actif: false },
+      activites_autonomes: { actif: false },
     };
     for (const [table, ligne] of Object.entries(lignes)) {
       const ajout = await A.client.from(table).insert(ligne).select('id').single();
@@ -110,10 +105,9 @@ decrire('Une seule règle d\'accès sur dix tables du bénéficiaire', () => {
         ids[table] = String(rows[0]?.id);
       };
       await ajout('audit_logs', `INSERT INTO public.audit_logs (event_type, participant_id, ip, success) VALUES ('test_doublons', $1, '0.0.0.0', true) RETURNING id`, [pA]);
-      await ajout('exercices_libres_validations', `INSERT INTO public.exercices_libres_validations (participant_id, exercice_id, date) VALUES ($1, 'ex-doublons', '2099-02-01') RETURNING id`, [pA]);
+      await ajout('activites_autonomes_resultats', `INSERT INTO public.activites_autonomes_resultats (participant_id, type, reference, date, fait) VALUES ($1, 'exercice', 'ex-doublons', '2099-02-01', true) RETURNING id`, [pA]);
       await ajout('push_subscriptions', `INSERT INTO public.push_subscriptions (participant_id, endpoint, p256dh, auth_key) VALUES ($1, $2, 'cle-test', 'auth-test') RETURNING id`, [pA, `https://push.invalid/${randomUUID()}`]);
       await ajout('rappels_envoyes', `INSERT INTO public.rappels_envoyes (participant_id, type) VALUES ($1, 'rappel_seance') RETURNING id`, [pA]);
-      await ajout('tests_etalons_resultats', `INSERT INTO public.tests_etalons_resultats (participant_id, test_id, valeur, date_test) VALUES ($1, 'test-doublons', 10, '2099-02-01') RETURNING id`, [pA]);
       await ajout('retours_seance', `INSERT INTO public.retours_seance (participant_id, praticien_id, date, borg_rpe, bien_etre) VALUES ($1, $2, '2099-02-01', 5, 3) RETURNING id`, [pA, A.id]);
     });
     for (const [table, id] of Object.entries(ids)) {
@@ -124,8 +118,8 @@ decrire('Une seule règle d\'accès sur dix tables du bénéficiaire', () => {
 
   it('refusé désormais : une activation au nom d\'un autre praticien', async () => {
     const auNomDeB: { table: string; ligne: Record<string, unknown> }[] = [
-      { table: 'exercices_libres_activations', ligne: { participant_id: pA, praticien_id: B.id, exercice_id: `ex-${randomUUID()}`, nom: 'Doublons' } },
-      { table: 'tests_etalons_activations', ligne: { participant_id: pA, praticien_id: B.id, test_id: `test-${randomUUID()}` } },
+      { table: 'activites_autonomes', ligne: { participant_id: pA, praticien_id: B.id, type: 'exercice', reference: `ex-${randomUUID()}`, nom: 'Doublons' } },
+      { table: 'activites_autonomes', ligne: { participant_id: pA, praticien_id: B.id, type: 'test', reference: `test-${randomUUID()}` } },
     ];
     for (const { table, ligne } of auNomDeB) {
       expect((await A.client.from(table).insert(ligne)).error?.code, `${table} : A écrit au nom de B`).toBe(REFUS_RLS);

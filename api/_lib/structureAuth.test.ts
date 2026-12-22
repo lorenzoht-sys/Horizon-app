@@ -4,7 +4,7 @@ import { checkStructureRateLimit, STRUCTURE_RATE_LIMIT_MAX } from './structureAu
 
 // Faux client : enregistre la requête de comptage et renvoie le compte voulu.
 function fauxClient(count: number | null) {
-  const vu: { table?: string; structureId?: unknown; depuis?: unknown; options?: unknown } = {};
+  const vu: { table?: string; filtres: [string, unknown][]; depuis?: unknown; options?: unknown } = { filtres: [] };
   const client = {
     from(table: string) {
       vu.table = table;
@@ -12,14 +12,13 @@ function fauxClient(count: number | null) {
         select(_colonnes: string, options: unknown) {
           vu.options = options;
           return {
-            eq(_colonne: string, valeur: unknown) {
-              vu.structureId = valeur;
-              return {
-                gte(_c: string, depuis: unknown) {
-                  vu.depuis = depuis;
-                  return Promise.resolve({ count });
-                },
-              };
+            eq(colonne: string, valeur: unknown) {
+              vu.filtres.push([colonne, valeur]);
+              return this;
+            },
+            gte(_c: string, depuis: unknown) {
+              vu.depuis = depuis;
+              return Promise.resolve({ count });
             },
           };
         },
@@ -40,8 +39,8 @@ describe('checkStructureRateLimit', () => {
     const { client, vu } = fauxClient(3);
     const avant = Date.now();
     await checkStructureRateLimit(client, 'structure-42');
-    expect(vu.table).toBe('structure_access_logs');
-    expect(vu.structureId).toBe('structure-42');
+    expect(vu.table).toBe('audit_logs');
+    expect(vu.filtres).toEqual([['event_type', 'structure_acces'], ['structure_id', 'structure-42']]);
     expect(vu.options).toEqual({ count: 'exact', head: true });
     const ecart = avant - new Date(String(vu.depuis)).getTime();
     expect(ecart).toBeGreaterThanOrEqual(59_000);

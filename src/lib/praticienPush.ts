@@ -1,6 +1,6 @@
 // Abonnement du PRATICIEN aux notifications push — écriture DIRECTE Supabase
 // (RLS praticien_id = auth.uid(), voir migration
-// 20260929_praticien_push_subscriptions.sql), sans route serverless : le
+// 20261224100000_tables_jumelles_etape_1.sql), sans route serverless : le
 // praticien a déjà une session Supabase authentifiée, contrairement au
 // bénéficiaire (jeton JWT maison, voir src/lib/patientApi.ts) qui doit
 // passer par /api/patient/push-subscribe avec la clé service_role.
@@ -24,7 +24,7 @@ export async function praticienEnregistrerAbonnementPush(
   const authKey = subscription.keys?.auth;
   if (!endpoint || !p256dh || !authKey) return false;
 
-  const { error } = await supabase.from('praticien_push_subscriptions').upsert(
+  const { error } = await supabase.from('push_subscriptions').upsert(
     {
       praticien_id: praticienId,
       endpoint,
@@ -43,7 +43,7 @@ export async function praticienSupprimerAbonnementPush(
   endpoint: string,
 ): Promise<boolean> {
   const { error } = await supabase
-    .from('praticien_push_subscriptions')
+    .from('push_subscriptions')
     .delete()
     .eq('praticien_id', praticienId)
     .eq('endpoint', endpoint);
