@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Bilan, Seance } from '../types';
-import { supabase } from '../lib/supabase';
+import { listerSuiviDeMesBilans } from '../lib/acces/mesDonnees';
 import { contextesBilans, type ContexteBilan } from '../lib/tableauDeBord';
 import { dbToBilansAuto } from '../lib/mappers';
 import { useCategoriesSeance } from './useCategoriesSeance';
@@ -13,17 +13,13 @@ import { useCategoriesSeance } from './useCategoriesSeance';
 type Reglage = Pick<ContexteBilan, 'suivi' | 'frequenceMois' | 'datePonctuel'>;
 
 /**
- * Suivi des bilans réglé sur chaque fiche (bilans_auto), par bénéficiaire. Lecture en select('*') :
- * les colonnes suivi et date_ponctuel (migration 20261130100000) peuvent ne pas exister encore, et
- * une colonne nommée absente ferait répondre 400 à toute la requête.
+ * Suivi des bilans réglé sur chaque fiche (bilans_auto), par bénéficiaire.
  */
 function useReglagesBilans(version: number): ReadonlyMap<string, Reglage> {
   const [reglages, setReglages] = useState<ReadonlyMap<string, Reglage>>(new Map());
   useEffect(() => {
     let annule = false;
-    supabase
-      .from('bilans_auto')
-      .select('*')
+    listerSuiviDeMesBilans()
       .then(({ data, error }) => {
         if (annule) return;
         if (error) { console.error('Erreur chargement du suivi des bilans:', error); return; }
