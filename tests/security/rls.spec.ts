@@ -95,6 +95,14 @@ const HAS_STAGING_ENV = Boolean(URL && ANON_KEY && SERVICE_KEY && PATIENT_SECRET
 // Toute table `public` qui n'est ni ici ni dans TABLE_OVERRIDES tombe dans
 // le test "UNKNOWN OWNERSHIP" ci-dessous et fait échouer la CI.
 const EXCLUDED_TABLES: Record<string, string> = {
+  // Réunies avec leur jumelle par 20261224100000, testée ci-dessous. Encore présentes tant que l'étape 2
+  // (20261225100000) n'est pas appliquée au staging : retirer ces six lignes ensuite.
+  tests_etalons_activations: 'table en cours de retrait (20261225100000)',
+  tests_etalons_resultats: 'table en cours de retrait (20261225100000)',
+  exercices_libres_activations: 'table en cours de retrait (20261225100000)',
+  exercices_libres_validations: 'table en cours de retrait (20261225100000)',
+  praticien_push_subscriptions: 'table en cours de retrait (20261225100000)',
+  structure_access_logs: 'table en cours de retrait (20261225100000)',
   // Pas de donnée de santé, catalogue de référence partagé par design :
   // lecture ouverte à tout praticien connecté, donc le test générique de
   // cloisonnement en LECTURE ne s'y applique pas. L'écriture, elle, EST
@@ -230,11 +238,10 @@ const TABLES_PRATICIEN_DIRECT = [
 // suppression et insertion croisées). Le describe « Lot H » vérifie que
 // chacune a bien ses tests : cette liste ne peut pas mentir.
 const TABLES_TESTS_DEDIES = [
-  'seances_patient', 'exercices_realises', 'retours_seance', 'tests_etalons_activations',
-  'tests_etalons_resultats', 'exercices_libres_activations', 'exercices_libres_validations',
+  'seances_patient', 'exercices_realises', 'retours_seance', 'activites_autonomes',
+  'activites_autonomes_resultats',
   'documents_partages', 'push_subscriptions', 'rappel_preferences', 'rappels_envoyes',
-  'structure_access_logs',
-  'praticien_push_subscriptions', 'participations_cours_collectifs',
+  'participations_cours_collectifs',
 ] as const;
 
 // Fuites RÉELLES constatées par ce harnais et non encore corrigées (une
@@ -244,7 +251,7 @@ const TABLES_TESTS_DEDIES = [
 // alors l'entrée). Toute entrée est une FUITE CONSTATÉE, à traiter.
 const FUITES_CONSTATEES: Record<string, string> = {
   // Historique : quatre fuites d'écriture constatées ici le 2026-10-27 (PR
-  // #164) — tests_etalons_activations, exercices_libres_activations,
+  // #164) — activites_autonomes (deux tables à l'époque),
   // rappel_preferences (B rattachait sa ligne au bénéficiaire de A) et
   // participations_cours_collectifs (B inscrivait son bénéficiaire au cours
   // de A). Fermées par la migration 20261102100000_rls_ecriture_beneficiaire_
@@ -460,7 +467,7 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
     });
   });
 
-  // praticien_push_subscriptions n'a pas de colonne updated_at (create/delete
+  // push_subscriptions (appareils du praticien, praticien_id) n'a pas de colonne updated_at (create/delete
   // seulement, jamais d'update en usage réel — un réabonnement du même
   // appareil passe par upsert onConflict, pas par une modification en place)
   // : le UPDATE générique du bloc ci-dessus passerait pour la mauvaise raison
@@ -470,11 +477,11 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
   // cette table a une RLS plus permissive que ses voisines (authenticated en
   // écriture directe, pas seulement service_role) : un test purement négatif
   // ne détecterait pas une policy mal écrite qui bloquerait tout le monde.
-  describe('praticien_push_subscriptions (chantier push praticien, lot 1)', () => {
+  describe('push_subscriptions, appareils du praticien (chantier push praticien, lot 1)', () => {
     it("praticien A peut créer, lire et supprimer directement sa propre ligne", async () => {
       const endpoint = `https://rls-spec-test.example/${Date.now()}`;
       const { data: inserted, error: insertErr } = await clientA
-        .from('praticien_push_subscriptions')
+        .from('push_subscriptions')
         .insert({ praticien_id: praticienAId, endpoint, p256dh: 'p256dh-test', auth_key: 'auth-test' })
         .select('id')
         .single();
@@ -482,7 +489,7 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
       expect(inserted?.id).toBeDefined();
 
       const { data: lu, error: lireErr } = await clientA
-        .from('praticien_push_subscriptions')
+        .from('push_subscriptions')
         .select('id')
         .eq('endpoint', endpoint);
       expect(lireErr).toBeNull();
@@ -492,9 +499,9 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
       // Content-Range sur un DELETE non vérifiée pour cette table (contexte
       // différent du UPDATE générique ci-dessus, déjà éprouvé lui) — une
       // relecture après coup est sans ambiguïté.
-      const { error: deleteErr } = await clientA.from('praticien_push_subscriptions').delete().eq('endpoint', endpoint);
+      const { error: deleteErr } = await clientA.from('push_subscriptions').delete().eq('endpoint', endpoint);
       expect(deleteErr, `praticien A n'a pas pu supprimer sa propre ligne : ${deleteErr?.message}`).toBeNull();
-      const { data: apresSuppression } = await clientA.from('praticien_push_subscriptions').select('id').eq('endpoint', endpoint);
+      const { data: apresSuppression } = await clientA.from('push_subscriptions').select('id').eq('endpoint', endpoint);
       expect(apresSuppression ?? [], 'la ligne doit avoir disparu après suppression').toHaveLength(0);
     });
 
@@ -505,7 +512,7 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
       // pas de route serverless d'abonnement dans ce lot), donc `admin` ne
       // peut pas jouer ce rôle de fixture ici comme ailleurs dans ce fichier.
       const { data: ligneA, error: insertErr } = await clientA
-        .from('praticien_push_subscriptions')
+        .from('push_subscriptions')
         .insert({ praticien_id: praticienAId, endpoint, p256dh: 'p256dh-test', auth_key: 'auth-test' })
         .select('id')
         .single();
@@ -513,17 +520,17 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
 
       try {
         const { data: lu } = await clientB
-          .from('praticien_push_subscriptions')
+          .from('push_subscriptions')
           .select('*')
           .eq('praticien_id', praticienAId);
         expect(lu ?? [], `praticien B a lu ${(lu ?? []).length} ligne(s) de praticien A`).toHaveLength(0);
 
-        await clientB.from('praticien_push_subscriptions').delete().eq('praticien_id', praticienAId);
-        const { data: intacte } = await admin.from('praticien_push_subscriptions').select('id').eq('id', ligneA!.id);
+        await clientB.from('push_subscriptions').delete().eq('praticien_id', praticienAId);
+        const { data: intacte } = await admin.from('push_subscriptions').select('id').eq('id', ligneA!.id);
         expect(intacte ?? [], 'la ligne de praticien A doit être intacte après la tentative de praticien B').toHaveLength(1);
       } finally {
         // Nettoyage par identifiant précis (pas un eq(praticien_id) large).
-        if (ligneA?.id) await admin.from('praticien_push_subscriptions').delete().eq('id', ligneA.id);
+        if (ligneA?.id) await admin.from('push_subscriptions').delete().eq('id', ligneA.id);
       }
     });
   });
@@ -1003,7 +1010,6 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
   describe('Lot H — cloisonnement A ↔ B des tables sans test dédié', () => {
     let pA: string;  // bénéficiaire fictif de praticien A
     let pA2: string; // second bénéficiaire fictif de A, sans préférence de rappel
-    let structureA: string;
     const nonce = () => `rls-spec-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const rgpd = { consentementObtenu: true, droitAcces: true, droitRectification: true, droitEffacement: true, methodeConsentement: 'ecrit', consentementDate: new Date().toISOString().slice(0, 10) };
 
@@ -1017,23 +1023,17 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
       };
       pA = await creer('RLS-Spec Lot H');
       pA2 = await creer('RLS-Spec Lot H bis');
-      const { data: s, error: sErr } = await admin.from('structures')
-        .insert({ praticien_id: praticienAId, nom: 'RLS-Spec structure', contact_email: 'rls-spec@example.invalid' })
-        .select('id').single();
-      if (sErr || !s) throw new Error(`Structure fictive de A impossible à créer : ${sErr?.message}`);
-      structureA = s.id;
     }, 60_000);
 
     afterAll(async () => {
       // Par identifiant précis ; les lignes enfants partent par ON DELETE CASCADE.
-      if (structureA) await admin.from('structures').delete().eq('id', structureA);
       for (const id of [pA, pA2]) if (id) await admin.from('participants').delete().eq('id', id);
     });
 
     type Ligne = Record<string, unknown>;
     interface Cas {
       table: string;
-      /** Clé primaire (id uuid par défaut ; bigint pour structure_access_logs). */
+      /** Clé primaire : id. */
       ligneA: () => Promise<Ligne> | Ligne;
       /** Colonne modifiée par la tentative de B, et la valeur qu'il essaie d'y mettre. */
       modif: [string, unknown];
@@ -1084,28 +1084,20 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
         ],
       },
       {
-        table: 'tests_etalons_activations', lectureA: true, modif: ['actif', false],
-        ligneA: () => ({ participant_id: pA, praticien_id: praticienAId, test_id: nonce(), actif: true }),
-        insertionsB: () => { const n1 = nonce(); return [
-          { ligne: { participant_id: pA, praticien_id: praticienAId, test_id: n1 }, filtre: { test_id: n1 }, note: 'praticien_id de A' },
+        table: 'activites_autonomes', lectureA: true, modif: ['nom', 'modifie-par-B'],
+        ligneA: () => ({ participant_id: pA, praticien_id: praticienAId, type: 'exercice', reference: nonce(), nom: 'RLS-SPEC' }),
+        insertionsB: () => { const n1 = nonce(); const n2 = nonce(); return [
+          { ligne: { participant_id: pA, praticien_id: praticienAId, type: 'exercice', reference: n1, nom: 'RLS-SPEC B' }, filtre: { reference: n1 }, note: 'exercice, praticien_id de A' },
+          { ligne: { participant_id: pA, praticien_id: praticienAId, type: 'test', reference: n2 }, filtre: { reference: n2 }, note: 'test, praticien_id de A' },
         ]; },
       },
       {
-        table: 'tests_etalons_resultats', lectureA: true, modif: ['valeur', 99],
-        ligneA: () => ({ participant_id: pA, test_id: nonce(), valeur: 3, date_test: '2099-01-01' }),
-        insertionsB: () => { const n = nonce(); return [{ ligne: { participant_id: pA, test_id: n, valeur: 1, date_test: '2099-01-02' }, filtre: { test_id: n }, note: 'résultat sur le bénéficiaire de A' }]; },
-      },
-      {
-        table: 'exercices_libres_activations', lectureA: true, modif: ['nom', 'modifie-par-B'],
-        ligneA: () => ({ participant_id: pA, praticien_id: praticienAId, exercice_id: nonce(), nom: 'RLS-SPEC' }),
-        insertionsB: () => { const n1 = nonce(); return [
-          { ligne: { participant_id: pA, praticien_id: praticienAId, exercice_id: n1, nom: 'RLS-SPEC B' }, filtre: { exercice_id: n1 }, note: 'praticien_id de A' },
+        table: 'activites_autonomes_resultats', lectureA: true, modif: ['note', 'modifie-par-B'],
+        ligneA: () => ({ participant_id: pA, type: 'exercice', reference: nonce(), date: '2099-01-01', fait: true }),
+        insertionsB: () => { const n1 = nonce(); const n2 = nonce(); return [
+          { ligne: { participant_id: pA, type: 'exercice', reference: n1, date: '2099-01-02', fait: true }, filtre: { reference: n1 }, note: 'validation sur le bénéficiaire de A' },
+          { ligne: { participant_id: pA, type: 'test', reference: n2, date: '2099-01-02', valeur: 1 }, filtre: { reference: n2 }, note: 'résultat sur le bénéficiaire de A' },
         ]; },
-      },
-      {
-        table: 'exercices_libres_validations', lectureA: true, modif: ['note', 'modifie-par-B'],
-        ligneA: () => ({ participant_id: pA, exercice_id: nonce(), date: '2099-01-01', fait: true }),
-        insertionsB: () => { const n = nonce(); return [{ ligne: { participant_id: pA, exercice_id: n, date: '2099-01-02', fait: true }, filtre: { exercice_id: n }, note: 'validation sur le bénéficiaire de A' }]; },
       },
       {
         table: 'documents_partages', lectureA: true, modif: ['contenu', 'modifie-par-B'],
@@ -1131,17 +1123,12 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
         ligneA: () => ({ participant_id: pA, type: 'rappel_seance', reference_id: crypto.randomUUID() }),
         insertionsB: () => { const r = crypto.randomUUID(); return [{ ligne: { participant_id: pA, type: 'rappel_seance', reference_id: r }, filtre: { reference_id: r }, note: 'rappel sur le bénéficiaire de A' }]; },
       },
-      {
-        table: 'structure_access_logs', lectureA: true, modif: ['ip', '198.51.100.99'],
-        ligneA: () => ({ structure_id: structureA, ip: '203.0.113.10' }),
-        insertionsB: () => { const ip = `203.0.113.${Math.floor(Math.random() * 200) + 20}-${nonce()}`; return [{ ligne: { structure_id: structureA, ip }, filtre: { ip }, note: 'journal sur la structure de A' }]; },
-      },
     ];
 
     it('chaque table de TABLES_TESTS_DEDIES a bien ses tests de cloisonnement dans ce bloc', () => {
       const couvertes = new Set<string>([
         ...CAS.map(c => c.table),
-        'praticien_push_subscriptions', 'participations_cours_collectifs',
+        'participations_cours_collectifs',
       ]);
       expect([...couvertes].sort()).toEqual([...TABLES_TESTS_DEDIES].sort());
     });
@@ -1202,8 +1189,7 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
     // praticien. Le trigger set_praticien_id_from_auth (rappel_preferences)
     // remplit praticien_id avec B quand il est omis.
     const INSERTIONS_BENEFICIAIRE_DE_A: { table: string; ligne: () => Ligne; filtre: (l: Ligne) => Ligne }[] = [
-      { table: 'tests_etalons_activations', ligne: () => ({ participant_id: pA, praticien_id: praticienBId, test_id: nonce() }), filtre: l => ({ test_id: l.test_id }) },
-      { table: 'exercices_libres_activations', ligne: () => ({ participant_id: pA, praticien_id: praticienBId, exercice_id: nonce(), nom: 'RLS-SPEC B' }), filtre: l => ({ exercice_id: l.exercice_id }) },
+      { table: 'activites_autonomes', ligne: () => ({ participant_id: pA, praticien_id: praticienBId, type: 'test', reference: nonce() }), filtre: l => ({ reference: l.reference }) },
       { table: 'rappel_preferences', ligne: () => ({ participant_id: pA2, rappel_seance_actif: true }), filtre: () => ({ participant_id: pA2 }) },
     ];
     for (const ins of INSERTIONS_BENEFICIAIRE_DE_A) {
@@ -1219,11 +1205,11 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
       });
     }
 
-    it('praticien_push_subscriptions : praticien B n\'insère pas d\'abonnement au nom de A', async () => {
+    it('push_subscriptions : praticien B n\'insère pas d\'abonnement au nom de A', async () => {
       const endpoint = `https://rls-spec-test.example/${nonce()}`;
-      await clientB.from('praticien_push_subscriptions').insert({ praticien_id: praticienAId, endpoint, p256dh: 'x', auth_key: 'y' });
-      const { data } = await admin.from('praticien_push_subscriptions').select('id').eq('endpoint', endpoint);
-      for (const r of data ?? []) await supprimer('praticien_push_subscriptions', r.id);
+      await clientB.from('push_subscriptions').insert({ praticien_id: praticienAId, endpoint, p256dh: 'x', auth_key: 'y' });
+      const { data } = await admin.from('push_subscriptions').select('id').eq('endpoint', endpoint);
+      for (const r of data ?? []) await supprimer('push_subscriptions', r.id);
       expect(data ?? [], 'praticien B a créé un abonnement push au nom de A').toHaveLength(0);
     });
 
@@ -1258,15 +1244,15 @@ describe.skipIf(!HAS_STAGING_ENV)('Cloisonnement RLS multi-tenant (staging)', ()
       for (const [libelle, cible] of [['son bénéficiaire', () => pA], ['son bénéficiaire ARCHIVÉ', () => pArchive]] as const) {
         it(`A active un test étalon pour ${libelle} (upsert)`, async () => {
           const testId = nonce();
-          await ecrireEtNettoyer('tests_etalons_activations',
-            () => clientA.from('tests_etalons_activations').upsert({ participant_id: cible(), test_id: testId, praticien_id: praticienAId, actif: true }, { onConflict: 'participant_id,test_id' }),
-            { test_id: testId });
+          await ecrireEtNettoyer('activites_autonomes',
+            () => clientA.from('activites_autonomes').upsert({ participant_id: cible(), type: 'test', reference: testId, praticien_id: praticienAId, actif: true }, { onConflict: 'participant_id,type,reference' }),
+            { reference: testId });
         });
         it(`A assigne un exercice libre à ${libelle} (upsert)`, async () => {
           const exId = nonce();
-          await ecrireEtNettoyer('exercices_libres_activations',
-            () => clientA.from('exercices_libres_activations').upsert({ participant_id: cible(), exercice_id: exId, praticien_id: praticienAId, nom: 'RLS-SPEC', actif: true }, { onConflict: 'participant_id,exercice_id' }),
-            { exercice_id: exId });
+          await ecrireEtNettoyer('activites_autonomes',
+            () => clientA.from('activites_autonomes').upsert({ participant_id: cible(), type: 'exercice', reference: exId, praticien_id: praticienAId, nom: 'RLS-SPEC', actif: true }, { onConflict: 'participant_id,type,reference' }),
+            { reference: exId });
         });
         it(`A règle les rappels de ${libelle}`, async () => {
           // Sur pA2 plutôt que pA (dont la ligne de préférence peut exister) ;

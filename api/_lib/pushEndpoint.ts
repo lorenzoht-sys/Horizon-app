@@ -3,7 +3,7 @@
 //
 // Pourquoi : l'adresse (endpoint) d'un abonnement est fournie par le navigateur, donc par le client.
 // Le serveur lui envoie ensuite une requête HTTPS signée (web-push, api/_lib/notifications.ts). Sans
-// contrôle, un jeton patient, ou une session praticien (praticien_push_subscriptions est écrite
+// contrôle, un jeton patient, ou une session praticien (push_subscriptions est écrite
 // depuis le navigateur, src/lib/praticienPush.ts), pouvait faire appeler par le serveur n'importe
 // quelle adresse : réseau interne de l'hébergeur, service de métadonnées, port quelconque. C'est
 // plus sensible sur la cible HDS (Clever Cloud), où le serveur partage un réseau privé avec la base.

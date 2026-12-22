@@ -2,7 +2,7 @@ import type { TestEtalon } from '../types';
 
 // Catalogue figé en V1 : pas de création libre par le praticien.
 // Aucun test n'est visible côté patient sans activation explicite par le
-// praticien pour ce patient (voir tests_etalons_activations).
+// praticien pour ce patient (voir activites_autonomes).
 
 const CONSIGNE_SECURITE_COMMUNE =
   "Arrêtez immédiatement en cas de douleur, vertige ou essoufflement anormal. " +

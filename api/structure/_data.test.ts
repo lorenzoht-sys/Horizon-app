@@ -57,7 +57,7 @@ const STRUCTURE = { id: 'struct-A', nom: 'Résidence Fictive', actif: true, prat
 function scenario(surcharges: Partial<Record<string, Resultat | ((a: Appel) => Resultat)>> = {}) {
   const base: Record<string, (a: Appel) => Resultat> = {
     structures: () => ({ data: { ...STRUCTURE }, error: null }),
-    structure_access_logs: a => (op(a, 'insert').length ? { error: null } : { count: 0 }),
+    audit_logs: a => (op(a, 'insert').length ? { error: null } : { count: 0 }),
     praticiens: () => ({ data: { prenom: 'Jean', nom: 'Exemple', titre: 'EAPA', email: 'jean@exemple.test', telephone: '0000000000' } }),
     participants: () => ({
       data: [
@@ -138,7 +138,7 @@ async function appeler(repondre = scenario(), req = requete()) {
 
 const TABLES_METIER = ['praticiens', 'participants', 'cours_collectifs', 'seances', 'documents_partages', 'participations_cours_collectifs', 'bilans_auto', 'categories_seance'];
 const tablesMetierLues = (appels: Appel[]) => appels.filter(a => TABLES_METIER.includes(a.table));
-const insertionsJournal = (appels: Appel[]) => appels.filter(a => a.table === 'structure_access_logs' && op(a, 'insert').length > 0);
+const insertionsJournal = (appels: Appel[]) => appels.filter(a => a.table === 'audit_logs' && op(a, 'insert').length > 0);
 
 beforeEach(() => {
   clientCourant = null;
@@ -225,7 +225,7 @@ describe('/api/structure/data : rate-limit et journal d\'accès', () => {
   const comptage = (n: number | null) => (a: Appel): Resultat => (op(a, 'insert').length ? { error: null } : { count: n });
 
   it('60 accès dans la minute : 429, ni journalisation ni donnée métier', async () => {
-    const { res, appels } = await appeler(scenario({ structure_access_logs: comptage(60) }));
+    const { res, appels } = await appeler(scenario({ audit_logs: comptage(60) }));
     expect(res.statut).toBe(429);
     expect(res.corps).toEqual({ error: 'Trop de requêtes, réessayez dans une minute' });
     expect(insertionsJournal(appels)).toEqual([]);
@@ -234,21 +234,21 @@ describe('/api/structure/data : rate-limit et journal d\'accès', () => {
 
   it('le comptage porte sur la structure du token', async () => {
     const { appels } = await appeler();
-    const compte = appels.find(a => a.table === 'structure_access_logs' && op(a, 'insert').length === 0)!;
+    const compte = appels.find(a => a.table === 'audit_logs' && op(a, 'insert').length === 0)!;
     expect(aFiltre(compte, 'eq', 'structure_id', 'struct-A')).toBe(true);
-    expect(aFiltre(compte, 'gte', 'accessed_at', '2026-12-17T23:29:00.000Z')).toBe(true);
+    expect(aFiltre(compte, 'gte', 'created_at', '2026-12-17T23:29:00.000Z')).toBe(true);
   });
 
   it('59 accès, ou comptage en échec (count null) : la requête passe', async () => {
-    expect((await appeler(scenario({ structure_access_logs: comptage(59) }))).res.statut).toBe(200);
-    expect((await appeler(scenario({ structure_access_logs: comptage(null) }))).res.statut).toBe(200);
+    expect((await appeler(scenario({ audit_logs: comptage(59) }))).res.statut).toBe(200);
+    expect((await appeler(scenario({ audit_logs: comptage(null) }))).res.statut).toBe(200);
   });
 
   it('accès accordé : une ligne de journal (structure, IP), AVANT toute lecture métier', async () => {
     const { appels } = await appeler();
     const journal = insertionsJournal(appels);
     expect(journal).toHaveLength(1);
-    expect(op(journal[0], 'insert')).toEqual([[{ structure_id: 'struct-A', ip: '203.0.113.7' }]]);
+    expect(op(journal[0], 'insert')).toEqual([[{ event_type: 'structure_acces', structure_id: 'struct-A', ip: '203.0.113.7', success: true }]]);
     const premiereMetier = appels.findIndex(a => TABLES_METIER.includes(a.table));
     expect(appels.indexOf(journal[0])).toBeLessThan(premiereMetier);
   });
@@ -288,8 +288,8 @@ describe('/api/structure/data : lectures bornées au périmètre du token', () =
   it('les tables lues sont exactement celles attendues (aucune facture, aucun contrat)', async () => {
     const { appels } = await appeler();
     expect([...new Set(appels.map(a => a.table))].sort()).toEqual([
-      'bilans_auto', 'categories_seance', 'cours_collectifs', 'documents_partages', 'participants',
-      'participations_cours_collectifs', 'praticiens', 'seances', 'structure_access_logs', 'structures',
+      'audit_logs', 'bilans_auto', 'categories_seance', 'cours_collectifs', 'documents_partages', 'participants',
+      'participations_cours_collectifs', 'praticiens', 'seances', 'structures',
     ]);
   });
 
@@ -434,7 +434,7 @@ describe('/api/structure/data : erreurs Supabase', () => {
 
   it('journal d\'accès ou comptage en échec : la requête passe, le code est journalisé sans l\'IP', async () => {
     const { res } = await appeler(scenario({
-      structure_access_logs: a => (op(a, 'insert').length ? { error: { code: 'XX001' } } : { count: null, error: { code: 'XX002' } }),
+      audit_logs: a => (op(a, 'insert').length ? { error: { code: 'XX001' } } : { count: null, error: { code: 'XX002' } }),
     }));
     expect(res.statut).toBe(200);
     const journal = vi.mocked(console.error).mock.calls.map(c => c.join(' ')).join('\n');

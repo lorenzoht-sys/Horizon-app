@@ -5,9 +5,9 @@
 //   - le PRATICIEN (chantier « push praticien », lot E — alerte à la
 //     signalisation d'une absence par un bénéficiaire).
 // Même mécanique pour les deux (web-push + VAPID, une seule fois configuré),
-// deux tables d'abonnement distinctes (push_subscriptions / participant_id,
-// praticien_push_subscriptions / praticien_id — voir
-// 20260929_praticien_push_subscriptions.sql), toutes deux en service_role
+// une seule table d'abonnements, push_subscriptions : chaque appareil appartient
+// à un bénéficiaire (participant_id) OU à un praticien (praticien_id), voir
+// 20261224100000_tables_jumelles_etape_1.sql. Lue en service_role
 // (contourne RLS). La planification patient (api/cron/rappels.ts) n'appelle
 // que `envoyerRappel(...)` ; le déclenchement praticien vit dans
 // api/patient/activite.ts (action 'seance-absence').
@@ -141,7 +141,7 @@ async function envoyerPushPraticien(supabase: SupabaseClient, praticienId: strin
   if (!configurerVapid()) return { nbEnvoyes: 0, nbEchecs: 0 };
 
   const { data: abonnements } = await supabase
-    .from('praticien_push_subscriptions')
+    .from('push_subscriptions')
     .select('id, endpoint, p256dh, auth_key')
     .eq('praticien_id', praticienId);
 
@@ -182,7 +182,7 @@ async function envoyerPushPraticien(supabase: SupabaseClient, praticienId: strin
       const statusCode = (err as { statusCode?: number })?.statusCode;
       echecs.push({ abonnementId: abo.id, statusCode: statusCode ?? 'reseau' });
       if (statusCode === 404 || statusCode === 410) {
-        await supabase.from('praticien_push_subscriptions').delete().eq('id', abo.id);
+        await supabase.from('push_subscriptions').delete().eq('id', abo.id);
       }
     }
   }
