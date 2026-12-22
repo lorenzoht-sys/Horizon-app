@@ -7,7 +7,7 @@
 // et comment il traduit la réponse pour l'écran (mêmes messages qu'avant).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { FauxClientRpc } from './fauxClientProgrammes';
-import { enregistrerModificationProgramme, type ProgrammeAEnregistrer } from './programmesV2';
+import { creerProgramme, enregistrerModificationProgramme, type ProgrammeAEnregistrer } from './programmesV2';
 
 /** Payload tel que ProgrammePage le construit depuis le programme chargé
  *  (progV2ToWizard : tempId = identifiant en base), plus un ajout. */
@@ -89,5 +89,24 @@ describe('enregistrerModificationProgramme : traduction des refus et erreurs', (
     // laisse aucune écriture.
     expect(res).toEqual({ ok: false, message: 'Erreur lors de la mise à jour' });
     expect(console.error).toHaveBeenCalledOnce();
+  });
+});
+
+describe('creerProgramme : tout ou rien', () => {
+  it('un seul appel à creer_programme, avec le même contenu que la modification', async () => {
+    const creation = new FauxClientRpc();
+    const modification = new FauxClientRpc();
+    expect(await creerProgramme(creation, 'benef-1', payload())).toBe(true);
+    await enregistrerModificationProgramme(modification, 'p1', payload());
+    expect(creation.appels).toHaveLength(1);
+    expect(creation.appels[0].fonction).toBe('creer_programme');
+    expect(creation.appels[0].args).toEqual({
+      p_participant_id: 'benef-1', p_contenu: modification.appels[0].args.p_contenu,
+    });
+  });
+
+  it('une erreur n\'est jamais annoncée comme un succès', async () => {
+    const client = { rpc: async () => ({ data: null, error: { message: 'panne', code: '57014' } }) };
+    expect(await creerProgramme(client, 'benef-1', payload())).toBe(false);
   });
 });

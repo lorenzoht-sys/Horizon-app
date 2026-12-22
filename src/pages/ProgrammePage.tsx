@@ -604,7 +604,7 @@ export default function ProgrammePage() {
                   prog={prog}
                   seancesAutonomes={seancesAutonomesStats[prog.id] ?? null}
                   onToggle={() => toggleActif(prog.id, false)}
-                  onDelete={() => deleteProgrammeV2(prog.id).then(() => toast.success('Programme supprimé'))}
+                  onDelete={() => deleteProgrammeV2(prog.id).then(ok => { if (ok) toast.success('Programme supprimé'); })}
                   onEdit={() => openEditWizard(prog)}
                   onTelecharger={() => handleTelechargerProgramme(prog)}
                   telechargeant={pdfLoadingId === prog.id}
@@ -624,7 +624,7 @@ export default function ProgrammePage() {
                   prog={prog}
                   seancesAutonomes={seancesAutonomesStats[prog.id] ?? null}
                   onToggle={() => toggleActif(prog.id, true)}
-                  onDelete={() => deleteProgrammeV2(prog.id).then(() => toast.success('Programme supprimé'))}
+                  onDelete={() => deleteProgrammeV2(prog.id).then(ok => { if (ok) toast.success('Programme supprimé'); })}
                   onEdit={() => openEditWizard(prog)}
                   onTelecharger={() => handleTelechargerProgramme(prog)}
                   telechargeant={pdfLoadingId === prog.id}
