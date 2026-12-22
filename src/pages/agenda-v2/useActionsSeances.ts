@@ -96,7 +96,7 @@ export function useActionsSeances({
         toast.error(messageCreneauOccupe(conflit, participantMap.get(conflit.participantId)));
         return;
       }
-      await executerOperations([planDeplacerUnique(s, nouvelleDate, heureDebut, heureFin)], modifierSeance, supprimerSeance);
+      if (await executerOperations([planDeplacerUnique(s, nouvelleDate, heureDebut, heureFin)], modifierSeance, supprimerSeance) === 0) return;
       toast.success(`Séance déplacée au ${jourLabel} ${heureDebut}`);
     };
 
@@ -116,12 +116,14 @@ export function useActionsSeances({
         const plan = planDeplacerSerie(seances, futures, dowCible, heureDebut);
         if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
         const nb = await executerOperations(plan.operations, modifierSeance, supprimerSeance);
+        if (nb === 0) return;
         toast.success(`${nb} séances déplacées au ${jourLabel} ${heureDebut}`);
       },
       onSelection: async (ids) => {
         const plan = planActionSurSelection(seances, ids, { type: 'deplacer', dowCible, heureDebut });
         if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
         const nb = await executerOperations(plan.operations, modifierSeance, supprimerSeance);
+        if (nb === 0) return;
         toast.success(`${nb} séance${nb > 1 ? 's' : ''} déplacée${nb > 1 ? 's' : ''} au ${jourLabel} ${heureDebut}`);
       },
     });
@@ -133,7 +135,7 @@ export function useActionsSeances({
     const futures = calculerFutures(seances, seance);
 
     const enregistrerUnique = async () => {
-      await executerOperations([planEditerUnique(seance, updates)], modifierSeance, supprimerSeance);
+      if (await executerOperations([planEditerUnique(seance, updates)], modifierSeance, supprimerSeance) === 0) return;
       toast.success('Séance modifiée');
     };
 
@@ -157,12 +159,14 @@ export function useActionsSeances({
         const plan = planEditerSerie(seances, futures, dowCible, updates);
         if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
         const nb = await executerOperations(avecInfosDeLaReference(plan.operations, seance.id, updates), modifierSeance, supprimerSeance);
+        if (nb === 0) return;
         toast.success(`${nb} séances modifiées`);
       },
       onSelection: async (ids) => {
         const plan = planActionSurSelection(seances, ids, { type: 'editer', dowCible, updates });
         if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
         const nb = await executerOperations(avecInfosDeLaReference(plan.operations, seance.id, updates), modifierSeance, supprimerSeance);
+        if (nb === 0) return;
         toast.success(`${nb} séance${nb > 1 ? 's' : ''} modifiée${nb > 1 ? 's' : ''}`);
       },
     });
@@ -173,14 +177,14 @@ export function useActionsSeances({
   // pas besoin de calculerFutures/choixSerie ici, donc structurellement
   // insensible au bug corrigé dans trouverSerieRecurrente.
   async function handleRestaurerSeance(seance: Seance) {
-    await executerOperations(
+    const restaurees = await executerOperations(
       [planEditerUnique(seance, {
         date: seance.date, heureDebut: seance.heureDebut, heureFin: seance.heureFin, dureeMinutes: seance.dureeMinutes,
         statut: 'planifiee', motifAnnulation: undefined, motifAnnulationDetail: undefined,
       })],
       modifierSeance, supprimerSeance,
     );
-    toast.success('Séance restaurée');
+    if (restaurees > 0) toast.success('Séance restaurée');
   }
 
   // Supprime une séance — même logique de portée. « Toutes les suivantes »
@@ -189,7 +193,7 @@ export function useActionsSeances({
     const futures = calculerFutures(seances, seance);
 
     if (futures.length <= 1) {
-      await executerOperations([planSupprimerUnique(seance)], modifierSeance, supprimerSeance);
+      if (await executerOperations([planSupprimerUnique(seance)], modifierSeance, supprimerSeance) === 0) return;
       toast.success('Séance supprimée');
       return;
     }
@@ -200,17 +204,19 @@ export function useActionsSeances({
       seanceRefId: seance.id,
       optionsDisponibles: optionsPorteePourAction({ type: 'supprimer' }),
       onUnique: async () => {
-        await executerOperations([planSupprimerUnique(seance)], modifierSeance, supprimerSeance);
+        if (await executerOperations([planSupprimerUnique(seance)], modifierSeance, supprimerSeance) === 0) return;
         toast.success('Séance supprimée');
       },
       onSerie: async () => {
         const nb = await executerOperations(planSupprimerSerie(futures), modifierSeance, supprimerSeance);
+        if (nb === 0) return;
         toast.success(`${nb} séances supprimées`);
       },
       onSelection: async (ids) => {
         const plan = planActionSurSelection(seances, ids, { type: 'supprimer' });
         if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
         const nb = await executerOperations(plan.operations, modifierSeance, supprimerSeance);
+        if (nb === 0) return;
         toast.success(`${nb} séance${nb > 1 ? 's' : ''} supprimée${nb > 1 ? 's' : ''}`);
       },
     });

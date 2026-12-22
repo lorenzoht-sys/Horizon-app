@@ -37,7 +37,7 @@ export default function ContratNouveauPage() {
   const navigate = useNavigate();
   const { participant, loading: chargementParticipants } = useDossier(id);
   const { participants } = useParticipants();
-  const { creerContrat, contrats } = useContrats();
+  const { creerContrat, contrats, contratsCharges } = useContrats();
   // Second contrat dans la continuité d'un autre : deux factures le même mois (retour de Pierre du
   // 20/12/2026). On avertit et on propose de prolonger l'existant ; créer reste possible, sur confirmation.
   const [secondContratConfirme, setSecondContratConfirme] = useState(false);
@@ -65,6 +65,9 @@ export default function ContratNouveauPage() {
   const [placerSeances, setPlacerSeances] = useState(true);
   const [placerConflits, setPlacerConflits] = useState(false);
   const [enCours, setEnCours] = useState(false);
+  // Rien ne se crée avant d'avoir lu l'agenda et les contrats : sur une connexion lente, un second contrat passait
+  // sans l'avertissement (deux factures le même mois), et une séance pouvait en recouvrir une autre (22/12/2026).
+  const pret = seancesChargees && contratsCharges;
   // Dates par défaut en calendrier pur (20/12/2026) : le début valait la veille entre minuit et
   // 1 h (2 h l'été), et « dans 3 mois » depuis le 30/11 tombait le 02/03 au lieu du 28/02.
   const [dateDebut, setDateDebut] = useState(() => aujourdhui());
@@ -607,11 +610,11 @@ export default function ContratNouveauPage() {
           <div className="flex gap-3 pt-2">
             <button
               type="submit"
-              disabled={enCours || !seancesChargees}
+              disabled={enCours || !pret}
               className="flex-1 flex items-center justify-center gap-2 bg-primary text-white rounded-xl py-3 font-semibold text-sm hover:bg-dark transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Check size={16} />
-              {enCours ? 'Création…' : placerSeances ? 'Créer le contrat et placer les séances' : 'Créer le contrat'}
+              {enCours ? 'Création…' : !pret ? 'Lecture de votre agenda…' : placerSeances ? 'Créer le contrat et placer les séances' : 'Créer le contrat'}
             </button>
             <Link
               to={`/participant/${id}`}

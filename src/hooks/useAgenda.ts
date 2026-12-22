@@ -5,6 +5,7 @@ import type { Seance } from '../types';
 import { supabase } from '../lib/supabase';
 import { dbToSeance, seanceToDb } from '../lib/mappers';
 import { champsModifies } from '../lib/champsModifies';
+import { erreurEcriture } from '../lib/ecritureCiblee';
 import { listerMesSeances } from '../lib/acces/mesDonnees';
 import { heuresChevauchent, trouveChevauchements, ChevauchementError, messageErreurSeance } from '../utils/horaires';
 
@@ -86,7 +87,7 @@ export function useAgenda() {
     const merged = { ...current, ...updates };
     const modifies = champsModifies(seanceToDb(current), seanceToDb(merged));
     if (Object.keys(modifies).length === 0) return true;
-    const { error } = await supabase.from('seances').update(modifies).eq('id', id);
+    const error = erreurEcriture(await supabase.from('seances').update(modifies).eq('id', id).select('id'));
     if (error) { console.error('Erreur modification séance:', error); toast.error(messageErreurSeance(error)); return false; }
     setSeances(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
     return true;
@@ -124,10 +125,12 @@ export function useAgenda() {
     return { faites, echec: false };
   }
 
-  async function supprimerSeance(id: string) {
+  /** Vrai si la séance a bien été supprimée ; sinon l'erreur a été affichée. */
+  async function supprimerSeance(id: string): Promise<boolean> {
     const { error } = await supabase.from('seances').delete().eq('id', id);
-    if (error) { console.error('Erreur suppression séance:', error); toast.error(messageErreurSeance(error)); return; }
+    if (error) { console.error('Erreur suppression séance:', error); toast.error(messageErreurSeance(error)); return false; }
     setSeances(prev => prev.filter(s => s.id !== id));
+    return true;
   }
 
   // Retire un bilan automatique SEULEMENT s'il l'est encore en base

@@ -1,5 +1,6 @@
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useDossier } from '../hooks/useParticipants';
+import { supprimerBrouillonParticipant } from '../hooks/useBrouillonParticipant';
 import ParticipantFormStepper from '../components/participant/ParticipantFormStepper';
 import PageWrapper from '../components/layout/PageWrapper';
 import { ArrowLeft } from 'lucide-react';
@@ -28,10 +29,12 @@ export default function ParticipantFormPage() {
     try {
       if (id) {
         await updateParticipant(id, data);
+        supprimerBrouillonParticipant(draftKey);
         toast.success('Fiche mise à jour !');
         navigate(`/participant/${id}`);
       } else {
         const p = await addParticipant(data);
+        supprimerBrouillonParticipant(draftKey);
         // Un rappel resté affiché (« consentement obligatoire ») n'a plus lieu d'être une fois la fiche créée.
         toast.dismiss();
         toast.success(`${data.prenom} ${data.nom} ajouté(e) !`);

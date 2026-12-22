@@ -82,6 +82,14 @@ test.describe.serial('Agenda mobile — catégories, objectif, bilans automatiqu
     await loginPraticien(page);
     await page.goto(`/agenda?date=${dateSeance}`);
 
+    // Une écriture refusée laisse sa raison dans le journal de la CI (22/12/2026) : l'objectif n'avait pas été
+    // enregistré alors que l'écran annonçait le succès, et rien ne disait pourquoi. Données de test fictives.
+    page.on('response', r => {
+      if (r.status() >= 400 && r.url().includes('/rest/v1/seances')) {
+        void r.text().then(t => console.log(`[seances] ${r.request().method()} ${r.status()} ${t}`)).catch(() => {});
+      }
+    });
+
     // ── Créer la catégorie (couleur par défaut de la palette : violet #8B5CF6) ──
     await page.getByRole('button', { name: /Catégories et couleurs/ }).click();
     await page.getByLabel('Nom de la nouvelle catégorie').fill(nomCategorie);

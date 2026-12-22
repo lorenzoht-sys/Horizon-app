@@ -1,5 +1,6 @@
 import { libelleBilan } from '../lib/libelleBilan';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
@@ -121,7 +122,10 @@ export default function BilanDetail() {
         </div>
         <PartageParTest
           bilan={bilan}
-          onChange={visibleBeneficiaire => updateBilan(participant.id, bilan.id, { visibleBeneficiaire })}
+          onChange={visibleBeneficiaire => {
+            updateBilan(participant.id, bilan.id, { visibleBeneficiaire })
+              .catch(() => toast.error('Le partage n’a pas pu être enregistré. Réessayez.'));
+          }}
         />
       </div>
 
