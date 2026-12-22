@@ -357,4 +357,14 @@ decrire('Enregistrement atomique d\'un programme (enregistrer_programme)', () =>
     expect(error?.message).toMatch(/permission denied/);
     expect(await programmesDe(r.participantId)).toEqual([]);
   });
+
+  it('un programme a toujours un type : sans lui, l\'application le cacherait (20261227100000)', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    const ligne = { participant_id: r.participantId, titre: 'Sans type', date_debut: '2099-01-01' };
+    const cree = await p.client.from('programmes').insert(ligne).select('type').single();
+    expect(cree.data?.type).toBe('domicile');
+    expect((await p.client.from('programmes').insert({ ...ligne, type: null })).error?.code).toBe('23502');
+    expect((await p.client.from('programmes').insert({ ...ligne, type: 'inconnu' })).error?.code).toBe('23514');
+  });
 });
