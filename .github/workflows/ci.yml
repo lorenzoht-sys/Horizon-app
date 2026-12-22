@@ -144,6 +144,28 @@ jobs:
           CIBLE_URI: postgresql://addon:repetition@localhost:5432/cible
           CIBLE: staging
 
+      # Structure de la base en un seul fichier (2026-12-22), pour l'environnement de
+      # recette. Installé ici dans une base vide par l'utilisateur sans droit de
+      # superutilisateur, puis comparé à la base transférée : la structure doit être
+      # la même au caractère près. Téléchargeable depuis la page de l'exécution.
+      - name: Base en un fichier, installation et comparaison
+        run: |
+          psql "$PGURI" -X -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE fichier OWNER addon"
+          clevercloud/scripts/fichier-base.sh horizon-base.sql
+          psql "$FICHIER_URI" -X -q -v ON_ERROR_STOP=1 -f horizon-base.sql > /dev/null
+          structure() { pg_dump "$1" --schema-only --schema=public --schema=auth --no-owner | grep -vE '^\\(un)?restrict '; }
+          structure "$CIBLE_URI" > transferee.sql
+          structure "$FICHIER_URI" > installee.sql
+          test "$(wc -l < installee.sql)" -gt 1000
+          diff transferee.sql installee.sql && echo "Structures identiques."
+        env:
+          CIBLE_URI: postgresql://addon:repetition@localhost:5432/cible
+          FICHIER_URI: postgresql://addon:repetition@localhost:5432/fichier
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: horizon-base
+          path: horizon-base.sql
+
       # Sauvegarde chiffrée puis restauration (2026-12-22), par les scripts que
       # Lorenzo lance sur son poste. Phrase secrète tirée au hasard. Le second
       # passage donne une archive tronquée : la vérification doit échouer,
