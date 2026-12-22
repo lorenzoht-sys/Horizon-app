@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import type { Bilan, Participant } from '../../types';
+import { toast } from 'sonner';
+import type { Bilan, Participant, TestKey } from '../../types';
 import { generateClientMessage } from '../../utils/generateClientMessage';
 import {
   sauvegarderBrouillon, supprimerBrouillon, getBrouillon, brouillonSupprimeDepuis,
@@ -8,6 +9,8 @@ import {
 } from '../../hooks/useBrouillonBilan';
 import { utilisateurCourant } from '../../lib/session';
 import Step1_Identity from './steps/Step1_Identity';
+import ChoixDesTests from './ChoixDesTests';
+import { testsAuDepart, testsRenseignes } from '../../lib/testsDuBilan';
 import Step2_Physical from './steps/Step2_Physical';
 import Step3_EnduranceMemory from './steps/Step3_EnduranceMemory';
 import Step4_Notes from './steps/Step4_Notes';
@@ -60,20 +63,25 @@ function mergerBrouillon(empty: BilanForm, data: Partial<BilanForm>): BilanForm 
 }
 
 const STEPS_INITIAL      = ['Bilan initial', 'Tests', 'Résultats & IA', 'Finalisation'];
-const STEPS_TRIMESTRIEL  = ['Identification', 'Tests physiques', 'Endurance & Mémoire', 'Résultats & IA', 'Finalisation'];
+// Quatre étapes comme le premier bilan depuis le 22/12/2026 : les tests tenaient sur deux.
+const STEPS_SUIVI        = ['Identification', 'Tests', 'Résultats & IA', 'Finalisation'];
 
 interface Props {
   participant: Participant;
   onSave: (bilan: BilanForm) => Promise<void>;
   onCancel: () => void;
   brouillon?: BrouillonBilan | null;
+  /** Enregistre la sélection habituelle du bénéficiaire (« Reproposer ces tests aux prochains bilans »). */
+  onTestsHabituels: (tests: TestKey[]) => Promise<void>;
 }
 
-export default function BilanStepper({ participant, onSave, onCancel, brouillon }: Props) {
+export default function BilanStepper({ participant, onSave, onCancel, brouillon, onTestsHabituels }: Props) {
   const nextTrimestre = participant.bilans.length;
   const isInitial     = nextTrimestre === 0;
 
-  const [step, setStep] = useState<number>(() => brouillon?.etapeActuelle ?? 0);
+  const [step, setStep] = useState<number>(() =>
+    // Un brouillon d'avant le 22/12/2026 pouvait s'arrêter à une cinquième étape, qui n'existe plus.
+    Math.min(brouillon?.etapeActuelle ?? 0, STEPS_SUIVI.length - 1));
   // Retour en haut à chaque changement d'étape (même correction que le
   // formulaire bénéficiaire, 25/11/2026 : « Suivant » laissait la page en bas).
   const hautRef = useRef<HTMLDivElement>(null);
@@ -87,14 +95,21 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon 
     return brouillon?.data ? mergerBrouillon(empty, brouillon.data) : empty;
   });
 
-  const STEPS = isInitial ? STEPS_INITIAL : STEPS_TRIMESTRIEL;
+  const STEPS = isInitial ? STEPS_INITIAL : STEPS_SUIVI;
   const LAST  = STEPS.length - 1;
   const previous = participant.bilans.at(-1) ?? null;
 
-  // Un tableau vide (testsActifs jamais choisis, ex: modale "Ignorée") doit
-  // être traité comme "aucun choix fait", pas comme "aucun test actif" —
-  // sinon Step2/Step3 n'affichent quasiment plus rien (voir diagnostic TM6).
-  const testsActifsEff = participant.testsActifs?.length ? participant.testsActifs : ALL_TESTS;
+  // Tests de CE bilan. Les changer ne touche pas ce qui est saisi : un test rempli ne se retire plus.
+  const [testsDuBilan, setTestsDuBilan] = useState<TestKey[]>(() => testsAuDepart(participant.testsActifs, form as Bilan, previous));
+  function choisirTests(tests: TestKey[], garder: boolean) {
+    setTestsDuBilan(ALL_TESTS.filter(t => tests.includes(t)));
+    if (garder) {
+      onTestsHabituels(tests).catch(err => {
+        console.error('Sélection habituelle des tests non enregistrée :', err);
+        toast.error('La sélection vaut pour ce bilan, mais n’a pas pu être gardée pour les suivants.');
+      });
+    }
+  }
 
   // ── États de sauvegarde ───────────────────────────────────────────────────
   type SaveStatus = 'idle' | 'saving' | 'saved_local' | 'saved_cloud' | 'error';
@@ -225,6 +240,18 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon 
 
   // ── Rendu étapes ──────────────────────────────────────────────────────────
 
+  function etapeTests() {
+    return (
+      <div className="space-y-8">
+        <ChoixDesTests participant={participant} selection={testsDuBilan} remplis={testsRenseignes(form as Bilan)} onChoisir={choisirTests} />
+        <Step2_Physical form={form} update={update} previous={previous} testsActifs={testsDuBilan} profilHandicap={participant.profilHandicap} beneficiaireNom={`${participant.prenom} ${participant.nom}`} dateNaissance={participant.dateNaissance} />
+        <div className="border-t border-gray-100 pt-6">
+          <Step3_EnduranceMemory form={form} update={update} previous={previous} testsActifs={testsDuBilan} profilHandicap={participant.profilHandicap} />
+        </div>
+      </div>
+    );
+  }
+
   function renderInitialStep() {
     switch (step) {
       case 0: return (
@@ -266,14 +293,7 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon 
           />
         </div>
       );
-      case 1: return (
-        <div className="space-y-8">
-          <Step2_Physical form={form} update={update} previous={previous} testsActifs={testsActifsEff} profilHandicap={participant.profilHandicap} beneficiaireNom={`${participant.prenom} ${participant.nom}`} dateNaissance={participant.dateNaissance} />
-          <div className="border-t border-gray-100 pt-6">
-            <Step3_EnduranceMemory form={form} update={update} previous={previous} testsActifs={testsActifsEff} profilHandicap={participant.profilHandicap} />
-          </div>
-        </div>
-      );
+      case 1: return etapeTests();
       case 2: return <Step_ResultsIA form={form} update={update} participant={participant} previous={previous} />;
       case 3: return <Step4_Notes form={form} update={update} onGenerateMessage={autoGenerateMessage} />;
     }
@@ -282,10 +302,9 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon 
   function renderTrimestrielStep() {
     switch (step) {
       case 0: return <Step1_Identity form={form} update={update} nextTrimestre={nextTrimestre} />;
-      case 1: return <Step2_Physical form={form} update={update} previous={previous} testsActifs={testsActifsEff} profilHandicap={participant.profilHandicap} beneficiaireNom={`${participant.prenom} ${participant.nom}`} dateNaissance={participant.dateNaissance} />;
-      case 2: return <Step3_EnduranceMemory form={form} update={update} previous={previous} testsActifs={testsActifsEff} profilHandicap={participant.profilHandicap} />;
-      case 3: return <Step_ResultsIA form={form} update={update} participant={participant} previous={previous} />;
-      case 4: return <Step4_Notes form={form} update={update} onGenerateMessage={autoGenerateMessage} />;
+      case 1: return etapeTests();
+      case 2: return <Step_ResultsIA form={form} update={update} participant={participant} previous={previous} />;
+      case 3: return <Step4_Notes form={form} update={update} onGenerateMessage={autoGenerateMessage} />;
     }
   }
 

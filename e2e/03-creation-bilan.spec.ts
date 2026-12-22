@@ -30,9 +30,11 @@ test.describe('Création d\'un bilan', () => {
 
     let bilanId: string | null = null;
     try {
-      // Camille a déjà un bilan initial : le nouveau bilan est "trimestriel"
-      // (5 étapes, "Suivant →" sans validation bloquante).
-      for (let i = 0; i < 4; i++) {
+      // Camille a déjà un bilan initial : le nouveau bilan un bilan de suivi
+      // (4 étapes depuis le 22/12/2026, "Suivant →" sans validation bloquante).
+      await page.getByRole('button', { name: 'Suivant →' }).click();
+      await expect(page.getByRole('button', { name: 'Modifier la sélection' })).toBeVisible();
+      for (let i = 0; i < 2; i++) {
         await page.getByRole('button', { name: 'Suivant →' }).click();
       }
 

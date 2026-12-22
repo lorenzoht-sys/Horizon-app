@@ -3,7 +3,6 @@ import type { Bilan, TestKey, ProfilHandicap } from '../../../types';
 import DeltaIndicator from '../DeltaIndicator';
 import { useBilanDelta } from '../../../hooks/useBilanDelta';
 import { TEST_LABELS } from '../../../data/profiles';
-import { Plus } from 'lucide-react';
 import { libelleAge } from '../../../lib/age';
 import ChronoWidget from '../ChronoWidget';
 import TinettiTest from '../TinettiTest';
@@ -12,7 +11,7 @@ import AdlTest from '../AdlTest';
 import { computeBergScore } from '../../../data/berg';
 import { computeTinettiScores } from '../../../data/tinetti';
 import {
-  NIVEAUX_HAUT, NIVEAUX_BAS, apleyRenseigne, calculerScoreApley, scoreNiveauApley,
+  NIVEAUX_HAUT, NIVEAUX_BAS, calculerScoreApley, scoreNiveauApley,
   POSITIONS_APLEY, apleyEnNiveaux, ecartCmApley, formaterCmApley, sensCmApley,
   type CoteApley, type NiveauApley, type CleCmApley,
 } from '../../../lib/apley';
@@ -124,7 +123,7 @@ interface Props {
   form: BilanForm;
   update: (patch: Partial<BilanForm>) => void;
   previous: Bilan | null;
-  testsActifs?: TestKey[];
+  testsActifs: TestKey[];
   profilHandicap?: ProfilHandicap;
   /** Identité du bénéficiaire, affichée pendant le handgrip (normes selon l'âge). */
   beneficiaireNom?: string;
@@ -150,24 +149,6 @@ function Num({ label, id, value, onChange, unit, min, max, step = 0.1 }: {
 }
 
 const PHYSICAL_TESTS: TestKey[] = ['equilibre', 'chairStand', 'handGrip', 'tug', 'souplesse', 'apley', 'tinetti', 'eva', 'berg', 'marche10m', 'adl'];
-
-/**
- * Un test « ponctuel » (hors testsActifs, ajouté via le bouton +) a-t-il déjà une valeur
- * dans CE bilan ? Sert à réafficher sa carte à la réouverture — sans ça, `extras` repart à
- * `[]` à chaque montage et la carte disparaît (le résultat reste enregistré, mais invisible
- * et donc infaisable à corriger/compléter sans recliquer "+ ajouter un test" à chaque fois).
- */
-function testPonctuelRenseigne(form: BilanForm, key: TestKey): boolean {
-  switch (key) {
-    case 'apley':   return apleyRenseigne(form.apley);
-    case 'tinetti': return computeTinettiScores(form.tinetti) != null;
-    case 'eva':     return form.douleurEva != null;
-    case 'berg':    return computeBergScore(form.berg) != null;
-    case 'marche10m': return form.marche10m?.habituel != null || form.marche10m?.max != null;
-    case 'adl':     return form.adl != null || form.iadl != null;
-    default:        return false;
-  }
-}
 
 // ─── Souplesse des épaules (Apley Scratch Test) — corps uniquement, header géré en externe ─
 // Niveaux et score : src/lib/apley.ts, partagés avec les PDF et les comparaisons.
@@ -337,17 +318,9 @@ function ApleyTest({ value, onChange }: { value: ApleyVal | undefined; onChange:
 
 export default function Step2_Physical({ form, update, previous, testsActifs, beneficiaireNom, dateNaissance }: Props) {
   const d = useBilanDelta(form as Bilan, previous);
-  // Initialisé une fois depuis les données du bilan (édition d'un bilan existant, ou
-  // brouillon repris) : un test ponctuel déjà renseigné reste visible à la réouverture,
-  // au lieu de redisparaître tant que le praticien ne clique pas de nouveau sur "+".
-  const [extras, setExtras] = useState<TestKey[]>(() =>
-    PHYSICAL_TESTS.filter(k => testPonctuelRenseigne(form, k)));
 
-  const active = testsActifs
-    ? [...new Set([...testsActifs.filter(k => PHYSICAL_TESTS.includes(k)), ...extras])]
-    : PHYSICAL_TESTS;
-
-  const addable = PHYSICAL_TESTS.filter(k => !active.includes(k));
+  // La sélection se fait en un seul endroit, au-dessus des tests (ChoixDesTests, 22/12/2026).
+  const active = testsActifs.filter(k => PHYSICAL_TESTS.includes(k));
 
   // Calcul des badges
   const equBest = Math.max(form.equilibre.droite ?? 0, form.equilibre.gauche ?? 0);
@@ -397,7 +370,7 @@ export default function Step2_Physical({ form, update, previous, testsActifs, be
             <DeltaIndicator delta={d.equilibreDroite} unit="s" />
             <DeltaIndicator delta={d.equilibreGauche} unit="s" />
           </CardHeader>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <p className="text-xs text-gray-500 font-medium">Jambe droite</p>
               <ChronoWidget mode="up-MMSScc"
@@ -598,20 +571,6 @@ export default function Step2_Physical({ form, update, previous, testsActifs, be
             onAdlChange={v => update({ adl: v })}
             onIadlChange={v => update({ iadl: v })} />
         </section>
-      )}
-
-      {/* Bouton ajouter un test ponctuel */}
-      {addable.length > 0 && (
-        <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100">
-          <span className="text-xs text-gray-400 self-center">Ajouter un test :</span>
-          {addable.map(k => (
-            <button key={k} type="button"
-              onClick={() => setExtras(prev => [...prev, k])}
-              className="flex items-center gap-1 text-xs text-primary border border-primary/30 hover:bg-primary/5 px-2.5 py-1 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30">
-              <Plus size={11} />{TEST_LABELS[k]}
-            </button>
-          ))}
-        </div>
       )}
     </div>
   );

@@ -124,6 +124,7 @@ export function BilanMobile({ participantId, onTermine }: { participantId: strin
         }}
         onCancel={onTermine}
         brouillon={reprise === 'reprendre' ? brouillonSauve : null}
+        onTestsHabituels={tests => updateParticipant(participant.id, { testsActifs: tests })}
       />
     </div>
   );

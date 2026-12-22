@@ -28,7 +28,7 @@ export default function NewBilan() {
   const [showModal, setShowModal]                         = useState(() => Boolean(id && getBrouillon(id)));
   const [brouillonPourReprise, setBrouillonPourReprise]   = useState<BrouillonBilan | null>(null);
   const [checkingCloud, setCheckingCloud]                 = useState(false);
-  const [showSelectionTests, setShowSelectionTests]       = useState(false);
+  const [testsIgnores, setTestsIgnores]                   = useState(false);
 
   // Si pas de brouillon localStorage → vérifier Supabase (cross-device recovery)
   useEffect(() => {
@@ -110,7 +110,7 @@ export default function NewBilan() {
   }
 
   // ── Modale sélection tests (premier bilan uniquement) ────────────────────
-  if ((showSelectionTests || (isPremierBilan && testsPasEncoreChoisis)) && !showModal) {
+  if (isPremierBilan && testsPasEncoreChoisis && !testsIgnores) {
     return (
       <PageWrapper>
         <Link to={`/participant/${id}`} className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-primary mb-6 transition-colors">
@@ -120,12 +120,10 @@ export default function NewBilan() {
           participant={participant}
           onValider={async (tests: TestKey[]) => {
             await updateParticipant(participant.id, { testsActifs: tests });
-            setShowSelectionTests(false);
           }}
-          onCancel={() => {
-            // Ignorer → continuer avec tous les tests
-            setShowSelectionTests(false);
-          }}
+          // Ignorer → continuer avec tous les tests. Le bouton ne faisait rien ici : la fenêtre restait
+          // affichée (corrigé côté téléphone seulement, jusqu'au 22/12/2026).
+          onCancel={() => setTestsIgnores(true)}
         />
       </PageWrapper>
     );
@@ -153,6 +151,7 @@ export default function NewBilan() {
         onSave={handleSave}
         onCancel={() => navigate(`/participant/${id}`)}
         brouillon={brouillonPourReprise}
+        onTestsHabituels={tests => updateParticipant(participant.id, { testsActifs: tests })}
       />
     </PageWrapper>
   );
