@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { listerNomsDeMesBeneficiaires } from '../lib/acces/mesDonnees';
 import { utilisateurCourant } from '../lib/session';
 import {
   lireLigneCA,
@@ -33,7 +34,7 @@ export function useChiffreAffaires(mois: string) {
       const [ca, ext, ben] = await Promise.all([
         supabase.rpc('chiffre_affaires_mensuel', { p_debut: debut, p_fin: fin }),
         supabase.from('ca_externe').select('id, participant_id, mois, libelle, montant').eq('mois', mois).order('created_at'),
-        supabase.from('participants').select('id, nom, prenom').order('nom'),
+        listerNomsDeMesBeneficiaires(),
       ]);
       if (annule) return;
       const echec = ca.error ?? ext.error ?? ben.error;

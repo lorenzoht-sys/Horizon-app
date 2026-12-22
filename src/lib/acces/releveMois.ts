@@ -6,8 +6,6 @@ import { lireLigneReleve, type LigneReleve } from '../releveMois';
 
 const lireReleve = (mois: string) => supabase.rpc('releve_facturation_mois', { p_mois: mois });
 
-export const lireBeneficiaires = () => supabase.from('participants').select('id, nom, prenom');
-
 /** Séances réalisées d'un contrat sur [debut, finExclue), avec de quoi savoir si les bilans se facturent. */
 export const lireSeancesRealisees = (contratId: string, debut: string, finExclue: string) =>
   supabase.from('seances').select('date, duree_minutes, type')
@@ -46,12 +44,6 @@ export const payerFactureHorizon = (factureId: string, date: string, moyen: stri
   supabase.rpc('marquer_facture_payee', { p_facture_id: factureId, p_date: date, p_moyen: moyen });
 
 // ── Écran unique (2026-12-03) : blocages réglés sur place, factures Horizon validées et envoyées d'ici ──
-
-/** Séances passées restées « planifiées » sur [debut, avant) : à confirmer avant de facturer. */
-export const lireSeancesAConfirmer = (debut: string, avant: string) =>
-  supabase.from('seances').select('id, date, heure_debut, participant_id, contrat_id, type')
-    .eq('statut', 'planifiee').gte('date', debut).lt('date', avant).not('contrat_id', 'is', null)
-    .order('date').order('heure_debut');
 
 /** Même garde que le contrôle de la facturation : seule une séance encore planifiée change de statut. */
 export const confirmerSeance = (id: string, statut: 'realisee' | 'annulee') =>
