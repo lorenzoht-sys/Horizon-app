@@ -45,6 +45,48 @@ jobs:
           npm prune --omit=dev
           node clevercloud/scripts/verifier-dependances.mjs
 
+  # Image réelle de la cible HDS (2026-12-22). Elle n'avait jamais été construite
+  # nulle part : le job précédent lance le serveur hors conteneur, il ne voit ni
+  # un fichier oublié par un COPY, ni un argument de build non déclaré. Valeurs
+  # fictives, aucun secret ; l'image n'est publiée nulle part.
+  image-clevercloud:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Une variable VITE_ lue par le front mais absente des ARG serait perdue
+      # sans erreur au build.
+      - name: Toutes les variables du front sont déclarées en ARG
+        run: |
+          manquantes=0
+          for v in $(grep -rhoE "import\.meta\.env\.VITE_[A-Z_]+|env\.VITE_[A-Z_]+|lire\('VITE_[A-Z_]+'\)" src --include=*.ts --include=*.tsx --exclude=*.test.ts | grep -oE "VITE_[A-Z_]+" | sort -u); do
+            grep -qE "^ARG $v\$" clevercloud/Dockerfile.app || { echo "ARG manquant dans Dockerfile.app : $v"; manquantes=1; }
+          done
+          exit $manquantes
+      - name: Construction
+        run: |
+          docker build -f clevercloud/Dockerfile.app -t horizon-app:ci \
+            --build-arg VITE_SUPABASE_URL=https://exemple.invalid \
+            --build-arg VITE_SUPABASE_ANON_KEY=cle-fictive \
+            --build-arg VITE_APP_URL=https://exemple.invalid .
+          docker image inspect horizon-app:ci --format 'Taille : {{.Size}} octets, utilisateur : {{.Config.User}}'
+          test "$(docker image inspect horizon-app:ci --format '{{.Config.User}}')" = node
+      - name: Démarrage, site, en-têtes et API
+        run: |
+          docker run -d --name horizon -p 8080:8080 --read-only --memory 1g \
+            -e APP_ENV=staging -e VITE_SUPABASE_URL=https://exemple.invalid \
+            -e SUPABASE_URL=https://exemple.invalid -e SUPABASE_SERVICE_ROLE_KEY=cle-fictive \
+            -e PATIENT_SESSION_SECRET="$(openssl rand -hex 32)" horizon-app:ci
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:8080/__sante && break; sleep 1; done
+          docker logs horizon
+          curl -fsS http://localhost:8080/__sante
+          curl -fsS -D entetes.txt http://localhost:8080/ | grep -q '<div id="root"'
+          grep -qi '^content-security-policy:' entetes.txt
+          # Réécriture SPA : une route du front répond la page, pas un 404.
+          curl -fsS http://localhost:8080/participants | grep -q '<div id="root"'
+          # Une route api/ s'exécute et refuse un appel sans jeton.
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/patient/me)
+          echo "api/patient/me sans jeton : $code"; test "$code" = 401
+
   # Répétition à blanc de la cible HDS : le schéma du dépôt est reconstruit sur
   # un PostgreSQL 17 STANDARD (sans Supabase), puis lu et écrit par le chemin
   # réel du front praticien : serveur Node → PostgREST → RLS. Données fictives.
