@@ -64,8 +64,8 @@ test.describe('Fusion des paramètres sur mobile (390×844)', () => {
     await expect(titreExportPlanning).toBeVisible();
     const activerBtn = page.getByRole('button', { name: 'Activer l\'export du planning' });
     const regenererBtn = page.getByRole('button', { name: 'Régénérer le lien' });
-    const dejaActif = await regenererBtn.isVisible().catch(() => false);
-    await expect(dejaActif ? regenererBtn : activerBtn).toBeVisible();
+    // L'un ou l'autre, une fois l'état lu : choisir avant la fin du chargement se trompait de bouton.
+    await expect(regenererBtn.or(activerBtn).first()).toBeVisible();
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(overflow, 'SettingsPage ne doit pas déborder horizontalement à 390px').toBe(false);

@@ -17,7 +17,7 @@ import { Client } from 'pg';
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import {
-  enregistrerModificationProgramme, type ClientProgrammes, type ProgrammeAEnregistrer,
+  creerProgramme, enregistrerModificationProgramme, type ClientProgrammes, type ProgrammeAEnregistrer,
 } from '../../src/lib/acces/programmesV2.js';
 import { API_URL, DB_URL, clesLocales, creerPraticien, pg, pileDisponible, type Praticien } from './fixtures-facturation.js';
 
@@ -311,5 +311,50 @@ decrire('Enregistrement atomique d\'un programme (enregistrer_programme)', () =>
     const apres = await etat(r);
     expect(apres.seances.map(s => s.id)).toEqual([r.sA]);
     expect(apres.seancesPatient.map(s => s.id)).toEqual([r.spA]);   // l'historique d'avant est intact
+  });
+
+  // ── Création (creer_programme, migration 20261226100000) ─────────────────
+  const nouveau = (): ProgrammeAEnregistrer => ({
+    nom: 'Nouveau', objectif: 'Marcher', objectifSeancesAutonomes: 3, type: 'domicile',
+    seances: [
+      { tempId: 'a', nom: 'Jambes', exercices: [{ nom: 'Squat', series: 3, repetitions: 10 }, { nom: 'Fente' }] },
+      { tempId: 'b', nom: 'Marche', exercices: [{ nom: 'Marche', dureeSecondes: 600 }] },
+    ],
+    planning: { lundi: 'a', jeudi: 'a', vendredi: 'b' },
+  });
+  const programmesDe = (participantId: string) => pg(async c => (await c.query(
+    `SELECT id, praticien_id, nom, titre, objectif, objectif_seances_autonomes, type, actif FROM public.programmes WHERE participant_id = $1 AND nom = 'Nouveau'`, [participantId])).rows);
+
+  it('création : programme, séances, exercices et planning écrits ensemble, au nom du praticien', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    expect(await creerProgramme(clientDe(p), r.participantId, nouveau())).toBe(true);
+    const [cree, ...autres] = await programmesDe(r.participantId);
+    expect(autres).toEqual([]);
+    expect(cree).toMatchObject({ praticien_id: p.id, titre: 'Nouveau', objectif: 'Marcher', objectif_seances_autonomes: 3, type: 'domicile', actif: true });
+    const e = await etat({ ...r, id: cree.id as string });
+    expect(e.seances.map(s => [s.nom, s.ordre])).toEqual([['Jambes', 1], ['Marche', 2]]);
+    expect(e.exercices.map(x => [x.nom, x.ordre])).toEqual([['Squat', 1], ['Fente', 2], ['Marche', 1]]);
+    expect(e.planning.map(x => x.jour)).toEqual(['jeudi', 'lundi', 'vendredi']);
+  });
+
+  it('création : un seul exercice refusé et rien n\'est créé', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    const payload = nouveau();
+    payload.seances[1].exercices.push({ nom: 'Gainage', series: 1.5 });   // '1.5'::integer échoue en dernier
+    expect(await creerProgramme(clientDe(p), r.participantId, payload)).toBe(false);
+    expect(await programmesDe(r.participantId)).toEqual([]);
+  });
+
+  it('création : impossible pour le bénéficiaire d\'un autre praticien, ou sans connexion', async () => {
+    const p = await pro();
+    const autre = await pro();
+    const r = await programmeAvecHistorique(p);
+    expect(await creerProgramme(clientDe(autre), r.participantId, nouveau())).toBe(false);
+    const anonyme = createClient(API_URL, anon, { auth: { persistSession: false }, realtime: { transport: class {} as unknown as typeof WebSocket } });
+    const { error } = await anonyme.rpc('creer_programme', { p_participant_id: r.participantId, p_contenu: { nom: 'Nouveau', type: 'domicile', seances: [], planning: {} } });
+    expect(error?.message).toMatch(/permission denied/);
+    expect(await programmesDe(r.participantId)).toEqual([]);
   });
 });

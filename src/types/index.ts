@@ -289,7 +289,7 @@ export type MaterielExercice =
   | 'aucun' | 'chaise' | 'mur' | 'elastique' | 'ballon' | 'coussin'
   | 'petits_poids' | 'step' | 'tapis';
 export type NiveauExercice = 'debutant' | 'intermediaire' | 'avance';
-export type Ressenti = 'bien' | 'moyen' | 'difficile' | 'douleur';
+type Ressenti = 'bien' | 'moyen' | 'difficile' | 'douleur';
 
 export interface NiveauConfig {
   series: number;
@@ -393,7 +393,7 @@ export interface TestEtalon {
   consigneSecurite: string;
 }
 
-export interface SuiviJour {
+interface SuiviJour {
   exerciceId: string;
   fait: boolean;
   ressenti?: Ressenti;

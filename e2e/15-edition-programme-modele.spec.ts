@@ -39,7 +39,12 @@ test.describe('Édition programme et modèle (wizard partagé)', () => {
         await page.getByRole('button', { name: /Suivant/ }).click();
       }
       await page.getByRole('button', { name: '✅ Enregistrer les modifications' }).click();
-      await expect(page.getByText(objectifModifie)).toBeVisible();
+      await expect(page.getByText('Programme mis à jour !')).toBeVisible();
+      // Relu depuis la base (22/12/2026). Chercher l'objectif à l'écran réussissait même quand l'enregistrement
+      // échouait : il est déjà affiché dans le récapitulatif, et la page ne le montre nulle part ailleurs.
+      await page.reload();
+      await page.getByRole('button', { name: '✏️ Modifier' }).first().click();
+      await expect(page.getByPlaceholder("ex: Améliorer l'équilibre et réduire le risque de chute")).toHaveValue(objectifModifie);
     } finally {
       const admin = clientAdminTest();
       if (admin) {
@@ -76,6 +81,7 @@ test.describe('Édition programme et modèle (wizard partagé)', () => {
         await page.getByRole('button', { name: /Suivant/ }).click();
       }
       await page.getByRole('button', { name: '✅ Enregistrer les modifications' }).click();
+      await expect(page.getByText('Modèle mis à jour !')).toBeVisible();
       await expect(page.getByText(objectifModifie)).toBeVisible();
     } finally {
       const admin = clientAdminTest();

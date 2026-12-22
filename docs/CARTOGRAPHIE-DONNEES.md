@@ -7,12 +7,12 @@ Ne pas modifier à la main : relancer le script après chaque chantier.
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 465 (76 687 lignes) |
+| Fichiers du front (hors tests) | 465 (76 469 lignes) |
 | Routes API (`api/`) | 12 |
 | Edge Functions | 4 |
 | Tables (schéma public) | 46 |
 | Tables lues ou écrites directement par le front | 38 |
-| Fonctions SQL appelées en RPC par le front | 17 |
+| Fonctions SQL appelées en RPC par le front | 18 |
 | Tests unitaires | 173 fichiers |
 | Scénarios e2e | 46 fichiers |
 
@@ -82,6 +82,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `chiffre_affaires_mensuel` | hooks/useChiffreAffaires |
 | `consommer_limite_debit` | api/_lib/limitesDebit |
 | `creer_avoir` | hooks/useFacturesAValider |
+| `creer_programme` | lib/acces/programmesV2 |
 | `documents_du_beneficiaire` | api/_lib/facturesPatient |
 | `dupliquer_programme_modele` | hooks/useProgrammesModeles |
 | `enregistrer_modele` | lib/acces/modelesProgramme |
@@ -104,7 +105,7 @@ Plus les accès sont regroupés dans `hooks/`, plus un changement de source de d
 
 | Couche | Fichiers avec accès direct | Appels `.from()` |
 | --- | --- | --- |
-| `src/hooks/` | 25 | 118 |
+| `src/hooks/` | 25 | 111 |
 | `src/pages/` | 0 | 0 |
 | `src/components/` | 0 | 0 |
 | `src/lib/` | 15 | 70 |

@@ -235,7 +235,7 @@ export default function ModelesProgrammePage() {
             key={modele.id}
             modele={modele}
             onEdit={() => openEditWizard(modele)}
-            onDelete={() => deleteModele(modele.id).then(() => toast.success('Modèle supprimé'))}
+            onDelete={() => deleteModele(modele.id).then(ok => { if (ok) toast.success('Modèle supprimé'); })}
           />
         ))
       )}

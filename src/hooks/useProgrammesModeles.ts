@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
+import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
+import { erreurEcriture } from '../lib/ecritureCiblee';
 import { enregistrerModele, type ClientModeles, type ModeleAEnregistrer } from '../lib/acces/modelesProgramme';
 import { rowToProgrammeModele } from '../lib/modelesProgrammeLecture';
 import type { ProgrammeModele } from '../types';
@@ -57,9 +59,16 @@ export function useProgrammesModeles() {
 
   // ── Delete ───────────────────────────────────────────────────────────────────
 
-  const deleteModele = useCallback(async (id: string) => {
-    await supabase.from('programmes_modeles').delete().eq('id', id);
+  /** Vrai si le modèle a été supprimé ; sinon l'erreur a été affichée. */
+  const deleteModele = useCallback(async (id: string): Promise<boolean> => {
+    const error = erreurEcriture(await supabase.from('programmes_modeles').delete().eq('id', id).select('id'));
+    if (error) {
+      console.error('Erreur suppression modèle:', error);
+      toast.error('Le modèle n’a pas pu être supprimé. Réessayez.');
+      return false;
+    }
     setModeles(prev => prev.filter(m => m.id !== id));
+    return true;
   }, []);
 
   // ── Appliquer à un bénéficiaire ────────────────────────────────────────────
