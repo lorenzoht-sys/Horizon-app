@@ -1,7 +1,7 @@
 // Point d'entrée unique de l'authentification des praticiens dans le front
 // (2026-12-14, migration HDS). Tous les appels qui passaient par
 // `supabase.auth.*` dans App.tsx, les pages de connexion et
-// settingsPraticien.ts passent par ici. Exception voulue : `getUser()`, lu
+// settingsPraticien.ts passent par ici. Exception voulue : la session lue
 // par `utilisateurCourant()` (src/lib/session.ts, garde-fou session.test.ts).
 //
 // Fournisseur `supabase` (défaut) : chaque fonction est l'appel d'origine,

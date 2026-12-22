@@ -21,7 +21,7 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
       animate="animate"
       exit="exit"
       // `minHeight` et non `height` : un `height: 100%` fixe empêchait le
-      // conteneur défilant partagé (App.tsx, DesktopContent) de compter son
+      // conteneur défilant partagé (EspacePro.tsx, DesktopContent) de compter son
       // propre `padding-bottom` (barre de navigation mobile) dans son
       // scrollHeight — bug de recouvrement en bas des pages fusionnées sous
       // 768px (chantier « barre de navigation mobile qui recouvre le bas des

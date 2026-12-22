@@ -16,6 +16,18 @@ export default defineConfig({
   optimizeDeps: {
     include: ['buffer'],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Les fichiers contenant une bibliothèque d'export ou d'import portent le préfixe « lourd- » :
+        // globIgnores (ci-dessous) les exclut du téléchargement à l'installation.
+        chunkFileNames: ({ moduleIds }) =>
+          moduleIds.some(id => /node_modules\/(pdfmake|@react-pdf|jspdf|html2canvas|canvg|pdf-lib|xlsx)\//.test(id))
+            ? 'assets/lourd-[name]-[hash].js'
+            : 'assets/[name]-[hash].js',
+      },
+    },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -52,7 +64,29 @@ export default defineConfig({
         // Fragment chargé seulement avec VITE_AUTH_FOURNISSEUR=keycloak (src/lib/auth/keycloak.ts,
         // 2026-12-14). Interrupteur éteint, le précacher ferait télécharger ~67 Ko inutiles à
         // chaque praticien et patient ; allumé, il est chargé à la demande à la connexion.
-        globIgnores: ['**/oidc-client-ts-*.js'],
+        //
+        // Même principe pour les bibliothèques d'export PDF, d'import Excel et de lecture de PDF
+        // (2026-12-22) : plus de la moitié du poids, téléchargée à l'installation par chaque
+        // bénéficiaire qui n'exporte jamais rien. Elles se chargent au premier usage, puis restent
+        // en cache (runtimeCaching ci-dessous), donc disponibles hors ligne ensuite.
+        globIgnores: [
+          '**/oidc-client-ts-*.js',
+          '**/lourd-*.js',
+        ],
+        runtimeCaching: [{
+          urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/assets\/.+\.js$/.test(url.pathname),
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'bibliotheques-a-la-demande',
+            expiration: { maxEntries: 20, maxAgeSeconds: 60 * 24 * 60 * 60 },
+            plugins: [{
+              // Un fichier disparu après une mise en ligne reçoit index.html (réécriture Vercel) :
+              // ne jamais garder cette page à la place d'un script.
+              cacheWillUpdate: async ({ response }) =>
+                response.status === 200 && (response.headers.get('content-type') ?? '').includes('javascript') ? response : null,
+            }],
+          },
+        }],
         // Ajoute la gestion des notifications push (rappels-patients) au
         // service worker généré, sans toucher à la stratégie de cache
         // existante — voir public/push-sw.js.
