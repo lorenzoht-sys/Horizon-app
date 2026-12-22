@@ -95,11 +95,6 @@ const HAS_STAGING_ENV = Boolean(URL && ANON_KEY && SERVICE_KEY && PATIENT_SECRET
 // Toute table `public` qui n'est ni ici ni dans TABLE_OVERRIDES tombe dans
 // le test "UNKNOWN OWNERSHIP" ci-dessous et fait échouer la CI.
 const EXCLUDED_TABLES: Record<string, string> = {
-  // Regroupées dans programmes_modeles.contenu (20261222100000), testée par le bloc générique. Encore présentes
-  // tant que l'étape 2 (20261223100000) n'est pas appliquée au staging : retirer ces trois lignes ensuite.
-  programme_modele_seances: 'table en cours de retrait (20261223100000)',
-  programme_modele_planning: 'table en cours de retrait (20261223100000)',
-  programme_modele_exercices: 'table en cours de retrait (20261223100000)',
   // Pas de donnée de santé, catalogue de référence partagé par design :
   // lecture ouverte à tout praticien connecté, donc le test générique de
   // cloisonnement en LECTURE ne s'y applique pas. L'écriture, elle, EST
