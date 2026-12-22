@@ -25,7 +25,7 @@
 // actions admin dans api/admin.ts par dispatch, et ce helper ici.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { extractBearerToken } from './patientAuth.js';
+import { exigerPraticien } from './praticienAuth.js';
 
 type RequeteAvecEntetes = {
   headers: Record<string, string | string[] | undefined>;
@@ -43,17 +43,9 @@ export async function exigerAdmin(
   req: RequeteAvecEntetes,
   supabase: SupabaseClient,
 ): Promise<AdminAutorise | AdminRefuse> {
-  const token = extractBearerToken(req);
-  if (!token) {
-    return { ok: false, status: 401, error: 'Authentification requise' };
-  }
-
-  const { data: userData, error: userErr } = await supabase.auth.getUser(token);
-  if (userErr || !userData?.user) {
-    return { ok: false, status: 401, error: 'Session invalide ou expirée' };
-  }
-
-  const userId = userData.user.id;
+  const appelant = await exigerPraticien(req, supabase);
+  if (!appelant.ok) return appelant;
+  const { userId, email } = appelant;
 
   const { data: role, error: roleErr } = await supabase
     .from('user_roles')
@@ -72,5 +64,5 @@ export async function exigerAdmin(
     return { ok: false, status: 403, error: 'Accès réservé aux administrateurs' };
   }
 
-  return { ok: true, userId, email: userData.user.email ?? null };
+  return { ok: true, userId, email };
 }

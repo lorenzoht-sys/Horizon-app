@@ -135,7 +135,7 @@ describe('accesViaPraticien (chemin 2 : accès délégué par le praticien, sans
     const supabase = creerSupabaseFake({ authUser: { id: 'praticien-1' }, acces: false });
     const resultat = await accesViaPraticien(supabase, 'jwt-praticien', 'participant-1', '1.2.3.4');
     expect(resultat).toEqual({ status: 403, body: { error: 'Ce patient ne fait pas partie de votre liste.' } });
-    expect(logAuditEvent).toHaveBeenCalledWith(supabase, 'patient_access_via_praticien', 'participant-1', '1.2.3.4', false);
+    expect(logAuditEvent).toHaveBeenCalledWith(supabase, 'patient_access_via_praticien', 'participant-1', '1.2.3.4', false, { praticienId: 'praticien-1' });
     expect(signPatientToken).not.toHaveBeenCalled();
   });
 
@@ -176,7 +176,7 @@ describe('accesViaPraticien (chemin 2 : accès délégué par le praticien, sans
     const supabase = creerSupabaseFake({ authUser: { id: 'praticien-1' }, acces: true });
     const resultat = await accesViaPraticien(supabase, 'jwt-praticien', 'participant-1', '1.2.3.4');
     expect(resultat).toEqual({ status: 200, body: { token: 'token-pour-participant-1', participantId: 'participant-1' } });
-    expect(logAuditEvent).toHaveBeenCalledWith(supabase, 'patient_access_via_praticien', 'participant-1', '1.2.3.4', true);
+    expect(logAuditEvent).toHaveBeenCalledWith(supabase, 'patient_access_via_praticien', 'participant-1', '1.2.3.4', true, { praticienId: 'praticien-1' });
     expect(signPatientToken).toHaveBeenCalledWith('participant-1', { consultation: true });
   });
 });

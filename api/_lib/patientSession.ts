@@ -13,6 +13,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { signPatientToken, consommerTentativeConnexion, logAuditEvent } from './patientAuth.js';
+import { aAccesAuxDossiers, praticienDuJeton } from './praticienAuth.js';
 
 export interface SessionResultat {
   status: number;
@@ -74,27 +75,22 @@ export async function accesViaPraticien(
     return { status: 400, body: { error: 'participantId requis' } };
   }
 
-  const { data: userData, error: userErr } = await supabase.auth.getUser(praticienToken);
-  if (userErr || !userData?.user) {
-    return { status: 401, body: { error: 'Session invalide ou expirée' } };
-  }
+  const praticien = await praticienDuJeton(supabase, praticienToken);
+  if (!praticien.ok) return { status: praticien.status, body: { error: praticien.error } };
 
-  // userData.user.id : identité retournée par Supabase Auth après vérification
-  // du JWT ci-dessus — jamais une valeur lue depuis req.body/req.query. Seul
-  // user_id qui alimente l'appel RPC (règle : le praticien propriétaire du bénéficiaire, 20261201150000).
-  const { data: acces, error } = await supabase
-    .rpc('acces_participant_pour', { p_participant_id: participantId, p_user_id: userData.user.id });
-
-  if (error) {
+  const acces = await aAccesAuxDossiers(supabase, praticien.userId, [participantId]);
+  if (acces === null) {
     return { status: 500, body: { error: 'Erreur serveur' } };
   }
 
+  // Le journal dit QUEL professionnel a ouvert l'espace (2026-12-22) : il ne gardait que le dossier et l'IP.
+  const auteur = { praticienId: praticien.userId };
   if (!acces) {
-    await logAuditEvent(supabase, 'patient_access_via_praticien', participantId, ip, false);
+    await logAuditEvent(supabase, 'patient_access_via_praticien', participantId, ip, false, auteur);
     return { status: 403, body: { error: 'Ce patient ne fait pas partie de votre liste.' } };
   }
 
-  await logAuditEvent(supabase, 'patient_access_via_praticien', participantId, ip, true);
+  await logAuditEvent(supabase, 'patient_access_via_praticien', participantId, ip, true, auteur);
   // Consultation seule (F202) : les routes d'écriture refusent ce jeton.
   const token = await signPatientToken(participantId, { consultation: true });
   return { status: 200, body: { token, participantId } };
