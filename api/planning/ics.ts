@@ -39,11 +39,26 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   const praticien = await validatePraticienIcsToken(supabase, token);
   if (!praticien) return res.status(404).json({ error: 'Not found' });
 
-  const [seances, autres] = await Promise.all([
+  const [lecture, autres] = await Promise.all([
     chargerSeancesPourIcs(supabase, praticien.praticienId),
     chargerAutresEvenementsPourIcs(supabase, praticien.praticienId),
   ]);
-  const ics = genererCalendrierPlanning(seances, autres);
+
+  // 2026-12-20 : si les séances n'ont pas pu être lues, on ne renvoie plus un
+  // flux 200 sans séances (l'agenda abonné les aurait toutes retirées) mais
+  // une erreur temporaire : les applications calendrier gardent alors leur
+  // copie précédente et réessaient. Seul le code d'erreur est journalisé.
+  // Les cours et événements restent tolérants (journalisés, flux servi sans
+  // eux) : ils ont été ajoutés après coup (bug 17) avec la règle explicite de
+  // ne jamais faire échouer le flux des séances, et leur absence ponctuelle
+  // ne retire que ces occupations-là.
+  if (!lecture.ok) {
+    console.error('[planning ics] séances non chargées, code :', lecture.code);
+    res.setHeader('Retry-After', '300');
+    return res.status(503).json({ error: 'Service indisponible' });
+  }
+
+  const ics = genererCalendrierPlanning(lecture.seances, autres);
 
   res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="planning.ics"');

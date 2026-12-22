@@ -58,8 +58,9 @@ const PRATICIEN = 'prat-fictif-A';
 function scenario(surcharges: Partial<Record<string, Resultat | ((a: Appel) => Resultat)>> = {}) {
   const base: Record<string, (a: Appel) => Resultat> = {
     // Le faux renvoie les identifiants demandés, dans l'ordre inverse : la
-    // route doit utiliser la liste vérifiée par la base.
-    contrats: a => ({ data: [...((op(a, 'in')[0]?.[1] as string[]) ?? [])].reverse().map(id => ({ id })), error: null }),
+    // route doit utiliser la liste vérifiée par la base. Tous les contrats
+    // fictifs appartiennent au participant 'part-1'.
+    contrats: a => ({ data: [...((op(a, 'in')[0]?.[1] as string[]) ?? [])].reverse().map(id => ({ id, participant_id: 'part-1' })), error: null }),
     seances: () => ({
       data: [
         { id: 's2', date: '2027-01-20' },
@@ -194,6 +195,11 @@ describe('/api/seances/supprimer-planifiees : refus avant toute lecture ou écri
     ['contratIds non tableau', { contratIds: 'ctr-1', dateMin: '2027-01-01' }],
     ['dateMin absente', { contratIds: ['ctr-1'] }],
     ['dateMin non chaîne', { contratIds: ['ctr-1'], dateMin: 20270101 }],
+    // 2026-12-20 : dateMin validée au format AAAA-MM-JJ.
+    ['dateMin vide', { contratIds: ['ctr-1'], dateMin: '' }],
+    ['dateMin qui n\'est pas une date', { contratIds: ['ctr-1'], dateMin: 'pas-une-date' }],
+    ['dateMin sans zéros', { contratIds: ['ctr-1'], dateMin: '2027-1-1' }],
+    ['dateMin avec heure', { contratIds: ['ctr-1'], dateMin: '2027-01-01T00:00:00Z' }],
   ])('corps invalide (%s) : 400, aucune table touchée', async (_cas, body) => {
     // Spread : `requete(undefined)` reprendrait le corps par défaut.
     const { res, appels } = await appeler({ ...requete(), body });
@@ -215,7 +221,7 @@ describe('/api/seances/supprimer-planifiees : propriété des contrats', () => {
   it('première requête : contrats demandés, filtrés sur le praticien de la SESSION', async () => {
     const { appels } = await appeler();
     expect(appels[0].table).toBe('contrats');
-    expect(op(appels[0], 'select')).toEqual([['id']]);
+    expect(op(appels[0], 'select')).toEqual([['id, participant_id']]);
     expect(op(appels[0], 'in')).toEqual([['id', ['ctr-1', 'ctr-2']]]);
     expect(op(appels[0], 'eq')).toEqual([['praticien_id', PRATICIEN]]);
     expect(estSuppression(appels[0])).toBe(false);
@@ -239,15 +245,23 @@ describe('/api/seances/supprimer-planifiees : propriété des contrats', () => {
     expect(appels.map(a => a.table)).toEqual(['contrats']);
   });
 
-  // Comportement actuel, à examiner : la vérification compare des longueurs.
-  // Un identifiant répété dans contratIds fait échouer la comparaison (la base
-  // ne le renvoie qu'une fois) : la demande est refusée en 403 alors que le
-  // contrat appartient bien au praticien. Refus par excès de prudence, sans
-  // suppression.
-  it('identifiant répété dans contratIds : 403 (comportement actuel, à examiner)', async () => {
+  // 2026-12-20 : contratIds est dédoublonné avant la vérification. Avant, un
+  // identifiant répété faisait échouer la comparaison des longueurs (403).
+  it('identifiant répété dans contratIds : dédoublonné, vérifié et supprimé une seule fois', async () => {
     const { res, appels } = await appeler(
       requete({ contratIds: ['ctr-1', 'ctr-1'], dateMin: '2027-01-01' }),
-      scenario({ contrats: { data: [{ id: 'ctr-1' }], error: null } }),
+      scenario({ contrats: { data: [{ id: 'ctr-1', participant_id: 'part-1' }], error: null } }),
+    );
+    expect(res.statut).toBe(200);
+    expect(appels.map(a => a.table)).toEqual(['contrats', 'seances']);
+    expect(op(appels[0], 'in')).toEqual([['id', ['ctr-1']]]);
+    expect(op(appels.find(estSuppression)!, 'in')).toEqual([['contrat_id', ['ctr-1']]]);
+  });
+
+  it('identifiant répété plus un contrat d\'un autre praticien : toujours 403', async () => {
+    const { res, appels } = await appeler(
+      requete({ contratIds: ['ctr-1', 'ctr-1', 'ctr-autre'], dateMin: '2027-01-01' }),
+      scenario({ contrats: { data: [{ id: 'ctr-1', participant_id: 'part-1' }], error: null } }),
     );
     expect(res.statut).toBe(403);
     expect(appels.map(a => a.table)).toEqual(['contrats']);
@@ -304,16 +318,6 @@ describe('/api/seances/supprimer-planifiees : filtres de la suppression', () => 
     expect(appels.some(a => a.table === 'audit_logs')).toBe(false);
   });
 
-  // Comportement actuel, à examiner : dateMin n'est validée que comme chaîne,
-  // pas comme date AAAA-MM-JJ. Le faux client l'accepte telle quelle ; en base
-  // réelle (colonne de type date), une valeur qui n'est pas une date fait
-  // échouer la requête (500), sans suppression. Une validation en amont
-  // donnerait un 400 plus parlant.
-  it.each(['', 'pas-une-date'])('dateMin « %s » acceptée telle quelle (comportement actuel, à examiner)', async dateMin => {
-    const { res, appels } = await appeler(requete({ contratIds: ['ctr-1'], dateMin }));
-    expect(res.statut).toBe(200);
-    expect(op(appels.find(estSuppression)!, 'gte')).toEqual([['date', dateMin]]);
-  });
 });
 
 // ── Trace d'audit (réduction de la fin de contrat) ──────────────────────────
@@ -354,14 +358,24 @@ describe('/api/seances/supprimer-planifiees : trace d\'audit', () => {
     expect(appels.some(a => a.table === 'audit_logs')).toBe(false);
   });
 
-  // Comportement actuel, à examiner : participantId n'est pas rapproché des
-  // contrats vérifiés. Il n'est utilisé que dans la trace d'audit (aucune
-  // donnée lue ni modifiée par lui), mais la trace peut donc nommer un
-  // participant sans lien avec les contrats concernés.
-  it('participantId écrit tel quel, sans vérification de lien avec les contrats (comportement actuel, à examiner)', async () => {
-    const { appels } = await appeler(requete({ ...corpsFinContrat, participantId: 'part-sans-lien' }));
+  // 2026-12-20 : participantId n'est écrit dans la trace que s'il est le
+  // participant de tous les contrats vérifiés ; sinon participant_id null.
+  // La suppression elle-même ne dépend pas de participantId.
+  it('participantId sans lien avec les contrats : participant_id null, suppression inchangée', async () => {
+    const { res, appels } = await appeler(requete({ ...corpsFinContrat, participantId: 'part-sans-lien' }));
+    expect(res.statut).toBe(200);
+    expect(res.corps).toEqual({ ok: true, supprimees: 3 });
     const [[ligne]] = insertionsAudit(appels) as [[Record<string, unknown>]];
-    expect(ligne.participant_id).toBe('part-sans-lien');
+    expect(ligne.participant_id).toBeNull();
+  });
+
+  it('contrats de participants différents : participant_id null', async () => {
+    const { appels } = await appeler(
+      requete(corpsFinContrat),
+      scenario({ contrats: { data: [{ id: 'ctr-1', participant_id: 'part-1' }, { id: 'ctr-2', participant_id: 'part-2' }], error: null } }),
+    );
+    const [[ligne]] = insertionsAudit(appels) as [[Record<string, unknown>]];
+    expect(ligne.participant_id).toBeNull();
   });
 
   it('échec d\'écriture de la trace : la réponse reste 200', async () => {

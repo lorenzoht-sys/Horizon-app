@@ -6,7 +6,8 @@
 // raison/participantId (optionnels) : quand raison === 'fin_de_contrat'
 // (ContratsTab.tsx, réduction de la date de fin d'un contrat), une trace est
 // écrite dans audit_logs — nombre de séances supprimées, contrat(s),
-// participant, plage de dates réellement supprimée. Absents (autres
+// participant (seulement s'il est celui des contrats vérifiés, sinon null),
+// plage de dates réellement supprimée. Absents (autres
 // appelants : suppression manuelle de contrat, table rase du planificateur),
 // aucune trace n'est écrite — comportement inchangé pour ces flux.
 
@@ -35,23 +36,44 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   const praticienId = userData.user.id;
   const { contratIds, dateMin, raison, participantId } = req.body ?? {};
 
-  if (!Array.isArray(contratIds) || contratIds.length === 0 || typeof dateMin !== 'string') {
+  // 2026-12-20 : dateMin doit être une date AAAA-MM-JJ. Avant, toute chaîne
+  // passait jusqu'à la base, qui la rejetait en 500 ; c'est désormais un
+  // corps invalide comme les autres (400, même message).
+  if (
+    !Array.isArray(contratIds) || contratIds.length === 0 ||
+    typeof dateMin !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateMin)
+  ) {
     return res.status(400).json({ error: 'contratIds[] et dateMin requis' });
   }
+
+  // 2026-12-20 : identifiants dédoublonnés avant la vérification. La base ne
+  // renvoie chaque contrat qu'une fois : un identifiant répété faisait échouer
+  // la comparaison des longueurs (403) alors que le contrat appartenait bien
+  // au praticien.
+  const idsDemandes: unknown[] = [...new Set<unknown>(contratIds)];
 
   // Vérifie que tous les contrats appartiennent au praticien authentifié
   const { data: contrats, error: contratErr } = await supabase
     .from('contrats')
-    .select('id')
-    .in('id', contratIds)
+    .select('id, participant_id')
+    .in('id', idsDemandes)
     .eq('praticien_id', praticienId);
 
   if (contratErr) return res.status(500).json({ error: 'Erreur vérification contrats' });
 
-  const verified = (contrats ?? []).map((c: { id: string }) => c.id);
-  if (verified.length !== contratIds.length) {
+  const lignesVerifiees = (contrats ?? []) as { id: string; participant_id: string | null }[];
+  const verified = lignesVerifiees.map(c => c.id);
+  if (verified.length !== idsDemandes.length) {
     return res.status(403).json({ error: 'Accès refusé : certains contrats ne vous appartiennent pas' });
   }
+
+  // 2026-12-20 : la trace d'audit ne nomme le participant fourni que s'il est
+  // celui de TOUS les contrats vérifiés ; sinon elle porte null plutôt qu'un
+  // participant sans lien avec les séances supprimées.
+  const participantAudit =
+    typeof participantId === 'string' && lignesVerifiees.every(c => c.participant_id === participantId)
+      ? participantId
+      : null;
 
   const { data: deleted, error: deleteErr } = await supabase
     .from('seances')
@@ -70,7 +92,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     await logAuditEvent(
       supabase,
       'praticien_seances_supprimees_fin_contrat',
-      typeof participantId === 'string' ? participantId : null,
+      participantAudit,
       getClientIp(req),
       true,
       { contratIds: verified, nombre: nbSupprimees, dateDebut: dates[0], dateFin: dates[dates.length - 1] },
