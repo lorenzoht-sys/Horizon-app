@@ -35,7 +35,7 @@ const NAV_ITEMS: ItemNav[] = [
   { path: '/stats',     icon: BarChart2, label: 'Mes stats',       end: false },
   // Facturation : on arrive sur « Mon mois » (2026-12-03, lot 3), l'écran de fin de mois qui mène aux
   // autres (à valider, émises, chiffre d'affaires, contrôle) ; l'entrée reste active sur tout /factures.
-  { path: '/factures/mois', prefixe: '/factures', icon: Receipt, label: 'Factures', end: false },
+  { path: '/factures/mois', prefixe: '/factures', icon: Receipt, label: 'Facturation', end: false },
 ];
 
 export default function Sidebar({ onLogout }: Props) {

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { AlertTriangle, ArrowRight, Check, Eye, Loader } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Eye, Loader } from 'lucide-react';
 import PageWrapper from '../components/layout/PageWrapper';
 import BandeauControleMois from '../components/factures/BandeauControleMois';
 import { FenetreBrouillon } from '../components/factures/FenetreBrouillon';
@@ -177,6 +177,9 @@ export default function FacturesAValiderPage() {
 
   return (
     <PageWrapper>
+      <Link to="/factures/mois" className="inline-flex items-center gap-1.5 text-gray-400 hover:text-gray-700 text-sm font-medium mb-2">
+        <ArrowLeft size={16} /> Facturation
+      </Link>
       <BandeauControleMois mois={ajouterMois(moisCourantParis(), -1)} />
       <BandeauControleMois mois={moisCourantParis()} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-5">

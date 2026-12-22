@@ -13,7 +13,7 @@ test.describe('Facturation, écran unique', () => {
     page.on('pageerror', err => erreurs.push(err.message));
 
     await loginPraticien(page);
-    await page.getByRole('link', { name: 'Factures', exact: true }).first().click();
+    await page.getByRole('link', { name: 'Facturation', exact: true }).first().click();
     await expect(page).toHaveURL(/\/factures\/mois$/);
     await expect(page.getByRole('heading', { name: 'Facturation', level: 1 })).toBeVisible({ timeout: 20000 });
     await expect(page.getByRole('tab', { name: 'Mon mois' })).toHaveAttribute('aria-selected', 'true');

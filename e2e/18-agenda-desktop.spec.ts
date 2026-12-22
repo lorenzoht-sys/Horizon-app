@@ -162,7 +162,8 @@ test.describe('Agenda desktop (/agenda-v2) — baseline avant extraction des mod
     let evenementId: string | null = null;
     try {
       // ── Créer une séance manuelle (ModalCreerSeanceManuelle) ────────────
-      await page.getByRole('button', { name: '+ Nouvelle séance' }).click();
+      await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Séance ou bilan' }).click();
       const formSeance = page.locator('form');
       await formSeance.locator('select').first().selectOption({ label: nomComplet });
       await formSeance.locator('input[type="date"]').fill(dateStr);
@@ -310,7 +311,8 @@ test.describe('Agenda desktop (/agenda-v2) — baseline avant extraction des mod
       await expect(page.locator('.rbc-event').filter({ hasText: nomComplet })).toHaveCount(0);
 
       // ── Créer / consulter / supprimer un événement d'agenda ─────────────
-      await page.getByRole('button', { name: '+ Ajouter un événement' }).click();
+      await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Autre rendez-vous' }).click();
       await expect(page.getByRole('heading', { name: "Ajouter un événement d'agenda" })).toBeVisible();
       // Pas un <form> (contrairement à ModalCreerSeanceManuelle) : même
       // scoping par carte de modale que modaleEdition plus haut.

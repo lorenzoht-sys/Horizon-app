@@ -297,7 +297,7 @@ export function guideEtape(id: IdEtape, mobile: boolean): GuideEtape {
         gestes: [
           mobile
             ? 'Touchez « + Nouvelle séance ».'
-            : 'Cliquez sur « + Nouvelle séance », ou directement sur un créneau libre du calendrier.',
+            : 'Cliquez sur « Ajouter » puis « Séance ou bilan », ou directement sur un créneau libre du calendrier.',
           'Choisissez le bénéficiaire, la date et l’heure. Sans contrat, la séance n’est simplement pas facturée.',
           'Validez avec « Créer la séance ».',
         ],

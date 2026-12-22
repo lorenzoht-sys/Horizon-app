@@ -4,10 +4,12 @@ import { useEffect, useRef } from 'react';
 // du 23/11/2026 : « Confirmer que cette séance a bien été réalisée ? »). Partagée par l'accueil
 // mobile et le tableau de bord.
 
-export function DialogueConfirmation({ titre, message, libelleConfirmer = 'Confirmer', enCours = false, onConfirmer, onAnnuler }: {
+export function DialogueConfirmation({ titre, message, libelleConfirmer = 'Confirmer', libelleAnnuler = 'Annuler', enCours = false, onConfirmer, onAnnuler }: {
   titre: string;
   message?: string;
   libelleConfirmer?: string;
+  /** À préciser quand « Annuler » serait ambigu (signaler une absence, par exemple). */
+  libelleAnnuler?: string;
   enCours?: boolean;
   onConfirmer: () => void;
   onAnnuler: () => void;
@@ -27,7 +29,7 @@ export function DialogueConfirmation({ titre, message, libelleConfirmer = 'Confi
         <div className="flex gap-2 mt-1">
           <button type="button" onClick={onAnnuler} disabled={enCours}
             className="flex-1 h-12 rounded-[12px] bg-white text-sm font-bold disabled:opacity-60" style={{ border: '1.5px solid #D5E4E6', color: '#3D4C5A' }}>
-            Annuler
+            {libelleAnnuler}
           </button>
           <button ref={confirmer} type="button" onClick={onConfirmer} disabled={enCours}
             className="flex-1 h-12 rounded-[12px] text-white text-sm font-bold disabled:opacity-60" style={{ background: '#1A9A7F' }}>

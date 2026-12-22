@@ -541,6 +541,10 @@ export default function ProgrammePage() {
 
   // V1 programmes without a type (old flat structure)
   const progsV1Only = progsV1.filter(p => !progsV2.some(p2 => p2.id === p.id));
+  // Compte des cartes réellement affichées comme actives (22/12/2026) : un programme V1 déjà repris en V2
+  // était compté deux fois.
+  const nbActifs = progsV2.filter(p => p.actif).length
+    + (progV1Actif && progsV1Only.some(p => p.id === progV1Actif.id) ? 1 : 0);
 
   return (
     <PageWrapper>
@@ -555,7 +559,7 @@ export default function ProgrammePage() {
             Programmes de {participant.prenom} {participant.nom}
           </h1>
           <p style={{ fontSize: 13, color: '#94A3B8' }}>
-            {progsV2.filter(p => p.actif).length + (progV1Actif ? 1 : 0)} programme{progsV2.filter(p => p.actif).length > 1 ? 's' : ''} actif{progsV2.filter(p => p.actif).length > 1 ? 's' : ''}
+            {nbActifs} programme{nbActifs > 1 ? 's' : ''} actif{nbActifs > 1 ? 's' : ''}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>

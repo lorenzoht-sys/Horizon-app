@@ -100,8 +100,8 @@ export default function FacturesPage() {
   return (
     <PageWrapper>
       <div className="mb-5">
-        <Link to="/factures/a-valider" className="inline-flex items-center gap-1.5 text-gray-400 hover:text-gray-700 text-sm font-medium mb-2">
-          <ArrowLeft size={16} /> Factures à valider
+        <Link to="/factures/mois" className="inline-flex items-center gap-1.5 text-gray-400 hover:text-gray-700 text-sm font-medium mb-2">
+          <ArrowLeft size={16} /> Facturation
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-semibold text-gray-900">Factures validées</h1>

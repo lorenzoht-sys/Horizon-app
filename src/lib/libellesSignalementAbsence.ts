@@ -12,6 +12,8 @@ interface LibellesSignalementAbsence {
   bouton: string;
   annuler: string;
   confirmation: string;
+  /** Question posée avant l'envoi : le praticien est prévenu dès la confirmation. */
+  consequence: string;
 }
 
 export function libellesSignalementAbsence(praticienPrenom: string | null | undefined): LibellesSignalementAbsence {
@@ -19,6 +21,7 @@ export function libellesSignalementAbsence(praticienPrenom: string | null | unde
   return {
     bouton: prenom ? `Prévenir ${prenom} de mon absence` : 'Prévenir mon praticien de mon absence',
     annuler: 'Annuler mon signalement d’absence',
+    consequence: prenom ? `L’information est transmise à ${prenom} dès que vous confirmez.` : 'L’information est transmise à votre praticien dès que vous confirmez.',
     confirmation: prenom ? `✓ Absence signalée à ${prenom}` : '✓ Absence signalée à votre praticien',
   };
 }

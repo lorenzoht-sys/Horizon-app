@@ -1,3 +1,4 @@
+import { DialogueConfirmation } from '../../components/ui/DialogueConfirmation';
 import { useState } from 'react';
 import type { Seance } from '../../types';
 import { historiqueCours, reponseEncoreOuverte, debutCoursParis, LIBELLE_PRESENCE_PATIENT, type CoursPatientRecord, type PresenceCoursPatient, type ReponseAnnonceeCours } from '../../lib/coursPatient';
@@ -128,6 +129,9 @@ export function BoutonSignalementAbsence({ seance, token, maintenantMs, praticie
   const [erreur, setErreur] = useState<string | null>(null);
   const [enregistre, setEnregistre] = useState(false);
   const [verrouille, setVerrouille] = useState(false);
+  // Confirmation avant l'envoi (22/12/2026, retour de Pierre) : une bénéficiaire a touché le bouton
+  // par erreur et la notification est partie aussitôt. Se rétracter reste direct : cela ne prévient personne.
+  const [aConfirmer, setAConfirmer] = useState(false);
 
   const debut = debutCoursParis(seance.date, seance.heureDebut);
   const ouvert = !verrouille && seance.statut === 'planifiee' && debut !== null && maintenantMs < debut;
@@ -156,7 +160,7 @@ export function BoutonSignalementAbsence({ seance, token, maintenantMs, praticie
   return (
     <div style={{ marginTop: 14 }}>
       <button type="button" data-testid="bouton-signalement-absence" aria-pressed={signale} disabled={envoi}
-        onClick={basculer}
+        onClick={() => { if (signale) void basculer(); else setAConfirmer(true); }}
         style={{
           width: '100%', minHeight: 44, padding: '10px 12px', borderRadius: 12, fontSize: 14, fontWeight: 700,
           cursor: envoi ? 'wait' : 'pointer', opacity: envoi ? 0.6 : 1,
@@ -164,6 +168,17 @@ export function BoutonSignalementAbsence({ seance, token, maintenantMs, praticie
         }}>
         {signale ? libelles.annuler : libelles.bouton}
       </button>
+      {aConfirmer && (
+        <DialogueConfirmation
+          titre={`Signaler votre absence le ${fmt(seance.date)} à ${fmtHeure(seance.heureDebut)} ?`}
+          message={libelles.consequence}
+          libelleConfirmer="Confirmer mon absence" libelleAnnuler="Revenir en arrière"
+          enCours={envoi}
+          onAnnuler={() => setAConfirmer(false)}
+          // Fermée après l'envoi seulement : sinon un double appui touche ce qui se trouve derrière.
+          onConfirmer={() => { void basculer().finally(() => setAConfirmer(false)); }}
+        />
+      )}
       {erreur && (
         <div role="alert" data-testid="erreur-signalement-absence" style={{ marginTop: 8, fontSize: 12, color: '#FCA5A5' }}>{erreur}</div>
       )}

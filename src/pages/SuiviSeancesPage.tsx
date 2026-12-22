@@ -63,8 +63,8 @@ export default function SuiviSeancesPage() {
   return (
     <PageWrapper>
       <div className="max-w-2xl">
-        <Link to="/factures/a-valider" className="inline-flex items-center gap-1.5 text-gray-400 hover:text-gray-700 text-sm font-medium mb-2">
-          <ArrowLeft size={16} /> Factures à valider
+        <Link to="/factures/mois" className="inline-flex items-center gap-1.5 text-gray-400 hover:text-gray-700 text-sm font-medium mb-2">
+          <ArrowLeft size={16} /> Facturation
         </Link>
         <h1 className="text-xl font-semibold text-gray-900">Contrôle de la facturation</h1>
         <p className="text-sm text-gray-500 mt-0.5">Avant de valider les factures du mois : ce qui est prêt, à vérifier ou bloqué.</p>
