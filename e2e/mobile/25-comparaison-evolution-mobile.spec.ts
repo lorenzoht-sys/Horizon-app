@@ -82,7 +82,6 @@ test.describe('Rapport d\'évolution sur mobile (route fusionnée /comparaison)'
       await dateInput.fill(iso(date));
 
       await page.getByRole('button', { name: 'Suivant →' }).click();
-      await page.getByRole('button', { name: 'Suivant →' }).click();
       await page.locator('#tm6-type-test').waitFor({ timeout: 10000 });
       await page.locator('#tm6-type-test').selectOption('stepper');
       await page.locator('#tm6-pas').fill(pas);

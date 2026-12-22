@@ -147,7 +147,7 @@ interface Props {
   form: BilanForm;
   update: (patch: Partial<BilanForm>) => void;
   previous: Bilan | null;
-  testsActifs?: TestKey[];
+  testsActifs: TestKey[];
   profilHandicap?: ProfilHandicap;
 }
 
@@ -171,22 +171,8 @@ function Num({ label, id, value, onChange, unit, min, max, step = 1 }: {
 
 const ENDO_TESTS: TestKey[] = ['tm6', 'memoire', 'moca'];
 
-/**
- * Un test ponctuel (hors testsActifs, ajouté via le bouton +) a-t-il déjà une valeur dans CE
- * bilan ? Même logique que Step2_Physical.tsx : sans ça, la carte MoCA disparaît à la
- * réouverture d'un bilan qui l'avait pourtant renseignée (extras repart à `[]` à chaque
- * montage), et reste infaisable à corriger sans recliquer "+ ajouter un test".
- */
-function testPonctuelRenseigne(form: BilanForm, key: TestKey): boolean {
-  return key === 'moca' && form.mocaScore != null;
-}
-
 export default function Step3_EnduranceMemory({ form, update, previous, testsActifs }: Props) {
   const d = useBilanDelta(form as Bilan, previous);
-  // Initialisé une fois depuis les données du bilan : un test ponctuel déjà renseigné reste
-  // visible à la réouverture, au lieu de redisparaître (cf. testPonctuelRenseigne).
-  const [extras, setExtras] = useState<TestKey[]>(() =>
-    ENDO_TESTS.filter(k => testPonctuelRenseigne(form, k)));
   const { variantes } = useTm6Variantes();
   const [showModalVariante, setShowModalVariante] = useState(false);
   // Minute du chrono en cours de passation : la ligne « Minute N » correspondante est mise en
@@ -214,11 +200,8 @@ export default function Step3_EnduranceMemory({ form, update, previous, testsAct
   const mem = form.memoire;
   const setMem = (patch: Partial<typeof mem>) => update({ memoire: { ...mem, ...patch } });
 
-  const active = testsActifs
-    ? [...new Set(['memoire' as TestKey, ...testsActifs.filter(k => ENDO_TESTS.includes(k)), ...extras])]
-    : ENDO_TESTS;
-
-  const addable = ENDO_TESTS.filter(k => !active.includes(k) && k !== 'memoire');
+  // La sélection se fait en un seul endroit, au-dessus des tests (ChoixDesTests, 22/12/2026).
+  const active = testsActifs.filter(k => ENDO_TESTS.includes(k));
   const hasAny = active.length > 0;
 
   // Type de test : variante choisie prioritaire, sinon mode standard / sur place
@@ -252,8 +235,7 @@ export default function Step3_EnduranceMemory({ form, update, previous, testsAct
 
       {!hasAny && (
         <p className="text-sm text-gray-400 bg-gray-50 rounded-xl p-4">
-          Aucun test d'endurance ou mémoire activé pour ce profil.
-          Utilisez le bouton ci-dessous pour en ajouter ponctuellement.
+          Aucun test d'endurance ou de mémoire dans ce bilan. « Modifier la sélection », en haut, permet d'en ajouter.
         </p>
       )}
 
@@ -556,20 +538,6 @@ export default function Step3_EnduranceMemory({ form, update, previous, testsAct
             )}
           </div>
         </section>
-      )}
-
-      {/* Ajouter un test ponctuel */}
-      {addable.length > 0 && (
-        <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100">
-          <span className="text-xs text-gray-400 self-center">Ajouter un test :</span>
-          {addable.map(k => (
-            <button key={k} type="button"
-              onClick={() => setExtras(prev => [...prev, k])}
-              className="flex items-center gap-1 text-xs text-primary border border-primary/30 hover:bg-primary/5 px-2.5 py-1 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30">
-              <Plus size={11} />{TEST_LABELS[k]}
-            </button>
-          ))}
-        </div>
       )}
     </div>
   );

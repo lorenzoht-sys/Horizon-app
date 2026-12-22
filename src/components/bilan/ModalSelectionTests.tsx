@@ -44,16 +44,22 @@ function hasCardioRespi(participant: Participant): boolean {
 
 interface Props {
   participant: Participant;
-  onValider: (tests: TestKey[]) => void;
+  /** `garder` : proposer ces tests aux prochains bilans. */
+  onValider: (tests: TestKey[], garder: boolean) => void;
   onCancel: () => void;
+  /** Bilan déjà commencé : sélection en cours, et tests remplis, qu'on ne peut plus retirer. */
+  enCours?: { selection: TestKey[]; remplis: TestKey[] };
 }
 
-export default function ModalSelectionTests({ participant, onValider, onCancel }: Props) {
-  const [selected, setSelected] = useState<TestKey[]>(() => computeDefauts(participant));
+export default function ModalSelectionTests({ participant, onValider, onCancel, enCours }: Props) {
+  const [selected, setSelected] = useState<TestKey[]>(() => enCours?.selection ?? computeDefauts(participant));
+  const [garder, setGarder] = useState(!enCours);
+  const remplis = enCours?.remplis ?? [];
 
   const alerteTm6 = hasCardioRespi(participant);
 
   function toggle(key: TestKey) {
+    if (remplis.includes(key)) return;
     setSelected(prev =>
       prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]
     );
@@ -72,7 +78,9 @@ export default function ModalSelectionTests({ participant, onValider, onCancel }
             Quels tests pour {participant.prenom} ?
           </h2>
           <p className="text-sm text-gray-500 mt-1">
-            Ces tests seront utilisés pour tous les bilans trimestriels. Vous pouvez en ajouter ponctuellement à chaque bilan.
+            {enCours
+              ? 'Tous les tests au même endroit : physiques, endurance, mémoire et autonomie.'
+              : 'Ces tests seront reproposés aux bilans suivants. Vous pourrez changer la sélection à chaque bilan.'}
           </p>
           <button
             type="button"
@@ -112,11 +120,13 @@ export default function ModalSelectionTests({ participant, onValider, onCancel }
                           type="checkbox"
                           className="sr-only"
                           checked={isSelected}
+                          disabled={remplis.includes(test.key)}
                           onChange={() => toggle(test.key)}
                         />
                         <div className="flex-1 min-w-0">
                           <div className="text-sm font-semibold text-dark">{test.label}</div>
                           <div className="text-xs text-gray-500 mt-0.5">{test.description}</div>
+                          {remplis.includes(test.key) && <div className="text-xs font-semibold text-primary-dark mt-1">Déjà rempli dans ce bilan</div>}
                           {showWarning && (
                             <div className="flex items-center gap-1.5 mt-1.5 text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded-lg px-2 py-1">
                               <AlertTriangle size={12} className="flex-shrink-0" />
@@ -133,6 +143,13 @@ export default function ModalSelectionTests({ participant, onValider, onCancel }
           })}
         </div>
 
+        {enCours && (
+          <label className="px-6 py-3 border-t border-gray-100 flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer">
+            <input type="checkbox" checked={garder} onChange={e => setGarder(e.target.checked)} className="w-4 h-4 accent-primary" />
+            Reproposer ces tests aux prochains bilans
+          </label>
+        )}
+
         {/* Pied */}
         <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between gap-3">
           <button
@@ -140,15 +157,15 @@ export default function ModalSelectionTests({ participant, onValider, onCancel }
             onClick={onCancel}
             className="px-5 py-2.5 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors text-sm font-medium"
           >
-            Ignorer
+            {enCours ? 'Annuler' : 'Ignorer'}
           </button>
           <div className="flex items-center gap-3">
             <span className="text-xs text-gray-400">{selected.length} test{selected.length > 1 ? 's' : ''} sélectionné{selected.length > 1 ? 's' : ''}</span>
             <button
               type="button"
-              onClick={() => onValider(selected)}
+              onClick={() => onValider(selected, garder)}
               disabled={selected.length === 0}
-              className="px-6 py-2.5 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-6 py-2.5 whitespace-nowrap bg-primary text-white rounded-xl text-sm font-semibold hover:bg-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Valider →
             </button>

@@ -13,7 +13,7 @@ type BilanForm = Omit<Bilan, 'id'>;
 
 export default function EditBilan() {
   const { id, bilanId } = useParams<{ id: string; bilanId: string }>();
-  const { participants, updateBilan, loading: chargementParticipants } = useParticipants();
+  const { participants, updateBilan, updateParticipant, loading: chargementParticipants } = useParticipants();
   const navigate = useNavigate();
 
   const participant = participants.find(p => p.id === id);
@@ -81,6 +81,7 @@ export default function EditBilan() {
         onSave={handleSave}
         onCancel={() => navigate(`/participant/${id}`)}
         brouillon={brouillonInitial}
+        onTestsHabituels={tests => updateParticipant(participant.id, { testsActifs: tests })}
       />
     </PageWrapper>
   );

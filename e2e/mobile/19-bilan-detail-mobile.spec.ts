@@ -52,7 +52,6 @@ test.describe('Détail de bilan sur mobile (route fusionnée /bilan/:id)', () =>
     }
 
     await page.getByRole('button', { name: 'Suivant →' }).click();
-    await page.getByRole('button', { name: 'Suivant →' }).click();
     await page.locator('#tm6-type-test').waitFor({ timeout: 10000 });
     await page.locator('#tm6-type-test').selectOption('stepper');
     await page.locator('#tm6-pas').fill('650');
