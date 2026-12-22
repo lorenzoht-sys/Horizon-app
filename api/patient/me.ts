@@ -1,6 +1,6 @@
 // GET /api/patient/me
 // Renvoie toutes les données de l'espace patient (participant, bilans,
-// séances, cours collectifs, programmes V1/V2, documents partagés, factures, historique de séances)
+// séances, cours collectifs, programmes, documents partagés, factures, historique de séances)
 // filtrées par le participant_id du JWT — jamais par un id fourni par le
 // client.
 
@@ -265,19 +265,17 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   const coursCollectifs = visibilite.rdv && !coursRes.error ? construireCoursPatient(coursRes.data ?? []) : [];
 
   const programmes = visibilite.programme ? (programmesRes.data ?? []) : [];
-  const v2ProgrammeIds = programmes
-    .filter((p: { type: string | null }) => p.type != null)
-    .map((p: { id: string }) => p.id);
+  const programmeIds = programmes.map((p: { id: string }) => p.id);
 
   // Lignes select('*') renvoyées telles quelles au front : seul `id` est lu ici.
   let programmeSeances: LigneBrute[] = [];
   let programmePlanning: LigneBrute[] = [];
   let programmeExercices: LigneBrute[] = [];
 
-  if (v2ProgrammeIds.length > 0) {
+  if (programmeIds.length > 0) {
     const [seancesV2Res, planningRes] = await Promise.all([
-      supabase.from('programme_seances').select('*').in('programme_id', v2ProgrammeIds).order('ordre'),
-      supabase.from('programme_planning').select('*').in('programme_id', v2ProgrammeIds),
+      supabase.from('programme_seances').select('*').in('programme_id', programmeIds).order('ordre'),
+      supabase.from('programme_planning').select('*').in('programme_id', programmeIds),
     ]);
     programmeSeances = seancesV2Res.data ?? [];
     programmePlanning = planningRes.data ?? [];

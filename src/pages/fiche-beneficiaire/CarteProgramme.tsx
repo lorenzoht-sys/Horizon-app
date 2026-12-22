@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Download, Trash2, Dumbbell, LayoutTemplate, Bot, ChevronDown } from 'lucide-react';
-import type { Participant, Programme, ProgrammeV2 } from '../../types';
+import type { Participant, ProgrammeV2 } from '../../types';
 import { chargerSettingsPraticien } from '../../lib/settingsPraticien';
 import { loadExercicesPraticien } from '../../lib/bibliothequeExercices';
 import { exportProgrammePDF } from '../../components/export/pdfALaDemande';
@@ -11,14 +11,16 @@ import { nomFichierProgramme } from '../../lib/nomFichierProgramme';
 
 // Carte « Programme en cours » (ou « Programme » vide) de la fiche.
 export function CarteProgramme({
-  participant, programmeActif, programmesV2, seancesAutonomesStats, chargementProgrammesV2, isMobile,
+  participant, programmeActif, seancesAutonomesStats, chargementProgrammesV2, erreurLecture, onReessayer, isMobile,
   onSupprimer, onCreer, onUtiliserModele, onGenererIA,
 }: {
   participant: Participant;
-  programmeActif: Programme | null;
-  programmesV2: ProgrammeV2[];
+  programmeActif: ProgrammeV2 | null;
   seancesAutonomesStats: Record<string, { count: number }>;
   chargementProgrammesV2: boolean;
+  /** Lecture ratée : on le dit, au lieu d'annoncer « aucun programme » et de proposer d'en créer un. */
+  erreurLecture: boolean;
+  onReessayer: () => void;
   isMobile: boolean;
   onSupprimer: () => void;
   onCreer: () => void;
@@ -28,23 +30,16 @@ export function CarteProgramme({
   const navigate = useNavigate();
   const [pdfProgrammeEnCours, setPdfProgrammeEnCours] = useState(false);
   const [voirTousExercices, setVoirTousExercices] = useState(false);
-  // Exercices re-sourcés depuis la V2 quand elle existe : voir lib/ficheBeneficiaire.ts.
-  const activeProgV2 = programmesV2.find(p => p.actif) ?? null;
-  const exercicesAffiches = exercicesAffichesProgramme(activeProgV2, programmeActif?.exercices ?? []);
+  const exercicesAffiches = exercicesAffichesProgramme(programmeActif);
 
-  // PDF du programme en cours, sans passer par la page Programme. Même export que
-  // ProgrammePage / EspacePatient (exportProgrammePDF normalise V1 et V2). La version V2
-  // est préférée quand elle existe : une ligne V2 relue via useProgramme (forme V1) n'a
-  // pas ses séances, d'où le bouton désactivé tant que useProgrammeV2 charge.
+  // PDF du programme en cours, sans passer par la page Programme.
   async function handleTelechargerProgrammePDF() {
     if (!programmeActif || pdfProgrammeEnCours) return;
     setPdfProgrammeEnCours(true);
     try {
-      const programme = programmesV2.find(p => p.id === programmeActif.id) ?? programmeActif;
-      const nomProgramme = 'seances' in programme ? programme.nom : programme.titre;
       await exportProgrammePDF(
-        { programme, exercices: await loadExercicesPraticien(), participant, settings: chargerSettingsPraticien() },
-        nomFichierProgramme(participant.prenom, nomProgramme),
+        { programme: programmeActif, exercices: await loadExercicesPraticien(), participant, settings: chargerSettingsPraticien() },
+        nomFichierProgramme(participant.prenom, programmeActif.nom),
       );
     } catch (err) {
       console.error('Erreur export PDF programme:', err);
@@ -54,20 +49,33 @@ export function CarteProgramme({
     }
   }
 
+  if (!programmeActif && chargementProgrammesV2) {
+    return <div className="carte-fiche bg-white rounded-xl border border-gray-200/50 shadow-sm mb-4 p-5 text-sm text-gray-400">Chargement du programme…</div>;
+  }
+
+  if (!programmeActif && erreurLecture) {
+    return (
+      <div className="carte-fiche bg-white rounded-xl border border-gray-200/50 shadow-sm mb-4 p-5">
+        <div className="text-[13px] text-gray-500 mb-3">Le programme n’a pas pu être chargé.</div>
+        <button onClick={onReessayer} className="border border-gray-200 text-gray-600 text-[13px] font-medium px-3.5 py-[7px] rounded-lg hover:bg-gray-50 transition-colors">Réessayer</button>
+      </div>
+    );
+  }
+
   return programmeActif ? (
       <div className="carte-fiche bg-white rounded-xl border border-gray-200/50 shadow-sm mb-4 p-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
           <div>
             <div className="titre-fiche text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400 mb-1">Programme en cours</div>
-            <div className="font-heading font-semibold text-dark text-[15px]">{programmeActif.titre}</div>
+            <div className="font-heading font-semibold text-dark text-[15px]">{programmeActif.nom}</div>
             <div className="text-[12px] text-gray-400 mt-0.5">
-              Généré le {new Date(programmeActif.dateCreation).toLocaleDateString('fr-FR')}
+              Généré le {new Date(programmeActif.createdAt).toLocaleDateString('fr-FR')}
               {exercicesAffiches.length > 0 && ` · ${exercicesAffiches.length} exercice${exercicesAffiches.length > 1 ? 's' : ''}`}
             </div>
             {(() => {
-              const objectif = activeProgV2?.objectifSeancesAutonomes;
+              const objectif = programmeActif.objectifSeancesAutonomes;
               if (!objectif) return null;
-              const nb = seancesAutonomesStats[activeProgV2!.id]?.count ?? 0;
+              const nb = seancesAutonomesStats[programmeActif.id]?.count ?? 0;
               const pct = pourcentageObjectif(nb, objectif);
               return (
                 <div className="mt-2 flex items-center gap-2">

@@ -3,8 +3,9 @@ import { Trash2 } from 'lucide-react';
 import type { Participant } from '../../types';
 
 export function ModalSupprimerProgramme({ programme, supprimer, onFermer }: {
-  programme: { id: string; titre: string };
-  supprimer: (programmeId: string) => Promise<void>;
+  programme: { id: string; nom: string };
+  /** Vrai si le programme est supprimé ; sinon l'erreur a déjà été affichée. */
+  supprimer: (programmeId: string) => Promise<boolean>;
   onFermer: () => void;
 }) {
   return (
@@ -17,19 +18,14 @@ export function ModalSupprimerProgramme({ programme, supprimer, onFermer }: {
           <h2 className="font-heading font-bold text-gray-900 text-lg">Supprimer le programme ?</h2>
         </div>
         <p className="text-sm text-gray-600 mb-4">
-          Le programme <strong>"{programme.titre}"</strong> sera définitivement supprimé.
+          Le programme <strong>"{programme.nom}"</strong> sera définitivement supprimé.
         </p>
         <div className="flex gap-3">
           <button
             onClick={async () => {
-              try {
-                await supprimer(programme.id);
-                onFermer();
-                toast.success('Programme supprimé');
-              } catch (err) {
-                console.error('Erreur suppression programme:', err);
-                toast.error('Erreur lors de la suppression, réessayez');
-              }
+              if (!await supprimer(programme.id)) return;
+              onFermer();
+              toast.success('Programme supprimé');
             }}
             className="flex-1 bg-danger text-white rounded-xl py-2.5 font-semibold text-sm hover:bg-danger transition-colors flex items-center justify-center gap-2"
           >

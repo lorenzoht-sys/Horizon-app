@@ -288,8 +288,6 @@ export type FamilleExercice =
 export type MaterielExercice =
   | 'aucun' | 'chaise' | 'mur' | 'elastique' | 'ballon' | 'coussin'
   | 'petits_poids' | 'step' | 'tapis';
-export type NiveauExercice = 'debutant' | 'intermediaire' | 'avance';
-type Ressenti = 'bien' | 'moyen' | 'difficile' | 'douleur';
 
 export interface NiveauConfig {
   series: number;
@@ -367,18 +365,6 @@ export interface DossierExerciceMembre {
   ordre: number;
 }
 
-export interface ExerciceProgramme {
-  exerciceId: string;
-  niveau: NiveauExercice;
-  series: number;
-  repetitions?: number;
-  dureeSecondes?: number;
-  pauseSecondes: number;
-  frequenceParSemaine: number[];
-  notePersonnalisee?: string;
-  ordre: number;
-}
-
 // ============================================================
 // ACTIVITÉS HORS PROGRAMME — tests étalons & exercices libres
 // ============================================================
@@ -393,18 +379,7 @@ export interface TestEtalon {
   consigneSecurite: string;
 }
 
-interface SuiviJour {
-  exerciceId: string;
-  fait: boolean;
-  ressenti?: Ressenti;
-  notePatient?: string;
-}
-
-export interface SuiviSemaine {
-  semaine: string;
-  jours: Record<string, SuiviJour[]>;
-}
-
+/** En-tête d'un programme, chargé avec la fiche. Séances et exercices : ProgrammeV2 (useProgrammeV2). */
 export interface Programme {
   id: string;
   participantId: string;
@@ -414,9 +389,7 @@ export interface Programme {
   titre: string;
   objectif: string;
   messageMotivation: string;
-  exercices: ExerciceProgramme[];
   actif: boolean;
-  suiviSemaines: SuiviSemaine[];
 }
 
 // ── ZONES GÉOGRAPHIQUES ───────────────────────────────────────────────────────

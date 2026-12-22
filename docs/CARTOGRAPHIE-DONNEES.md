@@ -57,7 +57,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `programme_exercices` | 1 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
 | `programme_planning` | 1 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me |
 | `programme_seances` | 1 | 0 | hooks/useProgrammeV2, lib/acces/assistant | api/patient/me, api/patient/seance |
-| `programmes` | 1 | 2 | hooks/useProgramme, hooks/useProgrammeV2, lib/acces/assistant, lib/acces/sauvegarde | api/patient/me, api/patient/seance |
+| `programmes` | 1 | 2 | hooks/useProgrammeV2, lib/acces/assistant, lib/acces/sauvegarde | api/patient/me, api/patient/seance |
 | `programmes_modeles` | 1 | 2 | hooks/useProgrammesModeles | — |
 | `push_subscriptions` | 2 | 0 | lib/praticienPush, lib/suiviBeneficiaire | api/_lib/notifications, api/patient/push-subscribe |
 | `rappel_preferences` | 1 | 2 | hooks/useRappelPreferences | api/cron/rappels |

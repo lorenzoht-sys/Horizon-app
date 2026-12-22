@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import type { Participant, Seance, Bilan, Programme, ProgrammeV2 } from '../../types';
+import type { Participant, Seance, Bilan, ProgrammeV2 } from '../../types';
 import { prochainsCours, jourLocal, type CoursPatientRecord, type ReponseAnnonceeCours } from '../../lib/coursPatient';
 import { BannierePWA } from './BannierePWA';
 import { BoutonSignalementAbsence, CarteAutresCoursAVenir, CarteMesCours, CarteProchainCours } from './CartesCours';
@@ -24,7 +24,7 @@ function useMaintenant(pasMs: number = 30_000): number {
 // ── ÉCRAN 1 — Accueil ─────────────────────────────────────────────────────────
 
 export function EcranAccueil({
-  participant, praticienPrenom, seances, coursCollectifs, onAnnonce, onSignalementAbsence, bilans, programmes, programmesV2, token,
+  participant, praticienPrenom, seances, coursCollectifs, onAnnonce, onSignalementAbsence, bilans, programmesV2, token,
 }: {
   participant: Participant;
   praticienPrenom: string | null;
@@ -35,7 +35,6 @@ export function EcranAccueil({
   /** Met à jour absenceSignaleeLe d'une séance (null : retour en arrière après un échec). */
   onSignalementAbsence: (seanceId: string, valeur: string | null) => void;
   bilans: Bilan[];
-  programmes: Programme[];
   programmesV2: ProgrammeV2[];
   token: string;
 }) {
@@ -53,10 +52,7 @@ export function EcranAccueil({
   const premierBilan = sortedBilans[0] ?? null;
   const dernierBilan = sortedBilans[sortedBilans.length - 1] ?? null;
 
-  // Programme actif (V2 en priorité, V1 en fallback)
   const progsV2Actifs = programmesV2.filter(p => p.actif);
-  const programmeActif = programmes.filter(p => p.actif)
-    .sort((a, b) => b.dateCreation.localeCompare(a.dateCreation))[0] ?? null;
 
   // Message personnalisé = messageClient du dernier bilan
   const messagePraticien = dernierBilan?.messageClient;
@@ -173,24 +169,6 @@ export function EcranAccueil({
                 </div>
               );
             })}
-          </div>
-        </div>
-      )}
-
-      {/* Programme en cours — V1 fallback */}
-      {progsV2Actifs.length === 0 && programmeActif && (
-        <div style={{
-          background: 'white', border: `1px solid ${C.border}`,
-          borderRadius: 18, padding: '18px 16px',
-        }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
-            Votre programme actuel
-          </div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: C.dark, marginBottom: 4 }}>
-            🏋️ {programmeActif.titre}
-          </div>
-          <div style={{ fontSize: 13, color: C.muted }}>
-            {programmeActif.exercices.length} exercice{programmeActif.exercices.length > 1 ? 's' : ''} · Mis à jour le {fmtCourt(programmeActif.dateCreation)}
           </div>
         </div>
       )}

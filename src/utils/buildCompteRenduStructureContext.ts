@@ -1,6 +1,4 @@
-import type { Bilan, Contrat, Participant, Programme, ProgrammeV2, Structure } from '../types';
-import { EXERCICES_BASE } from '../data/exercices';
-import { programmeV2Actif } from '../lib/programmeActifV2';
+import type { Bilan, Contrat, Participant, ProgrammeV2, Structure } from '../types';
 import { computeTinettiScores, tinettiRisque } from '../data/tinetti';
 import type { ChampFormulaire } from './detecterTypeTemplate';
 import { MARQUEURS, identiteDe, libelleAgeIA, masquerIdentiteConnue, versParticipantIA, type ParticipantIA } from './pseudonymiserIA';
@@ -48,20 +46,11 @@ function buildEvolution(ancien: Bilan, recent: Bilan): string {
   return lines.join('\n') || 'Données insuffisantes pour calculer une évolution';
 }
 
-function buildProgrammeText(programme: Programme | null, programmesV2: ProgrammeV2[]): string {
+function buildProgrammeText(programme: ProgrammeV2 | null): string {
   if (!programme) return 'Aucun programme actif';
-  // Un programme créé via V2 (ProgrammePage.tsx, seul chemin de création
-  // actuel) laisse `programme.exercices` (V1) vide — voir
-  // lib/programmeActifV2.ts. Les noms d'exercices V2 sont déjà portés par
-  // chaque exercice de séance, aucun catalogue à consulter pour eux.
-  const progV2 = programmeV2Actif(programme, programmesV2);
-  const exercices = progV2
-    ? progV2.seances.flatMap(s => s.exercices.map(e => e.nom))
-    : programme.exercices
-        .map(e => EXERCICES_BASE.find(ex => ex.id === e.exerciceId)?.nom)
-        .filter((nom): nom is string => !!nom);
+  const exercices = programme.seances.flatMap(s => s.exercices.map(e => e.nom));
   return [
-    `Titre : ${programme.titre}`,
+    `Titre : ${programme.nom}`,
     `Objectif : ${programme.objectif || 'non renseigné'}`,
     exercices.length ? `Exercices principaux : ${exercices.join(', ')}` : null,
   ].filter(Boolean).join('\n');
@@ -80,7 +69,7 @@ interface ApercuDonneesPatient {
 export function analyserDonneesDisponibles(
   patient: Participant,
   contratActif: Contrat | null,
-  programmeActif: Programme | null,
+  programmeActif: ProgrammeV2 | null,
   progression?: ProgressionContrat,
 ): ApercuDonneesPatient {
   const sortedBilans = [...patient.bilans].sort((a, b) => b.date.localeCompare(a.date));
@@ -108,8 +97,7 @@ export function analyserDonneesDisponibles(
 function buildDonneesPatientText(
   patient: ParticipantIA,
   contratActif: Contrat | null,
-  programmeActif: Programme | null,
-  programmesV2: ProgrammeV2[],
+  programmeActif: ProgrammeV2 | null,
   progression?: ProgressionContrat,
 ): string {
   const sortedBilans = [...patient.bilans].sort((a, b) => b.date.localeCompare(a.date));
@@ -143,7 +131,7 @@ OBJECTIFS
 ${objectifs}
 
 PROGRAMME EN COURS
-${buildProgrammeText(programmeActif, programmesV2)}`;
+${buildProgrammeText(programmeActif)}`;
 }
 
 const REGLES_STRICTES = `RÈGLES STRICTES :
@@ -167,20 +155,18 @@ export function buildChampsAcroFormPrompt(opts: {
   patient: Participant;
   structure: Structure;
   contratActif: Contrat | null;
-  programmeActif: Programme | null;
-  programmesV2: ProgrammeV2[];
+  programmeActif: ProgrammeV2 | null;
   /** Comptée dans l'agenda (src/lib/progressionContrat.ts) ; absente : « non disponible ». */
   progression?: ProgressionContrat;
 }): string {
-  const { champs, patient, structure, contratActif, programmeActif, programmesV2, progression } = opts;
+  const { champs, patient, structure, contratActif, programmeActif, progression } = opts;
   const listeChamps = champs.map(c => `- "${c.nom}" (${libelleTypeChamp(c)})`).join('\n');
   // Titres de programmes générés avant la pseudonymisation : ils peuvent
   // porter le prénom (« Programme Équilibre Jeanne »).
   const identite = identiteDe(patient);
   const programmeMasque = programmeActif
-    ? { ...programmeActif, titre: masquerIdentiteConnue(programmeActif.titre, identite), objectif: masquerIdentiteConnue(programmeActif.objectif, identite) }
+    ? { ...programmeActif, nom: masquerIdentiteConnue(programmeActif.nom, identite), objectif: masquerIdentiteConnue(programmeActif.objectif ?? '', identite) }
     : null;
-  const programmesV2Masques = programmesV2.map(p => ({ ...p, nom: masquerIdentiteConnue(p.nom, identite) }));
 
   return `Tu es l'assistant d'un enseignant en Activité Physique Adaptée (APA) qui exerce en libéral et intervient auprès de structures (EHPAD, centres, associations).
 
@@ -201,5 +187,5 @@ ${listeChamps}
 ═══════════════════════════════════════
 DONNÉES DU PATIENT
 ═══════════════════════════════════════
-${buildDonneesPatientText(versParticipantIA(patient), contratActif, programmeMasque, programmesV2Masques, progression)}`;
+${buildDonneesPatientText(versParticipantIA(patient), contratActif, programmeMasque, progression)}`;
 }

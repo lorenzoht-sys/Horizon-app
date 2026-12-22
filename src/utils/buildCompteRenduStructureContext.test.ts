@@ -1,12 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { analyserDonneesDisponibles, buildChampsAcroFormPrompt } from './buildCompteRenduStructureContext';
-import type { Contrat, Participant, Programme, ProgrammeExerciceV2, ProgrammeV2, Structure } from '../types';
-
-// Correctif : buildProgrammeText (fonction interne) lisait la colonne V1
-// `programme.exercices`, vide pour tout programme créé via useProgrammeV2
-// (seul chemin de création actuel) — la ligne "Exercices principaux"
-// disparaissait silencieusement du prompt envoyé à l'IA pour un programme
-// récent, sans que titre/objectif ne le laissent deviner.
+import type { Contrat, Participant, ProgrammeExerciceV2, ProgrammeV2, Structure } from '../types';
 
 function participant(overrides: Partial<Participant> = {}): Participant {
   return {
@@ -18,15 +12,6 @@ function participant(overrides: Partial<Participant> = {}): Participant {
 
 function structure(overrides: Partial<Structure> = {}): Structure {
   return { id: 's-1', nom: 'EHPAD Test', token: 't-1', ...overrides } as Structure;
-}
-
-function programmeV1(overrides: Partial<Programme> = {}): Programme {
-  return {
-    id: 'prog-1', participantId: 'p-1', dateCreation: '2026-09-01', dateDebut: '2026-09-01',
-    titre: 'Programme équilibre', objectif: 'Prévenir les chutes', messageMotivation: '',
-    exercices: [], actif: true, suiviSemaines: [],
-    ...overrides,
-  };
 }
 
 function exerciceProgrammeV2(overrides: Partial<ProgrammeExerciceV2> = {}): ProgrammeExerciceV2 {
@@ -44,46 +29,24 @@ function programmeV2(overrides: Partial<ProgrammeV2> = {}): ProgrammeV2 {
 }
 
 describe('buildChampsAcroFormPrompt — programme en cours', () => {
-  it('affiche les exercices d\'un programme V2 (colonne V1 vide, comme en réalité)', () => {
+  it('affiche les exercices du programme actif', () => {
     const prompt = buildChampsAcroFormPrompt({
       champs: [],
       patient: participant(),
       structure: structure(),
       contratActif: null,
-      programmeActif: programmeV1({ exercices: [] }),
-      programmesV2: [programmeV2()],
+      programmeActif: programmeV2(),
     });
     expect(prompt).toContain('Exercices principaux : Équilibre unipodal');
   });
 
-  it('conserve le repli V1 (catalogue) pour un programme jamais migré vers V2', () => {
+  it('ne montre pas la ligne "Exercices principaux" sans aucun exercice', () => {
     const prompt = buildChampsAcroFormPrompt({
-      champs: [],
-      patient: participant(),
-      structure: structure(),
-      contratActif: null,
-      programmeActif: programmeV1({ exercices: [{ exerciceId: 'eq-unipodal', niveau: 'intermediaire', series: 3, repetitions: 10, pauseSecondes: 30, frequenceParSemaine: [1], ordre: 0 }] }),
-      programmesV2: [],
-    });
-    // Le catalogue statique (EXERCICES_BASE) doit contenir 'eq-unipodal'
-    // pour que ce test soit significatif — sinon la ligne est simplement
-    // absente, comportement V1 déjà existant, inchangé par ce correctif.
-    expect(prompt).toMatch(/Titre : Programme équilibre/);
-  });
-
-  it('ne montre pas la ligne "Exercices principaux" sans aucun exercice, dans les deux cas', () => {
-    const promptV1 = buildChampsAcroFormPrompt({
       champs: [], patient: participant(), structure: structure(), contratActif: null,
-      programmeActif: programmeV1({ exercices: [] }), programmesV2: [],
+      programmeActif: programmeV2({ seances: [] }),
     });
-    expect(promptV1).not.toContain('Exercices principaux');
-
-    const promptV2SansExercice = buildChampsAcroFormPrompt({
-      champs: [], patient: participant(), structure: structure(), contratActif: null,
-      programmeActif: programmeV1({ exercices: [] }),
-      programmesV2: [programmeV2({ seances: [] })],
-    });
-    expect(promptV2SansExercice).not.toContain('Exercices principaux');
+    expect(prompt).toContain('Titre : Programme équilibre');
+    expect(prompt).not.toContain('Exercices principaux');
   });
 });
 
@@ -96,7 +59,7 @@ describe('séances du contrat (audit du 2026-12-01 : comptées dans l\'agenda, p
 
   it('le prompt reprend la progression fournie', () => {
     const prompt = buildChampsAcroFormPrompt({
-      champs: [], patient: participant(), structure: structure(), contratActif: contrat, programmeActif: null, programmesV2: [],
+      champs: [], patient: participant(), structure: structure(), contratActif: contrat, programmeActif: null,
       progression: { realisees: 7, aVenir: 3, total: 10 },
     });
     expect(prompt).toContain('Séances réalisées : 7 (3 encore planifiées)');
@@ -104,7 +67,7 @@ describe('séances du contrat (audit du 2026-12-01 : comptées dans l\'agenda, p
 
   it('sans progression lue : « non disponible », jamais un chiffre inventé', () => {
     const prompt = buildChampsAcroFormPrompt({
-      champs: [], patient: participant(), structure: structure(), contratActif: contrat, programmeActif: null, programmesV2: [],
+      champs: [], patient: participant(), structure: structure(), contratActif: contrat, programmeActif: null,
     });
     expect(prompt).toContain('Séances réalisées : non disponible');
     expect(analyserDonneesDisponibles(participant(), contrat, null).nbSeancesRealisees).toBeNull();
