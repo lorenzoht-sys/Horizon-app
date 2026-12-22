@@ -95,6 +95,11 @@ const HAS_STAGING_ENV = Boolean(URL && ANON_KEY && SERVICE_KEY && PATIENT_SECRET
 // Toute table `public` qui n'est ni ici ni dans TABLE_OVERRIDES tombe dans
 // le test "UNKNOWN OWNERSHIP" ci-dessous et fait échouer la CI.
 const EXCLUDED_TABLES: Record<string, string> = {
+  // Regroupées dans programmes_modeles.contenu (20261222100000), testée par le bloc générique. Encore présentes
+  // tant que l'étape 2 (20261223100000) n'est pas appliquée au staging : retirer ces trois lignes ensuite.
+  programme_modele_seances: 'table en cours de retrait (20261223100000)',
+  programme_modele_planning: 'table en cours de retrait (20261223100000)',
+  programme_modele_exercices: 'table en cours de retrait (20261223100000)',
   // Pas de donnée de santé, catalogue de référence partagé par design :
   // lecture ouverte à tout praticien connecté, donc le test générique de
   // cloisonnement en LECTURE ne s'y applique pas. L'écriture, elle, EST
@@ -167,13 +172,10 @@ const TABLE_OVERRIDES: Record<string, { via: string; note: string }> = {
   programme_seances: { via: 'programmes!inner(participant_id)', note: 'jointure programmes → participants' },
   programme_planning: { via: 'programmes!inner(participant_id)', note: 'jointure programmes → participants' },
   programme_exercices: { via: 'programmes!inner(participant_id)', note: 'jointure programmes → participants' },
-  programme_modele_seances: { via: 'programmes_modeles!inner(praticien_id)', note: 'jointure vers programmes_modeles' },
-  programme_modele_planning: { via: 'programmes_modeles!inner(praticien_id)', note: 'jointure vers programmes_modeles' },
-  programme_modele_exercices: { via: 'programmes_modeles!inner(praticien_id)', note: 'jointure vers programmes_modeles' },
   dossier_exercice_membres: { via: 'dossiers_exercices!inner(praticien_id)', note: 'jointure vers dossiers_exercices' },
   // Bug 07 : tarifs_contrats n'a pas de colonne praticien_id directe, mais
   // contrats (dont elle dépend via contrat_id) en a une — même famille que
-  // programme_modele_*. Manquait à cette liste au merge de la PR bug 07 :
+  // programme_seances. Manquait à cette liste au merge de la PR bug 07 :
   // staging n'avait pas encore la table à ce moment-là, le test de
   // couverture ne pouvait donc pas la détecter (elle n'apparaît dans
   // information_schema qu'une fois la migration réellement appliquée) —

@@ -371,7 +371,7 @@ export function dureeIndicative(modele: ModeleMouvApa, catalogue: Exercice[]): n
   return Math.max(5, Math.round(sec / 60 / 5) * 5);
 }
 
-// Libellés de catégorie stockés dans programme_modele_exercices.categorie : les mêmes que ceux écrits
+// Libellés de catégorie stockés dans programmes_modeles.contenu (categorie) : les mêmes que ceux écrits
 // par l'éditeur de modèles (CAT_DB_TO_LABEL, ProgrammeWizard.tsx), pour un affichage identique.
 const CATEGORIE_LIBELLE: Record<Exercice['categorie'], string> = {
   equilibre: 'Équilibre', force: 'Force', mobilite: 'Souplesse',

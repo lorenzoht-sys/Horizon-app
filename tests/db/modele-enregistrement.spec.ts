@@ -2,7 +2,8 @@
 //
 // Enregistrement atomique d'un modèle de programme (migration 20261216100000, lot Q-51 second volet) contre
 // une VRAIE pile Supabase locale. L'appel est celui de l'écran : enregistrerModele (src/lib/acces/
-// modelesProgramme.ts) avec le client et le jeton du praticien.
+// modelesProgramme.ts) avec le client et le jeton du praticien. Depuis 20261223100000, tout le modèle tient
+// dans programmes_modeles.contenu.
 //   - création et modification écrivent séances, exercices et planning dans l'ordre du formulaire ;
 //   - une erreur en cours de route annule tout : le modèle reste tel qu'avant (ou n'est pas créé) ;
 //   - un autre praticien ne peut ni modifier ni lire le modèle ;
@@ -55,13 +56,17 @@ decrire('Enregistrement atomique d\'un modèle de programme (enregistrer_modele)
     const q = async (sql: string) => (await c.query(sql, [id])).rows;
     return {
       modele: (await q(`SELECT praticien_id, nom, objectif, objectif_seances_autonomes, message_motivation, type FROM public.programmes_modeles WHERE id = $1`))[0],
-      seances: await q(`SELECT nom, description, ordre FROM public.programme_modele_seances WHERE modele_id = $1 ORDER BY ordre`),
-      exercices: await q(`SELECT s.nom AS seance, e.nom, e.ordre, e.series, e.repetitions, e.duree_secondes, e.conseil_securite
-                            FROM public.programme_modele_exercices e JOIN public.programme_modele_seances s ON s.id = e.seance_id
-                           WHERE s.modele_id = $1 ORDER BY s.ordre, e.ordre`),
-      planning: await q(`SELECT p.jour, s.nom AS seance FROM public.programme_modele_planning p
-                           JOIN public.programme_modele_seances s ON s.id = p.seance_id
-                          WHERE p.modele_id = $1 ORDER BY p.jour`),
+      seances: await q(`SELECT s ->> 'nom' AS nom, s ->> 'description' AS description, o::int AS ordre
+                          FROM public.programmes_modeles m, jsonb_array_elements(m.contenu -> 'seances') WITH ORDINALITY AS t(s, o)
+                         WHERE m.id = $1 ORDER BY o`),
+      exercices: await q(`SELECT s ->> 'nom' AS seance, e ->> 'nom' AS nom, oe::int AS ordre, (e ->> 'series')::int AS series,
+                                 (e ->> 'repetitions')::int AS repetitions, (e ->> 'duree_secondes')::int AS duree_secondes, e ->> 'conseil_securite' AS conseil_securite
+                            FROM public.programmes_modeles m, jsonb_array_elements(m.contenu -> 'seances') WITH ORDINALITY AS t(s, o),
+                                 jsonb_array_elements(s -> 'exercices') WITH ORDINALITY AS x(e, oe)
+                           WHERE m.id = $1 ORDER BY o, oe`),
+      planning: await q(`SELECT p ->> 'jour' AS jour, s ->> 'nom' AS seance
+                           FROM public.programmes_modeles m, jsonb_array_elements(m.contenu -> 'planning') p, jsonb_array_elements(m.contenu -> 'seances') s
+                          WHERE m.id = $1 AND s ->> 'id' = p ->> 'seance_id' ORDER BY 1`),
     };
   });
   const nbModeles = (p: Praticien) =>

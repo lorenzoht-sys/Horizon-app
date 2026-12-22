@@ -15,8 +15,8 @@ import { JOUR_COURT, btnPrimary } from '../components/programme/wizard/communs';
 import type { WizardData, FormSeance } from '../lib/programmeWizard';
 
 // Miroir de progV2ToWizard (ProgrammePage.tsx) — même wizard partagé, source
-// différente. ModeleExercice n'a pas de exerciceId/niveau (colonnes absentes
-// de programme_modele_exercices, voir migration 20260717) : laissés vides,
+// différente. ModeleExercice n'a pas de exerciceId/niveau (absents de
+// programmes_modeles.contenu) : laissés vides,
 // le wizard les traite comme des exercices saisis manuellement.
 function progModeleToWizard(modele: ProgrammeModele): WizardData {
   const seances: FormSeance[] = modele.seances
