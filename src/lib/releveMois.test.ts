@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  actionPrincipale, aFacturerDuMois, dureeTexte, envoiPossible, etatLigne, lireLigneReleve, moisAFacturer, moisTermine, montantLigne,
+  actionPrincipale, aFacturerDuMois, dureeTexte, envoiPossible, enPreparation, etatLigne, lireLigneReleve, moisAFacturer, moisTermine, montantLigne,
   moyenFactureHorizon, moyenParDefaut, rapprocher,
   texteFactureExterne, totaux, type LigneReleve,
 } from './releveMois';
@@ -58,7 +58,28 @@ describe('totaux', () => {
       ligne({ contratId: 'd', reglement: 'cesu_declaratif', montantCalcule: 90, sap: false, externe: externe({ montant: 90 }) }),
       ligne({ contratId: 'e', montantCalcule: null, nbSeances: 2 }),
     ]);
-    expect(t).toEqual({ realise: 440.3, realiseSap: 150.1, facture: 300.3, encaisse: 100.1, enAttente: 200.2, cesu: 90, nbSeances: 18 });
+    expect(t).toEqual({ realise: 440.3, realiseSap: 150.1, realiseCesu: 90, facture: 300.3, encaisse: 100.1, enAttente: 200.2, cesu: 90, nbSeances: 18 });
+  });
+});
+
+describe('enPreparation', () => {
+  it('séances faites pas encore facturées, dans Horizon ou ailleurs', () => {
+    expect(enPreparation([
+      ligne({ contratId: 'ailleurs', montantCalcule: 50.1 }),
+      ligne({ contratId: 'horizon', reglement: 'facture', montantCalcule: 100.2, facture: { id: 'f', numero: null, statut: 'brouillon', totalHt: 100.2 } }),
+    ])).toBe(150.3);
+  });
+  it('ni ce qui est facturé, ni le CESU, ni un brouillon supprimé, ni une ligne sans tarif', () => {
+    expect(enPreparation([
+      ligne({ externe: externe({ montant: 200 }) }),
+      ligne({ reglement: 'facture', facture: { id: 'f', numero: '1', statut: 'validee', totalHt: 210 } }),
+      ligne({ reglement: 'cesu_declaratif', montantCalcule: 90 }),
+      ligne({ reglement: 'facture', facture: { id: 'g', numero: null, statut: 'brouillon', totalHt: 80, ecartee: true } }),
+      ligne({ montantCalcule: null, seancesSansTarif: 1 }),
+    ])).toBe(0);
+  });
+  it('un brouillon modifié à la main compte pour son total', () => {
+    expect(enPreparation([ligne({ reglement: 'facture', montantCalcule: 54, facture: { id: 'f', numero: null, statut: 'brouillon', totalHt: 35, modifiee: true } })])).toBe(35);
   });
 });
 

@@ -4,6 +4,7 @@ import { utilisateurCourant } from '../lib/session';
 import {
   lireLigneCA,
   lireSaisie,
+  moisCourantParis,
   plageHistorique,
   type LigneCA,
   type SaisieExterne,
@@ -96,9 +97,7 @@ export function useCaDouzeMois(): { lignes: LigneCA[]; chargement: boolean } {
   useEffect(() => {
     let annule = false;
     (async () => {
-      const maintenant = new Date();
-      const mois = `${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, '0')}-01`;
-      const { debut, fin } = plageHistorique(mois, 12);
+      const { debut, fin } = plageHistorique(moisCourantParis(), 12);
       const { data, error } = await supabase.rpc('chiffre_affaires_mensuel', { p_debut: debut, p_fin: fin });
       if (annule) return;
       if (error) console.error('[useCaDouzeMois] lecture :', error);

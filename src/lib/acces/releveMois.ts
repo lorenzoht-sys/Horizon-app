@@ -2,8 +2,9 @@
 // hors Horizon (table ca_externe, migration 20261203120000) et règlements. Tout passe sous la RLS du praticien
 // connecté ; la base refuse elle-même une double facturation (triggers du lot 2).
 import { supabase } from '../supabase';
+import { lireLigneReleve, type LigneReleve } from '../releveMois';
 
-export const lireReleve = (mois: string) => supabase.rpc('releve_facturation_mois', { p_mois: mois });
+const lireReleve = (mois: string) => supabase.rpc('releve_facturation_mois', { p_mois: mois });
 
 export const lireBeneficiaires = () => supabase.from('participants').select('id, nom, prenom');
 
@@ -82,4 +83,29 @@ export async function lireBrouillonsModifies(ids: string[]) {
       ecartee_le: (r.ecartee_le as string | null) ?? null,
     }));
   return { data: lignes, error };
+}
+
+/**
+ * Relevé d'un mois, prêt à compter : lignes de la base, plus les drapeaux des brouillons modifiés ou supprimés
+ * à la main (2026-12-05 : leur total fait foi ; lecture à part, le relevé SQL reste celui du lot 2). Partagé
+ * le 2026-12-22 entre « Mon mois », « Mon année » et « Mes stats », pour qu'ils partent des mêmes lignes.
+ */
+export async function chargerReleve(mois: string): Promise<{ lignes: LigneReleve[]; error: { message: string } | null }> {
+  const r = await lireReleve(mois);
+  if (r.error) return { lignes: [], error: r.error };
+  const lignes = ((r.data ?? []) as Record<string, unknown>[]).map(lireLigneReleve);
+  const brouillons = lignes.flatMap(l => (l.facture?.statut === 'brouillon' ? [l.facture.id] : []));
+  if (brouillons.length === 0) return { lignes, error: null };
+  const m = await lireBrouillonsModifies(brouillons);
+  if (m.error) console.warn('[chargerReleve] brouillons modifiés :', m.error.message);
+  const parId = new Map((m.data ?? []).map(x => [x.id, x]));
+  return {
+    error: null,
+    lignes: lignes.map(l => {
+      const x = l.facture ? parId.get(l.facture.id) : undefined;
+      return x && l.facture
+        ? { ...l, facture: { ...l.facture, modifiee: x.modifiee_le !== null, aRevoir: x.seances_changees_le !== null, ecartee: x.ecartee_le !== null } }
+        : l;
+    }),
+  };
 }

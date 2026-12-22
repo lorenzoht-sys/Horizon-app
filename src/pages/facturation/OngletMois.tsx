@@ -161,7 +161,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
       <TitreSection detail={`${pluriel(t.nbSeances, 'séance')} réalisée${t.nbSeances > 1 ? 's' : ''}`}>En chiffres</TitreSection>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="totaux-mois">
         <ChiffreCle libelle="Réalisé" valeur={formaterEuro(t.realise)} icone={Activity} ton="vert" chargement={chargement}
-          detail={`dont services à la personne ${formaterEuro(t.realiseSap)}`} />
+          detail={`dont services à la personne ${formaterEuro(t.realiseSap)}${t.realiseCesu > 0 ? `, CESU ${formaterEuro(t.realiseCesu)}` : ''}`} />
         <ChiffreCle libelle="Facturé" valeur={formaterEuro(t.facture)} icone={FileText} ton="neutre" chargement={chargement}
           detail={t.cesu > 0 ? `CESU à part : ${formaterEuro(t.cesu)}` : 'dans Horizon ou ailleurs'} />
         <ChiffreCle libelle="Encaissé" valeur={formaterEuro(t.encaisse)} icone={Wallet} ton="vert" couleurValeur="#147A64" chargement={chargement}
