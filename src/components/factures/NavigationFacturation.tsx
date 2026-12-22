@@ -6,7 +6,7 @@ import { CalendarCheck2, FileCheck2, FileText, Landmark, TrendingUp, type Lucide
 // barre est maintenant affichée partout, dans l'ordre du travail : préparer, valider, encaisser,
 // déclarer, regarder l'année.
 
-export type EcranFacturation = 'mois' | 'a-valider' | 'validees' | 'obligations' | 'annee';
+type EcranFacturation = 'mois' | 'a-valider' | 'validees' | 'obligations' | 'annee';
 
 const ECRANS: { id: EcranFacturation; libelle: string; icone: LucideIcon; vers: string }[] = [
   { id: 'mois', libelle: 'Mon mois', icone: CalendarCheck2, vers: '/factures/mois' },
