@@ -79,7 +79,7 @@ export function CarteProgramme({
               );
             })()}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={handleTelechargerProgrammePDF}
               disabled={pdfProgrammeEnCours || chargementProgrammesV2}
@@ -88,16 +88,12 @@ export function CarteProgramme({
             >
               <Download size={12} /> {pdfProgrammeEnCours ? 'Génération…' : 'PDF'}
             </button>
-            {/* Pas sur téléphone : la page Programme n'y existe pas (« Bientôt en version mobile ») ;
-                « Voir tout » déplie les exercices ici (15/12/2026). */}
-            {!isMobile && (
-              <button
-                onClick={() => navigate(`/participant/${participant.id}/programme`)}
-                className="text-xs font-medium text-primary border border-primary/30 hover:bg-primary/5 px-3 py-1.5 rounded-lg transition-colors"
-              >
-                Voir complet →
-              </button>
-            )}
+            <button
+              onClick={() => navigate(`/participant/${participant.id}/programme`)}
+              className="text-xs font-medium text-primary border border-primary/30 hover:bg-primary/5 px-3 py-1.5 rounded-lg transition-colors"
+            >
+              Voir complet →
+            </button>
             <button
               onClick={onSupprimer}
               className="text-xs text-red-400 hover:text-red-600 border border-red-200 hover:border-red-400 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1"

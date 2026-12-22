@@ -274,7 +274,8 @@ export default function ParticipantProfile() {
       chargementProgrammesV2={chargementProgrammesV2}
       isMobile={isMobile}
       onSupprimer={() => setConfirmDeleteProg(true)}
-      onCreer={() => handleAction('programme')}
+      // Téléphone : l'assistant s'ouvre ici, sans détour par la page (même parcours que « Utiliser un modèle »).
+      onCreer={() => { if (isMobile) creationProgramme.wizard.openWizard(); else handleAction('programme'); }}
       onUtiliserModele={() => setShowModeleModal(true)}
       onGenererIA={creationProgramme.ouvrirConfigIA}
     />
