@@ -172,16 +172,19 @@ interface MoisCA {
   mois: string;
   /** Factures émises (HT, avoirs déduits) + CA externe saisi. */
   facture: number;
-  /** Brouillons pas encore validés : séances réalisées déjà valorisées au tarif du contrat. */
+  /** Séances faites, pas encore facturées (voir enPreparation, releveMois.ts). */
   enPreparation: number;
   total: number;
 }
 
-/** CA HT par mois, facturé et en préparation, sur les mois demandés. */
-export function caParMois(lignes: readonly LigneCAStat[], brouillons: readonly BrouillonStat[], mois: readonly string[]): MoisCA[] {
+/**
+ * CA HT par mois, facturé et en préparation, sur les mois demandés. `releves` (« AAAA-MM » → montant) donne la
+ * part en préparation d'après le relevé du mois ; pour les mois plus anciens, seuls restent les brouillons.
+ */
+export function caParMois(lignes: readonly LigneCAStat[], brouillons: readonly BrouillonStat[], mois: readonly string[], releves: Readonly<Record<string, number>> = {}): MoisCA[] {
   return mois.map(m => {
     const facture = lignes.filter(l => l.mois.startsWith(m)).reduce((t, l) => t + l.horizon + l.externe, 0);
-    const enPreparation = brouillons.filter(b => b.periode.startsWith(m)).reduce((t, b) => t + b.totalHt, 0);
+    const enPreparation = releves[m] ?? brouillons.filter(b => b.periode.startsWith(m)).reduce((t, b) => t + b.totalHt, 0);
     return { mois: m, facture, enPreparation, total: facture + enPreparation };
   });
 }

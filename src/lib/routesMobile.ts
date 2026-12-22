@@ -31,8 +31,6 @@ type EcranMobile =
   | { ecran: 'agenda'; date: string | null; seanceId?: string | null; creation?: 'seance' | null; retour?: 'accueil' | 'saisie' | null }
   | { ecran: 'assistant'; beneficiaireId: string | null }
   | { ecran: 'parametres' }
-  | { ecran: 'nouveauBeneficiaire' }
-  | { ecran: 'modifierBeneficiaire'; participantId: string }
   | { ecran: 'nouveauBilan'; participantId: string | null }
   // Écran qui n'existe qu'en version desktop : on annonce qu'il n'a pas
   // encore de version téléphone (voir EcranPaysage, AppMobile.tsx). Le nom
@@ -92,6 +90,9 @@ export function estRouteInterfaceUnique(pathname: string): boolean {
   return (
     /^\/participant\/[^/]+\/?$/.test(pathname) ||
     /^\/archives\/?$/.test(pathname) ||
+    // Fiche bénéficiaire, création et modification (22/12/2026) : le téléphone avait ses deux propres
+    // formulaires, réduits (5 et 14 champs). Une même fiche se remplissait donc différemment selon l'appareil.
+    /^\/participants\/(nouveau|[^/]+\/modifier)\/?$/.test(pathname) ||
     // Détail d'un bilan existant — mais pas /bilan/new (création, restée
     // mobile-only) : le segment final ne doit jamais valoir "new".
     /^\/participant\/[^/]+\/bilan\/(?!new(?:\/|$))[^/]+\/?$/.test(pathname) ||
@@ -186,12 +187,8 @@ export function ecranMobileDepuisUrl(pathname: string, search: string): EcranMob
   }
   if (chemin === '/assistant') return { ecran: 'assistant', beneficiaireId: params.get('beneficiaire') || null };
   if (chemin === '/settings') return { ecran: 'parametres' };
-  if (chemin === '/participants/nouveau') return { ecran: 'nouveauBeneficiaire' };
 
-  let m = /^\/participants\/([^/]+)\/modifier$/.exec(chemin);
-  if (m) return { ecran: 'modifierBeneficiaire', participantId: segment(m[1]) };
-
-  m = /^\/participant\/([^/]+)\/bilan\/new$/.exec(chemin);
+  let m = /^\/participant\/([^/]+)\/bilan\/new$/.exec(chemin);
   if (m) return { ecran: 'nouveauBilan', participantId: segment(m[1]) };
 
   // Détail d'un bilan, programme, contrat, comparaison, modification…

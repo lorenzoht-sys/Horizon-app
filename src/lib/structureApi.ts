@@ -17,14 +17,16 @@ interface StructureDataResponse {
   bilansPlanifies?: { participant_id: string; date: string }[];
 }
 
-export async function fetchStructureData(token: string): Promise<{ ok: true; data: StructureDataResponse } | { ok: false }> {
+export async function fetchStructureData(token: string): Promise<{ ok: true; data: StructureDataResponse } | { ok: false; motif: 'refuse' | 'indisponible' }> {
   try {
     const res = await fetch('/api/structure/data', {
       headers: { 'x-structure-token': token },
     });
-    if (!res.ok) return { ok: false };
+    // Seul un refus du lien (401) dit que le lien ne vaut plus rien. Une panne ou une limite passagère ne doit pas
+    // l'annoncer : la structure redemanderait un lien qui fonctionne (22/12/2026).
+    if (!res.ok) return { ok: false, motif: res.status === 401 ? 'refuse' : 'indisponible' };
     return { ok: true, data: await res.json() };
   } catch {
-    return { ok: false };
+    return { ok: false, motif: 'indisponible' };
   }
 }

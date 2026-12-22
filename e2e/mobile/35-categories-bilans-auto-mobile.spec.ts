@@ -76,7 +76,8 @@ test.describe.serial('Agenda mobile — catégories, objectif, bilans automatiqu
 
   test('créer une catégorie, la choisir pour une séance, la voir en couleur, valider, ajouter objectif et notes', async ({ page }) => {
     test.setTimeout(90000);
-    const dateSeance = jour(dansJours(40));
+    // Séance passée : « Valider » n'est plus proposé avant le jour même (22/12/2026).
+    const dateSeance = jour(dansJours(-2));
 
     await loginPraticien(page);
     await page.goto(`/agenda?date=${dateSeance}`);

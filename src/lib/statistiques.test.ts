@@ -99,6 +99,10 @@ describe('caParMois', () => {
       { mois: '2026-11', facture: 20, enPreparation: 300, total: 320 },
     ]);
   });
+  it('le relevé du mois, quand il est lu, remplace les brouillons', () => {
+    const r = caParMois([], [{ periode: '2026-10-01', totalHt: 100 }, { periode: '2026-11-01', totalHt: 300 }], ['2026-10', '2026-11'], { '2026-11': 380 });
+    expect(r.map(m => m.enPreparation)).toEqual([100, 380]);
+  });
 });
 
 describe('encaissements', () => {

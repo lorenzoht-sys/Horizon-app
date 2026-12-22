@@ -13,7 +13,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { CalendarDays, FileText, LayoutDashboard, Lock, Users } from 'lucide-react';
+import { CalendarDays, CloudOff, FileText, LayoutDashboard, Lock, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { fetchStructureData } from '../lib/structureApi';
 import { dbToSeance } from '../lib/mappers';
@@ -85,7 +85,7 @@ export default function PortailStructure() {
   const { isMobile } = useDevice();
   const [donnees, setDonnees] = useState<Chargees | null>(null);
   // Sans jeton dans l'adresse, rien à charger : l'erreur est l'état de départ.
-  const [etat, setEtat] = useState<'chargement' | 'ok' | 'erreur'>(token ? 'chargement' : 'erreur');
+  const [etat, setEtat] = useState<'chargement' | 'ok' | 'refuse' | 'indisponible'>(token ? 'chargement' : 'refuse');
   const [onglet, setOnglet] = useState<Onglet>('accueil');
   const [ouvert, setOuvert] = useState<string | null>(patientId ?? null);
   // Jour civil à Paris : toISOString (UTC) changeait de mois une heure trop tôt la nuit du 1er.
@@ -97,7 +97,7 @@ export default function PortailStructure() {
     // Le jeton est vérifié côté serveur (clé service_role) et chaque accès est journalisé.
     fetchStructureData(token).then(r => {
       if (annule) return;
-      if (!r.ok) { setEtat('erreur'); return; }
+      if (!r.ok) { setEtat(r.motif); return; }
       const d = r.data;
       const planifies = new Map<string, string[]>();
       for (const b of d.bilansPlanifies ?? []) planifies.set(b.participant_id, [...(planifies.get(b.participant_id) ?? []), b.date]);
@@ -120,7 +120,7 @@ export default function PortailStructure() {
         bilansPlanifies: planifies,
       });
       setEtat('ok');
-    }).catch(() => { if (!annule) setEtat('erreur'); });
+    }).catch(() => { if (!annule) setEtat('indisponible'); });
     return () => { annule = true; };
   }, [token]);
 
@@ -153,15 +153,26 @@ export default function PortailStructure() {
     );
   }
 
-  if (etat === 'erreur' || !d) {
+  if (etat !== 'ok' || !d) {
+    const refuse = etat === 'refuse';
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: T.police, background: T.fond, padding: 20 }}>
         <div style={{ textAlign: 'center', maxWidth: 360, background: T.surface, borderRadius: 12, border: `1px solid ${T.trait}`, padding: '32px 24px', boxShadow: T.ombre }}>
-          <Lock size={32} style={{ display: 'block', margin: '0 auto 12px', color: T.encre2 }} aria-hidden="true" />
-          <div style={{ fontSize: 20, fontWeight: 700, color: T.encre, marginBottom: 8 }}>Accès non autorisé</div>
+          {refuse
+            ? <Lock size={32} style={{ display: 'block', margin: '0 auto 12px', color: T.encre2 }} aria-hidden="true" />
+            : <CloudOff size={32} style={{ display: 'block', margin: '0 auto 12px', color: T.encre2 }} aria-hidden="true" />}
+          <div style={{ fontSize: 20, fontWeight: 700, color: T.encre, marginBottom: 8 }}>{refuse ? 'Accès non autorisé' : 'Suivi momentanément indisponible'}</div>
           <div style={{ fontSize: 14, color: T.encre2, lineHeight: 1.6 }}>
-            Ce lien est invalide ou a expiré.<br />Contactez votre enseignant APA.
+            {refuse
+              ? <>Ce lien est invalide ou a expiré.<br />Contactez votre enseignant APA.</>
+              : <>Votre lien fonctionne toujours. Vérifiez votre connexion et réessayez dans un instant.</>}
           </div>
+          {!refuse && (
+            <button type="button" onClick={() => window.location.reload()}
+              style={{ marginTop: 18, height: 44, padding: '0 22px', borderRadius: 10, border: 'none', background: '#147A64', color: 'white', fontFamily: T.police, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+              Réessayer
+            </button>
+          )}
         </div>
       </div>
     );

@@ -379,7 +379,7 @@ export function phraseDuJour(r: ResumeJournee): string {
     const rdv = `${r.nbRendezVous} rendez-vous`;
     const suite = r.prochainDans
       ? (r.prochainDans === 'maintenant' ? ', le prochain commence maintenant' : `, le prochain ${r.prochainDans}`)
-      : ', tous passés';
+      : r.nbRendezVous === 1 ? ', déjà passé' : ', tous passés';
     phrases.push(`${debut}${rdv}${suite}.`);
   }
   if (r.nbBilansAujourdhui > 0) {

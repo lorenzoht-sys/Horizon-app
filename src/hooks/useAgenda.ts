@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { differenceInDays } from 'date-fns';
 import { toast } from 'sonner';
 import type { Seance } from '../types';
-import { useParticipants } from './useParticipants';
 import { supabase } from '../lib/supabase';
 import { dbToSeance, seanceToDb } from '../lib/mappers';
-import { lireToutesLesPages } from '../lib/acces/pagination';
+import { champsModifies } from '../lib/champsModifies';
+import { listerMesSeances } from '../lib/acces/mesDonnees';
 import { heuresChevauchent, trouveChevauchements, ChevauchementError, messageErreurSeance } from '../utils/horaires';
 
 // Contrat posé par la base (trigger seances_contrat_par_defaut, 20261201100000) quand un bilan automatique arrive
@@ -23,22 +22,10 @@ export function useAgenda() {
   // automatiques avant la fin du chargement répondait « planifiez un premier
   // bilan » alors qu'un bilan de référence existait (vu en e2e, mobile/35).
   const [seancesChargees, setSeancesChargees] = useState(false);
-  const { participants } = useParticipants();
 
   useEffect(() => {
     let cancelled = false;
-    // Lecture paginée (2026-12-18, Q-61) : PostgREST plafonne à 1000 lignes et
-    // taisait le reste. Départage `created_at` (même sens que le premier critère,
-    // au plus près de l'ancien ordre des ex aequo) puis `id` (ordre total, pages
-    // stables). `created_at` est nullable dans le schéma, d'où `nullsFirst: false`
-    // explicite : les lignes sans date de création toujours en dernier.
-    lireToutesLesPages((de, a) => supabase
-      .from('seances')
-      .select('*')
-      .order('date', { ascending: true })
-      .order('created_at', { ascending: true, nullsFirst: false })
-      .order('id', { ascending: true })
-      .range(de, a))
+    listerMesSeances()
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) { console.error('Erreur chargement séances:', error); setSeancesChargees(true); return; }
@@ -97,7 +84,9 @@ export function useAgenda() {
     );
     if (deplace) updates = { ...updates, bilanAuto: false };
     const merged = { ...current, ...updates };
-    const { error } = await supabase.from('seances').update(seanceToDb(merged)).eq('id', id);
+    const modifies = champsModifies(seanceToDb(current), seanceToDb(merged));
+    if (Object.keys(modifies).length === 0) return true;
+    const { error } = await supabase.from('seances').update(modifies).eq('id', id);
     if (error) { console.error('Erreur modification séance:', error); toast.error(messageErreurSeance(error)); return false; }
     setSeances(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
     return true;
@@ -178,17 +167,6 @@ export function useAgenda() {
     );
   }
 
-  function patientsARelancer(joursMax = 21): typeof participants {
-    // Un bénéficiaire archivé n'est plus suivi : il n'a pas à être « relancé ».
-    return participants.filter(p => !p.archive).filter(p => {
-      const derniereSeance = seances
-        .filter(s => s.participantId === p.id && s.statut === 'realisee')
-        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
-      if (!derniereSeance) return true;
-      return differenceInDays(new Date(), new Date(derniereSeance.date)) > joursMax;
-    });
-  }
-
   // Retire immédiatement du state local les séances planifiée supprimées côté DB
   // par /api/seances/supprimer-planifiees, pour éviter qu'elles persistent à l'écran
   // jusqu'au prochain rechargement de page.
@@ -210,6 +188,5 @@ export function useAgenda() {
     retirerPlanifieesLocales,
     seancesDuJour,
     detecterConflits,
-    patientsARelancer,
   };
 }

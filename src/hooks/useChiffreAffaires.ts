@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { listerNomsDeMesBeneficiaires } from '../lib/acces/mesDonnees';
 import { utilisateurCourant } from '../lib/session';
 import {
   lireLigneCA,
   lireSaisie,
+  moisCourantParis,
   plageHistorique,
   type LigneCA,
   type SaisieExterne,
@@ -32,7 +34,7 @@ export function useChiffreAffaires(mois: string) {
       const [ca, ext, ben] = await Promise.all([
         supabase.rpc('chiffre_affaires_mensuel', { p_debut: debut, p_fin: fin }),
         supabase.from('ca_externe').select('id, participant_id, mois, libelle, montant').eq('mois', mois).order('created_at'),
-        supabase.from('participants').select('id, nom, prenom').order('nom'),
+        listerNomsDeMesBeneficiaires(),
       ]);
       if (annule) return;
       const echec = ca.error ?? ext.error ?? ben.error;
@@ -96,9 +98,7 @@ export function useCaDouzeMois(): { lignes: LigneCA[]; chargement: boolean } {
   useEffect(() => {
     let annule = false;
     (async () => {
-      const maintenant = new Date();
-      const mois = `${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, '0')}-01`;
-      const { debut, fin } = plageHistorique(mois, 12);
+      const { debut, fin } = plageHistorique(moisCourantParis(), 12);
       const { data, error } = await supabase.rpc('chiffre_affaires_mensuel', { p_debut: debut, p_fin: fin });
       if (annule) return;
       if (error) console.error('[useCaDouzeMois] lecture :', error);

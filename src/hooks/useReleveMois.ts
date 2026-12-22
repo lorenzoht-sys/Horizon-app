@@ -3,14 +3,15 @@ import { utilisateurCourant } from '../lib/session';
 import { ajouterMois } from '../lib/chiffreAffaires';
 import { chargerTarifsContrat } from './useTarifsContrat';
 import {
-  annulerHorsHorizon, annulerReglementHorsHorizon, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, lireBeneficiaires, lireBrouillonsModifies, restaurerBrouillon,
-  lireReglageBilans, lireReleve, lireSeancesAConfirmer, lireSeancesRealisees, modifierHorsHorizon, payerFactureHorizon, reglerHorsHorizon,
+  annulerHorsHorizon, annulerReglementHorsHorizon, chargerReleve, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, restaurerBrouillon,
+  lireReglageBilans, lireSeancesRealisees, modifierHorsHorizon, payerFactureHorizon, reglerHorsHorizon,
   validerFactureHorizon,
 } from '../lib/acces/releveMois';
+import { listerMesSeancesAConfirmer, listerNomsDeMesBeneficiaires } from '../lib/acces/mesDonnees';
 import { messageValidationLisible } from '../lib/facturesAValider';
 import { dateCivileParis } from '../lib/tarifsContrats';
 import {
-  lireLigneReleve, moyenFactureHorizon, texteFactureExterne,
+  moyenFactureHorizon, texteFactureExterne,
   type LigneReleve, type MoyenReglement, type SeanceDuMois,
 } from '../lib/releveMois';
 
@@ -42,7 +43,7 @@ export function useReleveMois(mois: string) {
     (async () => {
       setChargement(true);
       const avant = [ajouterMois(mois, 1), dateCivileParis()].sort()[0];
-      const [r, b, c] = await Promise.all([lireReleve(mois), lireBeneficiaires(), lireSeancesAConfirmer(mois, avant)]);
+      const [r, b, c] = await Promise.all([chargerReleve(mois), listerNomsDeMesBeneficiaires(), listerMesSeancesAConfirmer(mois, avant)]);
       if (annule) return;
       const echec = r.error ?? b.error ?? c.error;
       if (echec) {
@@ -50,23 +51,7 @@ export function useReleveMois(mois: string) {
         setErreur(echec.message);
       } else {
         setErreur(null);
-        let lues = ((r.data ?? []) as Record<string, unknown>[]).map(lireLigneReleve);
-        // Brouillons modifiés à la main (2026-12-05) : leur total fait foi ; lecture à part, le relevé SQL
-        // (releve_facturation_mois) reste celui du lot 2.
-        const brouillons = lues.flatMap(l => (l.facture?.statut === 'brouillon' ? [l.facture.id] : []));
-        if (brouillons.length > 0) {
-          const m = await lireBrouillonsModifies(brouillons);
-          if (annule) return;
-          if (m.error) console.warn('[useReleveMois] brouillons modifiés :', m.error.message);
-          const parId = new Map((m.data ?? []).map(x => [x.id, x]));
-          lues = lues.map(l => {
-            const x = l.facture ? parId.get(l.facture.id) : undefined;
-            return x && l.facture
-              ? { ...l, facture: { ...l.facture, modifiee: x.modifiee_le !== null, aRevoir: x.seances_changees_le !== null, ecartee: x.ecartee_le !== null } }
-              : l;
-          });
-        }
-        setLignes(lues);
+        setLignes(r.lignes);
         setAConfirmer(((c.data ?? []) as { id: string; date: string; heure_debut: string | null; participant_id: string; type: string }[])
           .map(x => ({ id: x.id, date: x.date, heure: x.heure_debut, participantId: x.participant_id, bilan: x.type !== 'seance' })));
         setNoms(Object.fromEntries(((b.data ?? []) as { id: string; nom: string | null; prenom: string | null }[])

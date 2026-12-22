@@ -6,8 +6,9 @@ import { geocodeAdresse } from '../utils/geocodeAdresse';
 import { supabase } from '../lib/supabase';
 import { utilisateurCourant } from '../lib/session';
 import { dbToParticipant, participantToDb, bilanToDb } from '../lib/mappers';
-import { lireToutesLesPages } from '../lib/acces/pagination';
-import { lecturePartagee } from '../lib/lecturePartagee';
+import { champsModifies } from '../lib/champsModifies';
+import { listerMesBeneficiaires } from '../lib/acces/mesDonnees';
+import { lireDossier } from '../lib/acces/dossier';
 import { separerParArchivage } from '../lib/archivage';
 import { messageSuppressionBeneficiaire } from '../lib/suppressionBeneficiaire';
 import { supprimerBrouillon } from './useBrouillonBilan';
@@ -23,10 +24,45 @@ function hasAddress(p: Pick<Participant, 'adresseRue' | 'adresseVille'>): boolea
 // base (20261220120000) : un nouvel essai en fait tirer un autre.
 const MAX_TENTATIVES_CODE_ACCES = 5;
 
+type Lecture = { data: unknown[] | null; error: { message: string } | null };
+
+/** Tous les bénéficiaires du praticien connecté : accueil, listes, agenda, statistiques. */
 export function useParticipants() {
+  const { fiches, ...reste } = useFiches('liste', listerMesBeneficiaires);
+  // Vue par défaut pour les écrans du quotidien (tournée, dashboard,
+  // sélecteurs) : exclut les bénéficiaires archivés. `participants` reste
+  // volontairement complet et inchangé — les écrans de stats/facturation
+  // (StatsPage.tsx, DossierPDF.tsx) doivent continuer à
+  // tout compter, archivage ou non.
+  const { actifs: participantsActifs, archives: participantsArchives } = separerParArchivage(fiches);
+  return { participants: fiches, participantsActifs, participantsArchives, ...reste };
+}
+
+/**
+ * UN bénéficiaire, avec les mêmes actions que la liste. Pour toute page qui n'affiche qu'un dossier (2026-12-22) :
+ * elles chargeaient toute la liste pour y chercher une ligne, donc ne pouvaient ouvrir que ses propres dossiers.
+ */
+export function useDossier(participantId: string | undefined) {
+  const { fiches, loading, ...actions } = useFiches(participantId ?? '', async () => {
+    if (!participantId) return { data: [], error: null };
+    const { data, error } = await lireDossier(participantId);
+    return error ? { data: null, error } : { data: data ? [data] : [], error: null };
+  });
+  // Le temps d'un rendu après un changement d'adresse, la fiche en mémoire est encore la précédente.
+  const participant = fiches.find(p => p.id === participantId);
+  return { participant, loading, ...actions };
+}
+
+/** Fiches en mémoire et écritures, communes à la liste et au dossier seul. `cle` : ce qui est lu ; en changer relit. */
+function useFiches(cle: string, lire: () => Promise<Lecture>) {
   const [participants, setParticipants] = useState<Participant[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Clé de la dernière lecture terminée : vrai « en chargement » dès le rendu où la clé change, sans clignoter
+  // sur « introuvable ».
+  const [cleLue, setCleLue] = useState<string | null>(null);
+  const loading = cleLue !== cle;
   const participantsRef = useRef(participants);
+  const lireRef = useRef(lire);
+  useEffect(() => { lireRef.current = lire; });
 
   useEffect(() => {
     participantsRef.current = participants;
@@ -35,25 +71,14 @@ export function useParticipants() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const user = await utilisateurCourant();
+      const { data, error } = await lireRef.current();
       if (cancelled) return;
-      if (!user) { setLoading(false); return; }
-      // Lecture paginée (2026-12-18, Q-61) : PostgREST plafonne à 1000 lignes et
-      // taisait le reste ; `.order('id')` départage les ex aequo pour des pages stables.
-      // Partagée : l'accueil monte ce hook plusieurs fois (page, agenda, contrats) au même instant.
-      const { data, error } = await lecturePartagee(`participants:${user.id}`, () => lireToutesLesPages((de, a) => supabase
-        .from('participants')
-        .select('*, bilans(*), programmes(*)')
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: true })
-        .range(de, a)));
-      if (cancelled) return;
-      if (error) { console.error('Erreur chargement participants:', error); setLoading(false); return; }
-      setParticipants((data ?? []).map(dbToParticipant));
-      setLoading(false);
+      if (error) console.error('Erreur chargement participants:', error);
+      setParticipants(error ? [] : (data ?? []).map(dbToParticipant));
+      setCleLue(cle);
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [cle]);
 
   function runGeocode(id: string, rue: string, cp: string, ville: string) {
     void geocodeAdresse(rue, cp, ville).then(async coords => {
@@ -105,7 +130,10 @@ export function useParticipants() {
     const current = participantsRef.current.find(p => p.id === id);
     if (!current) return;
     const merged = { ...current, ...data };
-    const { error } = await supabase.from('participants').update(participantToDb(merged)).eq('id', id);
+    const modifies = champsModifies(participantToDb(current), participantToDb(merged));
+    const { error } = Object.keys(modifies).length > 0
+      ? await supabase.from('participants').update(modifies).eq('id', id)
+      : { error: null };
     if (error) {
       console.error('Erreur mise à jour participant:', error);
       throw new Error(error.message);
@@ -155,7 +183,10 @@ export function useParticipants() {
     const current = participantsRef.current.find(p => p.id === participantId)?.bilans.find(b => b.id === bilanId);
     if (!current) return;
     const merged = { ...current, ...data };
-    const { error } = await supabase.from('bilans').update(bilanToDb(participantId, merged)).eq('id', bilanId);
+    const modifies = champsModifies(bilanToDb(participantId, current), bilanToDb(participantId, merged));
+    const { error } = Object.keys(modifies).length > 0
+      ? await supabase.from('bilans').update(modifies).eq('id', bilanId)
+      : { error: null };
     if (error) {
       console.error('Erreur mise à jour bilan:', error);
       throw new Error(error.message);
@@ -210,27 +241,8 @@ export function useParticipants() {
     return resultat;
   }, [updateParticipant]);
 
-  const exportJSON = useCallback(() => {
-    const blob = new Blob([JSON.stringify(participants, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `horizon-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [participants]);
-
-  // Vue par défaut pour les écrans du quotidien (tournée, dashboard,
-  // sélecteurs) : exclut les bénéficiaires archivés. `participants` reste
-  // volontairement complet et inchangé — les écrans de stats/facturation
-  // (StatsPage.tsx, DossierPDF.tsx) doivent continuer à
-  // tout compter, archivage ou non.
-  const { actifs: participantsActifs, archives: participantsArchives } = separerParArchivage(participants);
-
   return {
-    participants,
-    participantsActifs,
-    participantsArchives,
+    fiches: participants,
     loading,
     addParticipant,
     updateParticipant,
@@ -240,6 +252,5 @@ export function useParticipants() {
     addBilan,
     updateBilan,
     deleteBilan,
-    exportJSON,
   };
 }

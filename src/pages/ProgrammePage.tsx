@@ -1,3 +1,4 @@
+import { dePrenom } from '../lib/elision';
 import AppliquerModeleModal from '../components/programme/AppliquerModeleModal';
 import { useState, useMemo, useEffect } from 'react';
 import type { CSSProperties } from 'react';
@@ -7,7 +8,7 @@ import {
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { ArrowLeft, Plus, Bot, Trash2, X, Activity, LayoutTemplate } from 'lucide-react';
-import { useParticipants } from '../hooks/useParticipants';
+import { useDossier } from '../hooks/useParticipants';
 import { useProgramme } from '../hooks/useProgramme';
 import { useProgrammeV2 } from '../hooks/useProgrammeV2';
 import { useActivitesHorsProgramme } from '../hooks/useActivitesHorsProgramme';
@@ -400,12 +401,10 @@ export default function ProgrammePage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { participants, loading: chargementParticipants } = useParticipants();
+  const { participant, loading: chargementParticipants } = useDossier(id);
   const { programmes: progsV2, loading, seancesAutonomesStats, createProgramme, updateProgramme, toggleActif, deleteProgrammeV2, reload: recharger } = useProgrammeV2(id!);
   const { programmes: progsV1, programmeActif: progV1Actif } = useProgramme(id!);
   const activitesHorsProgramme = useActivitesHorsProgramme(id!);
-
-  const participant = participants.find(p => p.id === id);
 
   // Export PDF programme (V2) — catalogue chargé séparément ici, celui de
   // PickerExerciceLibreModal (plus bas dans ce fichier) est local à une
@@ -558,7 +557,7 @@ export default function ProgrammePage() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 800, color: '#0D2B2B', marginBottom: 2 }}>
-            Programmes de {participant.prenom} {participant.nom}
+            Programmes {dePrenom(participant.prenom)} {participant.nom}
           </h1>
           <p style={{ fontSize: 13, color: '#94A3B8' }}>
             {nbActifs} programme{nbActifs > 1 ? 's' : ''} actif{nbActifs > 1 ? 's' : ''}

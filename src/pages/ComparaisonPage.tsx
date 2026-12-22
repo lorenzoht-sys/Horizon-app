@@ -1,3 +1,4 @@
+import { dePrenom } from '../lib/elision';
 import { useState } from 'react';
 import { chargerSettingsPraticien, type SettingsPraticien } from '../lib/settingsPraticien';
 import { useParams, Link } from 'react-router-dom';
@@ -6,7 +7,7 @@ import {
   LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
 import { ArrowLeft, FileDown, Sparkles, Loader, TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { useParticipants } from '../hooks/useParticipants';
+import { useDossier } from '../hooks/useParticipants';
 import PageWrapper from '../components/layout/PageWrapper';
 import { NORMS } from '../data/norms';
 import { getAuthHeader } from '../lib/supabase';
@@ -330,10 +331,9 @@ function ResumeIA({ participant, bilans }: { participant: Participant; bilans: B
 
 export default function ComparaisonPage() {
   const { id } = useParams<{ id: string }>();
-  const { participants, loading: chargementParticipants } = useParticipants();
+  const { participant, loading: chargementParticipants } = useDossier(id);
   const [exportingPDF, setExportingPDF] = useState(false);
 
-  const participant = participants.find(p => p.id === id);
   if (!participant) return (
     <PageWrapper>
       <div className="text-center py-20 text-gray-400">{chargementParticipants ? 'Chargement…' : 'Participant introuvable'}</div>
@@ -390,7 +390,7 @@ export default function ComparaisonPage() {
       <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
         <div>
           <h1 className="font-heading font-bold text-2xl text-dark">
-            📊 Évolution de {participant.prenom} {participant.nom}
+            📊 Évolution {dePrenom(participant.prenom)} {participant.nom}
           </h1>
           <p className="text-sm text-gray-400 mt-1">
             {bilans.length} bilans · {nbMois} mois de suivi ·{' '}

@@ -133,7 +133,7 @@ puis remplacer l'appel. Aucun changement de valeur.
 - Seuils de `Step2_Physical.tsx` vers `lib/interpretationTestsPhysiques.ts`,
   **valeurs identiques**, tests aux bornes. Prépare Q-90 sans le trancher.
 
-### Q-22 : patients à relancer
+### Q-22 : patients à relancer (FAIT le 2026-12-22, `lib/beneficiairesARelancer.ts`)
 - `patientsARelancer` (`useAgenda.ts`) en fonction pure dans
   `lib/tableauDeBord.ts`, puis retirer `useParticipants()` de `useAgenda`
   (un chargement complet en moins sur 12 écrans).

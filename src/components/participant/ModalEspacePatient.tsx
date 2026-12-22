@@ -1,3 +1,4 @@
+import { dePrenom } from '../../lib/elision';
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
@@ -72,7 +73,7 @@ export default function ModalEspacePatient({ participant, onClose, onUpdate }: P
   function partager() {
     if (navigator.share) {
       navigator.share({
-        title: `Horizon — Portail de ${participant.prenom}`,
+        title: `Horizon — Portail ${dePrenom(participant.prenom)}`,
         text: `Voici votre accès à votre suivi Horizon`,
         url: patientUrl,
       });

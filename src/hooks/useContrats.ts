@@ -5,7 +5,7 @@ import type { Contrat, StatutContrat, PeriodiciteContrat, JourSemaine } from '..
 import { supabase } from '../lib/supabase';
 import { utilisateurCourant } from '../lib/session';
 import { dbToContrat, contratToDb } from '../lib/mappers';
-import { lireToutesLesPages } from '../lib/acces/pagination';
+import { listerMesContrats } from '../lib/acces/mesDonnees';
 import { contratsARenouveler as calculerContratsARenouveler } from '../lib/contratsARenouveler';
 import { dateCivileParis } from '../lib/tarifsContrats';
 import { colonnesDuRythme, type Rythme } from '../lib/rythmeContrat';
@@ -27,31 +27,21 @@ interface CreerContratData {
   statut?: StatutContrat;
   notes?: string;
   dureeIndeterminee?: boolean;
-  /** Si true, ce contrat est ignoré par le planificateur de tournée (Mode A et B). */
-  exclureTournee?: boolean;
 }
 
 export function useContrats() {
   const [contrats, setContrats] = useState<Contrat[]>([]);
+  // Vrai une fois la lecture faite : « aucun contrat » ne s'annonce pas sur une liste encore vide.
+  const [contratsCharges, setContratsCharges] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    // Lecture paginée (2026-12-18, Q-61) : PostgREST plafonne à 1000 lignes et
-    // taisait le reste. Départage `created_at` (même sens que le premier critère,
-    // au plus près de l'ancien ordre des ex aequo) puis `id` (ordre total, pages
-    // stables). `created_at` est nullable dans le schéma, d'où `nullsFirst: false`
-    // explicite : les lignes sans date de création toujours en dernier.
-    lireToutesLesPages((de, a) => supabase
-      .from('contrats')
-      .select('*')
-      .order('date_creation', { ascending: false })
-      .order('created_at', { ascending: false, nullsFirst: false })
-      .order('id', { ascending: true })
-      .range(de, a))
+    listerMesContrats()
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) { console.error('Erreur chargement contrats:', error); return; }
         setContrats((data ?? []).map(dbToContrat));
+        setContratsCharges(true);
       });
     return () => { cancelled = true; };
   }, []);
@@ -78,7 +68,6 @@ export function useContrats() {
       dureeIndeterminee: data.dureeIndeterminee,
       dateCreation: new Date().toISOString().split('T')[0],
       seancesRealiseesHistorique: 0,
-      exclureTournee: data.exclureTournee ?? false,
     };
 
     // Le statut est recalculé par la base d'après les dates (contrats_statut_dates, 20261201120000) :
@@ -189,12 +178,6 @@ export function useContrats() {
     return true;
   }
 
-  async function toggleExclureTournee(id: string, exclureTournee: boolean) {
-    const { error } = await supabase.from('contrats').update({ exclure_tournee: exclureTournee }).eq('id', id);
-    if (error) { console.error('Erreur modification exclure_tournee:', error); toast.error('Erreur : ' + error.message); return; }
-    setContrats(prev => prev.map(c => c.id === id ? { ...c, exclureTournee } : c));
-  }
-
   /** null = revenir au choix du profil de facturation. Mise à jour ciblée, hors contratToDb. */
   async function modifierPresentationFacture(id: string, presentationFacture: 'detaillee' | 'globale' | null): Promise<boolean> {
     const { error } = await supabase.from('contrats').update({ presentation_facture: presentationFacture }).eq('id', id);
@@ -234,13 +217,13 @@ export function useContrats() {
 
   return {
     contrats,
+    contratsCharges,
     creerContrat,
     terminerContrat,
     mettreEnPause,
     reprendreContrat,
     prolongerContrat,
     modifierDateFin,
-    toggleExclureTournee,
     modifierPresentationFacture,
     supprimerContrat,
     contratsDeParticipant,

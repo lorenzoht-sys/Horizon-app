@@ -96,7 +96,8 @@ export interface ParticipantFormHandle {
    * étape 5) — à l'appelant de naviguer vers cette étape et d'afficher le
    * message.
    */
-  submit: () => true | { step: 1 | 2 | 3 | 4 | 5; message: string };
+  /** `rapide` : création sans l'organisation des séances, à compléter plus tard. Le reste est exigé. */
+  submit: (options?: { rapide?: boolean }) => true | { step: 1 | 2 | 3 | 4 | 5; message: string };
 }
 
 const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function ParticipantForm(
@@ -200,7 +201,11 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
     iban:                 seed.iban              ?? '',
     bic:                  seed.bic               ?? '',
     allergies:            seed.allergies         ?? '',
+    antecedentsMedicaux:     seed.antecedentsMedicaux     ?? '',
+    antecedentsChirurgicaux: seed.antecedentsChirurgicaux ?? '',
   });
+
+  const [aNotesLibres] = useState(() => Boolean(form.contexteClinic || form.antecedentsMedicaux || form.antecedentsChirurgicaux));
 
   // ── Date de naissance : saisie au clavier JJ/MM/AAAA ──────────────
   // form.dateNaissance reste l'ISO stocké (AAAA-MM-JJ, inchangé) ; ce texte
@@ -292,8 +297,8 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
       poids:  form.poids  ? Number(form.poids)  : undefined,
       // Préserver les données cliniques existantes (issues du bilan initial)
       pathologie:              pathologieBrouillon,
-      antecedentsMedicaux:     initial?.antecedentsMedicaux,
-      antecedentsChirurgicaux: initial?.antecedentsChirurgicaux,
+      antecedentsMedicaux:     form.antecedentsMedicaux || undefined,
+      antecedentsChirurgicaux: form.antecedentsChirurgicaux || undefined,
       modeDeplacementHabituel: profilActivite.modeDeplacementHabituel,
       modeDeplacementDetail:   profilActivite.modeDeplacementDetail || undefined,
       activitesSouhaitees:     profilActivite.activitesSouhaitees.length > 0 ? profilActivite.activitesSouhaitees : undefined,
@@ -338,7 +343,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
   }
 
   useImperativeHandle(ref, () => ({
-    submit: () => {
+    submit: ({ rapide = false } = {}) => {
       if (!form.prenom.trim() || !form.nom.trim()) {
         return { step: 1, message: 'Le prénom et le nom sont obligatoires.' };
       }
@@ -347,7 +352,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
         setDateNaissanceErreur(erreurDate);
         return { step: 1, message: erreurDate };
       }
-      const erreur = validerOrganisation();
+      const erreur = rapide ? null : validerOrganisation();
       if (erreur) {
         setErreurOrganisation(erreur);
         return { step: 4, message: erreur };
@@ -494,7 +499,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className={CLS_LABEL}>Téléphone</label>
-            <input name="telephone" value={form.telephone} onChange={handleChange} placeholder="06 12 34 56 78" className={CLS_INPUT} />
+            <input type="tel" name="telephone" value={form.telephone} onChange={handleChange} placeholder="06 12 34 56 78" className={CLS_INPUT} />
           </div>
           <div>
             <label className={CLS_LABEL}>Email</label>
@@ -506,7 +511,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
           <input name="adresseRue" value={form.adresseRue} onChange={handleChange}
             placeholder="12 rue des Lilas" className={`${CLS_INPUT} mb-2`} />
           <div className="grid grid-cols-3 gap-2">
-            <input name="adresseCodePostal" value={form.adresseCodePostal} onChange={handleChange}
+            <input inputMode="numeric" name="adresseCodePostal" value={form.adresseCodePostal} onChange={handleChange}
               placeholder="75013" aria-label="Code postal" className={CLS_INPUT} />
             <input name="adresseVille" value={form.adresseVille} onChange={handleChange}
               placeholder="Paris" aria-label="Ville" className={`col-span-2 ${CLS_INPUT}`} />
@@ -579,7 +584,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
               </div>
               <div>
                 <label className={CLS_LABEL}>Code postal de naissance <span className="text-gray-400 font-normal">(optionnel)</span></label>
-                <input name="codePostalNaissance" value={form.codePostalNaissance} onChange={handleChange}
+                <input inputMode="numeric" name="codePostalNaissance" value={form.codePostalNaissance} onChange={handleChange}
                   placeholder="44000" className={CLS_INPUT} />
               </div>
             </div>
@@ -756,7 +761,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
           )}
           {enModification && !anamnese.organisation?.nbSeancesSemaine && (
             <p className="text-xs text-amber-600 mt-1.5">
-              Pensez à renseigner la fréquence des séances pour l'optimisation de tournée.
+              Pensez à renseigner la fréquence des séances : elle est reprise à la création du contrat.
             </p>
           )}
         </div>
@@ -849,6 +854,19 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
           <p className="text-xs text-gray-400 mt-1.5">Ces contre-indications seront affichées en alerte dans la fiche bénéficiaire et tous les PDFs.</p>
         </div>
       </Carte>
+
+      {/* Textes libres saisis avant les rubriques structurées, ou depuis l'ancien formulaire du téléphone
+          (retiré le 22/12/2026), seul endroit où ils se corrigeaient. Affichés seulement s'il y en a. */}
+      {aNotesLibres && (
+        <Carte id="rubrique-notes-libres" titre="Notes de santé saisies auparavant" aide="Texte libre, repris dans le dossier PDF. Pour une nouvelle information, utilisez les rubriques ci-dessous.">
+          {([['contexteClinic', 'Contexte clinique'], ['antecedentsMedicaux', 'Antécédents médicaux'], ['antecedentsChirurgicaux', 'Antécédents chirurgicaux']] as const).map(([nom, libelle]) => (
+            <div key={nom}>
+              <label htmlFor={`note-${nom}`} className={CLS_LABEL}>{libelle}</label>
+              <textarea id={`note-${nom}`} name={nom} value={form[nom]} onChange={handleChange} rows={2} className={CLS_INPUT} />
+            </div>
+          ))}
+        </Carte>
+      )}
 
       {/* ── TRAITEMENTS ── */}
       <Carte id="rubrique-traitements" titre="Traitements médicamenteux" aide="Nom, dose et effet secondaire notable de chaque traitement en cours.">

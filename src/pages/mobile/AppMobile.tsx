@@ -8,8 +8,7 @@ import { EcranAssistant } from './ecrans/EcranAssistant';
 import { EcranAujourdhui } from './ecrans/EcranAujourdhui';
 import { EcranPatients } from './ecrans/EcranPatients';
 import { EcranPlus } from './ecrans/EcranPlus';
-import { ModifierBeneficiaireMobile } from './ecrans/EditPatientMobile';
-import { ChoixSaisie, NouveauPatientMobile } from './ecrans/NouveauPatientMobile';
+import { ChoixSaisie } from './ecrans/ChoixSaisie';
 import { C } from './ecrans/communs';
 
 // Écran sans version téléphone (pas encore fusionné, ou desktop seulement).
@@ -97,16 +96,6 @@ export default function AppMobile({ onLogout }: Props) {
       avecBarre = false;
       contenu = <SettingsPage />;
       break;
-    case 'nouveauBeneficiaire':
-      avecBarre = false;
-      contenu = <NouveauPatientMobile onBack={() => navigate(URLS_MOBILE.saisie)} onCree={voirFiche} />;
-      break;
-    case 'modifierBeneficiaire': {
-      const id = ecran.participantId;
-      avecBarre = false;
-      contenu = <ModifierBeneficiaireMobile participantId={id} onBack={() => voirFiche(id)} />;
-      break;
-    }
     case 'nouveauBilan': {
       const id = ecran.participantId;
       avecBarre = false;

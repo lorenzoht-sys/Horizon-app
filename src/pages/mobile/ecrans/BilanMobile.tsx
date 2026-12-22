@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
-import { useParticipants } from '../../../hooks/useParticipants';
+import { useDossier, useParticipants } from '../../../hooks/useParticipants';
 import BilanStepper from '../../../components/bilan/BilanStepper';
 import ModalSelectionTests from '../../../components/bilan/ModalSelectionTests';
 import type { Bilan } from '../../../types';
@@ -53,12 +53,11 @@ export function ChoixBeneficiaireBilanMobile({ onBack, onChoisir }: { onBack: ()
 export function BilanMobile({ participantId, onTermine }: { participantId: string; onTermine: () => void }) {
   // Lecture ET écritures sur la même instance du hook : la sélection des tests
   // doit se refléter aussitôt dans `participant`.
-  const { participants, loading, addBilan, updateParticipant } = useParticipants();
+  const { participant, loading, addBilan, updateParticipant } = useDossier(participantId);
   const [testsIgnores, setTestsIgnores] = useState(false);
   const { search: rechercheBilan } = useLocation();
   const [brouillonSauve] = useState(() => getBrouillon(participantId));
   const [reprise, setReprise] = useState<'a_decider' | 'reprendre' | 'recommencer'>(() => (brouillonSauve ? 'a_decider' : 'recommencer'));
-  const participant = participants.find(p => p.id === participantId);
 
   if (!participant) return <EcranChargement loading={loading} texteIntrouvable="Bénéficiaire introuvable" onBack={onTermine} />;
 
@@ -124,6 +123,7 @@ export function BilanMobile({ participantId, onTermine }: { participantId: strin
         }}
         onCancel={onTermine}
         brouillon={reprise === 'reprendre' ? brouillonSauve : null}
+        onTestsHabituels={tests => updateParticipant(participant.id, { testsActifs: tests })}
       />
     </div>
   );

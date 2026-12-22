@@ -4,6 +4,7 @@
 // n'utilise la clé ANTHROPIC_API_KEY (configurée dans Vercel) à nos frais.
 
 import { getServiceClient, extractBearerToken } from './_lib/patientAuth.js';
+import { exigerPraticien } from './_lib/praticienAuth.js';
 import { withSentry, captureMessage } from './_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from './_lib/http.js';
 import { checkClaudeRateLimit, recordClaudeRequest } from './_lib/rateLimit.js';
@@ -14,8 +15,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const token = extractBearerToken(req);
-  if (!token) return res.status(401).json({ error: 'Authentification requise' });
+  if (!extractBearerToken(req)) return res.status(401).json({ error: 'Authentification requise' });
 
   let supabase;
   try {
@@ -28,11 +28,9 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 
-  const { data: userData, error: userErr } = await supabase.auth.getUser(token);
-  if (userErr || !userData?.user) {
-    return res.status(401).json({ error: 'Session invalide ou expirée' });
-  }
-  const praticienId = userData.user.id;
+  const praticien = await exigerPraticien(req, supabase);
+  if (!praticien.ok) return res.status(praticien.status).json({ error: praticien.error });
+  const praticienId = praticien.userId;
 
   // Rate limiting (docs/RAPPORT_SECURITE.md) : évite qu'un compte compromis
   // (ou un bug côté front qui boucle) épuise le crédit ANTHROPIC_API_KEY

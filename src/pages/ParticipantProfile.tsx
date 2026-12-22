@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { useParticipants } from '../hooks/useParticipants';
+import { useDossier } from '../hooks/useParticipants';
 import { useProgramme } from '../hooks/useProgramme';
 import { useProgrammeV2 } from '../hooks/useProgrammeV2';
 import { useDevice } from '../hooks/useDevice';
@@ -54,16 +54,18 @@ import { FicheMobile } from './fiche-beneficiaire/mobile/FicheMobile';
 import { EnTeteFicheMobile } from './fiche-beneficiaire/mobile/EnTeteFicheMobile';
 import { FeuilleActions } from './fiche-beneficiaire/mobile/FeuilleActions';
 import { CarteCoordonnees, CarteReperes } from './fiche-beneficiaire/mobile/CartesMobile';
+import { CarteDebutSuivi } from './fiche-beneficiaire/CarteDebutSuivi';
+import { etapesDebutSuivi } from '../lib/etapesDebutSuivi';
 import { ModalesCreationProgramme } from './fiche-beneficiaire/ModalesCreationProgramme';
 import { useCreationProgrammeFiche } from '../hooks/useCreationProgrammeFiche';
 
 export default function ParticipantProfile() {
   const { id } = useParams<{ id: string }>();
-  const { participants, loading: chargementParticipants, updateParticipant, deleteParticipant, deleteBilan, geocodeParticipant, archiverParticipant } = useParticipants();
+  const { participant, loading: chargementParticipants, updateParticipant, deleteParticipant, deleteBilan, geocodeParticipant, archiverParticipant } = useDossier(id);
   const { programmeActif, deleteProgramme, reload: reloadProgrammeActif } = useProgramme(id ?? '');
   const { programmes: programmesV2, seancesAutonomesStats, loading: chargementProgrammesV2, reload: reloadProgrammesV2, createProgramme } = useProgrammeV2(id ?? '');
   const { isMobile } = useDevice();
-  const { contrats } = useContrats();
+  const { contrats, contratsCharges } = useContrats();
   const { structures } = useStructures();
   const { seances } = useAgenda();
   const { coursCollectifs, participations: participationsCours, loading: chargementCours } = useCoursCollectifs();
@@ -109,7 +111,6 @@ export default function ParticipantProfile() {
 
   const alerteRessentis = useMemo(() => ressentisPreoccupants(retours), [retours]);
 
-  const participant = participants.find(p => p.id === id);
   const creationProgramme = useCreationProgrammeFiche(
     participant, programmesV2, createProgramme,
     () => Promise.all([reloadProgrammeActif(), reloadProgrammesV2()]),
@@ -238,6 +239,16 @@ export default function ParticipantProfile() {
     { id: 'rappels',   label: 'Rappels' },
   ];
 
+  // Nouvelle personne : par où commencer (22/12/2026). Attend les lectures, pour ne pas proposer une étape déjà faite.
+  const debut = contratsCharges && !chargementProgrammesV2 ? etapesDebutSuivi({
+    dateCreation: participant.dateCreation, aujourdhui: today, archive: participant.archive,
+    bilans: participant.bilans.length, contrats: contratsCount, programmes: programmesV2.length + (programmeActif ? 1 : 0),
+  }) : null;
+  const carteDebut = debut && (
+    <CarteDebutSuivi debut={debut} prenom={participant.prenom}
+      onEtape={e => handleAction(e === 'bilan' ? 'nouveau_bilan' : e === 'contrat' ? 'nouveau_contrat' : 'programme')} />
+  );
+
   // Cartes communes aux deux mises en page.
   const carteSante = (
     <CarteSante participant={participant} bilanInitial={bilanInitial} onModifier={() => navigate(`/participants/${id}/modifier`)} />
@@ -296,7 +307,7 @@ export default function ParticipantProfile() {
   const contenuSuivi = (onglet: TabId) => (
     <>
       {onglet === 'contrats' && (
-        <ContratsTab participantId={participant.id} />
+        <ContratsTab participant={participant} />
       )}
       {onglet === 'cours' && (
         <CoursCollectifsTab entrees={entreesCours} aujourdhui={new Date().toLocaleDateString('sv-SE')} />
@@ -341,6 +352,7 @@ export default function ParticipantProfile() {
     >
       {vueMobile === 'resume' && (
         <>
+          {carteDebut}
           {carteStats}
           {carteProgramme}
           {carteJournal}
@@ -449,6 +461,8 @@ export default function ParticipantProfile() {
           onVoirEspacePatient={() => { void handleVoirEspacePatient(); }}
         />
       </div>
+
+      {carteDebut && <div className="mb-4">{carteDebut}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-4 mb-4">
         <div className="flex flex-col gap-3">
