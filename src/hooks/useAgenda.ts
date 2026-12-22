@@ -1,23 +1,13 @@
 import { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { addDays, differenceInDays } from 'date-fns';
+import { differenceInDays } from 'date-fns';
 import { toast } from 'sonner';
-import type { Seance, StatutSeance } from '../types';
+import type { Seance } from '../types';
 import { useParticipants } from './useParticipants';
 import { supabase } from '../lib/supabase';
 import { dbToSeance, seanceToDb } from '../lib/mappers';
 import { lireToutesLesPages } from '../lib/acces/pagination';
 import { heuresChevauchent, trouveChevauchements, ChevauchementError, messageErreurSeance } from '../utils/horaires';
-
-function addMinutes(heure: string, minutes: number): string {
-  const [h, m] = heure.split(':').map(Number);
-  const total = h * 60 + m + minutes;
-  const hh = Math.floor(total / 60) % 24;
-  const mm = total % 60;
-  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-}
-
-
 
 // Contrat posé par la base (trigger seances_contrat_par_defaut, 20261201100000) quand un bilan automatique arrive
 // sans contrat : relu à l'insertion pour que l'agenda local ne la croie pas « sans contrat ».
@@ -168,14 +158,6 @@ export function useAgenda() {
     return true;
   }
 
-  function seancesDeSemaine(dateDebut: Date): Seance[] {
-    const fin = addDays(dateDebut, 6);
-    return seances.filter(s => {
-      const d = new Date(s.date);
-      return d >= dateDebut && d <= fin;
-    });
-  }
-
   function seancesDuJour(date: string): Seance[] {
     return seances
       .filter(s => s.date === date && s.statut !== 'annulee')
@@ -207,10 +189,6 @@ export function useAgenda() {
     });
   }
 
-  async function changerStatut(id: string, statut: StatutSeance) {
-    await modifierSeance(id, { statut });
-  }
-
   // Retire immédiatement du state local les séances planifiée supprimées côté DB
   // par /api/seances/supprimer-planifiees, pour éviter qu'elles persistent à l'écran
   // jusqu'au prochain rechargement de page.
@@ -230,11 +208,8 @@ export function useAgenda() {
     supprimerSeance,
     supprimerBilanAuto,
     retirerPlanifieesLocales,
-    seancesDeSemaine,
     seancesDuJour,
     detecterConflits,
     patientsARelancer,
-    changerStatut,
-    addMinutes,
   };
 }
