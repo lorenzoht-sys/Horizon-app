@@ -1,183 +1,29 @@
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { AnimatePresence } from 'framer-motion';
-import { PageTransition } from './components/ui/PageTransition';
+import { Suspense, useState, useEffect, useRef } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { supabase, typeLienAuth, erreurLienAuth } from './lib/supabase';
 import { lireSession, ecouterSession, deconnecter } from './lib/auth';
 import { hydraterSettingsPraticien } from './lib/settingsPraticien';
 import { setCurrentUserId, loadAllBrouillonsFromSupabase } from './hooks/useBrouillonBilan';
-import { useDevice } from './hooks/useDevice';
-import AppMobile from './pages/mobile/AppMobile';
-import BarreNavigationMobile from './components/layout/BarreNavigationMobile';
-import { CompagnonEtape } from './components/demarrage/CompagnonEtape';
-import { estRouteInterfaceUnique } from './lib/routesMobile';
+import { ecranALaDemande } from './lib/ecranALaDemande';
 import { effacerTousEtatsSession } from './lib/etatSession';
 import { useDeconnexionInactivite } from './hooks/useDeconnexionInactivite';
 import { Toaster, toast } from 'sonner';
-import Sidebar from './components/layout/Sidebar';
-import Dashboard from './pages/Dashboard';
-import ParticipantProfile from './pages/ParticipantProfile';
 import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import SettingsPage from './pages/SettingsPage';
-import OnboardingPage from './pages/OnboardingPage';
 import PageAccesPatient from './pages/PageAccesPatient';
-import EspacePatient from './pages/EspacePatient';
 import ErrorBoundaryPatient from './components/patient/ErrorBoundaryPatient';
 import { BandeauHorsLigne, NotificationMiseAJour } from './components/pwa/PWAComponents';
 
-// Lazy load : pages lourdes chargées à la demande
-const AssistantPage      = lazy(() => import('./pages/AssistantPage'));
-const EditBilan          = lazy(() => import('./pages/EditBilan'));
-const MapPage            = lazy(() => import('./pages/MapPage'));
-const ArchivesPage        = lazy(() => import('./pages/ArchivesPage'));
-const AgendaV2Page       = lazy(() => import('./pages/AgendaV2Page'));
-const ZonesPage          = lazy(() => import('./pages/ZonesPage'));
-const BibliothequePage   = lazy(() => import('./pages/BibliothequePage'));
-const StatsPage          = lazy(() => import('./pages/StatsPage'));
-const StructuresPage    = lazy(() => import('./pages/StructuresPage'));
-const StructureDetail    = lazy(() => import('./pages/StructureDetail'));
-const FacturesAValiderPage = lazy(() => import('./pages/FacturesAValiderPage'));
-const FacturesPage       = lazy(() => import('./pages/FacturesPage'));
-const ChiffreAffairesPage = lazy(() => import('./pages/ChiffreAffairesPage'));
-const SuiviSeancesPage = lazy(() => import('./pages/SuiviSeancesPage'));
-const ProfilFacturationPage = lazy(() => import('./pages/ProfilFacturationPage'));
-const PortailStructure   = lazy(() => import('./pages/PortailStructure'));
-const FacturationPage    = lazy(() => import('./pages/FacturationPage'));
-const FactureLienPage    = lazy(() => import('./pages/FactureLienPage'));
-const ComparaisonPage    = lazy(() => import('./pages/ComparaisonPage'));
-const ContratNouveauPage = lazy(() => import('./pages/ContratNouveauPage'));
-const BilanDetail        = lazy(() => import('./pages/BilanDetail'));
-const NewBilan           = lazy(() => import('./pages/NewBilan'));
-const ProgrammePage      = lazy(() => import('./pages/ProgrammePage'));
-const ParticipantFormPage = lazy(() => import('./pages/ParticipantFormPage'));
-const PolitiqueConfidentialite = lazy(() => import('./pages/PolitiqueConfidentialite'));
-const MentionsLegales     = lazy(() => import('./pages/MentionsLegales'));
-const CGU                = lazy(() => import('./pages/CGU'));
-const AdminComptesPage   = lazy(() => import('./pages/AdminComptesPage'));
+// Chaque public ne télécharge que son espace (2026-12-22) : voir src/pages/EspacePro.tsx.
+const EspacePro          = ecranALaDemande(() => import('./pages/EspacePro'));
+const EspacePatient      = ecranALaDemande(() => import('./pages/EspacePatient'));
+const OnboardingPage     = ecranALaDemande(() => import('./pages/OnboardingPage'));
+const PortailStructure   = ecranALaDemande(() => import('./pages/PortailStructure'));
+const FactureLienPage    = ecranALaDemande(() => import('./pages/FactureLienPage'));
+const PolitiqueConfidentialite = ecranALaDemande(() => import('./pages/PolitiqueConfidentialite'));
+const MentionsLegales     = ecranALaDemande(() => import('./pages/MentionsLegales'));
+const CGU                = ecranALaDemande(() => import('./pages/CGU'));
 import ResetPasswordPage from './pages/ResetPasswordPage';
-
-function DesktopContent({ onLogout }: { onLogout: () => void }) {
-  const location = useLocation();
-  const [scrolled, setScrolled] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const onScroll = () => setScrolled(el.scrollTop > 8);
-    el.addEventListener('scroll', onScroll, { passive: true });
-    return () => el.removeEventListener('scroll', onScroll);
-  }, []);
-
-  // Cadre commun. À partir de 768 px (même seuil que useDevice) : barre
-  // latérale. En dessous — écrans fusionnés servis au téléphone — la même
-  // barre du bas que l'interface mobile. CSS seulement : l'arbre React ne
-  // change pas avec la largeur, une rotation ne démonte donc rien.
-  return (
-    <div className="flex min-h-screen" style={{ background: 'var(--color-bg)' }}>
-      <div className="hidden md:block">
-        <Sidebar onLogout={onLogout} />
-      </div>
-      <div
-        ref={scrollRef}
-        className="flex-1 md:ml-[220px] pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-0"
-        style={{ height: '100vh', overflowY: 'auto', background: 'var(--color-bg)', position: 'relative' }}
-      >
-        {/* Topbar scroll effect */}
-        <div
-          className="sticky top-0 z-40 transition-all duration-200 pointer-events-none"
-          style={{
-            height: 56,
-            background: scrolled ? 'rgba(255,255,255,0.80)' : 'transparent',
-            backdropFilter: scrolled ? 'blur(16px) saturate(180%)' : 'none',
-            WebkitBackdropFilter: scrolled ? 'blur(16px) saturate(180%)' : 'none',
-            borderBottom: scrolled ? '1px solid rgba(0,0,0,0.06)' : '1px solid transparent',
-            boxShadow: scrolled ? 'var(--shadow-xs)' : 'none',
-            marginBottom: -56,
-          }}
-        />
-        <AnimatePresence mode="wait">
-          <Routes location={location} key={location.pathname}>
-            <Route path="/" element={<PageTransition><Dashboard /></PageTransition>} />
-            <Route path="/participants/nouveau" element={<PageTransition><Suspense fallback={<MapFallback />}><ParticipantFormPage /></Suspense></PageTransition>} />
-            <Route path="/participants/:id/modifier" element={<PageTransition><Suspense fallback={<MapFallback />}><ParticipantFormPage /></Suspense></PageTransition>} />
-            <Route path="/participant/:id" element={<PageTransition><ParticipantProfile /></PageTransition>} />
-            <Route path="/participant/:id/bilan/new" element={<PageTransition><Suspense fallback={<MapFallback />}><NewBilan /></Suspense></PageTransition>} />
-            <Route path="/participant/:id/bilan/:bilanId" element={<PageTransition><Suspense fallback={<MapFallback />}><BilanDetail /></Suspense></PageTransition>} />
-            <Route path="/participant/:id/bilan/:bilanId/edit" element={<PageTransition><Suspense fallback={<MapFallback />}><EditBilan /></Suspense></PageTransition>} />
-            <Route path="/participant/:id/programme" element={<PageTransition><Suspense fallback={<MapFallback />}><ProgrammePage /></Suspense></PageTransition>} />
-            <Route path="/participant/:id/contrat/nouveau" element={<PageTransition><Suspense fallback={<MapFallback />}><ContratNouveauPage /></Suspense></PageTransition>} />
-            <Route path="/participant/:id/comparaison" element={<PageTransition><Suspense fallback={<MapFallback />}><ComparaisonPage /></Suspense></PageTransition>} />
-            <Route path="/assistant" element={<PageTransition><Suspense fallback={<MapFallback />}><AssistantPage /></Suspense></PageTransition>} />
-            <Route path="/bibliotheque" element={<PageTransition><Suspense fallback={<MapFallback />}><BibliothequePage /></Suspense></PageTransition>} />
-            <Route path="/stats" element={<PageTransition><Suspense fallback={<MapFallback />}><StatsPage /></Suspense></PageTransition>} />
-            {/* Facturation (étape 3) : brouillons générés le 1er du mois à valider, puis factures
-                validées. La route est ouverte à tout praticien connecté ; la RLS n'y montre que
-                SES factures. */}
-            <Route path="/factures/mois" element={<PageTransition><Suspense fallback={<MapFallback />}><FacturationPage /></Suspense></PageTransition>} />
-            <Route path="/factures/a-valider" element={<PageTransition><Suspense fallback={<MapFallback />}><FacturesAValiderPage /></Suspense></PageTransition>} />
-            <Route path="/factures" element={<PageTransition><Suspense fallback={<MapFallback />}><FacturesPage /></Suspense></PageTransition>} />
-            {/* Suivi du chiffre d'affaires mensuel : CA facturé (HT) + CA externe saisi. */}
-            <Route path="/factures/ca" element={<PageTransition><Suspense fallback={<MapFallback />}><ChiffreAffairesPage /></Suspense></PageTransition>} />
-            {/* Suivi de la facturation des séances du mois (PR 6) : facturées, en préparation, à corriger. */}
-            <Route path="/factures/seances" element={<PageTransition><Suspense fallback={<MapFallback />}><SuiviSeancesPage /></Suspense></PageTransition>} />
-            <Route path="/structures" element={<PageTransition><Suspense fallback={<MapFallback />}><StructuresPage /></Suspense></PageTransition>} />
-            <Route path="/structures/:id" element={<PageTransition><Suspense fallback={<MapFallback />}><StructureDetail /></Suspense></PageTransition>} />
-            <Route path="/settings" element={<PageTransition><SettingsPage /></PageTransition>} />
-            {/* Facturation (étape 4) : profil de facturation, atteint depuis Paramètres. Écrit
-                sous la RLS de `praticiens` : un praticien ne modifie que SON profil. */}
-            <Route path="/settings/facturation" element={<PageTransition><Suspense fallback={<MapFallback />}><ProfilFacturationPage /></Suspense></PageTransition>} />
-            {/* Administration des comptes (étape 4 des rôles). La route est
-                déclarée pour tous : c'est la PAGE qui affiche « réservée aux
-                administrateurs » à un non-admin, et surtout le SERVEUR qui
-                refuse toute action admin.* en 403. Router côté client n'est
-                pas une protection — n'en faire dépendre aucune. */}
-            <Route path="/admin/comptes" element={<PageTransition><Suspense fallback={<MapFallback />}><AdminComptesPage /></Suspense></PageTransition>} />
-            <Route path="/zones" element={<PageTransition><Suspense fallback={<MapFallback />}><ZonesPage /></Suspense></PageTransition>} />
-            {/* Ancienne page Tournée (retirée 2026-10-25) : les anciens liens/favoris ouvrent l'agenda. */}
-            <Route path="/tournee" element={<Navigate to="/agenda-v2" replace />} />
-            <Route path="/agenda-v2" element={<PageTransition><Suspense fallback={<MapFallback />}><AgendaV2Page /></Suspense></PageTransition>} />
-            <Route path="/map" element={<PageTransition><Suspense fallback={<MapFallback />}><MapPage /></Suspense></PageTransition>} />
-            <Route path="/archives" element={<PageTransition><Suspense fallback={<MapFallback />}><ArchivesPage /></Suspense></PageTransition>} />
-          </Routes>
-        </AnimatePresence>
-      </div>
-      <div className="md:hidden">
-        <BarreNavigationMobile />
-      </div>
-      {/* Guide de prise en main : accompagne le praticien sur la page d'une étape (xl seulement). */}
-      <CompagnonEtape />
-    </div>
-  );
-}
-
-// Choix de l'interface de l'espace pro.
-//
-// Sous 768 px : l'interface mobile, SAUF pour les écrans déjà fusionnés en une
-// version unique responsive (src/lib/routesMobile.ts). Au-dessus : desktop.
-//
-// ⚠️ La bascule en paysage est un USAGE VOULU, pas un défaut : le praticien
-// tourne son téléphone pour atteindre les écrans qui n'existent qu'en desktop.
-// Ne pas la bloquer, ne pas déplacer le seuil. Elle deviendra inutile écran par
-// écran, à mesure de la fusion.
-//
-// Sur un écran fusionné, les deux branches rendent le même composant au même
-// emplacement : React le conserve, et la rotation ne perd rien.
-function EspacePro({ onLogout }: { onLogout: () => void }) {
-  const { isMobile } = useDevice();
-  const { pathname } = useLocation();
-  if (isMobile && !estRouteInterfaceUnique(pathname)) return <AppMobile onLogout={onLogout} />;
-  return <DesktopContent onLogout={onLogout} />;
-}
-
-function MapFallback() {
-  return (
-    <div className="flex items-center justify-center h-64">
-      <div className="text-gray-400 text-sm">Chargement de la carte…</div>
-    </div>
-  );
-}
 
 // Vérifie si le praticien connecté a déjà rempli son profil
 async function needsOnboarding(userId: string): Promise<boolean> {
@@ -192,6 +38,18 @@ async function needsOnboarding(userId: string): Promise<boolean> {
   } catch {
     return true;
   }
+}
+
+function EcranDeChargement() {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: 'var(--color-ink)' }}>
+      <div style={{ textAlign: 'center' }}>
+        <div style={{ fontSize: 32, marginBottom: 12 }}>🌊</div>
+        <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-teal)', marginBottom: 8 }}>Horizon</div>
+        <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>Chargement…</div>
+      </div>
+    </div>
+  );
 }
 
 export default function App() {
@@ -386,17 +244,7 @@ export default function App() {
     deconnecterPourInactivite,
   );
 
-  if (authLoading) {
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: 'var(--color-ink)' }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>🌊</div>
-          <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-teal)', marginBottom: 8 }}>Horizon</div>
-          <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>Chargement…</div>
-        </div>
-      </div>
-    );
-  }
+  if (authLoading) return <EcranDeChargement />;
 
   return (
     <BrowserRouter>
@@ -508,7 +356,7 @@ export default function App() {
           <ErrorBoundaryPatient><PageAccesPatient /></ErrorBoundaryPatient>
         } />
         <Route path="/patient/:id" element={
-          <ErrorBoundaryPatient><EspacePatient /></ErrorBoundaryPatient>
+          <ErrorBoundaryPatient><Suspense fallback={<EcranDeChargement />}><EspacePatient /></Suspense></ErrorBoundaryPatient>
         } />
 
         {/* Portail structure — public, sans auth praticien */}
@@ -530,7 +378,7 @@ export default function App() {
             ? <Navigate to="/login" replace />
             : !showOnboarding
               ? <Navigate to="/" replace />
-              : <OnboardingPage onComplete={() => setShowOnboarding(false)} />
+              : <Suspense fallback={<EcranDeChargement />}><OnboardingPage onComplete={() => setShowOnboarding(false)} /></Suspense>
         } />
 
         {/* Interface pro — protégée */}
@@ -546,7 +394,7 @@ export default function App() {
               showOnboarding ? (
                 <Navigate to="/onboarding" replace />
               ) : (
-                <EspacePro onLogout={handleLogout} />
+                <Suspense fallback={<EcranDeChargement />}><EspacePro onLogout={handleLogout} /></Suspense>
               )
             ) : (
               <Navigate to="/login" replace />

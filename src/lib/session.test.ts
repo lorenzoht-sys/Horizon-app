@@ -6,33 +6,33 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const getUser = vi.fn();
-vi.mock('./supabase', () => ({ supabase: { auth: { getUser: () => getUser() } } }));
+const getSession = vi.fn();
+vi.mock('./supabase', () => ({ supabase: { auth: { getSession: () => getSession() } } }));
 
 import { utilisateurCourant } from './session';
 
 describe('utilisateurCourant', () => {
-  beforeEach(() => getUser.mockReset());
+  beforeEach(() => getSession.mockReset());
 
   it('renvoie le praticien connecté', async () => {
-    getUser.mockResolvedValue({ data: { user: { id: 'u-1' } }, error: null });
+    getSession.mockResolvedValue({ data: { session: { user: { id: 'u-1' } } }, error: null });
     expect((await utilisateurCourant())?.id).toBe('u-1');
   });
 
   it('renvoie null sans session', async () => {
-    getUser.mockResolvedValue({ data: { user: null }, error: null });
+    getSession.mockResolvedValue({ data: { session: null }, error: null });
     expect(await utilisateurCourant()).toBeNull();
   });
 });
 
 describe('point d’entrée unique', () => {
-  it('aucun appel direct à auth.getUser() hors de session.ts', () => {
+  it('aucun appel direct à auth.getUser() dans le front', () => {
     const fautifs: string[] = [];
     const parcourir = (dossier: string) => {
       for (const nom of fs.readdirSync(dossier)) {
         const p = path.join(dossier, nom);
         if (fs.statSync(p).isDirectory()) parcourir(p);
-        else if (/\.(ts|tsx)$/.test(nom) && !/\.test\./.test(nom) && !p.endsWith(path.join('lib', 'session.ts'))) {
+        else if (/\.(ts|tsx)$/.test(nom) && !/\.test\./.test(nom)) {
           if (/auth\s*\.getUser\(/.test(fs.readFileSync(p, 'utf8'))) fautifs.push(p);
         }
       }

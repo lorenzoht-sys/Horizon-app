@@ -9,7 +9,6 @@ import { ArrowLeft, FileDown, Sparkles, Loader, TrendingUp, TrendingDown, Minus 
 import { useParticipants } from '../hooks/useParticipants';
 import PageWrapper from '../components/layout/PageWrapper';
 import { NORMS } from '../data/norms';
-import { exportRapportEvolutionPDF } from '../utils/exportRapportEvolutionPDF';
 import { getAuthHeader } from '../lib/supabase';
 import type { Bilan, Participant } from '../types';
 import { toast } from 'sonner';
@@ -367,6 +366,7 @@ export default function ComparaisonPage() {
   async function handleExportPDF() {
     setExportingPDF(true);
     try {
+      const { exportRapportEvolutionPDF } = await import('../utils/exportRapportEvolutionPDF');
       await exportRapportEvolutionPDF(
         participant!,
         bilans,
