@@ -1,3 +1,4 @@
+import { libelleBilan } from '../../lib/libelleBilan';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Bilan } from '../../types';
@@ -13,8 +14,8 @@ interface Props {
 function getKeyScores(bilan: Bilan): { label: string; value: string }[] {
   const scores: { label: string; value: string }[] = [];
   if (bilan.tug3m != null)                    scores.push({ label: 'TUG',    value: `${bilan.tug3m}s` });
-  if (bilan.chairStand30 != null)             scores.push({ label: 'CS',     value: `${bilan.chairStand30} rép.` });
-  if (bilan.handGrip?.droite != null)         scores.push({ label: 'Grip',   value: `${bilan.handGrip.droite} kg` });
+  if (bilan.chairStand30 != null)             scores.push({ label: 'Chaise', value: `${bilan.chairStand30} rép.` });
+  if (bilan.handGrip?.droite != null)         scores.push({ label: 'Force',  value: `${bilan.handGrip.droite} kg` });
   if (resultatTm6(bilan.tm6).valeur != null)  scores.push({ label: 'TM6',    value: resultatTm6(bilan.tm6).texte });
   if (bilan.equilibre?.droite != null)        scores.push({ label: 'Équil.', value: `${bilan.equilibre.droite}s` });
   if (bilan.memoire?.scoreImmediat != null)   scores.push({ label: 'Mém.',   value: `${bilan.memoire.scoreImmediat}/5` });
@@ -58,13 +59,13 @@ export default function BilanTimeline({ bilans, participantId, onDelete }: Props
                 <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 ${
                   bilan.type === 'initial' ? 'bg-primary text-white' : 'bg-secondary/20 text-secondary'
                 }`}>
-                  {bilan.type === 'initial' ? 'I' : `T${bilan.trimestre}`}
+                  {bilan.type === 'initial' ? 'I' : bilan.trimestre || 'S'}
                 </div>
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-dark text-sm">
-                      {bilan.type === 'initial' ? 'Bilan initial' : `Bilan T${bilan.trimestre}`}
+                      {libelleBilan(bilan)}
                     </span>
                     {i === 0 && (
                       <span className="text-[10px] bg-secondary/10 text-secondary px-2 py-0.5 rounded-full font-medium">Dernier</span>

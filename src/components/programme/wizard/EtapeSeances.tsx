@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { Plus, Trash2, Activity } from 'lucide-react';
+import { Plus, Trash2, Activity, ChevronUp, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Participant, Exercice } from '../../../types';
 import { loadExercicesPraticien, saveExercicePersonnalise } from '../../../lib/bibliothequeExercices';
 import {
   categorieDbDepuisLibelle, patchMajSeance, patchAjouterSeance, patchSupprimerSeance, patchAjouterExercice,
-  patchMajExercice, patchSupprimerExercice, type FormExercice, type FormSeance, type WizardData,
+  patchMajExercice, patchSupprimerExercice, patchDeplacerExercice, type FormExercice, type FormSeance, type WizardData,
 } from '../../../lib/programmeWizard';
 import ExerciceForm from './ExerciceForm';
 import ExercicePickerModal from './ExercicePickerModal';
@@ -67,13 +67,27 @@ export default function EtapeSeances({ data, onChange, participant }: {
             </button>
           </div>
           {seance.exercices.map((ex, exIdx) => (
-            <ExerciceForm
-              key={ex.tempId}
-              ex={ex}
-              onChange={patch => updateExercice(sIdx, exIdx, patch)}
-              onDelete={() => deleteExercice(sIdx, exIdx)}
-              libExercice={ex.exerciceId ? allExercices.find(e => e.id === ex.exerciceId) : undefined}
-            />
+            <div key={ex.tempId}>
+              {/* Flèches plutôt que glisser-déposer : utilisables au doigt et au clavier. */}
+              {seance.exercices.length > 1 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <span style={{ fontSize: 12, color: '#64748B', flex: 1 }}>Exercice {exIdx + 1}</span>
+                  {([[-1, 'Monter', ChevronUp, exIdx === 0], [1, 'Descendre', ChevronDown, exIdx === seance.exercices.length - 1]] as const).map(([sens, verbe, Icone, bord]) => (
+                    <button key={verbe} type="button" disabled={bord} onClick={() => onChange(patchDeplacerExercice(data, sIdx, exIdx, sens))}
+                      aria-label={`${verbe} ${ex.nom || 'cet exercice'}`} title={verbe}
+                      style={{ width: 40, height: 36, display: 'grid', placeItems: 'center', background: 'white', border: '1px solid #E0EEEE', borderRadius: 8, color: '#0D2B2B', cursor: bord ? 'default' : 'pointer', opacity: bord ? 0.35 : 1 }}>
+                      <Icone size={16} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <ExerciceForm
+                ex={ex}
+                onChange={patch => updateExercice(sIdx, exIdx, patch)}
+                onDelete={() => deleteExercice(sIdx, exIdx)}
+                libExercice={ex.exerciceId ? allExercices.find(e => e.id === ex.exerciceId) : undefined}
+              />
+            </div>
           ))}
           <button onClick={() => setPickerFor(sIdx)} style={btnSecondary}>
             <Plus size={13} /> Ajouter un exercice

@@ -1,3 +1,4 @@
+import AppliquerModeleModal from '../components/programme/AppliquerModeleModal';
 import { useState, useMemo, useEffect } from 'react';
 import type { CSSProperties } from 'react';
 import {
@@ -5,7 +6,7 @@ import {
 } from 'recharts';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
-import { ArrowLeft, Plus, Bot, Trash2, X, Activity } from 'lucide-react';
+import { ArrowLeft, Plus, Bot, Trash2, X, Activity, LayoutTemplate } from 'lucide-react';
 import { useParticipants } from '../hooks/useParticipants';
 import { useProgramme } from '../hooks/useProgramme';
 import { useProgrammeV2 } from '../hooks/useProgrammeV2';
@@ -400,7 +401,7 @@ export default function ProgrammePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { participants, loading: chargementParticipants } = useParticipants();
-  const { programmes: progsV2, loading, seancesAutonomesStats, createProgramme, updateProgramme, toggleActif, deleteProgrammeV2 } = useProgrammeV2(id!);
+  const { programmes: progsV2, loading, seancesAutonomesStats, createProgramme, updateProgramme, toggleActif, deleteProgrammeV2, reload: recharger } = useProgrammeV2(id!);
   const { programmes: progsV1, programmeActif: progV1Actif } = useProgramme(id!);
   const activitesHorsProgramme = useActivitesHorsProgramme(id!);
 
@@ -411,6 +412,7 @@ export default function ProgrammePage() {
   // autre modale et n'est pas accessible depuis ce composant.
   const [exercicesCatalogue, setExercicesCatalogue] = useState<Exercice[]>([]);
   useEffect(() => { loadExercicesPraticien().then(setExercicesCatalogue); }, []);
+  const [modeleOuvert, setModeleOuvert] = useState(false);
   const [pdfLoadingId, setPdfLoadingId] = useState<string | null>(null);
   async function handleTelechargerProgramme(prog: ProgrammeV2) {
     if (!participant) return;
@@ -562,12 +564,15 @@ export default function ProgrammePage() {
             {nbActifs} programme{nbActifs > 1 ? 's' : ''} actif{nbActifs > 1 ? 's' : ''}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button
             onClick={ouvrirConfigIA}
             style={{ ...btnSecondary, gap: 6 }}
           >
             <Bot size={14} /> Générer avec l'IA
+          </button>
+          <button onClick={() => setModeleOuvert(true)} style={{ ...btnSecondary, gap: 6 }}>
+            <LayoutTemplate size={14} /> Utiliser un modèle
           </button>
           <button onClick={openWizard} style={btnPrimary}>
             <Plus size={14} /> Créer un programme
@@ -672,6 +677,11 @@ export default function ProgrammePage() {
           isEditing={!!editingProgId}
           participant={participant}
         />
+      )}
+
+      {modeleOuvert && (
+        <AppliquerModeleModal participantId={id!} onClose={() => setModeleOuvert(false)}
+          onApplied={async () => { setModeleOuvert(false); await recharger(); }} />
       )}
 
       {showConfigIA && participant && (

@@ -368,8 +368,8 @@ export default function DossierPDF({
   };
 
   const testRows: TestRow[] = dernierBilan ? [
-    mkRow('TUG 3 mètres (s)',     '<= 8 s',     'tug',        dernierBilan.tug3m,                  bilanInitial?.tug3m ?? null,                  true),
-    mkRow('Chair Stand 30s (rép.)', '>= 14 rép.', 'chairStand', dernierBilan.chairStand30,           bilanInitial?.chairStand30 ?? null,           false),
+    mkRow('Lever et marcher 3 m, TUG (s)',    '<= 8 s',     'tug',        dernierBilan.tug3m,                  bilanInitial?.tug3m ?? null,                  true),
+    mkRow('Lever de chaise 30 s (rép.)', '>= 14 rép.', 'chairStand', dernierBilan.chairStand30,           bilanInitial?.chairStand30 ?? null,           false),
     mkRow('Force de préhension D (kg)', '>= 20 kg', 'handGrip', dernierBilan.handGrip.droite,        bilanInitial?.handGrip.droite ?? null,        false),
     mkRow('Force de préhension G (kg)', '>= 20 kg', 'handGrip', dernierBilan.handGrip.gauche,        bilanInitial?.handGrip.gauche ?? null,        false),
     mkRow('Équilibre unipodal D (s)', '>= 40 s',  'equilibre',  dernierBilan.equilibre.droite,       bilanInitial?.equilibre.droite ?? null,       false),

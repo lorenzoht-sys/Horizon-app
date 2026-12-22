@@ -201,6 +201,18 @@ export function patchSupprimerExercice(data: WizardData, seanceIdx: number, exId
   return { seances };
 }
 
+/** Monte (-1) ou descend (+1) un exercice dans son bloc. Sans effet au bord de la liste. */
+export function patchDeplacerExercice(data: WizardData, seanceIdx: number, exIdx: number, sens: -1 | 1): Partial<WizardData> {
+  const seances = data.seances.map((s, i) => {
+    const cible = exIdx + sens;
+    if (i !== seanceIdx || cible < 0 || cible >= s.exercices.length) return s;
+    const exercices = [...s.exercices];
+    [exercices[exIdx], exercices[cible]] = [exercices[cible], exercices[exIdx]];
+    return { ...s, exercices };
+  });
+  return { seances };
+}
+
 // ── Navigation et récapitulatif ───────────────────────────────────────────────
 
 /** Message bloquant le passage à l'étape suivante, ou null. */

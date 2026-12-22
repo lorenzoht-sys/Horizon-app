@@ -307,8 +307,8 @@ export function guideEtape(id: IdEtape, mobile: boolean): GuideEtape {
         pourquoi: 'Entre deux séances, votre bénéficiaire retrouve ses exercices dans son espace, et vous voyez ce qu’il a réalisé.',
         gestes: [
           mobile
-            ? 'Sur la fiche du bénéficiaire, touchez « Programme » : l’assistant de création s’ouvre.'
-            : 'Cliquez sur « Créer un programme ».',
+            ? 'Sur la fiche du bénéficiaire, touchez « Programme », puis « Créer un programme » ou « Utiliser un modèle ».'
+            : 'Cliquez sur « Créer un programme », ou sur « Utiliser un modèle » pour partir d’une base prête.',
           'Donnez-lui un nom, puis ajoutez des exercices depuis la « Bibliothèque » ou créez les vôtres.',
           'Avancez jusqu’au « Récapitulatif », puis « Sauvegarder et partager ».',
         ],

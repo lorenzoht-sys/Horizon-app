@@ -38,7 +38,7 @@ export default function Step1_Identity({ form, update, nextTrimestre }: Props) {
                   : 'border-gray-200 text-gray-600 hover:border-primary/50'
               }`}
             >
-              {type === 'initial' ? 'Bilan initial' : 'Bilan trimestriel'}
+              {type === 'initial' ? 'Bilan initial' : 'Bilan de suivi'}
             </button>
           ))}
         </div>
@@ -46,7 +46,7 @@ export default function Step1_Identity({ form, update, nextTrimestre }: Props) {
 
       {form.type === 'trimestriel' && (
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Numéro de trimestre</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1.5">Numéro du bilan de suivi</label>
           <input
             type="number"
             min={1}

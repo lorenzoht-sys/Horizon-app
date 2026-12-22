@@ -13,18 +13,18 @@ interface TestInfo {
 
 const TESTS_INFO: TestInfo[] = [
   { key: 'equilibre',  label: 'Équilibre unipodal',          description: 'Appui sur un pied — équilibre statique et risque de chute',       categorie: 'physique'  },
-  { key: 'chairStand', label: 'Chair Stand 30s',              description: 'Lever de chaise répété — force des membres inférieurs',           categorie: 'physique'  },
-  { key: 'handGrip',   label: 'Hand Grip',                   description: 'Dynamomètre — force de préhension, marqueur sarcopénie (EWGSOP2)', categorie: 'physique'  },
-  { key: 'tug',        label: 'TUG 3m',                      description: 'Timed Up & Go — mobilité fonctionnelle et risque de chute (HAS)', categorie: 'physique'  },
+  { key: 'chairStand', label: TEST_LABELS.chairStand,            description: 'Lever de chaise répété — force des membres inférieurs',           categorie: 'physique'  },
+  { key: 'handGrip',   label: TEST_LABELS.handGrip,                 description: 'Dynamomètre — force de préhension, marqueur sarcopénie (EWGSOP2)', categorie: 'physique'  },
+  { key: 'tug',        label: TEST_LABELS.tug,                    description: 'Timed Up & Go — mobilité fonctionnelle et risque de chute (HAS)', categorie: 'physique'  },
   // « Souplesse scapulaire » jusqu'au 23/11/2026 : faux, ce test mesure la flexion avant du tronc
   // (signalé par Pierre). Le test des épaules est l'Apley, juste en dessous.
   { key: 'souplesse',  label: TEST_LABELS.souplesse,          description: 'Flexion avant du tronc, jambes tendues — souplesse de la chaîne postérieure', categorie: 'physique'  },
   { key: 'apley',      label: TEST_LABELS.apley,              description: 'Mains rapprochées derrière le dos, 4 niveaux par côté — mobilité des épaules', categorie: 'physique'  },
   { key: 'tinetti',    label: 'Tinetti (POMA)',               description: 'Grille équilibre & marche gériatrique — score /28 (HAS chutes)', categorie: 'physique'  },
-  { key: 'berg',       label: 'Berg Balance Scale',           description: 'Grille 14 items, score /56 — gold standard risque de chute',      categorie: 'physique'  },
+  { key: 'berg',       label: TEST_LABELS.berg,         description: 'Grille 14 items, score /56 — gold standard risque de chute',      categorie: 'physique'  },
   { key: 'marche10m',  label: 'Test de marche 10 m',         description: 'Vitesse de marche habituelle & max (m/s) — mobilité fonctionnelle', categorie: 'physique' },
   { key: 'eva',        label: 'Douleur EVA',                  description: 'Échelle numérique 0-10 — douleur ressentie au moment du bilan',   categorie: 'physique'  },
-  { key: 'tm6',        label: 'TM6 — Marche 6 minutes',      description: 'Endurance cardio-respiratoire — distance, FC, SpO₂ (HAS)',        categorie: 'endurance' },
+  { key: 'tm6',        label: TEST_LABELS.tm6,      description: 'Endurance cardio-respiratoire — distance, FC, SpO₂ (HAS)',        categorie: 'endurance' },
   { key: 'memoire',    label: 'Mémoire (Dubois MIS)',         description: 'Rappel libre et indicé — dépistage trouble mnésique',             categorie: 'cognitif'  },
   { key: 'moca',       label: 'MoCA (/30)',                   description: 'Montreal Cognitive Assessment — dépistage troubles cognitifs légers', categorie: 'cognitif' },
   { key: 'adl',        label: 'ADL / IADL (Katz)',           description: 'Autonomie de base (6) + instrumentale (8) — score total /14',     categorie: 'autonomie' },

@@ -206,7 +206,7 @@ export function resultatsCles(bilan: Bilan | undefined): ResultatCle[] {
   }
   const grip = bilan.handGrip?.droite ?? null;
   if (grip != null) {
-    sortie.push({ cle: 'grip', libelle: 'Grip', valeur: `${grip} kg`, niveau: noter(grip, 'handGrip') });
+    sortie.push({ cle: 'grip', libelle: 'Force', valeur: `${grip} kg`, niveau: noter(grip, 'handGrip') });
   }
   const tm6 = resultatTm6(bilan.tm6);
   if (tm6.valeur != null) {

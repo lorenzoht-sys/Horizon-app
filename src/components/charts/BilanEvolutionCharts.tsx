@@ -16,7 +16,7 @@ function bilanLabel(b: Bilan, idx: number, total: number): string {
   if (total === 1) return 'Bilan';
   if (idx === 0) return 'Bilan I';
   if (idx === total - 1 && total > 2) return 'Dernier';
-  return `T${b.trimestre || idx + 1}`;
+  return `Suivi ${b.trimestre || idx + 1}`;
 }
 
 // ─── Config tests ─────────────────────────────────────────────────────────────
@@ -48,19 +48,19 @@ interface TestCfg {
 
 const TESTS: TestCfg[] = [
   {
-    key: 'tug', label: 'TUG 3m', unit: 's', lowerBetter: true,
+    key: 'tug', label: TEST_LABELS.tug, unit: 's', lowerBetter: true,
     getValue: b => b.tug3m,
     cat: v => v < 12 ? 'g' : v <= 20 ? 'o' : 'r',
     score: v => clamp((30 - v) / 24 * 100),
   },
   {
-    key: 'cs', label: 'Chair Stand', unit: 'rép.', lowerBetter: false,
+    key: 'cs', label: TEST_LABELS.chairStand, unit: 'rép.', lowerBetter: false,
     getValue: b => b.chairStand30,
     cat: v => v >= 10 ? 'g' : v >= 6 ? 'o' : 'r',
     score: v => clamp(v / 15 * 100),
   },
   {
-    key: 'grip', label: 'HandGrip D', unit: 'kg', lowerBetter: false,
+    key: 'grip', label: `${TEST_LABELS.handGrip} (droite)`, unit: 'kg', lowerBetter: false,
     getValue: b => b.handGrip.droite,
     cat: v => v >= 16 ? 'g' : v >= 8 ? 'o' : 'r',
     score: v => clamp(v / 25 * 100),
@@ -100,7 +100,7 @@ const TESTS: TestCfg[] = [
     horsScoreGlobal: true,
   },
   {
-    key: 'tm6', label: 'TM6', unit: 'm', lowerBetter: false,
+    key: 'tm6', label: TEST_LABELS.tm6, unit: 'm', lowerBetter: false,
     getValue: b => distanceTm6(b.tm6),
     getRawDisplay: b => {
       const r = resultatTm6(b.tm6);

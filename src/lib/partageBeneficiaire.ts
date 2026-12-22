@@ -37,9 +37,9 @@ import { CLES_PARTAGE, type ClePartage } from './colonnesPartage';
 export const NOMS_TESTS_PARTAGE: Record<ClePartage, string> = {
   equilibre: 'Équilibre unipodal',
   force: 'Lever de chaise 30 s',
-  handGrip: 'Hand Grip',
-  mobilite: 'Timed Up and Go',
-  endurance: 'Test de marche de 6 minutes',
+  handGrip: 'Force de préhension',
+  mobilite: 'Lever et marcher 3 m (TUG)',
+  endurance: 'Marche 6 minutes (TM6)',
   souplesse: 'Distance doigts-sol',
   marche10m: 'Marche 10 m',
   berg: 'Échelle de Berg',

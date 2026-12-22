@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   EMPTY_WIZARD, newExercice, modeDepuisNiveau, defaultsFromLibrary, defaultNiveauForPatient, filtrerExercices,
   categorieDbDepuisLibelle, patchMajSeance, patchAjouterSeance, patchSupprimerSeance, patchAjouterExercice,
-  patchMajExercice, patchSupprimerExercice, erreurEtape, libelleQuantite,
+  patchMajExercice, patchSupprimerExercice, patchDeplacerExercice, erreurEtape, libelleQuantite,
   type FormExercice, type WizardData,
 } from './programmeWizard';
 import type { Exercice, NiveauConfig } from '../types';
@@ -152,6 +152,16 @@ describe('patchs de l’étape 2', () => {
     expect(patchMajExercice(data, 0, 1, { nom: 'Gainage' }).seances?.[0].exercices.map(e => e.nom)).toEqual(['', 'Gainage']);
     expect(patchSupprimerExercice(data, 0, 0).seances?.[0].exercices.map(e => e.tempId)).toEqual(['e2']);
     expect(s1.exercices).toHaveLength(2);
+  });
+
+  it('monter ou descendre un exercice, sans effet au bord ni dans les autres blocs', () => {
+    const ids = (p: Partial<WizardData>, i = 0) => p.seances?.[i].exercices.map(e => e.tempId);
+    expect(ids(patchDeplacerExercice(data, 0, 1, -1))).toEqual(['e2', 'e1']);
+    expect(ids(patchDeplacerExercice(data, 0, 0, 1))).toEqual(['e2', 'e1']);
+    expect(ids(patchDeplacerExercice(data, 0, 0, -1))).toEqual(['e1', 'e2']);
+    expect(ids(patchDeplacerExercice(data, 0, 1, 1))).toEqual(['e1', 'e2']);
+    expect(ids(patchDeplacerExercice(data, 0, 1, -1), 1)).toEqual(ids(data, 1));
+    expect(s1.exercices.map(e => e.tempId)).toEqual(['e1', 'e2']);
   });
 });
 

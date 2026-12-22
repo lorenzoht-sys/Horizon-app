@@ -171,12 +171,8 @@ export default function ParticipantProfile() {
           .catch(err => { console.error('Erreur désarchivage:', err); toast.error('Erreur lors du désarchivage'); });
         break;
       case 'programme':
-        // Desktop : inchangé, on navigue vers la page dédiée (ProgrammePage.tsx).
-        // Mobile : cette route n'a pas d'équivalent mobile (routesMobile.ts la
-        // fait retomber sur l'invitation "tournez votre téléphone") — ouvre le
-        // wizard directement ici, sur la fiche déjà affichée sous 768 px.
-        if (isMobile) creationProgramme.wizard.openWizard();
-        else navigate(`/participant/${id}/programme`);
+        // Même page sur ordinateur et téléphone depuis le 22/12/2026 (routesMobile.ts).
+        navigate(`/participant/${id}/programme`);
         break;
       case 'nouveau_bilan':   navigate(`/participant/${id}/bilan/new`); break;
       case 'nouveau_contrat': navigate(`/participant/${id}/contrat/nouveau`); break;

@@ -1,3 +1,4 @@
+import { libelleBilan } from '../lib/libelleBilan';
 import { useState } from 'react';
 import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { useParams, Link, useNavigate } from 'react-router-dom';
@@ -51,7 +52,7 @@ export default function BilanDetail() {
       <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
         <div>
           <h1 className="font-heading font-bold text-dark text-2xl">
-            {bilan.type === 'initial' ? 'Bilan initial' : `Bilan T${bilan.trimestre}`}
+            {libelleBilan(bilan)}
           </h1>
           <div className="flex items-center gap-2 text-sm text-gray-500 mt-1">
             <Calendar size={14} />

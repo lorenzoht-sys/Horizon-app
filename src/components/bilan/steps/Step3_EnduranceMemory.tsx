@@ -261,7 +261,7 @@ export default function Step3_EnduranceMemory({ form, update, previous, testsAct
       {active.includes('tm6') && (
         <section className="bg-white rounded-xl border border-gray-200 p-5">
           <CardHeader
-            title="TM6 — Test de marche 6 minutes"
+            title={TEST_LABELS.tm6}
             subtitle="Distance parcourue en 6 minutes — endurance cardiorespiratoire"
             badge={badgeTm6}>
             <DeltaIndicator delta={d.tm6Distance} unit={mesureType === 'distance' ? 'm' : mesureType} />

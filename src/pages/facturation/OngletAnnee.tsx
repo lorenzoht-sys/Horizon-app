@@ -88,7 +88,7 @@ export function OngletAnnee({ aujourdhui }: { aujourdhui: string }) {
       </CarteSection>
 
       <nav aria-label="Pour aller plus loin" className="flex flex-wrap gap-2">
-        <Link to="/factures" className={BOUTON_SECONDAIRE}><FileText size={16} aria-hidden="true" className="text-[#147A64]" />Toutes les factures émises</Link>
+        <Link to="/factures" className={BOUTON_SECONDAIRE}><FileText size={16} aria-hidden="true" className="text-[#147A64]" />Toutes les factures validées</Link>
         <Link to="/factures/ca" className={BOUTON_SECONDAIRE}><Users size={16} aria-hidden="true" className="text-[#147A64]" />Détail par bénéficiaire</Link>
       </nav>
     </div>

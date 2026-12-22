@@ -13,7 +13,7 @@ describe('estRouteInterfaceUnique', () => {
   });
 
   it('pas ses sous-écrans, ni les autres écrans', () => {
-    for (const p of ['/', '/participant/abc/bilan/new', '/participant/abc/programme', '/participants/nouveau', '/tournee']) {
+    for (const p of ['/', '/participant/abc/bilan/new', '/participants/nouveau', '/tournee']) {
       expect(estRouteInterfaceUnique(p)).toBe(false);
     }
   });
@@ -52,6 +52,12 @@ describe('estRouteInterfaceUnique', () => {
     expect(estRouteInterfaceUnique('/structures/')).toBe(true);
     expect(estRouteInterfaceUnique('/structures/abc-123')).toBe(true);
     expect(estRouteInterfaceUnique('/structures/abc-123/')).toBe(true);
+  });
+
+  it('sert aussi les programmes d’un bénéficiaire, sans déborder sur le bilan en création', () => {
+    expect(estRouteInterfaceUnique('/participant/abc/programme')).toBe(true);
+    expect(estRouteInterfaceUnique('/participant/abc/programme/')).toBe(true);
+    expect(estRouteInterfaceUnique('/participant/abc/programme/x')).toBe(false);
   });
 
   it('sert aussi la facturation (à valider + validées), cible de la notification du 1er du mois', () => {

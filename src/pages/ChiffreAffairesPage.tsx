@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Check, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, Check, X } from 'lucide-react';
 import PageWrapper from '../components/layout/PageWrapper';
+import NavigationFacturation from '../components/factures/NavigationFacturation';
 import { useChiffreAffaires } from '../hooks/useChiffreAffaires';
 import { formaterEuro } from '../lib/facturesAValider';
 import {
@@ -83,11 +83,9 @@ export default function ChiffreAffairesPage() {
 
   return (
     <PageWrapper>
+      <NavigationFacturation actif="annee" />
       <div className="mb-5">
-        <Link to="/factures/mois" className="inline-flex items-center gap-1.5 text-gray-400 hover:text-gray-700 text-sm font-medium mb-2">
-          <ArrowLeft size={16} /> Facturation
-        </Link>
-        <h1 className="text-xl font-semibold text-gray-900">Chiffre d'affaires</h1>
+        <h1 className="text-xl font-semibold text-gray-900">Chiffre d'affaires par bénéficiaire</h1>
         <p className="text-sm text-gray-500 mt-0.5">En HT : factures validées au mois de la prestation, avoirs déduits, plus le CA externe que vous saisissez.</p>
       </div>
 
