@@ -1,3 +1,4 @@
+import { dePrenom } from '../lib/elision';
 import { useState } from 'react';
 import { chargerSettingsPraticien, type SettingsPraticien } from '../lib/settingsPraticien';
 import { useParams, Link } from 'react-router-dom';
@@ -389,7 +390,7 @@ export default function ComparaisonPage() {
       <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
         <div>
           <h1 className="font-heading font-bold text-2xl text-dark">
-            📊 Évolution de {participant.prenom} {participant.nom}
+            📊 Évolution {dePrenom(participant.prenom)} {participant.nom}
           </h1>
           <p className="text-sm text-gray-400 mt-1">
             {bilans.length} bilans · {nbMois} mois de suivi ·{' '}

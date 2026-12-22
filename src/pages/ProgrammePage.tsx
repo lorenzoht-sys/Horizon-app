@@ -1,3 +1,4 @@
+import { dePrenom } from '../lib/elision';
 import AppliquerModeleModal from '../components/programme/AppliquerModeleModal';
 import { useState, useMemo, useEffect } from 'react';
 import type { CSSProperties } from 'react';
@@ -556,7 +557,7 @@ export default function ProgrammePage() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 800, color: '#0D2B2B', marginBottom: 2 }}>
-            Programmes de {participant.prenom} {participant.nom}
+            Programmes {dePrenom(participant.prenom)} {participant.nom}
           </h1>
           <p style={{ fontSize: 13, color: '#94A3B8' }}>
             {nbActifs} programme{nbActifs > 1 ? 's' : ''} actif{nbActifs > 1 ? 's' : ''}

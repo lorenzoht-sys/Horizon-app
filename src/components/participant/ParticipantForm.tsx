@@ -499,7 +499,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className={CLS_LABEL}>Téléphone</label>
-            <input name="telephone" value={form.telephone} onChange={handleChange} placeholder="06 12 34 56 78" className={CLS_INPUT} />
+            <input type="tel" name="telephone" value={form.telephone} onChange={handleChange} placeholder="06 12 34 56 78" className={CLS_INPUT} />
           </div>
           <div>
             <label className={CLS_LABEL}>Email</label>
@@ -511,7 +511,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
           <input name="adresseRue" value={form.adresseRue} onChange={handleChange}
             placeholder="12 rue des Lilas" className={`${CLS_INPUT} mb-2`} />
           <div className="grid grid-cols-3 gap-2">
-            <input name="adresseCodePostal" value={form.adresseCodePostal} onChange={handleChange}
+            <input inputMode="numeric" name="adresseCodePostal" value={form.adresseCodePostal} onChange={handleChange}
               placeholder="75013" aria-label="Code postal" className={CLS_INPUT} />
             <input name="adresseVille" value={form.adresseVille} onChange={handleChange}
               placeholder="Paris" aria-label="Ville" className={`col-span-2 ${CLS_INPUT}`} />
@@ -584,7 +584,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
               </div>
               <div>
                 <label className={CLS_LABEL}>Code postal de naissance <span className="text-gray-400 font-normal">(optionnel)</span></label>
-                <input name="codePostalNaissance" value={form.codePostalNaissance} onChange={handleChange}
+                <input inputMode="numeric" name="codePostalNaissance" value={form.codePostalNaissance} onChange={handleChange}
                   placeholder="44000" className={CLS_INPUT} />
               </div>
             </div>

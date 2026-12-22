@@ -31,6 +31,8 @@ interface CreerContratData {
 
 export function useContrats() {
   const [contrats, setContrats] = useState<Contrat[]>([]);
+  // Vrai une fois la lecture faite : « aucun contrat » ne s'annonce pas sur une liste encore vide.
+  const [contratsCharges, setContratsCharges] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,6 +41,7 @@ export function useContrats() {
         if (cancelled) return;
         if (error) { console.error('Erreur chargement contrats:', error); return; }
         setContrats((data ?? []).map(dbToContrat));
+        setContratsCharges(true);
       });
     return () => { cancelled = true; };
   }, []);
@@ -214,6 +217,7 @@ export function useContrats() {
 
   return {
     contrats,
+    contratsCharges,
     creerContrat,
     terminerContrat,
     mettreEnPause,

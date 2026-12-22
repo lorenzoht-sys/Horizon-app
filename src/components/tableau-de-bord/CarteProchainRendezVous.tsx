@@ -1,3 +1,4 @@
+import { dePrenom } from '../../lib/elision';
 import { Link } from 'react-router-dom';
 import { MapPin, PenLine } from 'lucide-react';
 import type { Participant, Seance } from '../../types';
@@ -97,7 +98,7 @@ export function CarteProchainRendezVous({ seance, participant, contexte, dernier
           </dl>
         ) : (
           <p className="m-0 text-[13px]" style={{ color: '#3D4C5A' }}>
-            Astuce : notez l’objectif personnel de {participant.prenom} lors du bilan, il s’affichera ici avant chaque séance.
+            Astuce : notez l’objectif personnel {dePrenom(participant.prenom)} lors du bilan, il s’affichera ici avant chaque séance.
           </p>
         )}
       </div>

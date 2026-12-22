@@ -32,6 +32,8 @@ export default function ParticipantFormPage() {
         navigate(`/participant/${id}`);
       } else {
         const p = await addParticipant(data);
+        // Un rappel resté affiché (« consentement obligatoire ») n'a plus lieu d'être une fois la fiche créée.
+        toast.dismiss();
         toast.success(`${data.prenom} ${data.nom} ajouté(e) !`);
         navigate(`/participant/${p.id}`);
       }
