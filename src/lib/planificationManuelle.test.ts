@@ -33,7 +33,7 @@ const S3 = fakeSeance({ id: 's3', date: '2026-07-28' });
 
 function mocksModifSuppr() {
   const modifierSeance = vi.fn<(id: string, updates: Partial<Seance>) => Promise<boolean>>(async () => true);
-  const supprimerSeance = vi.fn<(id: string) => Promise<void>>(async () => {});
+  const supprimerSeance = vi.fn<(id: string) => Promise<boolean>>(async () => true);
   return { modifierSeance, supprimerSeance };
 }
 
@@ -587,5 +587,24 @@ describe('Bug Julien B. — déplacement de série complet malgré des écarts d
     const idsAppeles = modifierSeance.mock.calls.map(c => c[0]);
     expect(idsAppeles).not.toContain('lun');
     expect(idsAppeles).not.toContain('ven');
+  });
+});
+
+describe('executerOperations : ne compte que les écritures réussies (22/12/2026)', () => {
+  it('rend 0 quand la seule écriture échoue, pour que l\'écran n\'annonce pas un succès', async () => {
+    const { supprimerSeance } = mocksModifSuppr();
+    const op = planDeplacerUnique(S1, '2026-07-16', '14:00', '14:45');
+    expect(await executerOperations([op], async () => false, supprimerSeance)).toBe(0);
+  });
+
+  it('rend le nombre exact quand une partie de la série échoue', async () => {
+    const { supprimerSeance } = mocksModifSuppr();
+    const ops = [S1, S2, S3].map(s => planDeplacerUnique(s, s.date, '14:00', '14:45'));
+    expect(await executerOperations(ops, async id => id !== 's2', supprimerSeance)).toBe(2);
+  });
+
+  it('une suppression refusée n\'est pas comptée', async () => {
+    const { modifierSeance } = mocksModifSuppr();
+    expect(await executerOperations([planSupprimerUnique(S1)], modifierSeance, async () => false)).toBe(0);
   });
 });

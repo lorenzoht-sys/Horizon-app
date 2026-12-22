@@ -26,6 +26,8 @@ test.describe('Création d\'un contrat de suivi', () => {
     try {
       // Le bénéficiaire partagé peut déjà avoir un contrat sur ce mois : le formulaire avertit alors
       // (second contrat = deux factures le même mois, 21/12/2026) et demande une confirmation.
+      // Bouton actif = contrats lus : avant, l'avertissement peut encore arriver.
+      await expect(page.getByRole('button', { name: /Créer le contrat/ })).toBeEnabled({ timeout: 15000 });
       const secondContrat = page.getByLabel('Créer quand même un second contrat');
       if (await secondContrat.isVisible()) await secondContrat.check();
       // Sans les séances : le bénéficiaire est partagé, son agenda sert à d'autres tests. Le placement des

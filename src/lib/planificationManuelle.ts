@@ -221,13 +221,16 @@ export function optionsPorteePourAction(action: ActionSeance): OptionPortee[] {
 // structurellement pas créer de ligne (le type OperationSeance n'a pas de
 // variante 'create', et cette fonction ne reçoit même pas de fonction de
 // création en paramètre).
+//
+// Rend le nombre d'écritures RÉUSSIES (22/12/2026). Il rendait le nombre demandé : après un échec, l'agenda
+// affichait l'erreur puis « Séance modifiée », et le praticien pouvait croire sa note enregistrée.
 export async function executerOperations(
   operations: OperationSeance[],
   modifierSeance: (id: string, updates: Partial<Seance>) => Promise<boolean>,
-  supprimerSeance: (id: string) => Promise<void>,
+  supprimerSeance: (id: string) => Promise<boolean>,
 ): Promise<number> {
-  await Promise.all(operations.map(op =>
+  const resultats = await Promise.all(operations.map(op =>
     op.type === 'update' ? modifierSeance(op.id, op.updates) : supprimerSeance(op.id)
   ));
-  return operations.length;
+  return resultats.filter(Boolean).length;
 }

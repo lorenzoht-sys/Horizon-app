@@ -16,13 +16,16 @@ test.describe('Export PDF d\'un bilan', () => {
     await loginPraticien(page);
     await ouvrirFicheParticipant(page, `${env.patientPrenom} ${env.patientNom}`);
 
-    // Ouvre le premier bilan de la timeline. Ciblé par son href plutôt que
+    // Ouvre un bilan de la timeline. Ciblé par son href plutôt que
     // par son libellé : la page porte plusieurs éléments contenant « Voir »
     // (« Voir complet → », « Voir l'espace bénéficiaire »), et le lien du
     // bilan est le seul qui pointe vers /bilan/.
     // `:not([href$="new"])` exclut le lien « nouveau bilan »
     // (/participant/<id>/bilan/new), qui partage le même préfixe d'URL.
-    const lienBilan = page.locator('a[href*="/bilan/"]:not([href$="new"])').first();
+    // Le plus ANCIEN bilan (dernier de la liste), jamais le plus récent (22/12/2026) : 03, 19 et 25 créent
+    // des bilans pour ce même bénéficiaire puis les suppriment, en parallèle. Le plus récent pouvait
+    // disparaître après le clic : la page restait sur « Bilan introuvable » et le test expirait.
+    const lienBilan = page.locator('a[href*="/bilan/"]:not([href$="new"]):not([href$="edit"])').last();
     // 15 s et non les 5 s par défaut : la fiche du bénéficiaire enchaîne de nombreux appels Supabase avant
     // d'afficher ses bilans (49 sur le parcours, dont 5 lectures participants + bilans + programmes à 0,72-0,77 s
     // chacune, mesuré le 2026-10-18 dans une trace CI). Au premier essai, la page restait sur « Chargement… »

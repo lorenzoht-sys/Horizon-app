@@ -46,7 +46,8 @@ export default function ParticipantFormStepper({ initial, draftKey, onSave, onCa
   }, [step]);
 
   async function handleSubmit(data: Omit<Participant, 'id' | 'bilans'>) {
-    supprimerBrouillonParticipant(draftKey);
+    // Le brouillon n'est retiré qu'une fois la fiche réellement enregistrée (ParticipantFormPage) : le retirer
+    // ici, avant l'écriture, perdait la saisie si l'enregistrement échouait et que la page se fermait.
     setIsSaving(true);
     try {
       await onSave(data);
