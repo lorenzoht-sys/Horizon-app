@@ -328,7 +328,7 @@ export function bilanToDb(participantId: string, b: Omit<Bilan, 'id'> & { id?: s
   };
 }
 
-export function dbToProgramme(row: any): Programme {
+function dbToProgramme(row: any): Programme {
   return {
     id: row.id,
     participantId: row.participant_id,

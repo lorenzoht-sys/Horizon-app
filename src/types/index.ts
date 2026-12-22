@@ -288,7 +288,7 @@ export type FamilleExercice =
 export type MaterielExercice =
   | 'aucun' | 'chaise' | 'mur' | 'elastique' | 'ballon' | 'coussin'
   | 'petits_poids' | 'step' | 'tapis';
-export type NiveauExercice = 'debutant' | 'intermediaire' | 'avance';
+type NiveauExercice = 'debutant' | 'intermediaire' | 'avance';
 
 export interface NiveauConfig {
   series: number;
