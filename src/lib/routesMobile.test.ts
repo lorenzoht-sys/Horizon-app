@@ -13,7 +13,7 @@ describe('estRouteInterfaceUnique', () => {
   });
 
   it('pas ses sous-écrans, ni les autres écrans', () => {
-    for (const p of ['/', '/participant/abc/bilan/new', '/participants/nouveau', '/tournee']) {
+    for (const p of ['/', '/participant/abc/bilan/new', '/tournee']) {
       expect(estRouteInterfaceUnique(p)).toBe(false);
     }
   });
@@ -45,6 +45,12 @@ describe('estRouteInterfaceUnique', () => {
   it('sert aussi la bibliothèque (exercices, modèles)', () => {
     expect(estRouteInterfaceUnique('/bibliotheque')).toBe(true);
     expect(estRouteInterfaceUnique('/bibliotheque/')).toBe(true);
+  });
+
+  it('sert le même formulaire bénéficiaire que l’ordinateur, en création et en modification', () => {
+    expect(estRouteInterfaceUnique('/participants/nouveau')).toBe(true);
+    expect(estRouteInterfaceUnique('/participants/p1/modifier')).toBe(true);
+    expect(estRouteInterfaceUnique('/participants/p1')).toBe(false);
   });
 
   it('sert aussi les structures (liste + détail)', () => {
@@ -132,8 +138,6 @@ describe('ecranMobileDepuisUrl', () => {
   it('les URL construites pointent vers le bon écran (aller-retour)', () => {
     expect(ecran(URLS_MOBILE.assistantAvec('p1'))).toEqual({ ecran: 'assistant', beneficiaireId: 'p1' });
     expect(ecran(URLS_MOBILE.parametres)).toEqual({ ecran: 'parametres' });
-    expect(ecran(URLS_MOBILE.nouveauBeneficiaire)).toEqual({ ecran: 'nouveauBeneficiaire' });
-    expect(ecran(URLS_MOBILE.modifierBeneficiaire('p1'))).toEqual({ ecran: 'modifierBeneficiaire', participantId: 'p1' });
     expect(ecran(URLS_MOBILE.nouveauBilan('p1'))).toEqual({ ecran: 'nouveauBilan', participantId: 'p1' });
     expect(ecran(URLS_MOBILE.choixBeneficiaireBilan)).toEqual({ ecran: 'nouveauBilan', participantId: null });
   });
@@ -181,7 +185,7 @@ describe('ongletDepuisUrl', () => {
     expect(ongletDepuisUrl('/participant/p1/bilan/b9', '')).toBe('beneficiaires');
     expect(ongletDepuisUrl('/participant/p1/comparaison', '')).toBe('beneficiaires');
     expect(ongletDepuisUrl('/participant/p1/contrat/nouveau', '')).toBe('beneficiaires');
-    expect(ongletDepuisUrl('/participants/nouveau', '')).toBeNull();
+    expect(ongletDepuisUrl('/participants/nouveau', '')).toBe('beneficiaires');
     // /agenda est l'onglet « Agenda » de la barre du bas (il remplace Tournée).
     expect(ongletDepuisUrl('/agenda', '?date=2026-10-07')).toBe('agenda');
   });

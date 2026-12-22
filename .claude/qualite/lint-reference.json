@@ -48,7 +48,6 @@
   "src/pages/fiche-beneficiaire/SectionRappelsPatient.tsx :: react-hooks/set-state-in-effect": 1,
   "src/pages/mobile/ecrans/communs.tsx :: react-refresh/only-export-components": 4,
   "src/pages/mobile/ecrans/EcranAgenda.tsx :: react-hooks/set-state-in-effect": 1,
-  "src/pages/mobile/ecrans/NouveauPatientMobile.tsx :: @typescript-eslint/no-explicit-any": 1,
   "src/pages/NewBilan.tsx :: react-hooks/set-state-in-effect": 1,
   "src/pages/parametres/communs.tsx :: react-refresh/only-export-components": 1,
   "src/pages/parametres/SectionRappelsGlobal.tsx :: react-hooks/set-state-in-effect": 1,

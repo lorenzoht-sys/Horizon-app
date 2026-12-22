@@ -28,6 +28,9 @@ export default function ParticipantFormStepper({ initial, draftKey, onSave, onCa
   const [step, setStep] = useState(0);
   const [completion, setCompletion] = useState({ filled: 0, total: 1 });
   const [isSaving, setIsSaving] = useState(false);
+  // Création rapide (22/12/2026) : reprend ce que permettait l'ancien formulaire du téléphone, créer la
+  // fiche en visite avec l'essentiel. Retenue jusqu'à la création : le consentement est à la dernière étape.
+  const [rapide, setRapide] = useState(false);
   const formRef = useRef<ParticipantFormHandle>(null);
   const hautRef = useRef<HTMLDivElement>(null);
   const premierRendu = useRef(true);
@@ -52,9 +55,10 @@ export default function ParticipantFormStepper({ initial, draftKey, onSave, onCa
     }
   }
 
-  function handleCreer() {
+  function handleCreer(creationRapide = rapide) {
     if (isSaving) return;
-    const resultat = formRef.current?.submit();
+    setRapide(creationRapide);
+    const resultat = formRef.current?.submit({ rapide: creationRapide });
     if (resultat && resultat !== true) {
       toast.error(resultat.message);
       setStep(resultat.step - 1);
@@ -98,6 +102,12 @@ export default function ParticipantFormStepper({ initial, draftKey, onSave, onCa
         />
       </div>
 
+      {!isEdition && step < LAST && (
+        <button type="button" onClick={() => handleCreer(true)} disabled={isSaving} className={`${BTN_SECONDAIRE} w-full mb-3`}>
+          Créer maintenant, compléter plus tard
+        </button>
+      )}
+
       {/* Navigation */}
       <div className="flex items-center justify-between gap-3">
         <button
@@ -115,7 +125,7 @@ export default function ParticipantFormStepper({ initial, draftKey, onSave, onCa
                 perdu, et une erreur ramène à l'étape concernée. */}
             {isEdition && (
               <button
-                onClick={handleCreer}
+                onClick={() => handleCreer()}
                 disabled={isSaving}
                 data-testid="enregistrer-modifications-etape"
                 className={BTN_SECONDAIRE}
@@ -133,7 +143,7 @@ export default function ParticipantFormStepper({ initial, draftKey, onSave, onCa
           </div>
         ) : (
           <button
-            onClick={handleCreer}
+            onClick={() => handleCreer()}
             disabled={isSaving}
             className={BTN_PRINCIPAL}
           >

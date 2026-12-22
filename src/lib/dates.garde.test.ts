@@ -62,7 +62,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
   { fichier: 'hooks/useProgramme.ts', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'dateCreation du programme (:59)' },
   { fichier: 'hooks/useProgrammeV2.ts', categorie: 'a: date écrite en base', occurrences: 2, pourquoi: 'date_creation et date_debut (:189-190)' },
   { fichier: 'components/participant/ParticipantForm.tsx', categorie: 'a: date écrite en base', occurrences: 2, pourquoi: 'dateCreation (:258) et date du consentement RGPD (:1317)' },
-  { fichier: 'pages/mobile/ecrans/BlocConsentementMobile.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'date du consentement RGPD (:41)' },
   { fichier: 'components/participant/formulaire/ListesSante.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: "date d'arrêt par défaut (:30)" },
   { fichier: 'components/DicteePostSeance.tsx', categorie: 'a: date écrite en base', occurrences: 3, pourquoi: 'dateSeance et date du jour envoyée à la dictée (:64, :87, :200)' },
   { fichier: 'pages/espace-patient/ModeSeance.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'séance autonome du patient (:85)' },
@@ -207,13 +206,14 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     expect(aResserrer).toEqual([]);
   });
 
-  it('le total gelé est de 47 occurrences (64 au 2026-12-10)', () => {
+  it('le total gelé est de 46 occurrences (64 au 2026-12-10)', () => {
     // Ce compte ne doit que baisser : le mettre à jour avec la liste blanche.
     // 64 → 56 le 2026-12-14 : le retrait de l'ébauche factures_suivi (#271) a
     // supprimé les 8 occurrences de useFactures, StatsPage et StructureDetail.
+    // 47 → 46 le 2026-12-22 : consentement du formulaire téléphone, retiré avec lui.
     // 56 → 47 le 2026-12-20 : dates des contrats et de l'agenda passées par src/lib/dates.ts
     // (horaires, ContratsTab, ContratNouveauPage, agendaCommun, repriseContrat).
     const total = LISTE_BLANCHE.reduce((s, e) => s + e.occurrences, 0);
-    expect(total).toBe(47);
+    expect(total).toBe(46);
   });
 });
