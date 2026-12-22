@@ -6,6 +6,7 @@ import { geocodeAdresse } from '../utils/geocodeAdresse';
 import { supabase } from '../lib/supabase';
 import { utilisateurCourant } from '../lib/session';
 import { dbToParticipant, participantToDb, bilanToDb } from '../lib/mappers';
+import { champsModifies } from '../lib/champsModifies';
 import { listerMesBeneficiaires } from '../lib/acces/mesDonnees';
 import { separerParArchivage } from '../lib/archivage';
 import { messageSuppressionBeneficiaire } from '../lib/suppressionBeneficiaire';
@@ -93,7 +94,10 @@ export function useParticipants() {
     const current = participantsRef.current.find(p => p.id === id);
     if (!current) return;
     const merged = { ...current, ...data };
-    const { error } = await supabase.from('participants').update(participantToDb(merged)).eq('id', id);
+    const modifies = champsModifies(participantToDb(current), participantToDb(merged));
+    const { error } = Object.keys(modifies).length > 0
+      ? await supabase.from('participants').update(modifies).eq('id', id)
+      : { error: null };
     if (error) {
       console.error('Erreur mise à jour participant:', error);
       throw new Error(error.message);
@@ -143,7 +147,10 @@ export function useParticipants() {
     const current = participantsRef.current.find(p => p.id === participantId)?.bilans.find(b => b.id === bilanId);
     if (!current) return;
     const merged = { ...current, ...data };
-    const { error } = await supabase.from('bilans').update(bilanToDb(participantId, merged)).eq('id', bilanId);
+    const modifies = champsModifies(bilanToDb(participantId, current), bilanToDb(participantId, merged));
+    const { error } = Object.keys(modifies).length > 0
+      ? await supabase.from('bilans').update(modifies).eq('id', bilanId)
+      : { error: null };
     if (error) {
       console.error('Erreur mise à jour bilan:', error);
       throw new Error(error.message);
