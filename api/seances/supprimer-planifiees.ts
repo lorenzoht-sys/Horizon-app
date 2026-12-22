@@ -1,7 +1,7 @@
 // POST /api/seances/supprimer-planifiees
 // Supprime toutes les séances statut='planifiee' à partir de dateMin
-// pour les contrats listés, après vérification que tous appartiennent
-// au praticien authentifié. Ne touche jamais aux séances realisee ou annulee.
+// pour les contrats listés, après vérification que le praticien authentifié
+// a accès au dossier de chacun. Ne touche jamais aux séances realisee ou annulee.
 //
 // raison/participantId (optionnels) : quand raison === 'fin_de_contrat'
 // (ContratsTab.tsx, réduction de la date de fin d'un contrat), une trace est
@@ -12,14 +12,14 @@
 // aucune trace n'est écrite — comportement inchangé pour ces flux.
 
 import { getServiceClient, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
+import { aAccesAuxDossiers, exigerPraticien } from '../_lib/praticienAuth.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 
 export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const token = extractBearerToken(req);
-  if (!token) return res.status(401).json({ error: 'Authentification requise' });
+  if (!extractBearerToken(req)) return res.status(401).json({ error: 'Authentification requise' });
 
   let supabase;
   try {
@@ -30,10 +30,9 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 
-  const { data: userData, error: userErr } = await supabase.auth.getUser(token);
-  if (userErr || !userData?.user) return res.status(401).json({ error: 'Session invalide ou expirée' });
+  const praticien = await exigerPraticien(req, supabase);
+  if (!praticien.ok) return res.status(praticien.status).json({ error: praticien.error });
 
-  const praticienId = userData.user.id;
   const { contratIds, dateMin, raison, participantId } = req.body ?? {};
 
   // 2026-12-20 : dateMin doit être une date AAAA-MM-JJ. Avant, toute chaîne
@@ -52,18 +51,23 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   // au praticien.
   const idsDemandes: unknown[] = [...new Set<unknown>(contratIds)];
 
-  // Vérifie que tous les contrats appartiennent au praticien authentifié
   const { data: contrats, error: contratErr } = await supabase
     .from('contrats')
     .select('id, participant_id')
-    .in('id', idsDemandes)
-    .eq('praticien_id', praticienId);
+    .in('id', idsDemandes);
 
   if (contratErr) return res.status(500).json({ error: 'Erreur vérification contrats' });
 
-  const lignesVerifiees = (contrats ?? []) as { id: string; participant_id: string | null }[];
+  const lignesVerifiees = (contrats ?? []) as { id: string; participant_id: string }[];
   const verified = lignesVerifiees.map(c => c.id);
-  if (verified.length !== idsDemandes.length) {
+  // 2026-12-22 : le droit vient du DOSSIER, comme partout ailleurs, et non du praticien écrit sur le contrat.
+  // Un ancien contrat sans praticien était refusé à son propre praticien. Un contrat introuvable et un
+  // contrat d'autrui donnent la même réponse.
+  const acces = verified.length === idsDemandes.length
+    ? await aAccesAuxDossiers(supabase, praticien.userId, lignesVerifiees.map(c => c.participant_id))
+    : false;
+  if (acces === null) return res.status(500).json({ error: 'Erreur vérification contrats' });
+  if (!acces) {
     return res.status(403).json({ error: 'Accès refusé : certains contrats ne vous appartiennent pas' });
   }
 
@@ -95,7 +99,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       participantAudit,
       getClientIp(req),
       true,
-      { contratIds: verified, nombre: nbSupprimees, dateDebut: dates[0], dateFin: dates[dates.length - 1] },
+      { praticienId: praticien.userId, contratIds: verified, nombre: nbSupprimees, dateDebut: dates[0], dateFin: dates[dates.length - 1] },
     );
   }
 
