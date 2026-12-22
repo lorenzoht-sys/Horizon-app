@@ -761,7 +761,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
           )}
           {enModification && !anamnese.organisation?.nbSeancesSemaine && (
             <p className="text-xs text-amber-600 mt-1.5">
-              Pensez à renseigner la fréquence des séances pour l'optimisation de tournée.
+              Pensez à renseigner la fréquence des séances : elle est reprise à la création du contrat.
             </p>
           )}
         </div>

@@ -212,7 +212,7 @@ interface Props {
 
 export default function ContratsTab({ participant }: Props) {
   const participantId = participant.id;
-  const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, prolongerContrat, modifierDateFin, toggleExclureTournee, modifierPresentationFacture, supprimerContrat } = useContrats();
+  const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, prolongerContrat, modifierDateFin, modifierPresentationFacture, supprimerContrat } = useContrats();
   const { seances, bulkCreerSeances, retirerPlanifieesLocales } = useAgenda();
   const [modalPDF, setModalPDF] = useState<Contrat | null>(null);
   const [modalProlonger, setModalProlonger] = useState<Contrat | null>(null);
@@ -464,13 +464,6 @@ export default function ContratsTab({ participant }: Props) {
     void terminerContrat(contratId).then(ok => { if (ok) toast.success('Contrat terminé (séances futures conservées)'); });
   }
 
-  function handleToggleExclureTournee(contratId: string, exclureTournee: boolean) {
-    toggleExclureTournee(contratId, exclureTournee);
-    toast.success(exclureTournee
-      ? 'Exclu de l\'optimisation de tournée'
-      : 'Réintégré dans l\'optimisation de tournée');
-  }
-
   async function handlePresentationFacture(contratId: string, valeur: string) {
     const mode = valeur === 'detaillee' || valeur === 'globale' ? valeur : null;
     if (await modifierPresentationFacture(contratId, mode)) {
@@ -570,14 +563,6 @@ export default function ContratsTab({ participant }: Props) {
                   <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${badge.class}`}>
                     {badge.label}
                   </span>
-                  {contrat.exclureTournee && (
-                    <span
-                      className="text-xs font-semibold px-2.5 py-1 rounded-full bg-gray-100 text-gray-500"
-                      title="Ce contrat n'est jamais candidaté par le planificateur de tournée"
-                    >
-                      Hors tournée
-                    </span>
-                  )}
                   {contrat.statut === 'actif' && contrat.dureeIndeterminee && (contrat.joursFixe?.length ?? 0) === 0 && (
                     <span
                       className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700"
@@ -670,18 +655,6 @@ export default function ContratsTab({ participant }: Props) {
                 {PRESENTATIONS_FACTURE.map(o => <option key={o.valeur} value={o.valeur}>{o.titre}</option>)}
               </select>
             </label>
-
-            {(contrat.statut === 'actif' || contrat.statut === 'a_venir') && (
-              <label className="flex items-center gap-2 cursor-pointer select-none mb-3">
-                <input
-                  type="checkbox"
-                  checked={!!contrat.exclureTournee}
-                  onChange={e => handleToggleExclureTournee(contrat.id, e.target.checked)}
-                  className="w-3.5 h-3.5 accent-primary"
-                />
-                <span className="text-xs text-gray-500">Ne pas inclure dans l'optimisation de tournée</span>
-              </label>
-            )}
 
             {/* Actions */}
             <div className="flex gap-2 flex-wrap">

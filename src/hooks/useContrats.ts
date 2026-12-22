@@ -27,8 +27,6 @@ interface CreerContratData {
   statut?: StatutContrat;
   notes?: string;
   dureeIndeterminee?: boolean;
-  /** Si true, ce contrat est ignoré par le planificateur de tournée (Mode A et B). */
-  exclureTournee?: boolean;
 }
 
 export function useContrats() {
@@ -67,7 +65,6 @@ export function useContrats() {
       dureeIndeterminee: data.dureeIndeterminee,
       dateCreation: new Date().toISOString().split('T')[0],
       seancesRealiseesHistorique: 0,
-      exclureTournee: data.exclureTournee ?? false,
     };
 
     // Le statut est recalculé par la base d'après les dates (contrats_statut_dates, 20261201120000) :
@@ -178,12 +175,6 @@ export function useContrats() {
     return true;
   }
 
-  async function toggleExclureTournee(id: string, exclureTournee: boolean) {
-    const { error } = await supabase.from('contrats').update({ exclure_tournee: exclureTournee }).eq('id', id);
-    if (error) { console.error('Erreur modification exclure_tournee:', error); toast.error('Erreur : ' + error.message); return; }
-    setContrats(prev => prev.map(c => c.id === id ? { ...c, exclureTournee } : c));
-  }
-
   /** null = revenir au choix du profil de facturation. Mise à jour ciblée, hors contratToDb. */
   async function modifierPresentationFacture(id: string, presentationFacture: 'detaillee' | 'globale' | null): Promise<boolean> {
     const { error } = await supabase.from('contrats').update({ presentation_facture: presentationFacture }).eq('id', id);
@@ -229,7 +220,6 @@ export function useContrats() {
     reprendreContrat,
     prolongerContrat,
     modifierDateFin,
-    toggleExclureTournee,
     modifierPresentationFacture,
     supprimerContrat,
     contratsDeParticipant,

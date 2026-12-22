@@ -28,12 +28,11 @@ test.describe('Création d\'un contrat de suivi', () => {
       // (second contrat = deux factures le même mois, 21/12/2026) et demande une confirmation.
       const secondContrat = page.getByLabel('Créer quand même un second contrat');
       if (await secondContrat.isVisible()) await secondContrat.check();
-      await page.getByRole('button', { name: 'Créer le contrat et générer les séances' }).click();
-
-      // Le contrat ne génère PLUS les séances automatiquement : la génération
-      // est passée sur Tournée → Planifier, et le message de confirmation le dit
-      // (ContratNouveauPage.tsx, toast après creerContrat).
-      await expect(page.getByText(/Contrat créé\. Allez sur Agenda/)).toBeVisible();
+      // Sans les séances : le bénéficiaire est partagé, son agenda sert à d'autres tests. Le placement des
+      // séances est vérifié par mobile/26, qui les retire.
+      await page.getByLabel(/Placer les séances dans l'agenda/).uncheck();
+      await page.getByRole('button', { name: 'Créer le contrat', exact: true }).click();
+      await expect(page.getByText('Contrat créé.', { exact: true })).toBeVisible();
     } finally {
       // Julien Bernard est un bénéficiaire PARTAGÉ : on ne supprime que CE
       // contrat. Son id est généré côté client (uuidv4, useContrats.ts) et

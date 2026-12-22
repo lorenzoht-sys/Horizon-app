@@ -402,7 +402,6 @@ export function dbToContrat(row: any): Contrat {
     dureeIndeterminee: row.duree_indeterminee ?? false,
     dateReprisePrevue: row.date_reprise_prevue ?? undefined,
     tarifSeance: row.tarif_seance ?? undefined,
-    exclureTournee: row.exclure_tournee ?? false,
     presentationFacture: row.presentation_facture === 'detaillee' || row.presentation_facture === 'globale' ? row.presentation_facture : null,
   };
 }
@@ -426,7 +425,6 @@ export function contratToDb(c: Contrat): Record<string, unknown> {
     duree_indeterminee: c.dureeIndeterminee ?? false,
     date_reprise_prevue: c.dateReprisePrevue ?? null,
     tarif_seance: c.tarifSeance ?? null,
-    exclure_tournee: c.exclureTournee ?? false,
   };
 }
 
