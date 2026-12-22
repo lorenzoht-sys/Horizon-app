@@ -25,10 +25,21 @@ type Appel = { table: string; ops: Op[] };
 type Resultat = { data?: unknown; error?: unknown };
 type ResultatUtilisateur = { data: { user: { id: string } | null } | null; error: unknown };
 
-function fauxClient(repondre: (a: Appel) => Resultat, getUser: (jeton: string) => ResultatUtilisateur) {
+function fauxClient(
+  repondre: (a: Appel) => Resultat,
+  getUser: (jeton: string) => ResultatUtilisateur,
+  acces: (participantId: string) => Resultat,
+) {
   const appels: Appel[] = [];
   const jetonsVerifies: string[] = [];
+  const accesVerifies: Record<string, unknown>[] = [];
   const client = {
+    // acces_participant_pour : le droit au dossier, décidé en base.
+    rpc: async (nom: string, args: Record<string, unknown>) => {
+      if (nom !== 'acces_participant_pour') throw new Error(`fonction inattendue : ${nom}`);
+      accesVerifies.push(args);
+      return acces(args.p_participant_id as string);
+    },
     auth: {
       getUser: async (jeton: string) => { jetonsVerifies.push(jeton); return getUser(jeton); },
     },
@@ -44,7 +55,7 @@ function fauxClient(repondre: (a: Appel) => Resultat, getUser: (jeton: string) =
       return b;
     },
   };
-  return { client, appels, jetonsVerifies };
+  return { client, appels, jetonsVerifies, accesVerifies };
 }
 
 const op = (a: Appel, m: string) => a.ops.filter(([nom]) => nom === m).map(([, args]) => args);
@@ -122,12 +133,13 @@ async function appeler(
   req: Requete = requete(),
   repondre = scenario(),
   getUser: (jeton: string) => ResultatUtilisateur = utilisateurValide,
+  acces: (participantId: string) => Resultat = () => ({ data: true, error: null }),
 ) {
-  const faux = fauxClient(repondre, getUser);
+  const faux = fauxClient(repondre, getUser, acces);
   clientCourant = faux.client;
   const res = reponse();
   await handler(req, res);
-  return { res, appels: faux.appels, jetonsVerifies: faux.jetonsVerifies };
+  return { res, appels: faux.appels, jetonsVerifies: faux.jetonsVerifies, accesVerifies: faux.accesVerifies };
 }
 
 beforeEach(() => {
@@ -218,21 +230,43 @@ describe('/api/seances/supprimer-planifiees : refus avant toute lecture ou écri
 
 // ── Vérification de propriété des contrats ──────────────────────────────────
 describe('/api/seances/supprimer-planifiees : propriété des contrats', () => {
-  it('première requête : contrats demandés, filtrés sur le praticien de la SESSION', async () => {
-    const { appels } = await appeler();
+  it('première requête : contrats demandés ; le droit au dossier est vérifié pour le praticien de la SESSION', async () => {
+    const { appels, accesVerifies } = await appeler();
     expect(appels[0].table).toBe('contrats');
     expect(op(appels[0], 'select')).toEqual([['id, participant_id']]);
     expect(op(appels[0], 'in')).toEqual([['id', ['ctr-1', 'ctr-2']]]);
-    expect(op(appels[0], 'eq')).toEqual([['praticien_id', PRATICIEN]]);
+    expect(op(appels[0], 'eq')).toEqual([]);
     expect(estSuppression(appels[0])).toBe(false);
+    // Deux contrats du même bénéficiaire : un seul dossier à vérifier.
+    expect(accesVerifies).toEqual([{ p_participant_id: 'part-1', p_user_id: PRATICIEN }]);
   });
 
   it('un praticien_id glissé dans le corps est ignoré : seul celui de la session compte', async () => {
-    const { appels } = await appeler(requete({ contratIds: ['ctr-1'], dateMin: '2027-01-01', praticienId: 'prat-fictif-B', praticien_id: 'prat-fictif-B' }));
-    expect(op(appels[0], 'eq')).toEqual([['praticien_id', PRATICIEN]]);
+    const { accesVerifies } = await appeler(requete({ contratIds: ['ctr-1'], dateMin: '2027-01-01', praticienId: 'prat-fictif-B', praticien_id: 'prat-fictif-B' }));
+    expect(accesVerifies).toEqual([{ p_participant_id: 'part-1', p_user_id: PRATICIEN }]);
   });
 
-  it('un contrat sur deux n\'appartient pas au praticien : 403, aucune séance touchée', async () => {
+  it('un des dossiers n\'est pas accessible : 403, aucune séance touchée', async () => {
+    const { res, appels, accesVerifies } = await appeler(
+      requete(),
+      scenario({ contrats: { data: [{ id: 'ctr-1', participant_id: 'part-1' }, { id: 'ctr-2', participant_id: 'part-autrui' }], error: null } }),
+      utilisateurValide,
+      id => ({ data: id === 'part-1', error: null }),
+    );
+    expect(res.statut).toBe(403);
+    expect(res.corps).toEqual({ error: 'Accès refusé : certains contrats ne vous appartiennent pas' });
+    expect(accesVerifies.map(a => a.p_participant_id)).toEqual(['part-1', 'part-autrui']);
+    expect(appels.map(a => a.table)).toEqual(['contrats']);
+  });
+
+  it('droit au dossier invérifiable : 500 sans détail, aucune séance touchée', async () => {
+    const { res, appels } = await appeler(requete(), scenario(), utilisateurValide, () => ({ data: null, error: { message: 'détail interne rpc' } }));
+    expect(res.statut).toBe(500);
+    expect(res.corps).toEqual({ error: 'Erreur vérification contrats' });
+    expect(appels.map(a => a.table)).toEqual(['contrats']);
+  });
+
+  it('un contrat sur deux est introuvable : 403, aucune séance touchée', async () => {
     const { res, appels } = await appeler(requete(), scenario({ contrats: { data: [{ id: 'ctr-1' }], error: null } }));
     expect(res.statut).toBe(403);
     expect(res.corps).toEqual({ error: 'Accès refusé : certains contrats ne vous appartiennent pas' });
@@ -334,7 +368,7 @@ describe('/api/seances/supprimer-planifiees : trace d\'audit', () => {
       participant_id: 'part-1',
       ip: '203.0.113.9',
       success: true,
-      metadata: { contratIds: ['ctr-2', 'ctr-1'], nombre: 3, dateDebut: '2027-01-06', dateFin: '2027-02-03' },
+      metadata: { praticienId: PRATICIEN, contratIds: ['ctr-2', 'ctr-1'], nombre: 3, dateDebut: '2027-01-06', dateFin: '2027-02-03' },
     }]]);
   });
 
