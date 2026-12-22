@@ -6,8 +6,8 @@ import { geocodeAdresse } from '../utils/geocodeAdresse';
 import { supabase } from '../lib/supabase';
 import { utilisateurCourant } from '../lib/session';
 import { dbToParticipant, participantToDb, bilanToDb } from '../lib/mappers';
-import { lireToutesLesPages } from '../lib/acces/pagination';
-import { lecturePartagee } from '../lib/lecturePartagee';
+import { champsModifies } from '../lib/champsModifies';
+import { listerMesBeneficiaires } from '../lib/acces/mesDonnees';
 import { separerParArchivage } from '../lib/archivage';
 import { messageSuppressionBeneficiaire } from '../lib/suppressionBeneficiaire';
 import { supprimerBrouillon } from './useBrouillonBilan';
@@ -35,18 +35,7 @@ export function useParticipants() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const user = await utilisateurCourant();
-      if (cancelled) return;
-      if (!user) { setLoading(false); return; }
-      // Lecture paginée (2026-12-18, Q-61) : PostgREST plafonne à 1000 lignes et
-      // taisait le reste ; `.order('id')` départage les ex aequo pour des pages stables.
-      // Partagée : l'accueil monte ce hook plusieurs fois (page, agenda, contrats) au même instant.
-      const { data, error } = await lecturePartagee(`participants:${user.id}`, () => lireToutesLesPages((de, a) => supabase
-        .from('participants')
-        .select('*, bilans(*), programmes(*)')
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: true })
-        .range(de, a)));
+      const { data, error } = await listerMesBeneficiaires();
       if (cancelled) return;
       if (error) { console.error('Erreur chargement participants:', error); setLoading(false); return; }
       setParticipants((data ?? []).map(dbToParticipant));
@@ -105,7 +94,10 @@ export function useParticipants() {
     const current = participantsRef.current.find(p => p.id === id);
     if (!current) return;
     const merged = { ...current, ...data };
-    const { error } = await supabase.from('participants').update(participantToDb(merged)).eq('id', id);
+    const modifies = champsModifies(participantToDb(current), participantToDb(merged));
+    const { error } = Object.keys(modifies).length > 0
+      ? await supabase.from('participants').update(modifies).eq('id', id)
+      : { error: null };
     if (error) {
       console.error('Erreur mise à jour participant:', error);
       throw new Error(error.message);
@@ -155,7 +147,10 @@ export function useParticipants() {
     const current = participantsRef.current.find(p => p.id === participantId)?.bilans.find(b => b.id === bilanId);
     if (!current) return;
     const merged = { ...current, ...data };
-    const { error } = await supabase.from('bilans').update(bilanToDb(participantId, merged)).eq('id', bilanId);
+    const modifies = champsModifies(bilanToDb(participantId, current), bilanToDb(participantId, merged));
+    const { error } = Object.keys(modifies).length > 0
+      ? await supabase.from('bilans').update(modifies).eq('id', bilanId)
+      : { error: null };
     if (error) {
       console.error('Erreur mise à jour bilan:', error);
       throw new Error(error.message);

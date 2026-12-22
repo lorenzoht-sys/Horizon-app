@@ -33,11 +33,14 @@ lib/auth/               session, connexion, déconnexion du praticien : Supabase
 lib/patientApi.ts, lib/structureApi.ts    appels aux routes api/
 ```
 
-Deux règles sont vérifiées par des tests, qui échouent si on les enfreint :
+Trois règles sont vérifiées par des tests, qui échouent si on les enfreint :
 
 1. **Aucune requête dans `pages/` ni `components/`** (`src/lib/acces/couches.test.ts`).
 2. **L'identité du praticien se lit par `utilisateurCourant()`**, jamais par
    `supabase.auth.getUser()` (`src/lib/session.test.ts`).
+3. **Une liste du dossier précise à quel praticien elle appartient** : elle se lit par
+   `src/lib/acces/mesDonnees.ts` (`src/lib/acces/perimetre.test.ts`). Les droits disent ce qu'on peut
+   voir, pas ce qui est à soi : indispensable avant tout partage de dossiers en équipe.
 
 La session praticien se ferme après une heure sans interaction
 (`src/lib/inactivite.ts`, `src/hooks/useDeconnexionInactivite.ts`).

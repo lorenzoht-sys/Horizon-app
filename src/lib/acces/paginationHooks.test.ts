@@ -1,5 +1,5 @@
 // Garde-fou Q-61 (2026-12-18) : PostgREST plafonne chaque réponse à 1000 lignes
-// et taisait le reste. Les hooks ne sont pas exécutables ici (Vitest node) :
+// et taisait le reste. Hooks et couche d'accès ne sont pas exécutables ici (Vitest node) :
 // on vérifie dans leur source que chaque lecture de liste passe par
 // `lireToutesLesPages` (dont la boucle est testée dans pagination.test.ts),
 // avec `.range(...)`, des critères de tri attendus (même premier critère
@@ -8,10 +8,12 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const HOOKS = fileURLToPath(new URL('../../hooks/', import.meta.url));
+const SRC = fileURLToPath(new URL('../../', import.meta.url));
+// Listes du dossier réunies dans mesDonnees.ts le 2026-12-22 (périmètre explicite, perimetre.test.ts).
+const MES_DONNEES = 'lib/acces/mesDonnees.ts';
 
 interface ListeAttendue {
-  hook: string;
+  fichier: string;
   table: string;
   /** Suite exacte des `.order(...)` : le premier critère est celui d'avant Q-61. */
   ordres: string[];
@@ -21,17 +23,17 @@ const ID = "'id', { ascending: true }";
 // `created_at` départage dans le sens du premier critère ; là où il est nullable
 // (seances, evenements_agenda, contrats), `nullsFirst: false` est explicite.
 const LISTES: ListeAttendue[] = [
-  { hook: 'useAgenda.ts', table: 'seances',
+  { fichier: MES_DONNEES, table: 'seances',
     ordres: ["'date', { ascending: true }", "'created_at', { ascending: true, nullsFirst: false }", ID] },
-  { hook: 'useContrats.ts', table: 'contrats',
+  { fichier: MES_DONNEES, table: 'contrats',
     ordres: ["'date_creation', { ascending: false }", "'created_at', { ascending: false, nullsFirst: false }", ID] },
-  { hook: 'useEvenementsAgenda.ts', table: 'evenements_agenda',
+  { fichier: 'hooks/useEvenementsAgenda.ts', table: 'evenements_agenda',
     ordres: ["'date', { ascending: true }", "'created_at', { ascending: true, nullsFirst: false }", ID] },
-  { hook: 'useParticipants.ts', table: 'participants', ordres: ["'created_at', { ascending: false }", ID] },
-  { hook: 'useCoursCollectifs.ts', table: 'cours_collectifs',
+  { fichier: MES_DONNEES, table: 'participants', ordres: ["'created_at', { ascending: false }", ID] },
+  { fichier: MES_DONNEES, table: 'cours_collectifs',
     ordres: ["'date', { ascending: false }", "'created_at', { ascending: false }", ID] },
   // Lue sans tri avant Q-61 (ordre d'inscription), affichée telle quelle.
-  { hook: 'useCoursCollectifs.ts', table: 'participations_cours_collectifs',
+  { fichier: MES_DONNEES, table: 'participations_cours_collectifs',
     ordres: ["'created_at', { ascending: true }", ID] },
 ];
 
@@ -39,8 +41,8 @@ const LISTES: ListeAttendue[] = [
 const normaliser = (o: string) => o.replace(/["`]/g, "'").replace(/\s+/g, '');
 
 // Code sans commentaires, espaces normalisés.
-function code(hook: string): string {
-  return fs.readFileSync(HOOKS + hook, 'utf8')
+function code(fichier: string): string {
+  return fs.readFileSync(SRC + fichier, 'utf8')
     .split('\n').filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join(' ')
     .replace(/\s+/g, ' ');
 }
@@ -61,11 +63,11 @@ function appelsPagines(source: string): string[] {
   return appels;
 }
 
-describe('Q-61 : lectures de liste paginées dans les hooks', () => {
-  for (const { hook, table, ordres: ordresAttendus } of LISTES) {
-    it(`${hook} lit « ${table} » par lireToutesLesPages, ordre total et stable`, () => {
-      const source = code(hook);
-      expect(source).toMatch(/import \{ lireToutesLesPages \} from '\.\.\/lib\/acces\/pagination';/);
+describe('Q-61 : lectures de liste paginées', () => {
+  for (const { fichier, table, ordres: ordresAttendus } of LISTES) {
+    it(`${fichier} lit « ${table} » par lireToutesLesPages, ordre total et stable`, () => {
+      const source = code(fichier);
+      expect(source).toMatch(/import \{ lireToutesLesPages \} from '\.[./\w]*\/pagination';/);
       const appel = appelsPagines(source).find(a => a.includes(`.from('${table}')`));
       expect(appel, `aucune lecture paginée de ${table}`).toBeDefined();
       const ordres = [...(appel ?? '').matchAll(/\.order\(([^)]*)\)/g)].map(m => normaliser(m[1]));
