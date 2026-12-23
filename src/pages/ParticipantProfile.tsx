@@ -42,11 +42,11 @@ import { TabsSection } from './fiche-beneficiaire/TabsSection';
 import { type TabId } from './fiche-beneficiaire/communs';
 import { progressionContrat } from '../lib/progressionContrat';
 import { contratAPoursuivre } from '../lib/prolongationContrat';
-import { ongletFicheInitial, vueFicheInitiale, type VueFiche, couleurAvatar, calculerImc, prochaineSeanceDe } from '../lib/ficheBeneficiaire';
+import { programmesEnCours, ongletFicheInitial, vueFicheInitiale, type VueFiche, couleurAvatar, calculerImc, prochaineSeanceDe } from '../lib/ficheBeneficiaire';
 import { OngletAssiduite } from './fiche-beneficiaire/OngletAssiduite';
 import { OngletBilans } from './fiche-beneficiaire/OngletBilans';
 import { CarteProgramme } from './fiche-beneficiaire/CarteProgramme';
-import { ModalSupprimerProgramme, ModalSupprimerBeneficiaire } from './fiche-beneficiaire/ModalesSuppression';
+import { ModalSupprimerBeneficiaire } from './fiche-beneficiaire/ModalesSuppression';
 import { IdentiteBeneficiaire } from './fiche-beneficiaire/IdentiteBeneficiaire';
 import { MenusFiche } from './fiche-beneficiaire/MenusFiche';
 import { BarreActionsFiche } from './fiche-beneficiaire/BarreActionsFiche';
@@ -62,8 +62,7 @@ import { useCreationProgrammeFiche } from '../hooks/useCreationProgrammeFiche';
 export default function ParticipantProfile() {
   const { id } = useParams<{ id: string }>();
   const { participant, loading: chargementParticipants, updateParticipant, deleteParticipant, deleteBilan, geocodeParticipant, archiverParticipant } = useDossier(id);
-  const { programmes: programmesV2, seancesAutonomesStats, loading: chargementProgrammesV2, erreurLecture: erreurProgrammes, reload: reloadProgrammesV2, createProgramme, deleteProgrammeV2 } = useProgrammeV2(id ?? '');
-  const programmeActif = programmesV2.find(p => p.actif) ?? null;
+  const { programmes: programmesV2, seancesAutonomesStats, loading: chargementProgrammesV2, erreurLecture: erreurProgrammes, reload: reloadProgrammesV2, createProgramme } = useProgrammeV2(id ?? '');
   const { isMobile } = useDevice();
   const contratsFiche = useContrats();
   const { contrats, contratsCharges } = contratsFiche;
@@ -78,7 +77,6 @@ export default function ParticipantProfile() {
   const [confirmDelete, setConfirmDelete]   = useState(false);
   const [confirmArchivage, setConfirmArchivage] = useState(false);
   const [archivageEnCours, setArchivageEnCours] = useState(false);
-  const [confirmDeleteProg, setConfirmDeleteProg] = useState(false);
   // « Dicter une séance » depuis le tableau de bord (23/11/2026) : la fiche s'ouvre avec la dictée.
   // L'état de navigation est vidé aussitôt, pour qu'un retour arrière ne la rouvre pas.
   const location = useLocation();
@@ -190,7 +188,7 @@ export default function ParticipantProfile() {
           participant: participant!,
           bilans: sortedBilans,
           contratActif,
-          programmeActif,
+          programmes: programmesEnCours(programmesV2),
           compteRendus,
           // Cours RÉALISÉS de ce bénéficiaire, avec présence constatée, effort, bien-être et note.
           coursRealises: entreesCours.filter(e => e.cours.statut === 'realise'),
@@ -279,13 +277,12 @@ export default function ParticipantProfile() {
   const carteProgramme = (
     <CarteProgramme
       participant={participant}
-      programmeActif={programmeActif}
+      programmes={programmesV2}
       seancesAutonomesStats={seancesAutonomesStats}
-      chargementProgrammesV2={chargementProgrammesV2}
+      chargement={chargementProgrammesV2}
       erreurLecture={erreurProgrammes}
       onReessayer={() => void reloadProgrammesV2()}
       isMobile={isMobile}
-      onSupprimer={() => setConfirmDeleteProg(true)}
       // Téléphone : l'assistant s'ouvre ici, sans détour par la page (même parcours que « Utiliser un modèle »).
       onCreer={() => { if (isMobile) creationProgramme.wizard.openWizard(); else handleAction('programme'); }}
       onUtiliserModele={() => setShowModeleModal(true)}
@@ -495,14 +492,6 @@ export default function ParticipantProfile() {
     <>
       {isMobile ? ficheMobile : ficheOrdinateur}
 
-      {confirmDeleteProg && programmeActif && (
-        <ModalSupprimerProgramme
-          programme={programmeActif}
-          supprimer={deleteProgrammeV2}
-          onFermer={() => setConfirmDeleteProg(false)}
-        />
-      )}
-
       {confirmArchivage && (
         <ModalArchiverBeneficiaire
           participantId={participant.id}
@@ -555,15 +544,7 @@ export default function ParticipantProfile() {
           participantId={id!}
           onClose={() => setShowModeleModal(false)}
           onApplied={async () => {
-            // Recharge en place plutôt que de naviguer vers /programme
-            // (desktop-only : sur mobile, hors route fusionnée, retombe
-            // sur l'invitation "tournez votre téléphone" — la fiche ne
-            // reflétait donc jamais le nouveau programme sans que le
-            // praticien y revienne manuellement). ParticipantProfile.tsx
-            // est la MÊME fiche fusionnée des deux côtés : ce comportement
-            // change aussi pour le desktop, qui reste désormais sur place
-            // au lieu d'être redirigé — AppliquerModeleModal n'est appelé
-            // que d'ici, ProgrammePage.tsx ne l'utilise pas.
+            // La fiche se recharge en place, sur ordinateur comme sur téléphone.
             setShowModeleModal(false);
             await reloadProgrammesV2();
           }}

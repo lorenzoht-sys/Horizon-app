@@ -361,7 +361,7 @@ export default function EspacePatient() {
           </>
         )}
         {tab === 'documents' && (
-          <EcranDocuments bilans={bilans} participant={participant} programmeActif={programmesV2.find(p => p.actif) ?? null} documentsPatient={documentsPatient} factures={factures} token={token} />
+          <EcranDocuments bilans={bilans} participant={participant} programmes={programmesV2.filter(p => p.actif)} documentsPatient={documentsPatient} factures={factures} token={token} />
         )}
       </div>
 

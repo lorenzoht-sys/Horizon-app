@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { X, Upload, Download, RefreshCw, AlertTriangle, Loader2, FileSignature } from 'lucide-react';
 import { toast } from 'sonner';
+import { programmesEnCours } from '../../lib/ficheBeneficiaire';
 import type { Participant, Structure } from '../../types';
 import { useContrats } from '../../hooks/useContrats';
 import { useProgrammeV2 } from '../../hooks/useProgrammeV2';
@@ -31,7 +32,7 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
     () => contrats.find(c => c.participantId === patient.id && c.statut === 'actif') ?? null,
     [contrats, patient.id],
   );
-  const programmeActif = useMemo(() => programmesV2.find(p => p.actif) ?? null, [programmesV2]);
+  const programmes = useMemo(() => programmesEnCours(programmesV2), [programmesV2]);
   const progression = useProgressionContrat(contratActif);
 
   const [step, setStep] = useState<Step>(1);
@@ -46,8 +47,8 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
   const [resultatChamps, setResultatChamps] = useState<Record<string, string> | null>(null);
 
   const apercu = useMemo(
-    () => analyserDonneesDisponibles(patient, contratActif, programmeActif, progression),
-    [patient, contratActif, programmeActif, progression],
+    () => analyserDonneesDisponibles(patient, contratActif, programmes, progression),
+    [patient, contratActif, programmes, progression],
   );
 
   async function handleFileUpload(file: File) {
@@ -74,7 +75,7 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
     setGenerating(true);
     setErreur(null);
     try {
-      const prompt = buildChampsAcroFormPrompt({ champs: templateDetection.champs, patient, structure, contratActif, programmeActif, progression });
+      const prompt = buildChampsAcroFormPrompt({ champs: templateDetection.champs, patient, structure, contratActif, programmes, progression });
       const res = await fetch('/api/claude', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },

@@ -16,7 +16,6 @@ import { useProgrammeIA } from '../hooks/useProgrammeIA';
 import PageWrapper from '../components/layout/PageWrapper';
 import { toast } from 'sonner';
 import type { JourProgramme, ProgrammeV2, Participant, Bilan } from '../types';
-import { JOURS_PROGRAMME as JP } from '../types';
 import { loadExercicesPraticien } from '../lib/bibliothequeExercices';
 import { TESTS_ETALONS } from '../data/testsEtalons';
 import type { Exercice } from '../types';
@@ -28,8 +27,9 @@ import {
   type ProgrammeIA,
 } from '../utils/genererProgrammeIA';
 import { ProgrammeWizardModal } from '../components/programme/ProgrammeWizard';
-import { btnPrimary, btnSecondary, JOUR_COURT } from '../components/programme/wizard/communs';
-import type { WizardData, FormSeance } from '../lib/programmeWizard';
+import { joursDuProgramme } from '../lib/ficheBeneficiaire';
+import { btnPrimary, btnSecondary } from '../components/programme/wizard/communs';
+import { modeDepuisQuantites, type WizardData, type FormSeance } from '../lib/programmeWizard';
 import { payloadCreationProgramme } from '../lib/creationProgramme';
 import { ConfigIAModal, PreviewIAModal } from '../components/programme/ProgrammeIA';
 import { OBJECTIFS_IA } from '../lib/configProgrammeIA';
@@ -48,11 +48,7 @@ function progV2ToWizard(prog: ProgrammeV2): WizardData {
           categorie: ex.categorie ?? 'Équilibre',
           description: ex.description ?? '',
           conseilSecurite: ex.conseilSecurite ?? '',
-          mode: (ex.dureeSecondes != null && (ex.series == null || ex.series === undefined))
-            ? 'total'
-            : ex.dureeSecondes != null
-            ? 'duree'
-            : 'reps',
+          mode: modeDepuisQuantites(ex),
           series: ex.series ?? 3,
           repetitions: ex.repetitions ?? 10,
           dureeSecondes: ex.dureeSecondes ?? 30,
@@ -89,7 +85,6 @@ function ProgrammeCard({ prog, seancesAutonomes, onToggle, onDelete, onEdit, onT
   telechargeant: boolean;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const jourActifs = JP.filter(j => prog.planning.some(p => p.jour === j));
   const totalEx = prog.seances.reduce((sum, s) => sum + s.exercices.length, 0);
   const date = new Date(prog.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   const objectifAutonome = prog.objectifSeancesAutonomes;
@@ -118,13 +113,10 @@ function ProgrammeCard({ prog, seancesAutonomes, onToggle, onDelete, onEdit, onT
             </span>
           </div>
           <div style={{ fontSize: 12, color: '#94A3B8', marginBottom: 6 }}>
-            {jourActifs.length > 0
-              ? jourActifs.map(j => JOUR_COURT[j]).join(' · ')
-              : 'Pas de planning'
-            }
+            {joursDuProgramme(prog)}
             {totalEx > 0 && ` · ${totalEx} exercice${totalEx > 1 ? 's' : ''}`}
           </div>
-          <div style={{ fontSize: 11, color: '#CBD5E1' }}>Mis à jour le {date}</div>
+          <div style={{ fontSize: 11, color: '#CBD5E1' }}>Créé le {date}</div>
         </div>
       </div>
 
@@ -170,6 +162,13 @@ function ProgrammeCard({ prog, seancesAutonomes, onToggle, onDelete, onEdit, onT
               Confirmer la suppression
             </button>
             <button onClick={() => setConfirmDelete(false)} style={{ ...btnSmall }}>Annuler</button>
+            {/* seances_patient suit le programme en cascade : le dire avant, et proposer de le garder. */}
+            {nbAutonomes > 0 && (
+              <p role="alert" style={{ flexBasis: '100%', margin: 0, fontSize: 12, color: '#991B1B' }}>
+                {nbAutonomes > 1 ? `Les ${nbAutonomes} séances déjà faites seront effacées` : 'La séance déjà faite sera effacée'} avec le programme.
+                {prog.actif && ' Pour garder ce suivi, choisissez « Désactiver » : le bénéficiaire ne verra plus le programme.'}
+              </p>
+            )}
           </>
         ) : (
           <button onClick={() => setConfirmDelete(true)} style={{ ...btnSmall }}>

@@ -143,10 +143,10 @@ describe('6. Formulaire de structure (buildChampsAcroFormPrompt)', () => {
     const prompt = buildChampsAcroFormPrompt({
       champs: [{ nom: 'Nom', type: 'text' }, { nom: 'Prénom', type: 'text' }, { nom: 'Date de naissance', type: 'text' }],
       patient, structure: { id: 's', nom: 'EHPAD Test', token: 't' } as unknown as Structure,
-      contratActif: null, programmeActif: {
+      contratActif: null, programmes: [{
         id: 'prog-1', participantId: 'p-fictif', nom: 'Programme Équilibre E2E', objectif: 'Autonomie de E2E',
         type: 'domicile', actif: true, createdAt: '2026-01-01', seances: [], planning: [],
-      },
+      }],
     });
     expect(identifiantsPresents(prompt)).toEqual([]);
     for (const m of ['{{NOM}}', '{{PRENOM}}', '{{DATE_NAISSANCE}}', '{{BENEFICIAIRE}}']) expect(prompt).toContain(m);

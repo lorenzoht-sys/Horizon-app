@@ -1,15 +1,25 @@
-import { lireProgrammeActif, lireSeancesProgramme, lireExercicesProgramme, lirePlanningProgramme } from '../../lib/acces/assistant';
+import { lireProgrammesActifs, lireSeancesProgramme, lireExercicesProgramme, lirePlanningProgramme } from '../../lib/acces/assistant';
 import { formatExerciceLigne, type ProgrammeResume } from '../../utils/assistantContexte';
 
-/** Charge le programme actif d'un patient directement depuis Supabase (requête
+/** Charge les programmes actifs d'un patient directement depuis Supabase (requête
  *  scopée, pas de hook réactif) — un hook keyed sur le patient sélectionné
  *  introduirait un risque de lire les données de l'ancien patient au moment
  *  où runAction() construit le prompt juste après la sélection. */
 export async function chargerProgrammeActif(patientId: string): Promise<ProgrammeResume | null> {
-  const { data: progRows } = await lireProgrammeActif(patientId);
-  const row = progRows?.[0] as Record<string, unknown> | undefined;
-  if (!row) return null;
+  const { data: progRows } = await lireProgrammesActifs(patientId);
+  const resumes = await Promise.all(((progRows ?? []) as Record<string, unknown>[]).map(resumerProgramme));
+  if (resumes.length <= 1) return resumes[0] ?? null;
+  // Plusieurs programmes (23/12/2026) : avant, un seul était lu, au hasard. Chaque exercice garde le nom du sien.
+  const joindre = (valeurs: (string | null)[]) => valeurs.filter(Boolean).join(' ; ') || null;
+  return {
+    titre: resumes.map(r => r.titre).join(' + '),
+    objectif: joindre(resumes.map(r => r.objectif)),
+    messageMotivation: joindre(resumes.map(r => r.messageMotivation)),
+    lignesExercices: resumes.flatMap(r => r.lignesExercices.map(l => `[${r.titre}] ${l}`)),
+  };
+}
 
+async function resumerProgramme(row: Record<string, unknown>): Promise<ProgrammeResume> {
   const { data: seanceRows } = await lireSeancesProgramme(row.id);
   const seances = (seanceRows ?? []) as { id: string }[];
   const [exRes, planRes] = await Promise.all([

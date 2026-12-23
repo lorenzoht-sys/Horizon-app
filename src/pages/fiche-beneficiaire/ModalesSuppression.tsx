@@ -2,42 +2,6 @@ import { toast } from 'sonner';
 import { Trash2 } from 'lucide-react';
 import type { Participant } from '../../types';
 
-export function ModalSupprimerProgramme({ programme, supprimer, onFermer }: {
-  programme: { id: string; nom: string };
-  /** Vrai si le programme est supprimé ; sinon l'erreur a déjà été affichée. */
-  supprimer: (programmeId: string) => Promise<boolean>;
-  onFermer: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[1100] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 rounded-full bg-red-light flex items-center justify-center flex-shrink-0">
-            <Trash2 size={18} className="text-red-500" />
-          </div>
-          <h2 className="font-heading font-bold text-gray-900 text-lg">Supprimer le programme ?</h2>
-        </div>
-        <p className="text-sm text-gray-600 mb-4">
-          Le programme <strong>"{programme.nom}"</strong> sera définitivement supprimé.
-        </p>
-        <div className="flex gap-3">
-          <button
-            onClick={async () => {
-              if (!await supprimer(programme.id)) return;
-              onFermer();
-              toast.success('Programme supprimé');
-            }}
-            className="flex-1 bg-danger text-white rounded-xl py-2.5 font-semibold text-sm hover:bg-danger transition-colors flex items-center justify-center gap-2"
-          >
-            <Trash2 size={14} /> Supprimer
-          </button>
-          <button onClick={onFermer} className="px-4 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 text-sm">Annuler</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function ModalSupprimerBeneficiaire({ participant, supprimer, onFermer, onSupprime }: {
   participant: Participant;
   supprimer: (participantId: string) => Promise<{ ok: true } | { erreur: string }>;
