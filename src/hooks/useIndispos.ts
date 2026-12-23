@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { Indisponibilite } from '../types';
 import { supabase } from '../lib/supabase';
+import { lireIndisponibilite } from '../lib/acces/indisponibilites';
 
 export function useIndispos() {
   const [indispos, setIndispos] = useState<Indisponibilite[]>([]);
@@ -13,14 +14,7 @@ export function useIndispos() {
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) { console.error('Erreur chargement indisponibilités:', error); return; }
-        setIndispos((data ?? []).map(row => ({
-          id: row.id,
-          jour: row.jour as Indisponibilite['jour'],
-          heureDebut: row.heure_debut,
-          heureFin: row.heure_fin,
-          recurrente: row.recurrente ?? true,
-          label: row.label ?? undefined,
-        })));
+        setIndispos((data ?? []).map(lireIndisponibilite));
       });
     return () => { cancelled = true; };
   }, []);

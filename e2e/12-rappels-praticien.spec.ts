@@ -8,12 +8,13 @@ test.describe('Rappels automatiques - réglages praticien', () => {
     await loginPraticien(page);
     await page.goto('/settings?onglet=agenda');
 
-    const section = page.locator('section').filter({ hasText: '🔔 Rappels automatiques' });
+    const section = page.locator('section').filter({ hasText: 'Rappels envoyés aux bénéficiaires' });
     await expect(section).toBeVisible();
 
     const champDelai = section.locator('input[type="number"]').first();
     const valeurInitiale = await champDelai.inputValue();
-    await champDelai.fill('5');
+    // Une valeur différente de celle en base : le bouton ne s'active que s'il y a quelque chose à enregistrer.
+    await champDelai.fill(valeurInitiale === '5' ? '6' : '5');
 
     await section.getByRole('button', { name: /Enregistrer les rappels/ }).click();
     await expect(page.getByText('Préférences de rappels enregistrées')).toBeVisible();

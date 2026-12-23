@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Save, Upload, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import PageWrapper from '../components/layout/PageWrapper';
-import { SectionApplication } from '../components/pwa/PWAComponents';
+import { SectionInstallation } from './parametres/SectionInstallation';
 import { NavigationParametres } from './parametres/NavigationParametres';
 import { SectionPriseEnMain } from './parametres/SectionPriseEnMain';
 import { lirePraticien } from '../lib/acces/praticien';
@@ -15,7 +15,7 @@ import { SectionDonnees } from './parametres/SectionDonnees';
 import { SectionExportPlanning } from './parametres/SectionExportPlanning';
 import { SectionIndisponibilites } from './parametres/SectionIndisponibilites';
 import { SectionRappelsGlobal } from './parametres/SectionRappelsGlobal';
-import { Field, SectionTitle, inputClass } from './parametres/communs';
+import { BOUTON_PRINCIPAL, Field, Section, inputClass } from './parametres/communs';
 
 // Ordre d'apparition des champs a l'ecran. Sert a designer le PREMIER champ
 // en erreur, pas n'importe lequel : `Object.keys` suit l'ordre d'insertion
@@ -232,20 +232,17 @@ export default function SettingsPage() {
         <NavigationParametres actif={onglet} modifie={modifie} onAbandonner={() => { setForm(enregistre); setErrors({}); }} />
 
         {onglet === 'agenda' && (
-          <div className="space-y-10 pb-6">
+          <div className="space-y-5 pb-6">
             <SectionIndisponibilites />
             <SectionRappelsGlobal />
+            <SectionAlertesPraticien />
             <SectionExportPlanning />
           </div>
         )}
 
         {onglet === 'application' && (
-          <div className="space-y-10 pb-6">
-            <section>
-              <SectionTitle title="📱 Application" />
-              <SectionApplication />
-            </section>
-            <SectionAlertesPraticien />
+          <div className="space-y-5 pb-6">
+            <SectionInstallation />
             <SectionPriseEnMain />
             <SectionDonnees />
           </div>
@@ -255,11 +252,10 @@ export default function SettingsPage() {
         <p className="text-sm text-gray-500 mb-6">
           Ces informations apparaissent sur tous vos documents : factures, contrats, attestations, comptes-rendus.
         </p>
-        <div className="space-y-10">
+        <div className="space-y-5">
 
           {/* ── Profil professionnel ── */}
-          <section>
-            <SectionTitle title="Mon profil professionnel" />
+          <Section titre="Identité et contact">
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Prénom" required error={errors.prenom}>
@@ -286,14 +282,13 @@ export default function SettingsPage() {
               <Field label="Nom de la société" error={errors.societe}>
                 <input name={nomChamp('societe')} value={form.societe} onChange={e => set('societe', e.target.value)}
                   placeholder="Horizon APA" className={inputClass(errors.societe)} />
-                <p className="text-xs text-gray-400 mt-1">Optionnel — affiché dans l'en-tête de vos PDFs</p>
+                <p className="text-xs text-gray-500 mt-1">Facultatif, affiché en haut de vos documents</p>
               </Field>
             </div>
-          </section>
+          </Section>
 
           {/* ── Adresse professionnelle ── */}
-          <section>
-            <SectionTitle title="Mon adresse professionnelle" />
+          <Section titre="Adresse professionnelle">
             <div className="space-y-4">
               <Field label="Adresse (rue)" required error={errors.adresseRue}>
                 <input name={nomChamp('adresseRue')} value={form.adresseRue} onChange={e => set('adresseRue', e.target.value)}
@@ -312,11 +307,10 @@ export default function SettingsPage() {
                 </div>
               </div>
             </div>
-          </section>
+          </Section>
 
           {/* ── Informations légales ── */}
-          <section>
-            <SectionTitle title="Mes informations légales" />
+          <Section titre="Numéros officiels">
             <div className="space-y-4">
               {/* PAS `required` : la validation ne l'a jamais impose, et
                   l'asterisque mentait. Un salarie de structure n'a pas de
@@ -327,7 +321,7 @@ export default function SettingsPage() {
                 <input name={nomChamp('siret')} value={form.siret} onChange={e => set('siret', e.target.value)}
                   placeholder="XXX XXX XXX XXXXX" className={inputClass(errors.siret)} />
                 {form.siret.trim()
-                  ? <p className="text-xs text-gray-400 mt-1">14 chiffres (espaces autorisés)</p>
+                  ? <p className="text-xs text-gray-500 mt-1">14 chiffres (espaces autorisés)</p>
                   : <p className="text-xs text-amber-600 mt-1">
                       Sans SIRET, vous ne pourrez pas générer de contrat de prestation.
                     </p>}
@@ -341,18 +335,13 @@ export default function SettingsPage() {
               <Field label="Numéro TVA intracommunautaire" error={errors.numeroTVA}>
                 <input name={nomChamp('numeroTVA')} value={form.numeroTVA} onChange={e => set('numeroTVA', e.target.value)}
                   placeholder="FR XX XXXXXXXXX" className={inputClass(errors.numeroTVA)} />
-                <p className="text-xs text-gray-400 mt-1">Optionnel — uniquement si assujetti à la TVA</p>
+                <p className="text-xs text-gray-500 mt-1">Seulement si vous facturez la TVA</p>
               </Field>
             </div>
-          </section>
+          </Section>
 
           {/* ── Logo de ma société ── */}
-          <section>
-            <SectionTitle title="Logo de ma société (PDFs)" />
-            <p className="text-xs text-gray-400 mb-4">
-              Affiché dans l'en-tête de tous vos PDFs à la place du logo Horizon. Laissez vide pour garder le logo Horizon.
-              Sur les factures, il est figé à la validation : le changer ne modifie pas les factures déjà validées.
-            </p>
+          <Section titre="Logo" aide="En haut de vos documents, à la place du logo Horizon. Le changer ne modifie pas les factures déjà validées.">
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
                 {form.logoPraticien ? (
@@ -386,31 +375,19 @@ export default function SettingsPage() {
                     </button>
                   )}
                 </div>
-                <p className="text-xs text-gray-400 mt-1.5">PNG ou JPG, max 600 Ko</p>
+                <p className="text-xs text-gray-500 mt-1.5">PNG ou JPG, max 600 Ko</p>
               </div>
             </div>
-          </section>
-
-          {/* ── Ville de signature ── */}
-          <section>
-            <SectionTitle title="Ville de signature des documents" />
-            <Field label="Ville" required error={errors.villeSignature}>
-              <input value={form.villeSignature} onChange={e => set('villeSignature', e.target.value)}
-                placeholder="Paris" className={`${inputClass(errors.villeSignature)} max-w-xs`} />
-            </Field>
-            <p className="text-xs text-gray-400 mt-2">
-              Utilisée dans : <span className="italic">«&nbsp;Fait à {form.villeSignature || 'Paris'}, le JJ/MM/AAAA&nbsp;»</span>
-            </p>
-          </section>
+          </Section>
 
         </div>
 
         {/* Bouton sauvegarde */}
-        <div className="mt-10 pt-6 border-t border-gray-100 flex flex-wrap items-center gap-3">
+        <div className="mt-5 pb-6 flex flex-wrap items-center gap-3">
           <button
             onClick={handleSave}
             disabled={!modifie}
-            className="disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 bg-primary text-white px-6 py-3 rounded-xl text-sm font-semibold hover:bg-dark transition-colors"
+            className={BOUTON_PRINCIPAL}
           >
             <Save size={16} />
             Enregistrer mon profil

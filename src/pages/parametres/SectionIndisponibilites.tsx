@@ -3,7 +3,10 @@ import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { v4 as uuidv4 } from 'uuid';
 import type { Indisponibilite, JourSemaine } from '../../types';
-import { listerIndisponibilites, ajouterIndisponibilite, supprimerIndisponibilite } from '../../lib/acces/indisponibilites';
+import { Link } from 'react-router-dom';
+import { BOUTON_SECONDAIRE, Section } from './communs';
+import { erreurEcriture } from '../../lib/ecritureCiblee';
+import { lireIndisponibilite, listerIndisponibilites, ajouterIndisponibilite, supprimerIndisponibilite } from '../../lib/acces/indisponibilites';
 
 const JOURS_LABELS: Record<JourSemaine | 'dim', string> = {
   lun: 'Lundi', mar: 'Mardi', mer: 'Mercredi', jeu: 'Jeudi',
@@ -26,7 +29,7 @@ function ModalAjoutIndispo({ onSave, onClose }: ModalIndispoProps) {
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
-        <h3 className="font-heading font-bold text-dark text-lg">Ajouter une indisponibilité</h3>
+        <h3 className="font-heading font-bold text-dark text-lg">Indisponible chaque semaine</h3>
 
         <div>
           <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Jour</label>
@@ -56,13 +59,6 @@ function ModalAjoutIndispo({ onSave, onClose }: ModalIndispoProps) {
           </div>
         </div>
 
-        <label className="flex items-center gap-2.5 cursor-pointer select-none">
-          <input type="checkbox" checked={form.recurrente}
-            onChange={e => setForm(f => ({ ...f, recurrente: e.target.checked }))}
-            className="w-4 h-4 accent-primary" />
-          <span className="text-sm text-gray-700">Récurrent chaque semaine</span>
-        </label>
-
         <div>
           <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Libellé (optionnel)</label>
           <input value={form.label ?? ''}
@@ -88,83 +84,65 @@ function ModalAjoutIndispo({ onSave, onClose }: ModalIndispoProps) {
   );
 }
 
+const ORDRE = Object.keys(JOURS_LABELS);
+const trier = (liste: Indisponibilite[]) =>
+  [...liste].sort((a, b) => ORDRE.indexOf(a.jour) - ORDRE.indexOf(b.jour) || a.heureDebut.localeCompare(b.heureDebut));
+
 export function SectionIndisponibilites() {
-  const [indispos, setIndispos] = useState<Indisponibilite[]>([]);
+  const [indispos, setIndispos] = useState<Indisponibilite[] | null>(null);
+  const [erreur, setErreur] = useState(false);
   const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
-    listerIndisponibilites()
-      .then(({ data, error }) => {
-        if (error) { console.error('Erreur chargement indispos:', error); return; }
-        setIndispos((data ?? []).map(row => ({
-          id: row.id,
-          jour: row.jour as Indisponibilite['jour'],
-          heureDebut: row.heure_debut,
-          heureFin: row.heure_fin,
-          recurrente: row.recurrente,
-          label: row.label ?? '',
-        })));
-      });
+    void listerIndisponibilites().then(({ data, error }) => {
+      if (error) { console.error('Erreur chargement indispos:', error); setErreur(true); return; }
+      setIndispos(trier((data ?? []).map(lireIndisponibilite)));
+    });
   }, []);
 
   async function handleSave(item: Indisponibilite) {
+    if (item.heureFin <= item.heureDebut) { toast.error('L’heure de fin doit être après l’heure de début.'); return; }
     const { error } = await ajouterIndisponibilite({
-      id: item.id,
-      jour: item.jour,
-      heure_debut: item.heureDebut,
-      heure_fin: item.heureFin,
-      recurrente: item.recurrente,
-      label: item.label || null,
+      id: item.id, jour: item.jour, heure_debut: item.heureDebut, heure_fin: item.heureFin, recurrente: true, label: item.label || null,
     });
-    if (error) { toast.error('Erreur lors de la sauvegarde'); return; }
-    setIndispos(prev => [...prev, item]);
+    if (error) { toast.error('Le créneau n’a pas été enregistré. Réessayez.'); return; }
+    setIndispos(prev => trier([...(prev ?? []), item]));
     setShowModal(false);
-    toast.success('Indisponibilité ajoutée');
+    toast.success('Créneau ajouté');
   }
 
   async function handleDelete(id: string) {
-    await supprimerIndisponibilite(id);
-    setIndispos(prev => prev.filter(i => i.id !== id));
+    // Le créneau disparaissait de l'écran même quand la base refusait.
+    if (erreurEcriture(await supprimerIndisponibilite(id))) { toast.error('Le créneau n’a pas été supprimé. Réessayez.'); return; }
+    setIndispos(prev => (prev ?? []).filter(i => i.id !== id));
   }
 
   return (
-    <section>
-      <div className="mb-5">
-        <h2 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Mes indisponibilités</h2>
-        <div className="h-px bg-gray-100" />
-      </div>
-
-      <div className="space-y-2 mb-4">
-        {indispos.length === 0 && (
-          <p className="text-sm text-gray-400">Aucune indisponibilité enregistrée.</p>
-        )}
-        {indispos.map(item => (
-          <div key={item.id} className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3">
-            <div>
-              <span className="text-sm font-semibold text-dark">{JOURS_LABELS[item.jour]}</span>
-              <span className="text-sm text-gray-500 ml-2">{item.heureDebut} → {item.heureFin}</span>
-              {item.recurrente && <span className="ml-2 text-xs text-primary">🔄 hebdo</span>}
-              {item.label && <span className="ml-2 text-xs text-gray-400">· {item.label}</span>}
-            </div>
-            <button
-              onClick={() => handleDelete(item.id)}
-              className="text-gray-400 hover:text-red-500 transition-colors p-1"
-            >
-              <Trash2 size={15} />
-            </button>
-          </div>
-        ))}
-      </div>
-
-      <button
-        onClick={() => setShowModal(true)}
-        className="flex items-center gap-2 border border-dashed border-gray-300 text-gray-500 hover:border-primary hover:text-primary px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
-      >
-        <Plus size={16} />
-        Ajouter une indisponibilité
-      </button>
-
+    <Section titre="Indisponible chaque semaine"
+      aide={<>Pause déjeuner, école, autre travail… Pour des congés ou un jour précis, posez une absence dans l'<Link to="/agenda-v2" className="font-semibold text-[#147A64] underline">agenda</Link>.</>}>
+      {erreur ? <p role="alert" className="m-0 text-sm text-red-700">Vos créneaux n’ont pas pu être chargés. Rechargez la page.</p>
+        : indispos === null ? <p className="m-0 text-sm text-gray-500">Chargement…</p> : (
+        <>
+          {indispos.length > 0 && (
+            <ul className="m-0 p-0 list-none divide-y divide-gray-100">
+              {indispos.map(item => (
+                <li key={item.id} className="flex items-center justify-between gap-3 py-1.5">
+                  <span className="text-sm">
+                    <strong className="text-dark">{JOURS_LABELS[item.jour]}</strong>
+                    <span className="text-gray-600"> de {item.heureDebut.slice(0, 5)} à {item.heureFin.slice(0, 5)}{item.label && ` · ${item.label}`}</span>
+                  </span>
+                  <button type="button" onClick={() => void handleDelete(item.id)} aria-label={`Supprimer : ${JOURS_LABELS[item.jour]} de ${item.heureDebut.slice(0, 5)} à ${item.heureFin.slice(0, 5)}`}
+                    className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-600">
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button type="button" onClick={() => setShowModal(true)} className={BOUTON_SECONDAIRE}><Plus size={16} aria-hidden="true" />Ajouter un créneau</button>
+        </>
+      )}
       {showModal && <ModalAjoutIndispo onSave={handleSave} onClose={() => setShowModal(false)} />}
-    </section>
+    </Section>
   );
 }

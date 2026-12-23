@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Compass } from 'lucide-react';
 import { useDemarrage } from '../../hooks/useDemarrage';
-import { SectionTitle } from './communs';
+import { Section } from './communs';
 
 // ── Prise en main : rouvrir le guide masqué depuis le tableau de bord ───────────
 
@@ -17,9 +17,8 @@ export function SectionPriseEnMain() {
   }
 
   return (
-    <section>
-      <SectionTitle title="Prise en main" />
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3">
+    <Section titre="Prise en main">
+      <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-3 text-sm">
           <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-teal-light">
             <Compass size={17} className="text-teal-dark" aria-hidden="true" />
@@ -43,6 +42,6 @@ export function SectionPriseEnMain() {
           </button>
         )}
       </div>
-    </section>
+    </Section>
   );
 }
