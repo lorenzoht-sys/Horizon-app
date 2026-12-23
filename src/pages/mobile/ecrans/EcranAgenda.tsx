@@ -16,8 +16,9 @@ import ModalCreerSeanceManuelle from '../../../components/agenda/ModalCreerSeanc
 import ModalEditSeance from '../../../components/agenda/ModalEditSeance';
 import { useActionsSeances } from '../../agenda-v2/useActionsSeances';
 import FenetresActions from '../../agenda-v2/FenetresActions';
-import ModalEvenementAgenda from '../../../components/agenda/ModalEvenementAgenda';
-import ModalNouvelEvenement from '../../../components/agenda/ModalNouvelEvenement';
+import DetailEvenement from '../../../components/agenda/DetailEvenement';
+import ModalAbsence from '../../../components/agenda/ModalAbsence';
+import { estAbsence, joursAbsence } from '../../../lib/absences';
 import type { CoursCollectif, Participant, Seance, EvenementAgenda, CategorieSeance } from '../../../types';
 import { CLE_JOUR_PAR_DOW, LABEL_TYPE_EVENEMENT, formatDate as formatDateAgenda, absenceSignaleeAffichable, couleurCategorieDe, LABEL_TYPE } from '../../../lib/agendaCommun';
 import { dateCivileParis } from '../../../lib/tarifsContrats';
@@ -136,9 +137,9 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
 }) {
   const { participants, participantsActifs } = useParticipants();
   const { contrats } = useContrats();
-  const { seances, seancesChargees, modifierSeance, supprimerSeance, creerSeance, bulkCreerSeances, detecterConflits } = useAgenda();
+  const { seances, seancesChargees, modifierSeance, supprimerSeance, creerSeance, bulkCreerSeances, detecterConflits, annulerEnGroupe } = useAgenda();
   const { indisposDuJour } = useIndispos();
-  const { evenements, modifierEvenement, supprimerEvenement } = useEvenementsAgenda();
+  const { evenements, creerEvenements, modifierEvenement, supprimerEvenements } = useEvenementsAgenda();
   const { categories, creerCategorie, modifierCategorie, supprimerCategorie, definirCategorieBilan } = useCategoriesSeance();
   const [categoriesOuvert, setCategoriesOuvert] = useState(false);
   const navigate = useNavigate();
@@ -157,6 +158,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
   const [nbListe, setNbListe] = useState(30);
   const dateStr = format(jour, 'yyyy-MM-dd');
   const ferie = jourFerie(dateStr);
+  const absenceDuJour = evenements.find(e => e.date === dateStr && estAbsence(e));
   const jourCle = CLE_JOUR_PAR_DOW[jour.getDay()];
 
   // Grille du mois affiché (semaines complètes, lundi en premier — même
@@ -174,7 +176,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
     const incrementer = (d: string) => map.set(d, (map.get(d) ?? 0) + 1);
     seances.forEach(s => { if (s.statut !== 'annulee') incrementer(s.date); });
     coursCollectifs.forEach(c => { if (c.statut !== 'annule') incrementer(c.date); });
-    evenements.forEach(e => incrementer(e.date));
+    evenements.forEach(e => { if (!estAbsence(e)) incrementer(e.date); });
     return map;
   }, [seances, coursCollectifs, evenements]);
 
@@ -215,7 +217,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
     .filter(c => c.date === dateStr && c.statut !== 'annule')
     .sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
   const evenementsJour = evenements
-    .filter(e => e.date === dateStr)
+    .filter(e => e.date === dateStr && !estAbsence(e))
     .sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
   const indisposJour = indisposDuJour(jourCle as Parameters<typeof indisposDuJour>[0]);
 
@@ -262,7 +264,8 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
   const [coursSelectionneId, setCoursSelectionneId] = useState<string | null>(null);
   const coursSelectionne = coursCollectifs.find(c => c.id === coursSelectionneId) ?? null;
   const [evenementEdite, setEvenementEdite] = useState<EvenementAgenda | null>(null);
-  const [evenementEnModification, setEvenementEnModification] = useState<EvenementAgenda | null>(null);
+  const [absenceOuverte, setAbsenceOuverte] = useState(false);
+  const absences = useMemo(() => joursAbsence(evenements), [evenements]);
   const actions = useActionsSeances({ seances, bulkCreerSeances, modifierSeance, supprimerSeance, creerSeance, participantMap });
   const { choixSerie, conflitAConfirmer, handleEnregistrerSeance, handleRestaurerSeance, handleSupprimerSeance, handleReporterSeance } = actions;
 
@@ -331,6 +334,10 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
           style={{ marginTop: 10, background: 'none', border: 'none', padding: 0, fontSize: 12, fontWeight: 700, color: C.primary, cursor: 'pointer' }}>
           🎨 Catégories et couleurs
         </button>
+        <button onClick={() => setAbsenceOuverte(true)}
+          style={{ marginTop: 10, marginLeft: 20, background: 'none', border: 'none', padding: 0, fontSize: 12, fontWeight: 700, color: C.primary, cursor: 'pointer' }}>
+          Je suis absent
+        </button>
       </div>
 
       {vue === 'avenir' || vue === 'passees' ? (
@@ -374,12 +381,12 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
               const indisponible = joursSemaineIndisponibles.has(CLE_JOUR_PAR_DOW[d.getDay()]);
               const absenceSignalee = joursAvecAbsenceSignalee.has(dStr);
               return (
-                <button key={dStr} onClick={() => { setJour(d); setVue('jour'); }} aria-label={[formatDateAgenda(dStr), jourFerie(dStr)].filter(Boolean).join(', ')}
+                <button key={dStr} onClick={() => { setJour(d); setVue('jour'); }} aria-label={[formatDateAgenda(dStr), absences.has(dStr) && 'absent', jourFerie(dStr)].filter(Boolean).join(', ')}
                   style={{
                     position: 'relative', aspectRatio: '1', display: 'flex', flexDirection: 'column',
                     alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 8,
                     border: estAujourdhui ? `2px solid ${C.primary}` : '1px solid transparent',
-                    background: jourFerie(dStr) ? '#FFEDD5' : 'white', cursor: 'pointer', opacity: horsMois ? 0.35 : 1,
+                    background: absences.has(dStr) ? '#D1D5DB' : jourFerie(dStr) ? '#FFEDD5' : 'white', cursor: 'pointer', opacity: horsMois ? 0.35 : 1,
                   }}>
                   <span style={{ fontSize: 13, fontWeight: estAujourdhui ? 700 : 500, color: C.text }}>{d.getDate()}</span>
                   {(couleursParJour.get(dStr)?.length ?? 0) > 0 && (
@@ -407,6 +414,12 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
         </div>
       ) : (
       <div style={{ padding: '8px 16px' }}>
+        {absenceDuJour && (
+          <button onClick={() => setEvenementEdite(absenceDuJour)}
+            style={{ display: 'block', width: '100%', textAlign: 'left', background: '#F3F4F6', border: '1px solid #D1D5DB', borderRadius: 10, padding: '10px 12px', marginBottom: 10, fontSize: 13, color: C.text, cursor: 'pointer' }}>
+            Absent : <strong>{absenceDuJour.titre}</strong>
+          </button>
+        )}
         {ferie && (
           <div style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 10, padding: '10px 12px', marginBottom: 10, fontSize: 13, color: C.text }}>
             Jour férié : <strong>{ferie}</strong>
@@ -538,28 +551,25 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
       )}
 
       {evenementEdite && (
-        <ModalEvenementAgenda
+        <DetailEvenement
           evenement={evenementEdite}
-          onEdit={() => { setEvenementEnModification(evenementEdite); setEvenementEdite(null); }}
-          onDelete={async () => {
-            await supprimerEvenement(evenementEdite.id);
-            toast.success('Événement supprimé');
-            setEvenementEdite(null);
-          }}
+          evenements={evenements}
+          modifierEvenement={modifierEvenement}
+          supprimerEvenements={supprimerEvenements}
           onClose={() => setEvenementEdite(null)}
         />
       )}
 
-      {evenementEnModification && (
-        <ModalNouvelEvenement
-          initial={evenementEnModification}
-          onCreer={async data => {
-            if (await modifierEvenement(evenementEnModification.id, data)) {
-              toast.success('Événement modifié');
-              setEvenementEnModification(null);
-            }
-          }}
-          onCancel={() => setEvenementEnModification(null)}
+      {absenceOuverte && (
+        <ModalAbsence
+          dateInitiale={dateStr}
+          seances={seances}
+          coursCollectifs={coursCollectifs}
+          evenements={evenements}
+          participantMap={participantMap}
+          creerEvenements={creerEvenements}
+          annulerEnGroupe={annulerEnGroupe}
+          onClose={() => setAbsenceOuverte(false)}
         />
       )}
 

@@ -24,7 +24,9 @@ import ModalPresenceCoursCollectif from '../components/agenda/ModalPresenceCours
 import ModalConfirmerCreation from '../components/agenda/ModalConfirmerCreation';
 import ModalEditSeance from '../components/agenda/ModalEditSeance';
 import ModalNouvelEvenement from '../components/agenda/ModalNouvelEvenement';
-import ModalEvenementAgenda from '../components/agenda/ModalEvenementAgenda';
+import DetailEvenement from '../components/agenda/DetailEvenement';
+import ModalAbsence from '../components/agenda/ModalAbsence';
+import { joursAbsence } from '../lib/absences';
 import ModalCreerSeanceManuelle from '../components/agenda/ModalCreerSeanceManuelle';
 import type { CalEvent } from '../lib/agendaCommun';
 import {
@@ -93,13 +95,13 @@ import type { Seance, Participant, EvenementAgenda, CoursCollectif, StatutCoursC
 // ============================================================================
 
 export default function AgendaV2Page() {
-  const { seances, bulkCreerSeances, modifierSeance, supprimerSeance, creerSeance, detecterConflits } = useAgenda();
+  const { seances, bulkCreerSeances, modifierSeance, supprimerSeance, creerSeance, detecterConflits, annulerEnGroupe } = useAgenda();
   // `participants` (tous) : recherches par identifiant et cours passés. `participantsActifs` :
   // listes de choix et de recherche — un archivé n'est plus suivi.
   const { participants, participantsActifs } = useParticipants();
   const { contrats, contratActifDeParticipant } = useContrats();
   const { indisposDuJour } = useIndispos();
-  const { evenements, creerEvenement, modifierEvenement, supprimerEvenement } = useEvenementsAgenda();
+  const { evenements, creerEvenement, creerEvenements, modifierEvenement, supprimerEvenements } = useEvenementsAgenda();
   // Catégories de séance du praticien (couleur de l'agenda), partagées avec le mobile par la base.
   const { categories, creerCategorie, modifierCategorie, supprimerCategorie, definirCategorieBilan } = useCategoriesSeance();
   const [categoriesOuvert, setCategoriesOuvert] = useState(false);
@@ -123,7 +125,8 @@ export default function AgendaV2Page() {
 
   const [seanceEditee, setSeanceEditee] = useState<Seance | null>(null);
   const [evenementEdite, setEvenementEdite] = useState<EvenementAgenda | null>(null);
-  const [evenementEnModification, setEvenementEnModification] = useState<EvenementAgenda | null>(null);
+  const [absenceOuverte, setAbsenceOuverte] = useState(false);
+  const absences = useMemo(() => joursAbsence(evenements), [evenements]);
   const [nouvelEvenementOuvert, setNouvelEvenementOuvert] = useState(false);
   const [nouveauCoursCollectifOuvert, setNouveauCoursCollectifOuvert] = useState(false);
   const [coursCollectifSelectionne, setCoursCollectifSelectionne] = useState<CoursCollectif | null>(null);
@@ -219,6 +222,8 @@ export default function AgendaV2Page() {
           onNouvelleSeance={() => { setSlotInitialSeance(undefined); setNouvelleSeanceOuverte(true); }}
           onNouveauCoursCollectif={() => setNouveauCoursCollectifOuvert(true)}
           onNouvelEvenement={() => setNouvelEvenementOuvert(true)}
+          onAbsence={() => setAbsenceOuverte(true)}
+          absences={absences}
           onSelectEvent={(event: CalEvent) => {
             if (event.kind === 'evenement') { setEvenementEdite(event.resource); return; }
             if (event.kind === 'cours_collectif') {
@@ -300,28 +305,24 @@ export default function AgendaV2Page() {
       )}
 
       {evenementEdite && (
-        <ModalEvenementAgenda
+        <DetailEvenement
           evenement={evenementEdite}
-          onEdit={() => { setEvenementEnModification(evenementEdite); setEvenementEdite(null); }}
-          onDelete={async () => {
-            await supprimerEvenement(evenementEdite.id);
-            toast.success('Événement supprimé');
-            setEvenementEdite(null);
-          }}
+          evenements={evenements}
+          modifierEvenement={modifierEvenement}
+          supprimerEvenements={supprimerEvenements}
           onClose={() => setEvenementEdite(null)}
         />
       )}
 
-      {evenementEnModification && (
-        <ModalNouvelEvenement
-          initial={evenementEnModification}
-          onCreer={async data => {
-            if (await modifierEvenement(evenementEnModification.id, data)) {
-              toast.success('Événement modifié');
-              setEvenementEnModification(null);
-            }
-          }}
-          onCancel={() => setEvenementEnModification(null)}
+      {absenceOuverte && (
+        <ModalAbsence
+          seances={seances}
+          coursCollectifs={coursCollectifs}
+          evenements={evenements}
+          participantMap={participantMap}
+          creerEvenements={creerEvenements}
+          annulerEnGroupe={annulerEnGroupe}
+          onClose={() => setAbsenceOuverte(false)}
         />
       )}
 

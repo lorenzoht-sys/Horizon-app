@@ -4,8 +4,8 @@ import type { Contrat, Participant, Seance } from '../../types';
 import type { SuiviContrat } from '../../lib/suiviContrat';
 import { decrireRythme } from '../../lib/rythmeContrat';
 import { formatDate } from '../../lib/agendaCommun';
-import { jourFerie } from '../../lib/joursFeries';
-import AvertissementFeries from '../contrat/AvertissementFeries';
+import AvertissementJours from '../contrat/AvertissementJours';
+import { useJoursParticuliers } from '../../hooks/useJoursParticuliers';
 import { creerSeancesDuContrat, type ModeConflits } from '../../lib/creationSeancesContrat';
 
 /** Des séances à créer tombent sur un créneau pris : le praticien choisit (prolongation, séances manquantes). */
@@ -37,9 +37,9 @@ export default function ModalPlacerSeances({ contrat, participant, suivi, creerS
 }) {
   const [enCours, setEnCours] = useState(false);
   const [conflits, setConflits] = useState<number | null>(null);
-  const [placerFeries, setPlacerFeries] = useState(true);
+  const joursParticuliers = useJoursParticuliers();
   const { aPlacer, rythme } = suivi;
-  const voulues = placerFeries ? aPlacer : aPlacer.filter(s => !jourFerie(s.date));
+  const voulues = aPlacer.filter(s => joursParticuliers.garde(s.date));
 
   async function placer(mode: ModeConflits) {
     setEnCours(true);
@@ -64,7 +64,7 @@ export default function ModalPlacerSeances({ contrat, participant, suivi, creerS
           <p className="text-sm text-dark"><span className="font-semibold">{voulues.length} séance{voulues.length > 1 ? 's' : ''}</span> du {formatDate(aPlacer[0].date)} au {formatDate(aPlacer[aPlacer.length - 1].date)}.</p>
           <p className="text-xs text-gray-600">Rythme {rythme.source === 'agenda' ? 'de votre agenda' : 'du contrat'} : {decrireRythme(rythme)}.</p>
         </div>
-        <AvertissementFeries dates={aPlacer.map(s => s.date)} placer={placerFeries} onPlacer={v => { setPlacerFeries(v); setConflits(null); }} />
+        <AvertissementJours dates={aPlacer.map(s => s.date)} jours={joursParticuliers} onChange={() => setConflits(null)} />
         {conflits !== null && <ChoixConflits nb={conflits} enCours={enCours} onChoisir={mode => void placer(mode)} />}
         <div className="flex gap-3">
           <button onClick={onClose} disabled={enCours} className="flex-1 py-2 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50">Annuler</button>

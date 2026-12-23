@@ -8,8 +8,8 @@ import PageWrapper from '../components/layout/PageWrapper';
 import { ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { calculerNbSeancesEstime, calculerDateFinParFrequence, trouveChevauchements, CYCLE_SEMAINES } from '../utils/horaires';
-import AvertissementFeries from '../components/contrat/AvertissementFeries';
-import { jourFerie } from '../lib/joursFeries';
+import AvertissementJours from '../components/contrat/AvertissementJours';
+import { useJoursParticuliers } from '../hooks/useJoursParticuliers';
 import AvertissementConflits from '../components/contrat/AvertissementConflits';
 import ChoixRythme from '../components/contrat/ChoixRythme';
 import type { PeriodiciteContrat } from '../types';
@@ -64,7 +64,7 @@ export default function ContratNouveauPage() {
   // Séances placées dans l'agenda avec le contrat. Se décoche pour les placer soi-même.
   const [placerSeances, setPlacerSeances] = useState(true);
   const [placerConflits, setPlacerConflits] = useState(false);
-  const [placerFeries, setPlacerFeries] = useState(true);
+  const joursParticuliers = useJoursParticuliers();
   const [enCours, setEnCours] = useState(false);
   // Rien ne se crée avant d'avoir lu l'agenda et les contrats : sur une connexion lente, un second contrat passait
   // sans l'avertissement (deux factures le même mois), et une séance pouvait en recouvrir une autre (22/12/2026).
@@ -120,7 +120,7 @@ export default function ContratNouveauPage() {
     dateDebut, dateFin: dateFinEffective, periodicite, aujourdhui: aujourdhui(),
     maximum: mode === 'seances' ? nbSeancesPrescrites : undefined,
   }) : [];
-  const seancesVoulues = placerFeries ? seancesPrevues : seancesPrevues.filter(s => !jourFerie(s.date));
+  const seancesVoulues = seancesPrevues.filter(s => joursParticuliers.garde(s.date));
   const conflits = trouveChevauchements(seances, seancesVoulues);
   const datesEnConflit = new Set(conflits.map(c => c.creneau.date));
   const seancesAPlacer = placerConflits ? seancesVoulues : seancesVoulues.filter(s => !datesEnConflit.has(s.date));
@@ -430,7 +430,7 @@ export default function ContratNouveauPage() {
             </div>
           )}
 
-          <AvertissementFeries dates={seancesPrevues.map(s => s.date)} placer={placerFeries} onPlacer={setPlacerFeries} />
+          <AvertissementJours dates={seancesPrevues.map(s => s.date)} jours={joursParticuliers} />
           <AvertissementConflits conflits={conflits} placer={placerConflits} onPlacer={setPlacerConflits} />
 
           <div className="flex gap-3 pt-2">

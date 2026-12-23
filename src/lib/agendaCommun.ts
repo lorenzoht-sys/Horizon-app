@@ -155,7 +155,7 @@ export function windowsDispoPourJour(
 // ModalEditSeance (voir onSelectEvent, AgendaV2Page.tsx).
 export type CalEvent =
   | { id: string; title: string; start: Date; end: Date; kind: 'seance'; resource: Seance }
-  | { id: string; title: string; start: Date; end: Date; kind: 'evenement'; resource: EvenementAgenda }
+  | { id: string; title: string; start: Date; end: Date; kind: 'evenement'; resource: EvenementAgenda; allDay?: boolean }
   | { id: string; title: string; start: Date; end: Date; kind: 'cours_collectif'; resource: CoursCollectif };
 
 // ── Types de props partagés entre AgendaV2Page.tsx et les modales extraites ──

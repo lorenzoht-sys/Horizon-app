@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
-import type { Seance } from '../types';
+import type { RaisonAnnulation, Seance, StatutSeance } from '../types';
 import { supabase } from '../lib/supabase';
 import { dbToSeance, seanceToDb } from '../lib/mappers';
 import { champsModifies } from '../lib/champsModifies';
@@ -100,29 +100,30 @@ export function useAgenda() {
    * 25 : chaque ligne déclenche le recalcul du brouillon de son mois (trigger de facturation).
    * Rend le nombre de séances réellement passées en « réalisée ».
    */
-  async function marquerRealiseesEnGroupe(ids: readonly string[], onAvancement?: (faites: number) => void): Promise<{ faites: number; echec: boolean }> {
-    let faites = 0;
-    const modifiees: string[] = [];
-    for (let i = 0; i < ids.length; i += 25) {
-      const lot = ids.slice(i, i + 25);
+  const marquerRealiseesEnGroupe = (ids: readonly string[], onAvancement?: (faites: number) => void) =>
+    changerPlanifieesEnGroupe(ids, { statut: 'realisee' }, onAvancement);
+
+  /** Absence du praticien (23/12/2026) : les séances choisies passent en « annulée », motif interne compris. */
+  const annulerEnGroupe = (ids: readonly string[], motifAnnulation: RaisonAnnulation) =>
+    changerPlanifieesEnGroupe(ids, { statut: 'annulee', motifAnnulation });
+
+  async function changerPlanifieesEnGroupe(
+    ids: readonly string[], changement: { statut: StatutSeance; motifAnnulation?: RaisonAnnulation }, onAvancement?: (faites: number) => void,
+  ): Promise<{ faites: number; echec: boolean }> {
+    const modifiees = new Set<string>();
+    let echec = false;
+    for (let i = 0; i < ids.length && !echec; i += 25) {
       const { data, error } = await supabase.from('seances')
-        .update({ statut: 'realisee' })
-        .in('id', lot)
+        .update({ statut: changement.statut, ...(changement.motifAnnulation ? { motif_annulation: changement.motifAnnulation } : {}) })
+        .in('id', ids.slice(i, i + 25))
         .eq('statut', 'planifiee')
         .select('id');
-      if (error) {
-        console.error('Erreur confirmation groupée:', error);
-        toast.error(messageErreurSeance(error));
-        setSeances(prev => prev.map(s => modifiees.includes(s.id) ? { ...s, statut: 'realisee' } : s));
-        return { faites, echec: true };
-      }
-      const ok = ((data ?? []) as { id: string }[]).map(r => r.id);
-      modifiees.push(...ok);
-      faites += ok.length;
-      onAvancement?.(faites);
+      if (error) { console.error('Erreur changement groupé de séances:', error); toast.error(messageErreurSeance(error)); echec = true; }
+      for (const r of (data ?? []) as { id: string }[]) modifiees.add(r.id);
+      if (!echec) onAvancement?.(modifiees.size);
     }
-    setSeances(prev => prev.map(s => modifiees.includes(s.id) ? { ...s, statut: 'realisee' } : s));
-    return { faites, echec: false };
+    setSeances(prev => prev.map(s => modifiees.has(s.id) ? { ...s, ...changement } : s));
+    return { faites: modifiees.size, echec };
   }
 
   /** Vrai si la séance a bien été supprimée ; sinon l'erreur a été affichée. */
@@ -207,6 +208,7 @@ export function useAgenda() {
     bulkCreerSeances,
     modifierSeance,
     marquerRealiseesEnGroupe,
+    annulerEnGroupe,
     supprimerSeance,
     supprimerBilanAuto,
     retirerPlanifiees,

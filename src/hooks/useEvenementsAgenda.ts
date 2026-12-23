@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import type { EvenementAgenda } from '../types';
 import { supabase } from '../lib/supabase';
 import { dbToEvenementAgenda, evenementAgendaToDb } from '../lib/mappers';
+import { erreurEcriture } from '../lib/ecritureCiblee';
 import { lireToutesLesPages } from '../lib/acces/pagination';
 
 export function useEvenementsAgenda() {
@@ -43,6 +44,20 @@ export function useEvenementsAgenda() {
     return nouveau;
   }
 
+  /** Plusieurs événements en une seule écriture : tout est créé, ou rien (absence de plusieurs jours). */
+  async function creerEvenements(data: Omit<EvenementAgenda, 'id'>[]): Promise<boolean> {
+    if (data.length === 0) return true;
+    const nouveaux: EvenementAgenda[] = data.map(d => ({ ...d, id: uuidv4() }));
+    const { error } = await supabase.from('evenements_agenda').insert(nouveaux.map(e => evenementAgendaToDb(e)));
+    if (error) {
+      console.error('Erreur création événements agenda:', error);
+      toast.error("L'absence n'a pas été enregistrée. Réessayez.");
+      return false;
+    }
+    setEvenements(prev => [...prev, ...nouveaux]);
+    return true;
+  }
+
   // Mise à jour de la ligne existante (même id) : l'UID iCal « evenement-<id> » ne change pas,
   // Google Agenda met donc à jour l'événement au lieu d'en créer un second.
   async function modifierEvenement(id: string, data: Omit<EvenementAgenda, 'id'>): Promise<boolean> {
@@ -56,15 +71,17 @@ export function useEvenementsAgenda() {
     return true;
   }
 
-  async function supprimerEvenement(id: string) {
-    const { error } = await supabase.from('evenements_agenda').delete().eq('id', id);
+  /** Vrai si la suppression a eu lieu ; « Événement supprimé » s'affichait aussi après un échec (23/12/2026). */
+  async function supprimerEvenements(ids: readonly string[]): Promise<boolean> {
+    const error = erreurEcriture(await supabase.from('evenements_agenda').delete().in('id', [...ids]).select('id'));
     if (error) {
       console.error('Erreur suppression événement agenda:', error);
       toast.error("Impossible de supprimer l'événement.");
-      return;
+      return false;
     }
-    setEvenements(prev => prev.filter(e => e.id !== id));
+    setEvenements(prev => prev.filter(e => !ids.includes(e.id)));
+    return true;
   }
 
-  return { evenements, creerEvenement, modifierEvenement, supprimerEvenement };
+  return { evenements, creerEvenement, creerEvenements, modifierEvenement, supprimerEvenements };
 }

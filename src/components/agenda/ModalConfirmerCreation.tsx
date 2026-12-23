@@ -4,8 +4,8 @@ import { format } from 'date-fns';
 import type { Participant, Seance } from '../../types';
 import { datesManquantes, trouveChevauchements, addMinutes } from '../../utils/horaires';
 import { formatDate, type DropPendant } from '../../lib/agendaCommun';
-import { jourFerie } from '../../lib/joursFeries';
-import AvertissementFeries from '../contrat/AvertissementFeries';
+import AvertissementJours from '../contrat/AvertissementJours';
+import { useJoursParticuliers } from '../../hooks/useJoursParticuliers';
 import { datesDuDepot } from '../../lib/agendaV2';
 
 // ── Confirmation de création (équivalent de ModalConfirmDrop, non exporté
@@ -23,7 +23,7 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
   const { participant, contrat, date } = info;
   const [heureDebut, setHeureDebut] = useState(format(date, 'HH:mm'));
   const [duree, setDuree] = useState(contrat.dureeMinutes);
-  const [placerFeries, setPlacerFeries] = useState(true);
+  const joursParticuliers = useJoursParticuliers();
   const [loading, setLoading] = useState(false);
   // Retour de Pierre (21/12/2026) : déposer une personne sur un jour créait toute la série, et il fallait
   // supprimer les autres une à une. La séance du jour visé d'abord ; la série reste à un clic.
@@ -36,12 +36,9 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
     () => datesManquantes(seances, participant.id, contrat.id, datesGenerees),
     [seances, participant.id, contrat.id, datesGenerees],
   );
-  const dates = useMemo(() => placerFeries ? datesPrevues : datesPrevues.filter(d => !jourFerie(d)), [datesPrevues, placerFeries]);
+  const dates = datesPrevues.filter(joursParticuliers.garde);
 
-  const conflits = useMemo(
-    () => trouveChevauchements(seances, dates.map(d => ({ date: d, heureDebut, heureFin }))),
-    [seances, dates, heureDebut, heureFin],
-  );
+  const conflits = trouveChevauchements(seances, dates.map(d => ({ date: d, heureDebut, heureFin })));
 
   // Retour de Pierre (28/11/2026) : un conflit sur une occurrence lointaine
   // bloquait toute la série, alors que le créneau du jour était libre et le
@@ -49,7 +46,7 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
   // l'enseignant voit les dates touchées et choisit de tout créer ou de
   // laisser de côté ces dates. Aucune séance existante n'est jamais déplacée
   // ni supprimée ici.
-  const datesEnConflit = useMemo(() => [...new Set(conflits.map(c => c.creneau.date))], [conflits]);
+  const datesEnConflit = [...new Set(conflits.map(c => c.creneau.date))];
   const nbSansConflit = dates.length - datesEnConflit.length;
 
   async function handleConfirmer(exclureConflits: boolean) {
@@ -140,7 +137,7 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
             </p>
           )}
 
-          <AvertissementFeries dates={datesPrevues} placer={placerFeries} onPlacer={setPlacerFeries} />
+          <AvertissementJours dates={datesPrevues} jours={joursParticuliers} />
 
           {conflits.length > 0 && (
             <div className="bg-amber-light border border-amber/20 rounded-xl px-4 py-3" data-testid="avertissement-conflits-serie">
