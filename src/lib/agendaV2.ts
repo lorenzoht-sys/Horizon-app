@@ -95,23 +95,19 @@ export function nomBeneficiaireDe(s: Seance, participantMap: Map<string, Personn
   return p ? `${p.prenom} ${p.nom}` : LABEL_TYPE[s.type];
 }
 
-// Détail d'un conflit détecté par planDeplacerSerie/planEditerSerie (déjà
-// vérifié AVANT toute écriture — voir lib/planificationManuelle).
-export function messageConflitSerie(
+// Conflits présentés avant un déplacement ou une modification (23/12/2026, retour de Pierre) : avant, l'action
+// était refusée alors que la création, elle, laissait passer outre.
+export function messageConflits(
   conflits: { date: string; occupePar: string }[],
   participantMap: Map<string, Pick<Participant, 'prenom'>>,
 ): string {
-  const detail = conflits
-    .map(c => `${formatDate(c.date)} (occupé par ${participantMap.get(c.occupePar)?.prenom ?? 'une autre séance'})`)
+  const detail = conflits.slice(0, 5)
+    .map(c => `${formatDate(c.date)} (${participantMap.get(c.occupePar)?.prenom ?? 'une autre séance'})`)
     .join(', ');
-  return `Action annulée — conflit sur ${conflits.length} semaine${conflits.length > 1 ? 's' : ''} : ${detail}`;
-}
-
-export function messageCreneauOccupe(
-  conflit: Pick<Seance, 'heureDebut' | 'heureFin'>,
-  occupant: PersonneNommee | undefined,
-): string {
-  return `Créneau déjà occupé par ${occupant ? `${occupant.prenom} ${occupant.nom[0]}.` : 'une autre séance'} (${conflit.heureDebut}–${conflit.heureFin}) — déplacement annulé.`;
+  const reste = conflits.length > 5 ? ` et ${conflits.length - 5} autre${conflits.length > 6 ? 's' : ''}` : '';
+  return conflits.length === 1
+    ? `Ce créneau est déjà pris le ${detail}.`
+    : `Le créneau est déjà pris à ${conflits.length} dates : ${detail}${reste}.`;
 }
 
 // Événement fantôme affiché pendant le survol du calendrier par un

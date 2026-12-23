@@ -13,12 +13,12 @@ import ModalCategoriesSeance from '../../../components/agenda/ModalCategoriesSea
 import ModalPresenceCoursCollectif from '../../../components/agenda/ModalPresenceCoursCollectif';
 import ModalCreerSeanceManuelle from '../../../components/agenda/ModalCreerSeanceManuelle';
 import ModalEditSeance from '../../../components/agenda/ModalEditSeance';
-import ModalChoixSerie from '../../../components/agenda/ModalChoixSerie';
+import { useActionsSeances } from '../../agenda-v2/useActionsSeances';
+import FenetresActions from '../../agenda-v2/FenetresActions';
 import ModalEvenementAgenda from '../../../components/agenda/ModalEvenementAgenda';
 import ModalNouvelEvenement from '../../../components/agenda/ModalNouvelEvenement';
 import type { CoursCollectif, Participant, Seance, EvenementAgenda, CategorieSeance } from '../../../types';
-import { calculerFutures, planEditerUnique, planEditerSerie, planSupprimerUnique, planSupprimerSerie, planActionSurSelection, avecInfosDeLaReference, executerOperations, optionsPorteePourAction, type MiseAJourSeance } from '../../../lib/planificationManuelle';
-import { CLE_JOUR_PAR_DOW, LABEL_TYPE_EVENEMENT, formatDate as formatDateAgenda, absenceSignaleeAffichable, couleurCategorieDe, LABEL_TYPE, type ChoixSerie } from '../../../lib/agendaCommun';
+import { CLE_JOUR_PAR_DOW, LABEL_TYPE_EVENEMENT, formatDate as formatDateAgenda, absenceSignaleeAffichable, couleurCategorieDe, LABEL_TYPE } from '../../../lib/agendaCommun';
 import { dateCivileParis } from '../../../lib/tarifsContrats';
 import { URLS_MOBILE } from '../../../lib/routesMobile';
 import { C, card, formatDateLong } from './communs';
@@ -135,7 +135,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
 }) {
   const { participants, participantsActifs } = useParticipants();
   const { contrats } = useContrats();
-  const { seances, seancesChargees, modifierSeance, supprimerSeance, creerSeance, detecterConflits } = useAgenda();
+  const { seances, seancesChargees, modifierSeance, supprimerSeance, creerSeance, bulkCreerSeances, detecterConflits } = useAgenda();
   const { indisposDuJour } = useIndispos();
   const { evenements, modifierEvenement, supprimerEvenement } = useEvenementsAgenda();
   const { categories, creerCategorie, modifierCategorie, supprimerCategorie, definirCategorieBilan } = useCategoriesSeance();
@@ -261,8 +261,8 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
   const coursSelectionne = coursCollectifs.find(c => c.id === coursSelectionneId) ?? null;
   const [evenementEdite, setEvenementEdite] = useState<EvenementAgenda | null>(null);
   const [evenementEnModification, setEvenementEnModification] = useState<EvenementAgenda | null>(null);
-  const [choixSerie, setChoixSerie] = useState<ChoixSerie | null>(null);
-  const [choixSerieLoading, setChoixSerieLoading] = useState(false);
+  const actions = useActionsSeances({ seances, bulkCreerSeances, modifierSeance, supprimerSeance, creerSeance, participantMap });
+  const { choixSerie, conflitAConfirmer, handleEnregistrerSeance, handleRestaurerSeance, handleSupprimerSeance, handleReporterSeance } = actions;
 
   // Ouverture par lien (accueil, « + ») : une seule fois, dès que les séances sont chargées.
   const ouvertureFaite = useRef(false);
@@ -287,127 +287,12 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
   const location = useLocation();
   useEffect(() => {
     if (!ouvertParLien || !retour) return;
-    if (seanceEditee || nouvelleSeanceOuverte || choixSerie || categoriesOuvert) return;
+    if (seanceEditee || nouvelleSeanceOuverte || choixSerie || conflitAConfirmer || categoriesOuvert) return;
     // Une action de la fenêtre a pu mener ailleurs (fiche, bilan) : on ne revient que si l'on est
     // encore sur l'agenda.
     if (location.pathname !== '/agenda') return;
     navigate(retour === 'accueil' ? URLS_MOBILE.accueil : URLS_MOBILE.saisie, { replace: true });
-  }, [ouvertParLien, retour, seanceEditee, nouvelleSeanceOuverte, choixSerie, categoriesOuvert, location.pathname, navigate]);
-
-  // Réplique exacte de toastConflitSerie / handleEnregistrerSeance /
-  // handleSupprimerSeance / handleRestaurerSeance / handleReporterSeance
-  // (AgendaV2Page.tsx) : même logique de portée, aucune divergence de
-  // comportement entre desktop et cet écran mobile.
-  function toastConflitSerie(conflits: { date: string; occupePar: string }[]) {
-    const detail = conflits
-      .map(c => `${formatDateAgenda(c.date)} (occupé par ${participantMap.get(c.occupePar)?.prenom ?? 'une autre séance'})`)
-      .join(', ');
-    toast.error(`Action annulée — conflit sur ${conflits.length} semaine${conflits.length > 1 ? 's' : ''} : ${detail}`);
-  }
-
-  async function handleEnregistrerSeance(seance: Seance, updates: MiseAJourSeance) {
-    const futures = calculerFutures(seances, seance);
-
-    const enregistrerUnique = async () => {
-      if (await executerOperations([planEditerUnique(seance, updates)], modifierSeance, supprimerSeance) === 0) return;
-      toast.success('Séance modifiée');
-    };
-
-    if (futures.length <= 1) {
-      await enregistrerUnique();
-      return;
-    }
-
-    const dowCible = new Date(updates.date + 'T12:00').getDay();
-    setChoixSerie({
-      titre: 'Modifier la séance',
-      futures,
-      seanceRefId: seance.id,
-      optionsDisponibles: optionsPorteePourAction({ type: 'editer', dowCible, updates }),
-      onUnique: enregistrerUnique,
-      onSerie: async () => {
-        const plan = planEditerSerie(seances, futures, dowCible, updates);
-        if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
-        const nb = await executerOperations(avecInfosDeLaReference(plan.operations, seance.id, updates), modifierSeance, supprimerSeance);
-        if (nb === 0) return;
-        toast.success(`${nb} séances modifiées`);
-      },
-      onSelection: async (ids) => {
-        const plan = planActionSurSelection(seances, ids, { type: 'editer', dowCible, updates });
-        if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
-        const nb = await executerOperations(avecInfosDeLaReference(plan.operations, seance.id, updates), modifierSeance, supprimerSeance);
-        if (nb === 0) return;
-        toast.success(`${nb} séance${nb > 1 ? 's' : ''} modifiée${nb > 1 ? 's' : ''}`);
-      },
-    });
-  }
-
-  async function handleRestaurerSeance(seance: Seance) {
-    const restaurees = await executerOperations(
-      [planEditerUnique(seance, {
-        date: seance.date, heureDebut: seance.heureDebut, heureFin: seance.heureFin, dureeMinutes: seance.dureeMinutes,
-        statut: 'planifiee', motifAnnulation: undefined, motifAnnulationDetail: undefined,
-      })],
-      modifierSeance, supprimerSeance,
-    );
-    if (restaurees > 0) toast.success('Séance restaurée');
-  }
-
-  async function handleSupprimerSeance(seance: Seance) {
-    const futures = calculerFutures(seances, seance);
-
-    if (futures.length <= 1) {
-      if (await executerOperations([planSupprimerUnique(seance)], modifierSeance, supprimerSeance) === 0) return;
-      toast.success('Séance supprimée');
-      return;
-    }
-
-    setChoixSerie({
-      titre: 'Supprimer la séance',
-      futures,
-      seanceRefId: seance.id,
-      optionsDisponibles: optionsPorteePourAction({ type: 'supprimer' }),
-      onUnique: async () => {
-        if (await executerOperations([planSupprimerUnique(seance)], modifierSeance, supprimerSeance) === 0) return;
-        toast.success('Séance supprimée');
-      },
-      onSerie: async () => {
-        const nb = await executerOperations(planSupprimerSerie(futures), modifierSeance, supprimerSeance);
-        if (nb === 0) return;
-        toast.success(`${nb} séances supprimées`);
-      },
-      onSelection: async (ids) => {
-        const plan = planActionSurSelection(seances, ids, { type: 'supprimer' });
-        if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
-        const nb = await executerOperations(plan.operations, modifierSeance, supprimerSeance);
-        if (nb === 0) return;
-        toast.success(`${nb} séance${nb > 1 ? 's' : ''} supprimée${nb > 1 ? 's' : ''}`);
-      },
-    });
-  }
-
-  // Chemin non atteignable dans ModalEditSeance (etapeReport figé à false,
-  // voir ModalEditSeance.tsx) — répliqué pour la parité d'API avec
-  // AgendaV2Page.tsx, jamais réellement invoqué en pratique.
-  async function handleReporterSeance(seance: Seance, nouvelleDate: string) {
-    const ok = await modifierSeance(seance.id, { statut: 'reportee' });
-    if (!ok) return;
-    const participant = participantMap.get(seance.participantId);
-    await creerSeance({
-      participantId: seance.participantId,
-      contratId: seance.contratId,
-      type: seance.type,
-      date: nouvelleDate,
-      heureDebut: seance.heureDebut,
-      heureFin: seance.heureFin,
-      dureeMinutes: seance.dureeMinutes,
-      statut: 'planifiee',
-      notes: `Reportée depuis le ${formatDateAgenda(seance.date)}`,
-      adresse: seance.adresse,
-      coordonnees: seance.coordonnees ?? (participant?.coordonnees ? { lat: participant.coordonnees.lat, lng: participant.coordonnees.lng } : undefined),
-    });
-    toast.success(`Séance reportée au ${formatDateAgenda(nouvelleDate)}`);
-  }
+  }, [ouvertParLien, retour, seanceEditee, nouvelleSeanceOuverte, choixSerie, conflitAConfirmer, categoriesOuvert, location.pathname, navigate]);
 
   return (
     <div>
@@ -682,29 +567,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
         />
       )}
 
-      {choixSerie && (
-        <ModalChoixSerie
-          titre={choixSerie.titre}
-          futures={choixSerie.futures}
-          seanceRefId={choixSerie.seanceRefId}
-          optionsDisponibles={choixSerie.optionsDisponibles}
-          avertissementSerie={choixSerie.avertissementSerie}
-          loading={choixSerieLoading}
-          onUnique={async () => {
-            setChoixSerieLoading(true);
-            try { await choixSerie.onUnique(); } finally { setChoixSerieLoading(false); setChoixSerie(null); }
-          }}
-          onSerie={async () => {
-            setChoixSerieLoading(true);
-            try { await choixSerie.onSerie(); } finally { setChoixSerieLoading(false); setChoixSerie(null); }
-          }}
-          onSelection={async (ids) => {
-            setChoixSerieLoading(true);
-            try { await choixSerie.onSelection(ids); } finally { setChoixSerieLoading(false); setChoixSerie(null); }
-          }}
-          onCancel={() => setChoixSerie(null)}
-        />
-      )}
+      <FenetresActions actions={actions} />
     </div>
   );
 }

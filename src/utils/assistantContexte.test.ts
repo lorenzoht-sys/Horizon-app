@@ -39,7 +39,7 @@ describe('formatContratContexte', () => {
     const texte = formatContratContexte(contrat(), { realisees: 10, aVenir: 14, total: 24 });
     expect(texte).toContain('Statut : Actif');
     expect(texte).toContain('45 min, 2 séances/semaine');
-    expect(texte).toContain('Progression : 10 / 24 séances réalisées');
+    expect(texte).toContain('Progression : 10 séances réalisées, 14 planifiées');
     expect(texte).not.toContain('⚠️');
   });
 

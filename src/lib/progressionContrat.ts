@@ -36,14 +36,10 @@ export function progressionContrat(
   return { realisees, aVenir, total: realisees + aVenir };
 }
 
-/** Part réalisée, de 0 à 1 (0 quand rien n'est prévu). */
-export function ratioProgression(p: ProgressionContrat): number {
-  return p.total > 0 ? p.realisees / p.total : 0;
-}
-
-/** « 6 / 14 séances réalisées », « 1 / 1 séance réalisée » (accord sur le total, comme on le lit). */
+/** « 6 séances réalisées, 8 planifiées ». Pas de « 6 / 14 » : le total n'est que ce qui est déjà placé. */
 export function libelleProgression(p: ProgressionContrat): string {
-  return `${p.realisees} / ${p.total} ${p.total > 1 ? 'séances réalisées' : 'séance réalisée'}`;
+  const faites = `${p.realisees} ${p.realisees > 1 ? 'séances réalisées' : 'séance réalisée'}`;
+  return p.aVenir > 0 ? `${faites}, ${p.aVenir} planifiée${p.aVenir > 1 ? 's' : ''}` : faites;
 }
 
 /** Lignes `seances (contrat_id, statut)` lues en base → forme attendue par progressionContrat. */

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   filtrerBeneficiaires, libelleFiltreZones, construireEvenementsCalendrier, nomBeneficiaireDe,
-  messageConflitSerie, messageCreneauOccupe, evenementFantome, styleCreneau, styleEvenementCalendrier,
+  messageConflits, evenementFantome, styleCreneau, styleEvenementCalendrier,
   seancesACreerDepuisDepot, titreSemaine, messageSeancesPlanifiees, seanceReportee, contratDeSeance,
 } from './agendaV2';
 import type { CalEvent } from './agendaCommun';
@@ -123,17 +123,12 @@ describe('nomBeneficiaireDe', () => {
 });
 
 describe('messages', () => {
-  it('conflit de série', () => {
+  it('conflits à confirmer : une date, plusieurs, liste écourtée', () => {
     const map = new Map([[ALICE.id, ALICE]]);
-    expect(messageConflitSerie([{ date: '2026-10-05', occupePar: 'p1' }], map))
-      .toBe('Action annulée — conflit sur 1 semaine : 5 oct. 2026 (occupé par Alice)');
-    expect(messageConflitSerie([{ date: '2026-10-05', occupePar: 'p1' }, { date: '2026-10-12', occupePar: 'x' }], map))
-      .toBe('Action annulée — conflit sur 2 semaines : 5 oct. 2026 (occupé par Alice), 12 oct. 2026 (occupé par une autre séance)');
-  });
-
-  it('créneau occupé', () => {
-    expect(messageCreneauOccupe(seance(), ALICE)).toBe('Créneau déjà occupé par Alice M. (09:00–09:45) — déplacement annulé.');
-    expect(messageCreneauOccupe(seance(), undefined)).toBe('Créneau déjà occupé par une autre séance (09:00–09:45) — déplacement annulé.');
+    expect(messageConflits([{ date: '2026-10-05', occupePar: 'p1' }], map)).toBe('Ce créneau est déjà pris le 5 oct. 2026 (Alice).');
+    expect(messageConflits([{ date: '2026-10-05', occupePar: 'p1' }, { date: '2026-10-12', occupePar: 'x' }], map))
+      .toBe('Le créneau est déjà pris à 2 dates : 5 oct. 2026 (Alice), 12 oct. 2026 (une autre séance).');
+    expect(messageConflits(Array.from({ length: 7 }, () => ({ date: '2026-10-05', occupePar: 'p1' })), map)).toMatch(/ et 2 autres\.$/);
   });
 
   it('séances planifiées', () => {

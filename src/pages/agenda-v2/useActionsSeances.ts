@@ -8,15 +8,17 @@ import {
   calculerFutures, estDeplacementNoop,
   planDeplacerUnique, planDeplacerSerie, planEditerUnique, planEditerSerie,
   planSupprimerUnique, planSupprimerSerie, planActionSurSelection, avecInfosDeLaReference, executerOperations,
-  optionsPorteePourAction, type MiseAJourSeance,
+  optionsPorteePourAction, type MiseAJourSeance, type OperationSeance, type PlanSerie,
 } from '../../lib/planificationManuelle';
 import { formatDate, type CalEvent, type DropPendant, type ChoixSerie } from '../../lib/agendaCommun';
 import {
-  messageConflitSerie, messageCreneauOccupe, seancesACreerDepuisDepot, messageSeancesPlanifiees, seanceReportee,
+  messageConflits, seancesACreerDepuisDepot, messageSeancesPlanifiees, seanceReportee,
 } from '../../lib/agendaV2';
 import type { Seance, Participant } from '../../types';
 
-// Actions d'écriture sur les séances de l'agenda desktop (création après
+// Une seule règle pour l'ordinateur et le téléphone depuis le 23/12/2026 (EcranAgenda en gardait une copie).
+//
+// Actions d'écriture sur les séances de l'agenda (création après
 // dépôt, déplacement, édition, restauration, suppression, report), sorties
 // d'AgendaV2Page.tsx en décembre 2026 (lots Q-11/Q-71) sans changement.
 //
@@ -31,6 +33,9 @@ import type { Seance, Participant } from '../../types';
 // dans modifierSeance/supprimerSeance de useAgenda). Aucun INSERT possible sur
 // ce chemin : OperationSeance n'a pas de variante 'create'.
 
+/** Conflits à confirmer avant d'écrire : `confirmer` fait l'action quand même. */
+interface ConflitAConfirmer { message: string; confirmer: () => Promise<void> }
+
 type Agenda = ReturnType<typeof useAgenda>;
 
 interface Options extends Pick<Agenda, 'seances' | 'bulkCreerSeances' | 'modifierSeance' | 'supprimerSeance' | 'creerSeance'> {
@@ -44,8 +49,25 @@ export function useActionsSeances({
   const [choixSerie, setChoixSerie] = useState<ChoixSerie | null>(null);
   const [choixSerieLoading, setChoixSerieLoading] = useState(false);
 
-  function toastConflitSerie(conflits: { date: string; occupePar: string }[]) {
-    toast.error(messageConflitSerie(conflits, participantMap));
+  const [conflitAConfirmer, setConflitAConfirmer] = useState<ConflitAConfirmer | null>(null);
+
+  /** Exécute le plan, ou présente ses conflits et le refait sans les bloquer si le praticien confirme. */
+  async function appliquerPlan(
+    planifier: (accepterConflits: boolean) => PlanSerie,
+    message: (nb: number) => string,
+    completer: (ops: OperationSeance[]) => OperationSeance[] = ops => ops,
+    accepterConflits = false,
+  ) {
+    const plan = planifier(accepterConflits);
+    if (!plan.ok) {
+      setConflitAConfirmer({
+        message: messageConflits(plan.conflits, participantMap),
+        confirmer: () => appliquerPlan(planifier, message, completer, true),
+      });
+      return;
+    }
+    const nb = await executerOperations(completer(plan.operations), modifierSeance, supprimerSeance);
+    if (nb > 0) toast.success(message(nb));
   }
 
   async function handleConfirmerCreation(heureDebut: string, duree: number, datesExclues: string[], seulementCeJour: boolean) {
@@ -87,18 +109,15 @@ export function useActionsSeances({
     const jourLabel = nouvelleDateObj.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' });
     const futures = calculerFutures(seances, s);
 
-    // Contrairement à FrisePlanningJour (grille jour-de-semaine), rien ne
-    // bloque encore le dépôt avant ce point sur un calendrier daté — le
-    // conflit est donc vérifié ici, avant toute écriture.
-    const deplacerUnique = async () => {
-      const conflit = trouveChevauchement(seances, { date: nouvelleDate, heureDebut, heureFin }, s.id);
-      if (conflit) {
-        toast.error(messageCreneauOccupe(conflit, participantMap.get(conflit.participantId)));
-        return;
-      }
-      if (await executerOperations([planDeplacerUnique(s, nouvelleDate, heureDebut, heureFin)], modifierSeance, supprimerSeance) === 0) return;
-      toast.success(`Séance déplacée au ${jourLabel} ${heureDebut}`);
-    };
+    const deplacerUnique = () => appliquerPlan(
+      force => {
+        const conflit = force ? null : trouveChevauchement(seances, { date: nouvelleDate, heureDebut, heureFin }, s.id);
+        return conflit
+          ? { ok: false, conflits: [{ date: nouvelleDate, occupePar: conflit.participantId }] }
+          : { ok: true, operations: [planDeplacerUnique(s, nouvelleDate, heureDebut, heureFin)] };
+      },
+      () => `Séance déplacée au ${jourLabel} ${heureDebut}`,
+    );
 
     if (futures.length <= 1) {
       await deplacerUnique();
@@ -112,20 +131,14 @@ export function useActionsSeances({
       seanceRefId: s.id,
       optionsDisponibles: optionsPorteePourAction({ type: 'deplacer', dowCible, heureDebut }),
       onUnique: deplacerUnique,
-      onSerie: async () => {
-        const plan = planDeplacerSerie(seances, futures, dowCible, heureDebut);
-        if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
-        const nb = await executerOperations(plan.operations, modifierSeance, supprimerSeance);
-        if (nb === 0) return;
-        toast.success(`${nb} séances déplacées au ${jourLabel} ${heureDebut}`);
-      },
-      onSelection: async (ids) => {
-        const plan = planActionSurSelection(seances, ids, { type: 'deplacer', dowCible, heureDebut });
-        if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
-        const nb = await executerOperations(plan.operations, modifierSeance, supprimerSeance);
-        if (nb === 0) return;
-        toast.success(`${nb} séance${nb > 1 ? 's' : ''} déplacée${nb > 1 ? 's' : ''} au ${jourLabel} ${heureDebut}`);
-      },
+      onSerie: () => appliquerPlan(
+        force => planDeplacerSerie(seances, futures, dowCible, heureDebut, force),
+        nb => `${nb} séances déplacées au ${jourLabel} ${heureDebut}`,
+      ),
+      onSelection: ids => appliquerPlan(
+        force => planActionSurSelection(seances, ids, { type: 'deplacer', dowCible, heureDebut }, force),
+        nb => `${nb} séance${nb > 1 ? 's' : ''} déplacée${nb > 1 ? 's' : ''} au ${jourLabel} ${heureDebut}`,
+      ),
     });
   }
 
@@ -155,20 +168,16 @@ export function useActionsSeances({
       // planificationManuelle.ts) — inchangé pour les autres statuts.
       optionsDisponibles: optionsPorteePourAction({ type: 'editer', dowCible, updates }),
       onUnique: enregistrerUnique,
-      onSerie: async () => {
-        const plan = planEditerSerie(seances, futures, dowCible, updates);
-        if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
-        const nb = await executerOperations(avecInfosDeLaReference(plan.operations, seance.id, updates), modifierSeance, supprimerSeance);
-        if (nb === 0) return;
-        toast.success(`${nb} séances modifiées`);
-      },
-      onSelection: async (ids) => {
-        const plan = planActionSurSelection(seances, ids, { type: 'editer', dowCible, updates });
-        if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
-        const nb = await executerOperations(avecInfosDeLaReference(plan.operations, seance.id, updates), modifierSeance, supprimerSeance);
-        if (nb === 0) return;
-        toast.success(`${nb} séance${nb > 1 ? 's' : ''} modifiée${nb > 1 ? 's' : ''}`);
-      },
+      onSerie: () => appliquerPlan(
+        force => planEditerSerie(seances, futures, dowCible, updates, force),
+        nb => `${nb} séances modifiées`,
+        ops => avecInfosDeLaReference(ops, seance.id, updates),
+      ),
+      onSelection: ids => appliquerPlan(
+        force => planActionSurSelection(seances, ids, { type: 'editer', dowCible, updates }, force),
+        nb => `${nb} séance${nb > 1 ? 's' : ''} modifiée${nb > 1 ? 's' : ''}`,
+        ops => avecInfosDeLaReference(ops, seance.id, updates),
+      ),
     });
   }
 
@@ -212,13 +221,10 @@ export function useActionsSeances({
         if (nb === 0) return;
         toast.success(`${nb} séances supprimées`);
       },
-      onSelection: async (ids) => {
-        const plan = planActionSurSelection(seances, ids, { type: 'supprimer' });
-        if (!plan.ok) { toastConflitSerie(plan.conflits); return; }
-        const nb = await executerOperations(plan.operations, modifierSeance, supprimerSeance);
-        if (nb === 0) return;
-        toast.success(`${nb} séance${nb > 1 ? 's' : ''} supprimée${nb > 1 ? 's' : ''}`);
-      },
+      onSelection: ids => appliquerPlan(
+        () => planActionSurSelection(seances, ids, { type: 'supprimer' }),
+        nb => `${nb} séance${nb > 1 ? 's' : ''} supprimée${nb > 1 ? 's' : ''}`,
+      ),
     });
   }
 
@@ -237,6 +243,7 @@ export function useActionsSeances({
 
   return {
     dropPendant, setDropPendant, choixSerie, setChoixSerie, choixSerieLoading, setChoixSerieLoading,
+    conflitAConfirmer, setConflitAConfirmer,
     handleConfirmerCreation, handleEventDrop, handleEnregistrerSeance, handleRestaurerSeance,
     handleSupprimerSeance, handleReporterSeance,
   };

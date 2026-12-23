@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { libelleProgression, progressionContrat, ratioProgression } from './progressionContrat';
+import { libelleProgression, progressionContrat } from './progressionContrat';
 import type { StatutSeance } from '../types';
 
 const s = (contratId: string | undefined, statut: StatutSeance) => ({ contratId, statut });
@@ -27,11 +27,9 @@ describe('progressionContrat', () => {
       .toEqual({ realisees: 2, aVenir: 0, total: 2 });
   });
 
-  it('ratio et libellé', () => {
-    expect(ratioProgression({ realisees: 0, aVenir: 0, total: 0 })).toBe(0);
-    expect(ratioProgression({ realisees: 3, aVenir: 1, total: 4 })).toBe(0.75);
-    expect(libelleProgression({ realisees: 3, aVenir: 1, total: 4 })).toBe('3 / 4 séances réalisées');
-    expect(libelleProgression({ realisees: 1, aVenir: 0, total: 1 })).toBe('1 / 1 séance réalisée');
-    expect(libelleProgression({ realisees: 0, aVenir: 2, total: 2 })).toBe('0 / 2 séances réalisées');
+  it('libellé : jamais une fraction, le total n’est que ce qui est déjà placé', () => {
+    expect(libelleProgression({ realisees: 3, aVenir: 1, total: 4 })).toBe('3 séances réalisées, 1 planifiée');
+    expect(libelleProgression({ realisees: 1, aVenir: 0, total: 1 })).toBe('1 séance réalisée');
+    expect(libelleProgression({ realisees: 0, aVenir: 2, total: 2 })).toBe('0 séance réalisée, 2 planifiées');
   });
 });
