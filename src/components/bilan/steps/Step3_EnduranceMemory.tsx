@@ -52,12 +52,12 @@ function CardHeader({ title, subtitle, badge, children }: {
   title: string; subtitle: string; badge?: BadgeInfo | null; children?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between mb-4">
+    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 mb-4">
       <div className="min-w-0">
         <h3 className="text-[15px] font-medium text-dark">{title}</h3>
         <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>
       </div>
-      <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {badge && <BadgeResultat {...badge} />}
         {children}
       </div>
