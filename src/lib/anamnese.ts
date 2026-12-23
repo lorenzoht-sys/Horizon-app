@@ -7,7 +7,7 @@ import { MOMENTS_PRISE_LABELS, TYPES_ANTECEDENT_LABELS } from '../types';
 // formulaire de contrat (ContratNouveauPage.tsx), pour proposer exactement
 // le même choix aux deux endroits et permettre le préremplissage automatique
 // de l'un depuis l'autre.
-export interface OptionFrequence {
+interface OptionFrequence {
   key: string;
   label: string;
   nbSeancesSemaine: number;

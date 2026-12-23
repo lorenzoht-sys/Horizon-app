@@ -133,6 +133,27 @@ export function useAgenda() {
     return true;
   }
 
+  /**
+   * Retire des séances précises (changement de jours, suppression d'un contrat). Filtre explicite à chaque lot :
+   * ces identifiants ET statut = 'planifiee' (réalisée ou annulée entre-temps, une séance n'est pas touchée).
+   */
+  async function retirerPlanifiees(ids: readonly string[]): Promise<boolean> {
+    const retirees = new Set<string>();
+    let echec = false;
+    for (let i = 0; i < ids.length && !echec; i += 50) {
+      const { data, error } = await supabase.from('seances').delete().in('id', ids.slice(i, i + 50)).eq('statut', 'planifiee').select('id');
+      if (error) { console.error('Erreur retrait de séances:', error); toast.error(messageErreurSeance(error)); echec = true; }
+      for (const r of (data ?? []) as { id: string }[]) retirees.add(r.id);
+    }
+    setSeances(prev => prev.filter(s => !retirees.has(s.id)));
+    return !echec;
+  }
+
+  /** La base détache les séances d'un contrat supprimé (ON DELETE SET NULL) : l'écran fait de même. */
+  function detacherDuContrat(contratId: string) {
+    setSeances(prev => prev.map(s => s.contratId === contratId ? { ...s, contratId: undefined } : s));
+  }
+
   // Retire un bilan automatique SEULEMENT s'il l'est encore en base
   // (2026-11-11). La liste en mémoire peut avoir un temps de retard : un bilan
   // tout juste déplacé à la main est déjà « le sien » en base (bilan_auto =
@@ -188,6 +209,8 @@ export function useAgenda() {
     marquerRealiseesEnGroupe,
     supprimerSeance,
     supprimerBilanAuto,
+    retirerPlanifiees,
+    detacherDuContrat,
     retirerPlanifieesLocales,
     seancesDuJour,
     detecterConflits,

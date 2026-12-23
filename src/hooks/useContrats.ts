@@ -9,6 +9,7 @@ import { listerMesContrats } from '../lib/acces/mesDonnees';
 import { contratsARenouveler as calculerContratsARenouveler } from '../lib/contratsARenouveler';
 import { dateCivileParis } from '../lib/tarifsContrats';
 import { colonnesDuRythme, type Rythme } from '../lib/rythmeContrat';
+import { erreurEcriture } from '../lib/ecritureCiblee';
 
 interface CreerContratData {
   participantId: string;
@@ -95,9 +96,11 @@ export function useContrats() {
     return rythme?.source === 'agenda' ? (colonnesDuRythme(rythme) ?? {}) : {};
   }
   function patchRythme(rythme?: Rythme): Partial<Contrat> {
-    const cols = rythme?.source === 'agenda' ? colonnesDuRythme(rythme) : null;
-    if (!cols) return {};
-    return {
+    return rythme?.source === 'agenda' ? champsDuRythme(rythme) : {};
+  }
+  function champsDuRythme(rythme: Rythme): Partial<Contrat> {
+    const cols = colonnesDuRythme(rythme);
+    return cols === null ? {} : {
       joursFixe: cols.jours_fixe, dureesSeances: cols.durees_seances, nbSeancesSemaine: cols.nb_seances_semaine,
       heureDebut: cols.heure_debut, dureeMinutes: cols.duree_minutes,
     };
@@ -178,6 +181,14 @@ export function useContrats() {
     return true;
   }
 
+  /** Nouveaux jours, heures ou fréquence, choisis par le praticien (voir lib/changementRythme.ts pour les séances). */
+  async function changerRythme(id: string, rythme: Rythme, periodicite: PeriodiciteContrat): Promise<boolean> {
+    const { data, error } = await supabase.from('contrats').update({ ...colonnesDuRythme(rythme), periodicite }).eq('id', id).select(COLONNES_LUES).single();
+    if (error) { console.error('Erreur changement de rythme:', error); toast.error('Erreur : ' + error.message); return false; }
+    appliquerLu(id, data, { ...champsDuRythme(rythme), periodicite });
+    return true;
+  }
+
   /** null = revenir au choix du profil de facturation. Mise à jour ciblée, hors contratToDb. */
   async function modifierPresentationFacture(id: string, presentationFacture: 'detaillee' | 'globale' | null): Promise<boolean> {
     const { error } = await supabase.from('contrats').update({ presentation_facture: presentationFacture }).eq('id', id);
@@ -186,10 +197,17 @@ export function useContrats() {
     return true;
   }
 
-  async function supprimerContrat(id: string) {
-    const { error } = await supabase.from('contrats').delete().eq('id', id);
-    if (error) { console.error('Erreur suppression contrat:', error); toast.error('Erreur : ' + error.message); return; }
+  /** Vrai si le contrat a bien été supprimé ; sinon la raison a été affichée. */
+  async function supprimerContrat(id: string): Promise<boolean> {
+    const error = erreurEcriture(await supabase.from('contrats').delete().eq('id', id).select('id'));
+    if (error) {
+      console.error('Erreur suppression contrat:', error);
+      // 23503 : une facture, même en brouillon, tient au contrat (factures_contrat_id_fkey).
+      toast.error(error.code === '23503' ? 'Ce contrat a des factures ou des brouillons : il ne peut pas être supprimé. Utilisez « Terminer ».' : 'Erreur : ' + error.message);
+      return false;
+    }
     setContrats(prev => prev.filter(c => c.id !== id));
+    return true;
   }
 
   function contratsDeParticipant(participantId: string): Contrat[] {
@@ -225,6 +243,7 @@ export function useContrats() {
     prolongerContrat,
     modifierDateFin,
     modifierPresentationFacture,
+    changerRythme,
     supprimerContrat,
     contratsDeParticipant,
     contratActifDeParticipant,

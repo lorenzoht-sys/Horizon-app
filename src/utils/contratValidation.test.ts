@@ -7,7 +7,6 @@ function donnees(overrides: Partial<DonneesValidationContrat> = {}): DonneesVali
     dureeIndeterminee: false,
     dateFin: '2027-01-01',
     joursFixe: ['lun', 'mer', 'ven'],
-    nbSeancesSemaine: 3,
     ...overrides,
   };
 }
@@ -34,11 +33,6 @@ describe('validerNouveauContrat', () => {
 
   it('refuse un contrat sans aucun jour de séance sélectionné', () => {
     const erreur = validerNouveauContrat(donnees({ joursFixe: [] }));
-    expect(erreur).not.toBeNull();
-  });
-
-  it('refuse un nombre de jours différent de la fréquence choisie', () => {
-    const erreur = validerNouveauContrat(donnees({ joursFixe: ['lun', 'mer'], nbSeancesSemaine: 3 }));
     expect(erreur).not.toBeNull();
   });
 

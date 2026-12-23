@@ -8,25 +8,19 @@ import PageWrapper from '../components/layout/PageWrapper';
 import { ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { calculerNbSeancesEstime, calculerDateFinParFrequence, trouveChevauchements, CYCLE_SEMAINES } from '../utils/horaires';
+import AvertissementConflits from '../components/contrat/AvertissementConflits';
+import ChoixRythme from '../components/contrat/ChoixRythme';
+import type { PeriodiciteContrat } from '../types';
 import { validerNouveauContrat } from '../utils/contratValidation';
-import { getOrganisation, OPTIONS_FREQUENCE, trouverOptionFrequence, type OptionFrequence } from '../lib/anamnese';
+import { getOrganisation, trouverOptionFrequence } from '../lib/anamnese';
 import { getTrousRecurrents } from '../lib/analyse-tournee';
 import { aujourdhui, ajouterMois, ajouterAns } from '../lib/dates';
-import { seancesNouveauContrat, trierJours, versSeancesAgenda, type Horaire, type JourSeance } from '../lib/seancesNouveauContrat';
+import { JOURS_SEANCE, seancesNouveauContrat, trierJours, versSeancesAgenda, type Horaire, type JourSeance } from '../lib/seancesNouveauContrat';
 import { contratsEnContinuite } from '../lib/prolongationContrat';
 
 const JOURS_DISPO_LIST = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'] as const;
-const FREQUENCE_DEFAUT = OPTIONS_FREQUENCE[1]; // 2 séances/semaine
 
 const HEURE_DEFAUT = '09:00';
-const DUREES = [30, 45, 60, 90, 120];
-
-// Jours de séance : clé persistée (contrats.jours_fixe) + libellé affiché.
-const JOURS_SEANCE_OPTIONS: { key: JourSeance; label: string; nom: string }[] = [
-  { key: 'lun', label: 'Lun', nom: 'Lundi' }, { key: 'mar', label: 'Mar', nom: 'Mardi' }, { key: 'mer', label: 'Mer', nom: 'Mercredi' },
-  { key: 'jeu', label: 'Jeu', nom: 'Jeudi' }, { key: 'ven', label: 'Ven', nom: 'Vendredi' }, { key: 'sam', label: 'Sam', nom: 'Samedi' },
-  { key: 'dim', label: 'Dim', nom: 'Dimanche' },
-];
 
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
@@ -51,9 +45,13 @@ export default function ContratNouveauPage() {
   const joursDispoLabels = JOURS_DISPO_LIST.filter(j => (organisation?.joursDisponibles ?? []).includes(j));
 
   const [mode, setMode] = useState<ModePeriode>('duree');
-  const [frequence, setFrequence] = useState<OptionFrequence>(FREQUENCE_DEFAUT);
-  const nbSeancesSemaine = frequence.nbSeancesSemaine;
-  const periodicite = frequence.periodicite;
+  const [periodicite, setPeriodicite] = useState<PeriodiciteContrat>('semaine');
+  // Jours de séance, obligatoires. Persistés sur contrats.jours_fixe : repli du renouvellement automatique
+  // (api/_lib/renouvellementContrats.ts) quand l'agenda ne dit rien de net.
+  const [joursSelectionnes, setJoursSelectionnes] = useState<JourSeance[]>([]);
+  const souhait = organisation ? trouverOptionFrequence(organisation.nbSeancesSemaine, organisation.periodicite) : undefined;
+  // Avant le choix des jours, l'estimation s'appuie sur le souhait noté sur la fiche.
+  const nbSeancesSemaine = joursSelectionnes.length || souhait?.nbSeancesSemaine || 1;
   // Taux hebdomadaire effectif — dilué pour un cycle de 2/3 semaines (1 séance
   // toutes les 2 semaines = 0.5/semaine) ; utilisé pour les estimations de
   // durée/nombre de séances, qui raisonnent en taux par semaine.
@@ -79,21 +77,10 @@ export default function ContratNouveauPage() {
   // laissait ses premières séances sans facture (factures d'octobre manquantes).
   const [tarifSeance, setTarifSeance] = useState('');
   const [fraisDeplacement, setFraisDeplacement] = useState('0');
-  // Jours de séance — obligatoire, même longueur que nbSeancesSemaine (voir
-  // validerNouveauContrat). Persisté sur contrats.jours_fixe : source
-  // exclusive du motif hebdomadaire pour le renouvellement automatique
-  // (api/_lib/renouvellementContrats.ts), jamais déduit des séances générées.
-  const [joursSelectionnes, setJoursSelectionnes] = useState<JourSeance[]>([]);
-
-  function toggleJour(jour: JourSeance) {
-    setJoursSelectionnes(prev => prev.includes(jour) ? prev.filter(j => j !== jour) : [...prev, jour]);
-  }
-
-  // Préremplit la fréquence et les durées depuis les préférences saisies sur la fiche patient.
+  // Préremplit le retour et les durées depuis les préférences saisies sur la fiche patient.
   useEffect(() => {
     if (!organisation) return;
-    const match = trouverOptionFrequence(organisation.nbSeancesSemaine, organisation.periodicite);
-    if (match) setFrequence(match);
+    if (organisation.periodicite) setPeriodicite(organisation.periodicite);
 
     const duree = organisation.dureesSeances?.[0] ?? parseInt(String(organisation.dureeSeance ?? ''), 10);
     if (duree) setDureeParDefaut(duree);
@@ -118,7 +105,7 @@ export default function ContratNouveauPage() {
 
   const jours = trierJours(joursSelectionnes);
   function horaireDe(jour: JourSeance): Horaire {
-    const creneau = creneauxParJour[JOURS_SEANCE_OPTIONS.find(j => j.key === jour)?.label ?? '']?.[0];
+    const creneau = creneauxParJour[JOURS_SEANCE.find(j => j.key === jour)?.label ?? '']?.[0];
     return { heureDebut: creneau?.debut ?? HEURE_DEFAUT, dureeMinutes: dureeParDefaut, ...horairesSaisis[jour] };
   }
   const changerHoraire = (jour: JourSeance, h: Partial<Horaire>) =>
@@ -153,7 +140,6 @@ export default function ContratNouveauPage() {
       dureeIndeterminee,
       dateFin,
       joursFixe: joursSelectionnes,
-      nbSeancesSemaine,
     });
     if (erreurValidation) {
       toast.error(erreurValidation);
@@ -351,93 +337,10 @@ export default function ContratNouveauPage() {
             </div>
           </div>
 
-          {/* Fréquence */}
           <div>
-            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
-              Fréquence *
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {OPTIONS_FREQUENCE.map(opt => {
-                const selected = frequence.key === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    onClick={() => setFrequence(opt)}
-                    className="px-4 py-2.5 rounded-xl text-sm font-semibold border-2 transition-colors text-left"
-                    style={{
-                      borderColor: selected ? '#2BBFBF' : '#D1D5DB',
-                      background: selected ? '#2BBFBF' : 'white',
-                      color: selected ? 'white' : '#374151',
-                    }}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Jours de séance — obligatoire, même longueur que la fréquence
-              choisie (voir validerNouveauContrat). Persisté sur
-              contrats.jours_fixe : seule source du motif hebdomadaire pour
-              le renouvellement automatique (api/_lib/renouvellementContrats.ts). */}
-          <div>
-            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
-              Jours de séance *
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {JOURS_SEANCE_OPTIONS.map(j => {
-                const selected = joursSelectionnes.includes(j.key);
-                return (
-                  <button
-                    key={j.key}
-                    type="button"
-                    onClick={() => toggleJour(j.key)}
-                    className="px-3.5 py-2 rounded-xl text-sm font-semibold border-2 transition-colors"
-                    style={{
-                      borderColor: selected ? '#2BBFBF' : '#D1D5DB',
-                      background: selected ? '#2BBFBF' : 'white',
-                      color: selected ? 'white' : '#374151',
-                    }}
-                  >
-                    {j.label}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-xs mt-2" style={{ color: joursSelectionnes.length === nbSeancesSemaine ? '#9CA3AF' : '#B45309' }}>
-              {joursSelectionnes.length} / {nbSeancesSemaine} jour{nbSeancesSemaine > 1 ? 's' : ''} sélectionné{joursSelectionnes.length > 1 ? 's' : ''}
-              {joursSelectionnes.length !== nbSeancesSemaine && ` — sélectionnez exactement ${nbSeancesSemaine} jour${nbSeancesSemaine > 1 ? 's' : ''} (fréquence choisie)`}
-            </p>
-          </div>
-
-          {/* Horaire de chaque jour : une séance peut être plus longue, ou à une autre heure, qu'une autre */}
-          <div>
-            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Horaires</div>
-            {jours.length === 0 ? (
-              <p className="text-sm text-gray-500">Choisissez les jours ci-dessus pour régler l'heure de chacun.</p>
-            ) : (
-              <div className="space-y-2">
-                {jours.map(jour => {
-                  const h = horaireDe(jour);
-                  const nom = JOURS_SEANCE_OPTIONS.find(j => j.key === jour)?.nom ?? jour;
-                  return (
-                    <div key={jour} className="grid grid-cols-[4.75rem_1fr_6.25rem] items-center gap-2">
-                      <span className="text-sm font-semibold text-dark">{nom}</span>
-                      <input type="time" required aria-label={`Heure du ${nom.toLowerCase()}`} value={h.heureDebut}
-                        onChange={e => changerHoraire(jour, { heureDebut: e.target.value })}
-                        className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary" />
-                      <select aria-label={`Durée du ${nom.toLowerCase()}`} value={h.dureeMinutes}
-                        onChange={e => changerHoraire(jour, { dureeMinutes: Number(e.target.value) })}
-                        className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-primary">
-                        {[...new Set([...DUREES, h.dureeMinutes])].sort((a, b) => a - b).map(d => <option key={d} value={d}>{d} min</option>)}
-                      </select>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            {souhait && <p className="text-sm text-gray-600 mb-3">Souhait noté sur la fiche : <strong>{souhait.label}</strong>.</p>}
+            <ChoixRythme periodicite={periodicite} jours={jours} horaireDe={horaireDe}
+              onPeriodicite={setPeriodicite} onJours={setJoursSelectionnes} onHoraire={changerHoraire} />
             <label className="flex items-start gap-2.5 cursor-pointer mt-4">
               <input type="checkbox" checked={placerSeances} onChange={e => setPlacerSeances(e.target.checked)} className="w-4 h-4 mt-0.5 accent-primary" />
               <span className="text-sm text-gray-700">
@@ -484,8 +387,8 @@ export default function ContratNouveauPage() {
           <div className="bg-primary/5 border border-primary/10 rounded-xl p-4 space-y-1 text-sm">
             <div className="font-semibold text-dark mb-2">Récapitulatif</div>
             <div className="text-gray-700">
-              📅 <strong>{frequence.label}</strong>
-              {placerSeances && jours.length === nbSeancesSemaine
+              📅 <strong>{periodicite === 'semaine' ? `${pluriel(nbSeancesSemaine, 'séance')} par semaine` : `1 séance toutes les ${CYCLE_SEMAINES[periodicite]} semaines`}</strong>
+              {placerSeances && jours.length > 0
                 ? ` — ${pluriel(seancesAPlacer.length, 'séance')} dans l'agenda`
                 : nbSeances > 0 && ` — environ ${nbSeances} séances sur la période`}
             </div>
@@ -496,7 +399,7 @@ export default function ContratNouveauPage() {
             </div>
             <div className="text-gray-600">
               🗓 {jours.length > 0
-                ? jours.map(j => { const h = horaireDe(j); return `${JOURS_SEANCE_OPTIONS.find(o => o.key === j)?.nom.toLowerCase()} ${h.heureDebut} (${h.dureeMinutes} min)`; }).join(', ')
+                ? jours.map(j => { const h = horaireDe(j); return `${JOURS_SEANCE.find(o => o.key === j)?.nom.toLowerCase()} ${h.heureDebut} (${h.dureeMinutes} min)`; }).join(', ')
                 : 'Aucun jour choisi'}
             </div>
           </div>
@@ -509,11 +412,11 @@ export default function ContratNouveauPage() {
                 Un second contrat sur le même mois donne <strong>deux factures</strong> pour ce mois.
               </p>
               <p className="text-gray-600 text-xs">
-                Pour continuer le suivi (nouvelle durée, nouveau tarif, autre fréquence), prolongez plutôt le contrat existant : bouton « Prolonger » dans l'onglet Contrats.
+                Pour continuer le suivi, gardez plutôt le contrat existant : dans l'onglet Contrats, « Prolonger » change sa durée ou son tarif, « Changer les jours » son rythme.
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <Link to={`/participant/${id}?onglet=contrats`} className="text-xs font-semibold text-primary hover:underline">
-                  Prolonger le contrat existant
+                  Ouvrir le contrat existant
                 </Link>
                 <label className="flex items-center gap-2 text-xs text-gray-700">
                   <input type="checkbox" checked={secondContratConfirme} onChange={e => setSecondContratConfirme(e.target.checked)} />
@@ -523,19 +426,7 @@ export default function ContratNouveauPage() {
             </div>
           )}
 
-          {conflits.length > 0 && (
-            <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 space-y-2 text-sm">
-              <p className="text-dark">
-                <strong>{pluriel(conflits.length, 'séance')}</strong> {conflits.length > 1 ? 'tombent' : 'tombe'} en même temps qu'un autre rendez-vous
-                (la première : {new Date(conflits[0].creneau.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {conflits[0].existante.heureDebut.slice(0, 5)}).
-                {placerConflits ? ' Vous les placez quand même.' : ` ${conflits.length > 1 ? 'Elles ne seront pas placées' : 'Elle ne sera pas placée'}.`}
-              </p>
-              <label className="flex items-center gap-2 text-xs text-gray-700">
-                <input type="checkbox" checked={placerConflits} onChange={e => setPlacerConflits(e.target.checked)} />
-                Les placer quand même
-              </label>
-            </div>
-          )}
+          <AvertissementConflits conflits={conflits} placer={placerConflits} onPlacer={setPlacerConflits} />
 
           <div className="flex gap-3 pt-2">
             <button

@@ -15,7 +15,6 @@ export interface DonneesValidationContrat {
   dateFin: string;
   /** Jours de séance sélectionnés (obligatoire, quel que soit le mode). */
   joursFixe: string[];
-  nbSeancesSemaine: number;
 }
 
 // Renvoie un message d'erreur en français (prêt à afficher) ou null si le
@@ -27,10 +26,6 @@ export function validerNouveauContrat(d: DonneesValidationContrat): string | nul
 
   if (d.joursFixe.length === 0) {
     return 'Sélectionnez au moins un jour de séance.';
-  }
-
-  if (d.joursFixe.length !== d.nbSeancesSemaine) {
-    return `Sélectionnez exactement ${d.nbSeancesSemaine} jour${d.nbSeancesSemaine > 1 ? 's' : ''} de séance (fréquence choisie).`;
   }
 
   return null;

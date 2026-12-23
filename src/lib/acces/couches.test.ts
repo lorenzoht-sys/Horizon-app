@@ -132,7 +132,6 @@ const LISTE_BLANCHE_CHANNEL = [] as const;
 // (l'équivalent de lib/patientApi.ts ou lib/structureApi.ts), donc pages et
 // composants font leur fetch eux-mêmes, en-tête d'auth compris.
 const LISTE_BLANCHE_FETCH_API = [
-  'components/participant/ContratsTab.tsx : fetch /api/seances/supprimer-planifiees',
   'components/structures/GenererCompteRenduModal.tsx : fetch /api/claude',
   'pages/AdminComptesPage.tsx : fetch /api/admin',
   'pages/AssistantPage.tsx : fetch /api/claude',
@@ -145,7 +144,6 @@ const LISTE_BLANCHE_FETCH_API = [
 // plus SectionAlertesPraticien qui passe le client en paramètre à lib/push.
 const LISTE_BLANCHE_IMPORT_CLIENT = [
   'components/DicteePostSeance.tsx : import lib/supabase',
-  'components/participant/ContratsTab.tsx : import lib/supabase',
   'components/structures/GenererCompteRenduModal.tsx : import lib/supabase',
   'pages/AdminComptesPage.tsx : import lib/supabase',
   'pages/AssistantPage.tsx : import lib/supabase',

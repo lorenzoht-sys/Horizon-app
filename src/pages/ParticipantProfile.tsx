@@ -64,9 +64,11 @@ export default function ParticipantProfile() {
   const { programmes: programmesV2, seancesAutonomesStats, loading: chargementProgrammesV2, erreurLecture: erreurProgrammes, reload: reloadProgrammesV2, createProgramme, deleteProgrammeV2 } = useProgrammeV2(id ?? '');
   const programmeActif = programmesV2.find(p => p.actif) ?? null;
   const { isMobile } = useDevice();
-  const { contrats, contratsCharges } = useContrats();
+  const contratsFiche = useContrats();
+  const { contrats, contratsCharges } = contratsFiche;
   const { structures } = useStructures();
-  const { seances } = useAgenda();
+  const agenda = useAgenda();
+  const { seances } = agenda;
   const { coursCollectifs, participations: participationsCours, loading: chargementCours } = useCoursCollectifs();
   const navigate = useNavigate();
   const settings = chargerSettingsPraticien();
@@ -305,7 +307,7 @@ export default function ParticipantProfile() {
   const contenuSuivi = (onglet: TabId) => (
     <>
       {onglet === 'contrats' && (
-        <ContratsTab participant={participant} />
+        <ContratsTab participant={participant} contratsFiche={contratsFiche} agenda={agenda} />
       )}
       {onglet === 'cours' && (
         <CoursCollectifsTab entrees={entreesCours} aujourdhui={new Date().toLocaleDateString('sv-SE')} />
