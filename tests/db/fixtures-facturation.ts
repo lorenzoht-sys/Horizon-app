@@ -62,9 +62,12 @@ export const ANNEE = 2005 + Math.floor(Math.random() * 20);
 let indexMois = 0;
 /** Un mois propre à chaque test : les contrats d'un test ne recouvrent jamais le mois d'un autre. */
 export function moisDuTest(): { periode: string; debut: string; fin: string; jour: (j: number) => string } {
-  const m = String(++indexMois).padStart(2, '0');
-  const dernier = new Date(ANNEE, indexMois, 0).getDate();
-  return { periode: `${ANNEE}-${m}-01`, debut: `${ANNEE}-${m}-01`, fin: `${ANNEE}-${m}-${dernier}`, jour: j => `${ANNEE}-${m}-${String(j).padStart(2, '0')}` };
+  // Au-delà de douze tests dans un fichier, on passe à l'année suivante (« 2007-13-01 » le 23/12/2026).
+  const annee = ANNEE + Math.floor(indexMois / 12);
+  const numero = (indexMois++ % 12) + 1;
+  const m = String(numero).padStart(2, '0');
+  const dernier = new Date(annee, numero, 0).getDate();
+  return { periode: `${annee}-${m}-01`, debut: `${annee}-${m}-01`, fin: `${annee}-${m}-${dernier}`, jour: j => `${annee}-${m}-${String(j).padStart(2, '0')}` };
 }
 
 export const MOT_DE_PASSE = `Test-${randomUUID()}`;
