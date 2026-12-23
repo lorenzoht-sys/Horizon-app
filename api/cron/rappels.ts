@@ -63,7 +63,7 @@
 // Chaque jour à 05h UTC : génère les BROUILLONS de facture du mois qui vient de se terminer pour
 // les contrats facturables qui n'en ont pas encore (un cron manqué le 1er est rattrapé le jour
 // suivant), puis notifie chaque praticien concerné (push existant, un message par praticien). Ne valide rien : la validation est un
-// geste du praticien sur l'écran « Factures à valider ». Idempotente : un contrat déjà facturé
+// geste du praticien sur l'écran « Mon mois ». Idempotente : un contrat déjà facturé
 // pour le mois n'est pas retouché. Voir api/_lib/facturationMensuelle.ts.
 
 import type { SupabaseClient } from '@supabase/supabase-js';

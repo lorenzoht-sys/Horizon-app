@@ -27,7 +27,6 @@ const BibliothequePage   = ecranALaDemande(() => import('./BibliothequePage'));
 const StatsPage          = ecranALaDemande(() => import('./StatsPage'));
 const StructuresPage    = ecranALaDemande(() => import('./StructuresPage'));
 const StructureDetail    = ecranALaDemande(() => import('./StructureDetail'));
-const FacturesAValiderPage = ecranALaDemande(() => import('./FacturesAValiderPage'));
 const FacturesPage       = ecranALaDemande(() => import('./FacturesPage'));
 const ChiffreAffairesPage = ecranALaDemande(() => import('./ChiffreAffairesPage'));
 const SuiviSeancesPage = ecranALaDemande(() => import('./SuiviSeancesPage'));
@@ -100,7 +99,7 @@ function DesktopContent({ onLogout }: { onLogout: () => void }) {
                 validées. La route est ouverte à tout praticien connecté ; la RLS n'y montre que
                 SES factures. */}
             <Route path="/factures/mois" element={<PageTransition><Suspense fallback={<Chargement />}><FacturationPage /></Suspense></PageTransition>} />
-            <Route path="/factures/a-valider" element={<PageTransition><Suspense fallback={<Chargement />}><FacturesAValiderPage /></Suspense></PageTransition>} />
+            <Route path="/factures/a-valider" element={<Navigate to="/factures/mois" replace />} />
             <Route path="/factures" element={<PageTransition><Suspense fallback={<Chargement />}><FacturesPage /></Suspense></PageTransition>} />
             {/* Suivi du chiffre d'affaires mensuel : CA facturé (HT) + CA externe saisi. */}
             <Route path="/factures/ca" element={<PageTransition><Suspense fallback={<Chargement />}><ChiffreAffairesPage /></Suspense></PageTransition>} />

@@ -49,7 +49,7 @@ export default function FacturesPage() {
     const r = await refaireFacture(f.contratId, f.periode);
     setRefaireEnCours(null);
     if ('erreur' in r) { toast.error(r.erreur); return; }
-    if (r.cree) toast.success(`Brouillon de ${libellePeriode(f.periode)} recréé : à valider dans « Factures à valider »`);
+    if (r.cree) toast.success(`Brouillon de ${libellePeriode(f.periode)} recréé : à valider dans « Mon mois »`);
     else toast.info('Aucune séance à facturer pour ce mois');
   }
 

@@ -10,16 +10,13 @@ import {
   lireBrouillon,
   lireFactureValidee,
   lireProfil,
-  messageValidationLisible,
   nomFichierFacture,
-  validerEnSerie,
-  type BilanValidation,
   type FactureBrouillon,
   type FactureValidee,
   type ProfilFacturation,
 } from '../lib/facturesAValider';
 
-// Écran « Factures à valider » : lecture et validation directement sous la RLS du praticien
+// Brouillons de factures (« Mon mois », accueil, statistiques) : lecture directement sous la RLS du praticien
 // connecté. Aucune route /api : le plan Vercel plafonne le nombre de fonctions, et valider_facture
 // (migration 20261006100200) est déjà un appel RPC qui contrôle l'appelant lui-même
 // (propriétaire de la facture, ou service_role).
@@ -37,8 +34,6 @@ export function useFacturesAValider() {
   const [brouillons, setBrouillons] = useState<FactureBrouillon[]>([]);
   const [profil, setProfil] = useState<ProfilFacturation | null>(null);
   const [chargement, setChargement] = useState(true);
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [enCours, setEnCours] = useState<Set<string>>(new Set());
 
   const charger = useCallback(async () => {
     const user = await utilisateurCourant();
@@ -57,9 +52,7 @@ export function useFacturesAValider() {
     ]);
     if (fb.error) {
       console.error('[useFacturesAValider] lecture des brouillons :', fb.error);
-      setErreur(fb.error.message);
     } else {
-      setErreur(null);
       let lus = ((fb.data ?? []) as unknown as Record<string, unknown>[]).map(lireBrouillon);
       // Brouillons modifiés à la main (20261205100000) : lecture à part et tolérante, pour que la liste
       // reste lisible sur une base pas encore migrée.
@@ -85,26 +78,7 @@ export function useFacturesAValider() {
 
   useEffect(() => { void charger(); }, [charger]);
 
-  /** Valide UNE facture : numéro attribué, facture verrouillée. Ne lève jamais. */
-  const validerUne = useCallback(async (id: string): Promise<{ numero: string } | { erreur: string }> => {
-    setEnCours(prev => new Set(prev).add(id));
-    try {
-      const { data, error } = await supabase.rpc('valider_facture', { p_facture_id: id });
-      if (error) return { erreur: messageValidationLisible(error.message) };
-      return { numero: String(data) };
-    } finally {
-      setEnCours(prev => { const s = new Set(prev); s.delete(id); return s; });
-    }
-  }, []);
-
-  /** Valide plusieurs factures l'une après l'autre, puis recharge la liste. */
-  const validerPlusieurs = useCallback(async (ids: string[]): Promise<BilanValidation> => {
-    const bilan = await validerEnSerie(ids, validerUne);
-    await charger();
-    return bilan;
-  }, [validerUne, charger]);
-
-  return { brouillons, profil, chargement, erreur, enCours, validerPlusieurs, rafraichir: charger };
+  return { brouillons, profil, chargement, rafraichir: charger };
 }
 
 /**

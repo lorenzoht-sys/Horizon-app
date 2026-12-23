@@ -13,8 +13,8 @@ import { OngletAnnee } from './facturation/OngletAnnee';
 // Écran unique « Facturation » (/factures/mois, 2026-12-03) : remplace le parcours en cinq écrans (à valider,
 // émises, chiffre d'affaires, contrôle des séances, mon mois) par trois onglets qui répondent chacun à une
 // question du professionnel : « Mon mois » (qu'est-ce qu'il me reste à faire ?), « Mes obligations » (que
-// dois-je déclarer, et quand ?), « Mon année » (combien ai-je gagné ?). « À valider » et « Validées » gardent
-// leur écran, dans la même barre depuis le 22/12/2026 (NavigationFacturation). Responsive d'emblée, voir routesMobile.ts.
+// dois-je déclarer, et quand ?), « Mon année » (combien ai-je gagné ?). « Validées » garde
+// son écran, dans la même barre (NavigationFacturation). Responsive d'emblée, voir routesMobile.ts.
 
 type Onglet = 'mois' | 'obligations' | 'annee';
 const ONGLETS: { id: Onglet; phrase: string }[] = [
@@ -55,7 +55,7 @@ export default function FacturationPage() {
       </header>
 
       <div id={`onglet-${onglet}`}>
-        {onglet === 'mois' && <OngletMois mois={mois} moisCourant={moisCourant} aujourdhui={aujourdhui} />}
+        {onglet === 'mois' && <OngletMois mois={mois} moisCourant={moisCourant} aujourdhui={aujourdhui} onMois={setMois} />}
         {onglet === 'obligations' && <OngletObligations aujourdhui={aujourdhui} />}
         {onglet === 'annee' && <OngletAnnee aujourdhui={aujourdhui} />}
       </div>

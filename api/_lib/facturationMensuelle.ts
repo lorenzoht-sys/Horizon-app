@@ -24,7 +24,7 @@
 // le 1er du mois seulement (jour où le mois devient validable), pour tous les brouillons du mois
 // écoulé. Les jours suivants, un recalcul ne notifie pas : sinon le même push reviendrait chaque
 // jour jusqu'à la validation. Si le cron saute le 1er, les brouillons existants ne sont pas notifiés
-// (ceux qui manquaient le sont) : l'écran « Factures à valider » reste la source de vérité.
+// (ceux qui manquaient le sont) : l'écran « Mon mois » reste la source de vérité.
 // Conséquences assumées : un brouillon supprimé ou annulé par le praticien est régénéré au passage
 // suivant ; un contrat dont une séance n'a pas de tarif reste en erreur (et journalisé) chaque jour
 // jusqu'à correction.
@@ -35,7 +35,7 @@
 //
 // ── Ce que cette tâche NE fait PAS, volontairement ──────────────────────────────────────────
 // Elle ne valide rien : valider_facture() (numéro, verrou, snapshots) reste un geste du
-// praticien, sur l'écran « Factures à valider », et la base refuse la validation avant le 1er du
+// praticien, sur l'écran « Mon mois », et la base refuse la validation avant le 1er du
 // mois suivant (trigger factures_validation_apres_le_mois). Aucun PDF, aucun e-mail.
 //
 // ── Idempotence ─────────────────────────────────────────────────────────────────────────────
@@ -58,8 +58,8 @@ import { dateCivileParis } from './cronTaches.js';
 import { envoyerAlertePraticien, type MessagePraticien, type ResultatEnvoi } from './notifications.js';
 import { lireToutesLesPages } from '../../src/lib/acces/pagination.js';
 
-/** Route ouverte au clic sur la notification (écran « Factures à valider »). */
-export const URL_NOTIFICATION_FACTURES_A_VALIDER = '/factures/a-valider';
+/** Route ouverte au clic sur la notification (écran « Mon mois »). */
+export const URL_NOTIFICATION_FACTURES_A_VALIDER = '/factures/mois';
 
 /** Taille des lots d'appels simultanés : borne la durée totale sans saturer la base. */
 export const TAILLE_LOT = 5;

@@ -357,7 +357,7 @@ function Formulaire({ identite, initial, enregistrer }: {
               {enCours ? <Loader size={14} className="animate-spin" /> : <Check size={14} />} Enregistrer
             </button>
             {!modifie && <span className="text-xs text-gray-400">Aucune modification à enregistrer</span>}
-            <Link to="/factures/a-valider" className="text-sm font-medium text-primary hover:underline ml-auto">Factures à valider →</Link>
+            <Link to="/factures/mois" className="text-sm font-medium text-primary hover:underline ml-auto">Mon mois →</Link>
           </div>
         </div>
       </div>

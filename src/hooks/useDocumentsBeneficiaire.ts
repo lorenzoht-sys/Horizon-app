@@ -14,7 +14,7 @@ import {
 
 // Documents d'UN bénéficiaire vus par le praticien (onglet « Documents », point D, D1) : lecture directe
 // sous la RLS du praticien (factures, documents_patient, praticiens), sans route /api. Les brouillons
-// restent dans « Factures à valider » : seuls les documents émis sont listés ici.
+// restent dans « Mon mois » : seuls les documents émis sont listés ici.
 
 export function useDocumentsBeneficiaire(participantId: string) {
   const [factures, setFactures] = useState<FactureDocument[]>([]);
