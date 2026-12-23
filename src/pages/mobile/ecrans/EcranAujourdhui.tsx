@@ -470,7 +470,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
 
         {/* ── FACTURES (lecture seule) ────────────────────────────── */}
         {detailFactures && (
-          <button type="button" onClick={() => navigate(resume.aValider > 0 ? '/factures/a-valider' : '/factures')}
+          <button type="button" onClick={() => navigate(resume.aValider > 0 ? '/factures/mois' : '/factures')}
             className="flex items-center gap-3 text-left" style={{ ...CARTE, padding: '14px 16px' }}>
             <span className="flex-1">
               <span className="block font-extrabold" style={{ fontSize: 16, color: ENCRE }}>Factures</span>

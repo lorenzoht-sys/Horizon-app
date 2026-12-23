@@ -36,15 +36,16 @@ test.describe('Facturation, écran unique', () => {
     await expect(page.getByRole('heading', { name: 'Chiffre d\'affaires facturé, mois par mois' })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
 
-    // Même barre sur les deux listes de factures (22/12/2026), qui ne s'atteignaient que par des liens en chaîne.
-    for (const [lien, titre] of [['À valider', 'Factures à valider'], ['Validées', 'Factures validées']]) {
-      await barre.getByRole('link', { name: lien, exact: true }).click();
-      await expect(page.getByRole('heading', { name: titre, level: 1 })).toBeVisible();
-      await expect(barre.getByRole('link', { name: lien, exact: true })).toHaveAttribute('aria-current', 'page');
-    }
+    await barre.getByRole('link', { name: 'Validées', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Factures validées', level: 1 })).toBeVisible();
+    await expect(barre.getByRole('link', { name: 'Validées', exact: true })).toHaveAttribute('aria-current', 'page');
+
+    // L'ancienne adresse « à valider » (notifications déjà envoyées) mène à « Mon mois » (23/12/2026).
+    await page.goto('/factures/a-valider');
+    await expect(page).toHaveURL(/\/factures\/mois$/);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const onglet of ['Mon mois', 'À valider', 'Validées', 'Mes obligations', 'Mon année']) {
+    for (const onglet of ['Mon mois', 'Validées', 'Mes obligations', 'Mon année']) {
       await barre.getByRole('link', { name: onglet }).click();
       const largeur = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(largeur, onglet).toBeLessThanOrEqual(390);

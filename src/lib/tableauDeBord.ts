@@ -508,7 +508,7 @@ export interface ResumeFactures {
 
 /**
  * Compteurs des factures en attente, en lecture seule (le tableau de bord ne modifie rien).
- * « À valider » : brouillons dont le mois est terminé (même règle que la page Factures à valider).
+ * « À valider » : brouillons dont le mois est terminé (même règle que « Mon mois »).
  */
 export function resumeFactures(
   nbBrouillonsValidables: number,

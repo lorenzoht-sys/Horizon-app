@@ -371,7 +371,7 @@ describe('notification du praticien', () => {
   it('le message ne contient que un nombre et un mois : aucune donnée de santé', () => {
     const m = messageFacturesAValider(3, SEPT);
     expect(JSON.stringify(m)).not.toMatch(/\d{2}\/\d{2}\/\d{4}|€|bénéficiaire|séance/i);
-    expect(m.url).toBe('/factures/a-valider');
+    expect(m.url).toBe('/factures/mois');
   });
 });
 

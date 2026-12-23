@@ -1,4 +1,4 @@
-// Logique pure de l'écran « Factures à valider » (src/pages/FacturesAValiderPage.tsx) : types lus
+// Logique pure des brouillons et de la validation des factures (« Mon mois ») : types lus
 // depuis la base, formats, contrôle du profil, tri des lignes et validation en série. Aucune
 // dépendance à Supabase ni à React : tout est testable (src/lib/facturesAValider.test.ts).
 
@@ -42,6 +42,7 @@ export interface FactureBrouillon {
   /** Réglage du contrat (20261028100000) ; null = celui du praticien. Voir presentationApercu. */
   presentationContrat: Presentation | null;
   contratId?: string;
+  participantId: string;
   /** Brouillon modifié à la main (20261205100000) : il ne suit plus les séances. NULL = automatique. */
   modifieeLe?: string | null;
   /** Des séances ou tarifs du mois ont changé depuis la modification à la main. */
@@ -104,7 +105,7 @@ export interface ProfilFacturation {
  * jeton d'un praticien. Aucun filtre sur le praticien : c'est la RLS qui cloisonne.
  */
 export const SELECT_BROUILLON =
-  'id, periode, circuit, total_ht, montant_tva, total, contrat_id, ' +
+  'id, periode, circuit, total_ht, montant_tva, total, contrat_id, participant_id, ' +
   'participants(prenom, nom, adresse_rue, adresse_code_postal, adresse_ville), ' +
   'contrats(presentation_facture, payeur_type, payeur_nom, payeur_adresse), ' +
   'lignes_facture(id, libelle, quantite, prix_unitaire, montant, seance_id, seances(date, heure_debut, type))';
@@ -308,6 +309,7 @@ export function lireBrouillon(row: Brut): FactureBrouillon {
     ),
     presentationContrat: (() => { const c = un<Brut>(row.contrats); return c?.presentation_facture == null ? null : lirePresentation(c.presentation_facture); })(),
     contratId: row.contrat_id ?? undefined,
+    participantId: row.participant_id ?? '',
     modifieeLe: row.modifiee_le ?? null,
     seancesChangeesLe: row.seances_changees_le ?? null,
     ecarteeLe: row.ecartee_le ?? null,

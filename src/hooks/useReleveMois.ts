@@ -8,7 +8,7 @@ import {
   validerFactureHorizon,
 } from '../lib/acces/releveMois';
 import { listerMesSeancesAConfirmer, listerNomsDeMesBeneficiaires } from '../lib/acces/mesDonnees';
-import { messageValidationLisible } from '../lib/facturesAValider';
+import { messageValidationLisible, validerEnSerie, type BilanValidation } from '../lib/facturesAValider';
 import { dateCivileParis } from '../lib/tarifsContrats';
 import {
   moyenFactureHorizon, texteFactureExterne,
@@ -141,27 +141,25 @@ export function useReleveMois(mois: string) {
     return apres(error);
   }, [apres]);
 
-  /** Valide des brouillons Horizon l'un après l'autre (numéros définitifs) ; s'arrête au premier refus. */
-  const validerHorizon = useCallback(async (choix: LigneReleve[]): Promise<Resultat & { valides: number }> => {
-    let valides = 0;
-    for (const l of choix) {
-      if (!l.facture || l.facture.statut !== 'brouillon') continue;
-      const { error } = await validerFactureHorizon(l.facture.id);
-      if (error) { recharger(); return { valides, erreur: messageValidationLisible(error.message) }; }
-      valides++;
-    }
+  /** Valide des brouillons Horizon l'un après l'autre (numéros définitifs) ; un refus n'arrête pas les suivants. */
+  const validerHorizon = useCallback(async (choix: LigneReleve[]): Promise<BilanValidation> => {
+    const ids = choix.flatMap(l => (l.facture?.statut === 'brouillon' ? [l.facture.id] : []));
+    const bilan = await validerEnSerie(ids, async id => {
+      const { data, error } = await validerFactureHorizon(id);
+      return error ? { erreur: messageValidationLisible(error.message) } : { numero: String(data) };
+    });
     recharger();
-    return { valides };
+    return bilan;
   }, [recharger]);
 
-  /** Envoie une facture Horizon par lien ; sans adresse e-mail, renvoie vers « Factures émises ». */
+  /** Envoie une facture Horizon par lien ; sans adresse e-mail, renvoie vers « Factures validées ». */
   const envoyer = useCallback(async (l: LigneReleve): Promise<Resultat & { destinataire?: string }> => {
     if (!l.facture) return {};
     const { data, error } = await envoyerFactureHorizon(l.facture.id, crypto.randomUUID());
     if (error) {
       const corps = await (error as { context?: Response }).context?.json?.().catch(() => null);
       const manque = corps?.code === 'email_manquant' || corps?.code === 'email_invalide';
-      return { erreur: manque ? 'Pas d\'adresse e-mail valide pour ce destinataire : envoyez-la depuis « Factures émises ».' : (corps?.erreur ?? error.message) };
+      return { erreur: manque ? 'Pas d\'adresse e-mail valide pour ce destinataire : envoyez-la depuis « Factures validées ».' : (corps?.erreur ?? error.message) };
     }
     recharger();
     return { destinataire: String(data?.destinataire ?? '') };

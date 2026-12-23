@@ -4,12 +4,15 @@ import { Activity, Banknote, CalendarX2, CheckCircle2, FileText, Hourglass, Spar
 import { DialogueConfirmation } from '../../components/ui/DialogueConfirmation';
 import { FenetreBrouillon } from '../../components/factures/FenetreBrouillon';
 import { useReleveMois } from '../../hooks/useReleveMois';
+import { dePrenom } from '../../lib/elision';
 import { ajouterMois, libelleMois } from '../../lib/chiffreAffaires';
 import { formaterEuro } from '../../lib/facturesAValider';
 import {
   aFacturerDuMois, actionPrincipale, etatLigne, moisTermine, moyenParDefaut, totaux,
   type LigneReleve, type MoyenReglement,
 } from '../../lib/releveMois';
+import { useAvantDeFacturer } from '../../hooks/useAvantDeFacturer';
+import { AvantDeFacturer } from './AvantDeFacturer';
 import { CarteBlocages } from './CarteBlocages';
 import { EtapesMois } from './EtapesMois';
 import { Bandeau, ChiffreCle, TitreSection, Tuile } from './Elements';
@@ -25,8 +28,10 @@ import { LigneContrat } from './LigneContrat';
 // Demande de Pierre du 2026-12-05 (« un peu trop automatique ») : « Vérifier et valider » ouvre d'abord
 // l'aperçu du brouillon (FenetreBrouillon), où il la relit, la corrige au besoin, puis la valide.
 
-export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; moisCourant: string; aujourdhui: string }) {
+export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: string; moisCourant: string; aujourdhui: string; onMois: (mois: string) => void }) {
   const r = useReleveMois(mois);
+  const avant = useAvantDeFacturer(mois);
+  const [refus, setRefus] = useState<{ mois: string; lignes: string[] } | null>(null);
   const { lignes, aConfirmer, nomDe, chargement, erreur } = r;
   const [enCours, setEnCours] = useState(false);
   const [reglement, setReglement] = useState<string[] | null>(null);
@@ -68,11 +73,22 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
         : ''}`,
       libelle: 'Tout facturer',
       action: async () => {
-        await avec(async () => {
-          const a = await r.marquerFacture(aMarquer);
-          if (a.erreur) return a;
-          return r.validerHorizon(aValider);
-        }, `${libelleMois(mois)} facturé`);
+        setEnCours(true);
+        const a = await r.marquerFacture(aMarquer);
+        // Une facture refusée n'arrête pas les autres ; la raison de chacune reste à l'écran.
+        const bilan = await r.validerHorizon(aValider);
+        setEnCours(false);
+        void avant.rafraichir();
+        const nomDeFacture = (id: string) => nomDe(aValider.find(l => l.facture?.id === id)?.participantId ?? '');
+        const refusees = [
+          ...(a.erreur ? [`Autre logiciel : ${a.erreur}`] : []),
+          ...bilan.erreurs.map(e => bilan.interrompue ? e.message : `${nomDeFacture(e.id)} : ${e.message}`),
+        ];
+        setRefus(refusees.length > 0 ? { mois, lignes: refusees } : null);
+        const faites = bilan.validees.length + (a.erreur ? 0 : aMarquer.length);
+        if (refusees.length === 0) toast.success(`${libelleMois(mois)} facturé`);
+        else if (faites > 0) toast.warning(`${faites} sur ${aValider.length + aMarquer.length} facturés : voir ce qui reste à corriger`);
+        else toast.error('Rien n’a été facturé : voir ce qui reste à corriger');
       },
     });
   }
@@ -128,7 +144,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
       {erreur && <div role="alert" className="rounded-[20px] bg-[#FEF0EF] p-4 text-sm text-[#B42318]">Impossible de charger le mois : {erreur}</div>}
 
       {!chargement && (
-        <Bandeau testid="etat-du-mois" icone={Sparkles} surtitre={`Votre mois de ${libelleMois(mois)}`}
+        <Bandeau testid="etat-du-mois" icone={Sparkles} surtitre={`Votre mois ${dePrenom(libelleMois(mois))}`}
           titre={!termine ? (
             <>Mois en cours : {formaterEuro(t.realise)} réalisés à ce jour.<span className="block text-[15px] font-normal text-[#3D4C5A] mt-1">
               La facturation s'ouvre le 1er {libelleMois(ajouterMois(mois, 1)).replace(/ \d+$/, '')}, une fois toutes les séances passées.</span></>
@@ -150,12 +166,20 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
             </button>
           ) : undefined}>
           {termine && lignes.length > 0 && (
-            <EtapesMois faites={[aConfirmer.length === 0 && sansTarif.length === 0, nbAFacturer === 0, enAttente.length === 0]} />
+            <EtapesMois faites={[aConfirmer.length === 0 && sansTarif.length === 0 && avant.sansAdresse.length === 0, nbAFacturer === 0, nbAFacturer === 0 && enAttente.length === 0]} />
           )}
         </Bandeau>
       )}
 
-      <CarteBlocages seances={aConfirmer} sansTarif={sansTarif} nomDe={nomDe} enCours={enCours}
+      <AvantDeFacturer etat={avant} facturable={termine && aFacturer.aValider.length > 0} onMois={onMois} />
+      {refus?.mois === mois && (
+        <div role="alert" data-testid="factures-refusees" className="rounded-[20px] bg-[#FEF0EF] p-4 text-sm text-[#B42318]">
+          <strong>Pas encore facturé :</strong>
+          <ul className="m-0 mt-1 pl-5 list-disc">{refus.lignes.map(l => <li key={l}>{l}</li>)}</ul>
+        </div>
+      )}
+
+      <CarteBlocages seances={aConfirmer} sansTarif={sansTarif} sansAdresse={termine ? avant.sansAdresse : []} nomDe={nomDe} enCours={enCours}
         onConfirmer={(id, statut) => void avec(() => r.confirmer(id, statut), statut === 'realisee' ? 'Séance confirmée' : 'Séance annulée')} />
 
       <TitreSection detail={`${pluriel(t.nbSeances, 'séance')} réalisée${t.nbSeances > 1 ? 's' : ''}`}>En chiffres</TitreSection>
@@ -230,7 +254,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui }: { mois: string; mo
 
       {apercu && (
         <FenetreBrouillon factureId={apercu.factureId} nom={apercu.nom} validationPossible={termine}
-          onChangement={r.recharger} onFermer={() => setApercu(null)} />
+          onChangement={() => { r.recharger(); void avant.rafraichir(); setRefus(null); }} onFermer={() => setApercu(null)} />
       )}
 
       {confirmation && (

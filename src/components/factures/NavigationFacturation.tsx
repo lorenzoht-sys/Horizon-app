@@ -1,16 +1,16 @@
 import { Link } from 'react-router-dom';
-import { CalendarCheck2, FileCheck2, FileText, Landmark, TrendingUp, type LucideIcon } from 'lucide-react';
+import { CalendarCheck2, FileText, Landmark, TrendingUp, type LucideIcon } from 'lucide-react';
 
 // Navigation unique de la facturation (22/12/2026). Les écrans « à valider » et « validées » ne
 // s'atteignaient que par des liens en chaîne, différents selon l'écran d'où l'on venait. La même
 // barre est maintenant affichée partout, dans l'ordre du travail : préparer, valider, encaisser,
-// déclarer, regarder l'année.
+// déclarer, regarder l'année. « À valider » a rejoint « Mon mois » (23/12/2026) : deux écrans validaient les mêmes
+// factures, avec deux comportements.
 
-type EcranFacturation = 'mois' | 'a-valider' | 'validees' | 'obligations' | 'annee';
+type EcranFacturation = 'mois' | 'validees' | 'obligations' | 'annee';
 
 const ECRANS: { id: EcranFacturation; libelle: string; icone: LucideIcon; vers: string }[] = [
   { id: 'mois', libelle: 'Mon mois', icone: CalendarCheck2, vers: '/factures/mois' },
-  { id: 'a-valider', libelle: 'À valider', icone: FileCheck2, vers: '/factures/a-valider' },
   { id: 'validees', libelle: 'Validées', icone: FileText, vers: '/factures' },
   { id: 'obligations', libelle: 'Mes obligations', icone: Landmark, vers: '/factures/mois?onglet=obligations' },
   { id: 'annee', libelle: 'Mon année', icone: TrendingUp, vers: '/factures/mois?onglet=annee' },
@@ -18,7 +18,7 @@ const ECRANS: { id: EcranFacturation; libelle: string; icone: LucideIcon; vers: 
 
 export default function NavigationFacturation({ actif }: { actif: EcranFacturation }) {
   return (
-    // Sur téléphone, les cinq entrées passent à la ligne plutôt que de défiler hors de l'écran.
+    // Sur téléphone, les entrées passent à la ligne plutôt que de défiler hors de l'écran.
     <nav aria-label="Facturation" className="flex flex-wrap gap-1 w-full sm:w-fit rounded-2xl border border-[#E2EEEE] bg-white shadow-sm p-1 mb-5">
       {ECRANS.map(({ id, libelle, icone: Icone, vers }) => (
         <Link key={id} to={vers} aria-current={id === actif ? 'page' : undefined}

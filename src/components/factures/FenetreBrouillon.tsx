@@ -23,7 +23,7 @@ import { dateCivileParis } from '../../lib/tarifsContrats';
 //     ne suit alors plus les séances ; une alerte dit si elles changent ensuite, et « Revenir au calcul
 //     automatique » efface la modification.
 // Rien n'est figé tant que la facture n'est pas validée : pas de numéro, aucune valeur légale. Ouverte depuis
-// « Facturation › Mon mois » et « Factures à valider ». Une colonne sur téléphone, au-dessus de la barre de
+// « Facturation › Mon mois ». Une colonne sur téléphone, au-dessus de la barre de
 // navigation (z-index 200, comme DialogueConfirmation).
 //
 // Retours de Pierre du 2026-12-05, après #265 :
@@ -195,7 +195,7 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
 
           {f && !brouillon && (
             <p role="status" className="m-0 rounded-xl bg-[#F2F6F8] p-3 text-sm text-[#3D4C5A]">
-              Cette facture est déjà validée : elle ne se modifie plus. Un avoir permet de la corriger, depuis « Factures émises ».
+              Cette facture est déjà validée : elle ne se modifie plus. Un avoir permet de la corriger, depuis « Factures validées ».
             </p>
           )}
 

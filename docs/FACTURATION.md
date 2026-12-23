@@ -497,7 +497,7 @@ Pour que ça ne se reproduise pas (aucun changement de base) :
   recalcule ceux qui existent (une facture émise n'est jamais touchée). Un cron manqué le 1er est donc
   rattrapé le lendemain. Un brouillon supprimé ou une facture annulée est régénéré au passage suivant.
   Code : `api/_lib/facturationMensuelle.ts`.
-- **« Factures à valider »** (`/factures/a-valider`) puis **« Factures validées »** (`/factures`) :
+- **« Mon mois »** (`/factures/mois`, qui a absorbé `/factures/a-valider` le 23/12/2026) puis **« Factures validées »** (`/factures`) :
   validation par `supabase.rpc('valider_facture')` sous la RLS, aucune route `/api`.
 - **Profil de facturation** (`/settings/facturation`, lien depuis Paramètres) : formulaire lu et
   écrit directement sur `praticiens` sous la RLS (`id = auth.uid()`). Il n'écrit que les colonnes de

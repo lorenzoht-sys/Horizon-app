@@ -798,7 +798,7 @@ export default function StatsPage() {
               </Link>
             )}
             {brouillonsAValider.length > 0 && (
-              <Link to="/factures/a-valider" className="block font-medium hover:underline" style={{ color: '#B7791F' }}>
+              <Link to="/factures/mois" className="block font-medium hover:underline" style={{ color: '#B7791F' }}>
                 + {euros(montantAValider)} à valider ({brouillonsAValider.length} brouillon{brouillonsAValider.length > 1 ? 's' : ''})
               </Link>
             )}

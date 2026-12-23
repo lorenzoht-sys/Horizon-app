@@ -8,7 +8,7 @@ import { Carte } from '../ui/Carte';
 
 export function CarteFactures({ resume, chargement }: { resume: ResumeFactures; chargement: boolean }) {
   const lignes = [
-    { cle: 'valider', n: resume.aValider, titre: 'À valider', detail: 'Préparées à partir de vos séances réalisées', lien: '/factures/a-valider', fond: '#F5F9FB', couleur: '#147A64' },
+    { cle: 'valider', n: resume.aValider, titre: 'À valider', detail: 'Préparées à partir de vos séances réalisées', lien: '/factures/mois', fond: '#F5F9FB', couleur: '#147A64' },
     { cle: 'retard', n: resume.enRetard, titre: 'En retard de paiement', detail: 'Échéance dépassée', lien: '/factures', fond: '#FEF0EF', couleur: '#B42318' },
     { cle: 'attente', n: resume.nonReglees, titre: 'Envoyées, pas encore réglées', detail: 'Échéance à venir', lien: '/factures', fond: '#F5F9FB', couleur: '#3D4C5A' },
   ].filter(l => l.n > 0);
