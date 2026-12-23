@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Loader } from 'lucide-react';
 import PageWrapper from '../components/layout/PageWrapper';
+import { BOUTON_PRINCIPAL, CaseReglage, Section } from './parametres/communs';
 import { NavigationParametres } from './parametres/NavigationParametres';
 import { useProfilFacturation } from '../hooks/useProfilFacturation';
 import {
@@ -38,16 +39,6 @@ const classeChamp =(erreur?: string) =>
            : 'border-gray-200 bg-white focus:border-primary focus:ring-primary/10'
   }`;
 
-function Section({ titre, aide, children }: { titre: string; aide?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 sm:p-5">
-      <h2 className="text-xs font-bold text-gray-400 uppercase tracking-widest">{titre}</h2>
-      {aide && <p className="text-xs text-gray-500 mt-1">{aide}</p>}
-      <div className="mt-4 space-y-4">{children}</div>
-    </section>
-  );
-}
-
 function Champ({ etiquette, requis, erreur, aide, children }: {
   etiquette: string; requis?: boolean; erreur?: string; aide?: ReactNode; children: ReactNode;
 }) {
@@ -58,7 +49,7 @@ function Champ({ etiquette, requis, erreur, aide, children }: {
         {requis && <span className="normal-case tracking-normal font-medium text-[11px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">requis pour valider</span>}
       </label>
       {children}
-      {aide && !erreur && <p className="text-xs text-gray-400 mt-1">{aide}</p>}
+      {aide && !erreur && <p className="text-xs text-gray-500 mt-1">{aide}</p>}
       {erreur && <p role="alert" className="text-red-500 text-xs mt-1">{erreur}</p>}
     </div>
   );
@@ -137,6 +128,14 @@ function Formulaire({ identite, initial, enregistrer }: {
     }
   }
 
+  // Trois champs vides par défaut laissaient croire à un oubli : l'adresse du profil sert, sauf demande contraire.
+  const [adresseDifferente, setAdresseDifferente] = useState(() => [initial.facturationRue, initial.facturationCodePostal, initial.facturationVille].some(v => v.trim()));
+  const adresseProfil = [identite.adresseRue, `${identite.adresseCodePostal} ${identite.adresseVille}`.trim()].filter(v => v.trim()).join(', ');
+  function changerAdresseDifferente(v: boolean) {
+    setAdresseDifferente(v);
+    if (!v) { maj('facturationRue', ''); maj('facturationCodePostal', ''); maj('facturationVille', ''); }
+  }
+
   const complet = manquants.length === 0;
   const assujetti = f.regimeTva === 'assujetti';
 
@@ -179,7 +178,7 @@ function Formulaire({ identite, initial, enregistrer }: {
         )}
 
         <div className="space-y-5">
-          <Section titre="Forme juridique">
+          <Section titre="Votre statut">
             <Champ etiquette="Forme juridique" requis erreur={erreurs.formeJuridique}
               aide="Entrepreneur individuel (micro-entrepreneur compris) : la mention « EI » est imprimée à côté de votre nom sur vos factures, comme la loi l'exige depuis 2022.">
               <select name="profil-formeJuridique" data-testid="forme-juridique" value={f.formeJuridique}
@@ -189,9 +188,6 @@ function Formulaire({ identite, initial, enregistrer }: {
                 <option value="societe">Société (SARL, SAS, EURL…)</option>
               </select>
             </Champ>
-          </Section>
-
-          <Section titre="TVA">
             <Champ etiquette="Régime de TVA" requis erreur={erreurs.regimeTva}>
               <select name="profil-regimeTva" data-testid="regime-tva" value={f.regimeTva}
                 onChange={e => maj('regimeTva', e.target.value as FormulaireFacturation['regimeTva'])} className={classeChamp(erreurs.regimeTva)}>
@@ -214,14 +210,11 @@ function Formulaire({ identite, initial, enregistrer }: {
                 </select>
               </Champ>
             )}
-            <label className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
-              <input type="checkbox" data-testid="agrement-sap" checked={f.agrementSap}
-                onChange={e => maj('agrementSap', e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
-              <span>J'ai un agrément « services à la personne » <span className="text-gray-400">(nécessaire pour appliquer 5,5 %)</span></span>
-            </label>
+            <CaseReglage testid="agrement-sap" coche={f.agrementSap} onChange={v => maj('agrementSap', v)}
+              titre="J'ai un agrément « services à la personne »" aide="Nécessaire pour appliquer la TVA à 5,5 %. Ce n'est pas la simple déclaration SAP." />
           </Section>
 
-          <Section titre="Mentions services à la personne" aide="Facultatif pour valider. À renseigner si vous avez un n° de déclaration SAP : ces mentions figurent sur les factures ouvrant droit au crédit d'impôt.">
+          <Section titre="Services à la personne" aide="Seulement si vous avez un n° de déclaration SAP : ces mentions figurent sur les factures ouvrant droit au crédit d'impôt.">
             <Champ etiquette="Date de déclaration SAP" erreur={erreurs.dateDeclarationSap}>
               <input type="date" name="profil-dateDeclarationSap" value={f.dateDeclarationSap}
                 onChange={e => maj('dateDeclarationSap', e.target.value)} className={classeChamp(erreurs.dateDeclarationSap)} />
@@ -240,7 +233,10 @@ function Formulaire({ identite, initial, enregistrer }: {
             </Champ>
           </Section>
 
-          <Section titre="Adresse de facturation" aide="Facultative si votre adresse professionnelle est renseignée dans « Mon profil » : c'est alors celle-ci qui figure sur les factures. Renseignez les trois champs, ou aucun.">
+          <Section titre="Adresse sur les factures">
+            <CaseReglage testid="adresse-differente" coche={adresseDifferente} onChange={changerAdresseDifferente}
+              titre="Utiliser une autre adresse que celle de mon profil" aide={adresseDifferente ? 'Remplissez les trois champs.' : `Aujourd'hui : ${adresseProfil || 'aucune adresse dans votre profil'}.`} />
+            {adresseDifferente && (<>
             <Champ etiquette="Rue" erreur={erreurs.facturationRue}>
               <input name="profil-facturationRue" value={f.facturationRue} onChange={e => maj('facturationRue', e.target.value)}
                 placeholder={identite.adresseRue || '1 rue de la Paix'} className={classeChamp(erreurs.facturationRue)} />
@@ -257,6 +253,7 @@ function Formulaire({ identite, initial, enregistrer }: {
                 </Champ>
               </div>
             </div>
+            </>)}
           </Section>
 
           <Section titre="Paiement">
@@ -274,7 +271,7 @@ function Formulaire({ identite, initial, enregistrer }: {
             </Champ>
           </Section>
 
-          <Section titre="Présentation des factures" aide="Choix par défaut pour toutes vos factures ; il peut être changé pour un bénéficiaire, dans l'onglet Contrats de sa fiche. Le total est le même dans les deux cas, et une facture validée garde la présentation choisie à ce moment-là.">
+          <Section titre="Contenu des factures" aide="Pour toutes vos factures à venir. La présentation peut être changée pour une personne, dans l'onglet Contrats de sa fiche.">
             <div role="radiogroup" aria-label="Présentation des factures" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {PRESENTATIONS_FACTURE.map(o => {
                 const choisi = f.presentationFacture === o.valeur;
@@ -291,35 +288,22 @@ function Formulaire({ identite, initial, enregistrer }: {
                 );
               })}
             </div>
+            <CaseReglage testid="facturer-bilans" coche={f.facturerBilans} onChange={v => maj('facturerBilans', v)}
+              titre="Facturer les bilans au tarif d'une séance" aide="Bilan initial compris, s'il est rattaché à un contrat. S'applique aux factures en préparation, pas à celles déjà validées." />
           </Section>
 
-          <Section titre="Bilans" aide="Un bilan réalisé (y compris le bilan initial, s'il est rattaché à un contrat) apparaît sur la facture du mois, au tarif d'une séance. Le changement s'applique aux factures en préparation du mois écoulé et du mois en cours ; une facture validée ne change pas.">
-            <label className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
-              <input type="checkbox" data-testid="facturer-bilans" checked={f.facturerBilans}
-                onChange={e => maj('facturerBilans', e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
-              <span>Facturer les bilans au tarif d'une séance</span>
-            </label>
-          </Section>
-
-          <Section titre="Factures dans l'espace bénéficiaire" aide="Décochez tant que vos vraies factures sont faites avec un autre logiciel : vos bénéficiaires ne verront pas de facture Horizon dans leur espace, ni ne pourront la télécharger. Rien n'est supprimé ; recocher les fait réapparaître. S'applique à toutes vos factures, y compris celles déjà émises.">
-            <label className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
-              <input type="checkbox" data-testid="factures-visibles-beneficiaire" checked={f.facturesVisiblesBeneficiaire}
-                onChange={e => maj('facturesVisiblesBeneficiaire', e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
-              <span>Mes bénéficiaires voient leurs factures dans leur espace</span>
-            </label>
-          </Section>
-
-          <Section titre="Factures payées par un proche" aide="Quand un proche règle les séances, c'est lui qui reçoit la facture. Ce réglage indique si le bénéficiaire la voit aussi dans son espace. Il s'applique à toutes vos factures, y compris celles déjà émises.">
-            <label className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
-              <input type="checkbox" data-testid="factures-proche-visibles" checked={f.facturesProcheVisibles}
-                onChange={e => maj('facturesProcheVisibles', e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300" />
-              <span>Le bénéficiaire voit aussi les factures payées par un proche</span>
-            </label>
+          <Section titre="Ce que voient vos bénéficiaires" aide="Dans leur espace, pour toutes vos factures, même déjà envoyées.">
+            <CaseReglage testid="factures-visibles-beneficiaire" coche={f.facturesVisiblesBeneficiaire} onChange={v => maj('facturesVisiblesBeneficiaire', v)}
+              titre="Leurs factures" aide="Décochez tant que vos vraies factures sont faites avec un autre logiciel." />
+            {f.facturesVisiblesBeneficiaire && (
+              <CaseReglage testid="factures-proche-visibles" coche={f.facturesProcheVisibles} onChange={v => maj('facturesProcheVisibles', v)}
+                titre="Aussi celles payées par un proche" aide="Le proche reçoit la facture dans tous les cas." />
+            )}
           </Section>
 
           <div className="flex flex-wrap items-center gap-3 pb-6">
             <button type="button" data-testid="enregistrer-profil" disabled={enCours || !modifie} onClick={() => void sauver()}
-              className="inline-flex items-center gap-2 bg-primary text-white rounded-xl px-5 py-2.5 text-sm font-semibold hover:opacity-90 disabled:opacity-50">
+              className={BOUTON_PRINCIPAL}>
               {enCours ? <Loader size={14} className="animate-spin" /> : <Check size={14} />} Enregistrer
             </button>
             {!modifie && <span className="text-xs text-gray-400">Aucune modification à enregistrer</span>}

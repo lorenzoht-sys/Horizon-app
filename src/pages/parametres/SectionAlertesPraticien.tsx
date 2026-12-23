@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../lib/supabase';
 import { utilisateurCourant } from '../../lib/session';
 import { activerRappelsPush, desactiverRappelsPush, etatAbonnementPush, estIOS, estInstalleeSurEcranAccueil, pushSupporte } from '../../lib/push';
 import { praticienEnregistrerAbonnementPush, praticienSupprimerAbonnementPush } from '../../lib/praticienPush';
-import { SectionTitle } from './communs';
+import { Section, BOUTON_PRINCIPAL, BOUTON_SECONDAIRE } from './communs';
 
 // ── Alertes praticien (notifications push) ──────────────────────────────────
 // Chantier « push praticien », lot 1 (fondations) : abonnement du PRATICIEN à
@@ -74,94 +75,39 @@ export function SectionAlertesPraticien() {
     setEnCours(false);
   }
 
-  if (etat === 'verification') {
-    return (
-      <section>
-        <SectionTitle title="🔔 Alertes praticien" />
-        <div className="text-sm text-gray-400">Chargement…</div>
-      </section>
-    );
-  }
-
-  if (etat === 'actif') {
-    return (
-      <section>
-        <SectionTitle title="🔔 Alertes praticien" />
-        <div className="flex items-center justify-between gap-4 p-4 bg-primary/5 border border-primary/20 rounded-xl">
-          <div>
-            <div className="text-sm font-medium text-dark">Alertes activées sur cet appareil</div>
-            <p className="text-xs text-gray-400 mt-0.5">Vous serez notifié quand un bénéficiaire signale une absence.</p>
-          </div>
-          <button onClick={desactiver} disabled={enCours}
-            className="flex-shrink-0 border border-gray-200 text-gray-700 hover:bg-gray-50 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-60">
-            Désactiver sur cet appareil
-          </button>
+  const contenu = (() => {
+    switch (etat) {
+      case 'verification': return <p className="m-0 text-sm text-gray-500">Chargement…</p>;
+      case 'actif': return (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="flex items-center gap-2 text-sm font-semibold text-[#147A64]"><CheckCircle2 size={16} aria-hidden="true" /> Activées sur cet appareil</span>
+          <button type="button" onClick={desactiver} disabled={enCours} className={BOUTON_SECONDAIRE}>Désactiver</button>
         </div>
-      </section>
-    );
-  }
-
-  if (etat === 'inactif') {
-    return (
-      <section>
-        <SectionTitle title="🔔 Alertes praticien" />
-        <p className="text-xs text-gray-400 mb-4">
-          Recevez une notification sur cet appareil quand un bénéficiaire signale une absence (et d'autres
-          alertes à venir).
-        </p>
-        <button onClick={activer} disabled={enCours}
-          className="bg-primary text-white hover:bg-dark px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60">
-          {enCours ? 'Activation…' : 'Activer les alertes'}
-        </button>
-      </section>
-    );
-  }
-
-  if (etat === 'ios') {
-    return (
-      <section>
-        <SectionTitle title="🔔 Alertes praticien" />
-        <div className="text-xs text-gray-600 leading-relaxed bg-gray-50 rounded-lg px-3 py-2.5">
-          Pour activer les alertes sur iPhone/iPad : installez l'app depuis Safari sur votre écran d'accueil
-          (<strong>□↑</strong> puis <strong>« Sur l'écran d'accueil »</strong>), puis revenez sur cette page.
+      );
+      case 'inactif': return (
+        <button type="button" onClick={activer} disabled={enCours} className={BOUTON_PRINCIPAL}>{enCours ? 'Activation…' : 'Activer les alertes'}</button>
+      );
+      case 'ios': return (
+        <p className="m-0 text-sm text-gray-600">Sur iPhone et iPad, installez d'abord Horizon : dans Safari, <strong>Partager</strong>, puis <strong>Sur l'écran d'accueil</strong>. Revenez ensuite ici.</p>
+      );
+      case 'refuse': return (
+        <p className="m-0 text-sm text-gray-600">Les notifications sont bloquées pour Horizon. Autorisez-les dans les réglages de votre navigateur, puis revenez ici.</p>
+      );
+      case 'non_supporte': return (
+        <p className="m-0 text-sm text-gray-600">Ce navigateur ne permet pas les notifications. Essayez avec Chrome ou Safari à jour.</p>
+      );
+      case 'erreur': return (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-gray-600">Les alertes n'ont pas pu être activées.</span>
+          <button type="button" onClick={activer} disabled={enCours} className={BOUTON_SECONDAIRE}>Réessayer</button>
         </div>
-      </section>
-    );
-  }
+      );
+    }
+  })();
 
-  if (etat === 'refuse') {
-    return (
-      <section>
-        <SectionTitle title="🔔 Alertes praticien" />
-        <p className="text-xs text-gray-400">
-          Les notifications ont été refusées pour ce site. Pour les activer, autorisez les notifications
-          pour Horizon dans les réglages de votre navigateur, puis revenez sur cette page.
-        </p>
-      </section>
-    );
-  }
-
-  if (etat === 'non_supporte') {
-    return (
-      <section>
-        <SectionTitle title="🔔 Alertes praticien" />
-        <p className="text-xs text-gray-400">
-          Les alertes par notification ne sont pas disponibles sur ce navigateur. Essayez avec une version
-          récente de Chrome ou Safari, ou installez l'app sur votre écran d'accueil.
-        </p>
-      </section>
-    );
-  }
-
-  // erreur
   return (
-    <section>
-      <SectionTitle title="🔔 Alertes praticien" />
-      <p className="text-xs text-gray-400 mb-3">Une erreur est survenue lors de l'activation des alertes.</p>
-      <button onClick={activer} disabled={enCours}
-        className="border border-gray-200 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-xl text-sm font-medium transition-colors disabled:opacity-60">
-        Réessayer
-      </button>
-    </section>
+    <Section titre="Vos alertes" aide="Une notification sur cet appareil quand un bénéficiaire signale une absence.">
+      {contenu}
+    </Section>
   );
 }

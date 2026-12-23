@@ -52,7 +52,7 @@ test.describe('Fusion des paramètres sur mobile (390×844)', () => {
     await page.getByRole('navigation', { name: 'Paramètres' }).getByRole('link', { name: 'Agenda et rappels' }).click();
 
     // ── Rappels automatiques (SectionRappelsGlobal) ───────────────────────
-    const rappelToggle = page.getByText('Rappel avant la séance');
+    const rappelToggle = page.getByText('Juste avant la séance');
     await rappelToggle.scrollIntoViewIfNeeded();
     await expect(rappelToggle).toBeVisible();
 
@@ -62,11 +62,11 @@ test.describe('Fusion des paramètres sur mobile (390×844)', () => {
     // n'existe dans l'UI, seulement « Régénérer » — vérifié en lisant
     // SectionExportPlanning, SettingsPage.tsx) : le titre de section, lui,
     // est présent dans les deux cas et suffit à couvrir l'accessibilité.
-    const titreExportPlanning = page.getByText('Export du planning');
+    const titreExportPlanning = page.getByText('Voir mon agenda dans Google Agenda ou sur iPhone');
     await titreExportPlanning.scrollIntoViewIfNeeded();
     await expect(titreExportPlanning).toBeVisible();
-    const activerBtn = page.getByRole('button', { name: 'Activer l\'export du planning' });
-    const regenererBtn = page.getByRole('button', { name: 'Régénérer le lien' });
+    const activerBtn = page.getByRole('button', { name: 'Créer mon lien de calendrier' });
+    const regenererBtn = page.getByRole('button', { name: 'Copier le lien' });
     // L'un ou l'autre, une fois l'état lu : choisir avant la fin du chargement se trompait de bouton.
     await expect(regenererBtn.or(activerBtn).first()).toBeVisible();
 

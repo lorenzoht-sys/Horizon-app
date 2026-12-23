@@ -342,20 +342,6 @@ function dbToProgramme(row: any): Programme {
   };
 }
 
-export function programmeToDb(p: Programme): Record<string, unknown> {
-  return {
-    id: p.id,
-    participant_id: p.participantId,
-    date_creation: p.dateCreation || null,
-    date_debut: p.dateDebut,
-    date_fin: p.dateFin ?? null,
-    titre: p.titre,
-    objectif: p.objectif ?? null,
-    message_motivation: p.messageMotivation ?? null,
-    actif: p.actif,
-  };
-}
-
 const JOUR_LONG_TO_SHORT: Record<string, JourSemaine | 'dim'> = {
   lundi: 'lun', mardi: 'mar', mercredi: 'mer',
   jeudi: 'jeu', vendredi: 'ven', samedi: 'sam', dimanche: 'dim',

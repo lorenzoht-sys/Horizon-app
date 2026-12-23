@@ -8,7 +8,7 @@ test.describe('Rappels automatiques - réglages praticien', () => {
     await loginPraticien(page);
     await page.goto('/settings?onglet=agenda');
 
-    const section = page.locator('section').filter({ hasText: '🔔 Rappels automatiques' });
+    const section = page.locator('section').filter({ hasText: 'Rappels envoyés aux bénéficiaires' });
     await expect(section).toBeVisible();
 
     const champDelai = section.locator('input[type="number"]').first();

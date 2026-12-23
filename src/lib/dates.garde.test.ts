@@ -64,7 +64,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
   { fichier: 'components/DicteePostSeance.tsx', categorie: 'a: date écrite en base', occurrences: 3, pourquoi: 'dateSeance et date du jour envoyée à la dictée (:64, :87, :200)' },
   { fichier: 'pages/espace-patient/ModeSeance.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'séance autonome du patient (:85)' },
   { fichier: 'pages/espace-patient/EcranActivites.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'dateTest saisi par le patient (:175)' },
-  { fichier: 'pages/parametres/SectionDonnees.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'date_creation à la restauration (:96)' },
   { fichier: 'utils/excelImport.ts', categorie: 'a: date écrite en base', occurrences: 2, pourquoi: "dates par défaut de l'import Excel (:165, :300)" },
   { fichier: 'components/bilan/BilanStepper.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'date du bilan par défaut (:27)' },
 
@@ -93,7 +92,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
 
   // ── (d) À vérifier : impact jugé cosmétique (noms de fichiers d'export,
   // date de génération) ou arithmétique dont la correction reste à établir.
-  { fichier: 'pages/parametres/SectionDonnees.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'nom du fichier de sauvegarde (:33)' },
   { fichier: 'pages/assistant/exportPdf.ts', categorie: 'd: à vérifier', occurrences: 1, pourquoi: "nom du fichier d'export (:9)" },
   { fichier: 'components/structures/GenererCompteRenduModal.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'date du compte rendu généré (:108)' },
   { fichier: 'pages/espace-patient/EcranDocuments.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'date du document généré (:105)' },
@@ -199,7 +197,7 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     expect(aResserrer).toEqual([]);
   });
 
-  it('le total gelé est de 37 occurrences (64 au 2026-12-10)', () => {
+  it('le total gelé est de 35 occurrences (64 au 2026-12-10)', () => {
     // Ce compte ne doit que baisser : le mettre à jour avec la liste blanche.
     // 64 → 56 le 2026-12-14 : le retrait de l'ébauche factures_suivi (#271) a
     // supprimé les 8 occurrences de useFactures, StatsPage et StructureDetail.
@@ -209,6 +207,6 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     // 56 → 47 le 2026-12-20 : dates des contrats et de l'agenda passées par src/lib/dates.ts
     // (horaires, ContratsTab, ContratNouveauPage, agendaCommun, repriseContrat).
     const total = LISTE_BLANCHE.reduce((s, e) => s + e.occurrences, 0);
-    expect(total).toBe(37);
+    expect(total).toBe(35);
   });
 });
