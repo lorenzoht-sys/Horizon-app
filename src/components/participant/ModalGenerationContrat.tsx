@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { chargerSettingsPraticien } from '../../lib/settingsPraticien';
+import { frequenceContrat } from '../../lib/frequenceContrat';
 import { validerSiret } from '../../lib/siret';
 import { Link } from 'react-router-dom';
 import { X, Download, Loader } from 'lucide-react';
@@ -19,10 +20,8 @@ function formatDuree(minutes: number): string {
   return `${minutes} minutes`;
 }
 
-function formatFrequence(nbSeancesSemaine: number, heureDebut: string): string {
-  const freq = nbSeancesSemaine === 1 ? '1 fois par semaine' : `${nbSeancesSemaine} fois par semaine`;
-  return `${freq} à ${heureDebut.replace(':', 'h')}`;
-}
+/** Le contrat fixe la fréquence ; un changement de jour ou d'heure ne le remet pas en cause (Pierre, 23/12/2026). */
+const frequencePDF = (contrat: Contrat) => `${frequenceContrat(contrat)}, aux jours et heures convenus entre les parties`;
 
 interface Props {
   contrat: Contrat;
@@ -124,7 +123,7 @@ export default function ModalGenerationContrat({ contrat, participant, onClose }
     contrat: {
       dateDebut: formatDateFR(contrat.dateDebut),
       duree: formatDuree(contrat.dureeMinutes),
-      frequence: formatFrequence(contrat.nbSeancesSemaine, contrat.heureDebut),
+      frequence: frequencePDF(contrat),
       lieu: form.lieu,
     },
     tarif: form.tarif,
@@ -238,7 +237,7 @@ export default function ModalGenerationContrat({ contrat, participant, onClose }
               <div className="text-xs text-blue-800 leading-relaxed space-y-1">
                 <div>📋 Début du contrat : <strong>{formatDateFR(contrat.dateDebut)}</strong></div>
                 <div>⏱ Durée séance : <strong>{formatDuree(contrat.dureeMinutes)}</strong></div>
-                <div>📅 Fréquence : <strong>{formatFrequence(contrat.nbSeancesSemaine, contrat.heureDebut)}</strong></div>
+                <div>📅 Fréquence : <strong>{frequencePDF(contrat)}</strong></div>
                 <div>
                   👤 Prestataire : <strong>{settings.prenom} {settings.nom}</strong> — SIRET{' '}
                   {controleSiret.echec === 'absent'

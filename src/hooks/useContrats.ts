@@ -189,6 +189,17 @@ export function useContrats() {
     return true;
   }
 
+  /** Passe le contrat en jours variables : la fréquence seule ; les séances déjà placées ne bougent pas. */
+  async function passerEnJoursVariables(id: string, nb: number, duree: number, periodicite: PeriodiciteContrat): Promise<boolean> {
+    const durees = Array<number>(nb).fill(duree);
+    const { data, error } = await supabase.from('contrats')
+      .update({ jours_fixe: null, heure_debut: null, nb_seances_semaine: nb, durees_seances: durees, duree_minutes: duree, periodicite })
+      .eq('id', id).select(COLONNES_LUES).single();
+    if (error) { console.error('Erreur jours variables:', error); toast.error('Erreur : ' + error.message); return false; }
+    appliquerLu(id, data, { joursFixe: [], heureDebut: '', nbSeancesSemaine: nb, dureesSeances: durees, dureeMinutes: duree, periodicite });
+    return true;
+  }
+
   /** null = revenir au choix du profil de facturation. Mise à jour ciblée, hors contratToDb. */
   async function modifierPresentationFacture(id: string, presentationFacture: 'detaillee' | 'globale' | null): Promise<boolean> {
     const { error } = await supabase.from('contrats').update({ presentation_facture: presentationFacture }).eq('id', id);
@@ -223,16 +234,6 @@ export function useContrats() {
   // Finissent dans 14 jours ou ont fini depuis 30 jours sans relais (src/lib/contratsARenouveler.ts).
   const contratsARenouveler = calculerContratsARenouveler(contrats, dateCivileParis());
 
-  // Contrats à durée indéterminée actifs sans jours_fixe renseignés : le
-  // cron (api/_lib/renouvellementContrats.ts) ne les renouvelle jamais dans
-  // cet état (aucune date_fin étendue, aucune séance générée, indéfiniment
-  // jusqu'à correction) — même prédicat ici pour signaler l'anomalie dans
-  // l'interface (badge sur le contrat, alerte dashboard) plutôt que
-  // seulement dans la réponse du cron.
-  const contratsSansJours = contrats.filter(c =>
-    c.statut === 'actif' && c.dureeIndeterminee && (c.joursFixe?.length ?? 0) === 0
-  );
-
   return {
     contrats,
     contratsCharges,
@@ -244,10 +245,10 @@ export function useContrats() {
     modifierDateFin,
     modifierPresentationFacture,
     changerRythme,
+    passerEnJoursVariables,
     supprimerContrat,
     contratsDeParticipant,
     contratActifDeParticipant,
     contratsARenouveler,
-    contratsSansJours,
   };
 }

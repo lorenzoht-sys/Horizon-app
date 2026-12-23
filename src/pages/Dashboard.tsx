@@ -87,10 +87,9 @@ export default function Dashboard() {
   // Premiers pas (25/11/2026, voir enPremiersPas) : la phrase d'accueil renvoie au guide, dont le
   // bouton « Voir le guide » brille. Le guide est lu ici et passé à GuideDemarrageVue : un seul chargement.
   const guide = useDemarrage();
-  const { contratsARenouveler: contratsARenouvelerTous, contratsSansJours: contratsSansJoursTous } = useContrats();
+  const { contratsARenouveler: contratsARenouvelerTous } = useContrats();
   // Un bénéficiaire archivé n'est plus suivi : ses contrats n'appellent aucune action.
   const contratsARenouveler = contratsDesBeneficiairesActifs(contratsARenouvelerTous, participants);
-  const contratsSansJours = contratsDesBeneficiairesActifs(contratsSansJoursTous, participants);
   const { coursCollectifs, participationsDuCours } = useCoursCollectifs();
   const { structures, creerStructure } = useStructures();
   // Factures : lecture seule, pour les compteurs du bloc « Factures en attente ».
@@ -242,7 +241,6 @@ export default function Dashboard() {
       participantId: c.participantId, nom: nomDe(c.participantId),
       joursRestants: c.joursRestants,
     })),
-    contratsSansJours: contratsSansJours.map(c => ({ participantId: c.participantId, nom: nomDe(c.participantId) })),
   });
   // Repris de l'ancien tableau de bord : la ligne « sans séance depuis plus de 3 semaines », ramenée
   // à une pastille. (La pastille « Douleur signalée aujourd'hui », tirée du journal de séance, est

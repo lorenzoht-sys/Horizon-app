@@ -16,15 +16,8 @@
 // pas (un créneau doit revenir 3 semaines sur les 4 dernières) ; un agenda
 // irrégulier laisse le contrat faire foi. Les colonnes du contrat
 // restent le repli quand l'agenda ne dit rien de net, et sont remises d'accord
-// avec le rythme lu. Si ni l'agenda ni jours_fixe ne donnent de rythme
-// (contrat créé avant que ce champ soit obligatoire, jamais rétro-rempli — voir
-// supabase/migrations/20260911_02_jours_fixe_contrats.sql), le contrat
-// n'est PAS renouvelé : ni date_fin ni séances ne sont touchées, et
-// l'anomalie remonte dans le résultat pour que l'appelant la signale
-// (useContrats.ts, contratsSansJours — le même prédicat pilote un badge sur
-// le contrat et une alerte dashboard, indépendamment de ce que ce module
-// renvoie, pour ne pas dépendre de la réponse du cron que personne ne lit
-// à 3h15).
+// avec le rythme lu. Si ni l'agenda ni jours_fixe ne donnent de rythme, le contrat est à jours variables (réponse de
+// Pierre du 23/12/2026) : seule sa date de fin avance. Avant, il n'était jamais prolongé.
 //
 // L'adresse et les coordonnées d'une séance ne sont pas des colonnes du
 // contrat : elles sont lues sur le PARTICIPANT au moment du renouvellement
@@ -94,7 +87,6 @@ export type ResultatRenouvellement =
       /** 'agenda' si le rythme a été lu dans les séances, 'contrat' sinon. */
       sourceRythme: 'agenda' | 'contrat';
     }
-  | { contratId: string; anomalie: 'jours_fixe_manquant' }
   | { contratId: string; erreur: string };
 
 // Nouvelle échéance : +1 an, jour et mois identiques (cohérent avec la
@@ -209,7 +201,7 @@ async function chargerAdresseParticipant(supabase: SupabaseClient, participantId
 // resélectionnable au prochain passage plutôt que "renouvelé" sans aucune
 // séance pour la nouvelle période. Le rythme lu dans l'agenda est écrit sur
 // le contrat dans la même mise à jour que date_fin. Sans rythme (ni agenda
-// ni jours_fixe), ne touche rien (ni séances ni date_fin) et renvoie l'anomalie.
+// ni jours_fixe), seule date_fin avance.
 export async function renouvelerUnContrat(
   supabase: SupabaseClient,
   contrat: ContratEligible,
@@ -244,9 +236,7 @@ export async function renouvelerUnContrat(
     seances: lignes.map(r => ({ date: r.date, heureDebut: r.heure_debut ?? '', heureFin: r.heure_fin, dureeMinutes: r.duree_minutes, statut: r.statut, type: r.type ?? 'seance' })),
     avant: debutGeneration,
   });
-  if (rythme.creneaux.length === 0) {
-    return { contratId: contrat.id, anomalie: 'jours_fixe_manquant' };
-  }
+  // Aucun créneau : contrat à jours variables (23/12/2026). Il se prolonge, sans créer de séance : le praticien les place.
 
   const nouvellesSeances = calculerSeancesARenouveler({
     datesCouvertes,

@@ -15,6 +15,8 @@ export interface DonneesValidationContrat {
   dateFin: string;
   /** Jours de séance sélectionnés (obligatoire, quel que soit le mode). */
   joursFixe: string[];
+  /** Fréquence seule, sans jour imposé. */
+  joursVariables?: boolean;
 }
 
 // Renvoie un message d'erreur en français (prêt à afficher) ou null si le
@@ -24,8 +26,8 @@ export function validerNouveauContrat(d: DonneesValidationContrat): string | nul
     return 'Choisissez une date de fin, ou sélectionnez "Sans date de fin".';
   }
 
-  if (d.joursFixe.length === 0) {
-    return 'Sélectionnez au moins un jour de séance.';
+  if (d.joursFixe.length === 0 && !d.joursVariables) {
+    return 'Sélectionnez au moins un jour de séance, ou « Jours variables ».';
   }
 
   return null;

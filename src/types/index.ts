@@ -451,13 +451,12 @@ export interface Contrat {
   praticienId?: string;
   dateDebut: string;
   dateFin: string;
-  /** Jours de la semaine où une séance a lieu, saisis obligatoirement à la
+  /** Jours de la semaine où une séance a lieu, saisis à la
    * création (ContratNouveauPage.tsx) — même longueur que dureesSeances,
    * dans le même ordre chronologique (lundi → dimanche). Source exclusive du
    * motif hebdomadaire utilisé par le renouvellement automatique
    * (api/_lib/renouvellementContrats.ts) : jamais déduit des séances déjà
-   * générées. Peut être vide sur un contrat créé avant cette exigence — voir
-   * useContrats.ts (contratsSansJours) pour le signalement de ce cas. */
+   * générées. Vide : jours variables, le contrat ne fixe que la fréquence (23/12/2026). */
   joursFixe: (JourSemaine | 'dim')[];
   nbSeancesSemaine: number;
   /** Défaut 'semaine' si absent (contrats créés avant cette fonctionnalité). */

@@ -25,6 +25,10 @@ describe('validerNouveauContrat', () => {
     expect(erreur).not.toBeNull();
   });
 
+  it('accepte un contrat à jours variables, sans aucun jour', () => {
+    expect(validerNouveauContrat(donnees({ joursFixe: [], joursVariables: true }))).toBeNull();
+  });
+
   it('n\'exige aucune date de fin quand "sans date de fin" est sélectionné, même si une date traîne encore dans le formulaire', () => {
     // dateFin renseigné ET dureeIndeterminee=true : le mode "sans date de
     // fin" l'emporte sans ambiguïté, dateFin est simplement ignoré.

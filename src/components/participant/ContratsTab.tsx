@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import type { Contrat, Participant, Seance } from '../../types';
 import ModalGenerationContrat from './ModalGenerationContrat';
 import ModalProlongerContrat from './ModalProlongerContrat';
+import { frequenceContrat } from '../../lib/frequenceContrat';
 import { decrireRythme } from '../../lib/rythmeContrat';
 import SectionTarifContrat from './SectionTarifContrat';
 import SectionPayeurContrat from './SectionPayeurContrat';
@@ -203,12 +204,6 @@ function ModalMettreEnPause({ seancesASupprimer, onConfirmer, onCancel }: {
   );
 }
 
-function labelFrequence(contrat: Contrat): string {
-  if (contrat.periodicite === 'deux_semaines') return '1 séance toutes les 2 semaines';
-  if (contrat.periodicite === 'trois_semaines') return '1 séance toutes les 3 semaines';
-  return `${contrat.nbSeancesSemaine} séance${contrat.nbSeancesSemaine > 1 ? 's' : ''}/semaine`;
-}
-
 interface Props {
   participant: Participant;
   // Mêmes données que le reste de la fiche (23/12/2026) : l'onglet lisait les siennes, et le résumé « Suivi en
@@ -219,7 +214,7 @@ interface Props {
 
 export default function ContratsTab({ participant, contratsFiche, agenda }: Props) {
   const participantId = participant.id;
-  const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, prolongerContrat, modifierDateFin, modifierPresentationFacture, changerRythme, supprimerContrat } = contratsFiche;
+  const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, prolongerContrat, modifierDateFin, modifierPresentationFacture, changerRythme, passerEnJoursVariables, supprimerContrat } = contratsFiche;
   const { seances, seancesChargees, bulkCreerSeances, retirerPlanifiees, detacherDuContrat, retirerPlanifieesLocales } = agenda;
   const [modalPDF, setModalPDF] = useState<Contrat | null>(null);
   const [modalProlonger, setModalProlonger] = useState<Contrat | null>(null);
@@ -518,14 +513,6 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
                   <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${badge.class}`}>
                     {badge.label}
                   </span>
-                  {contrat.statut === 'actif' && contrat.dureeIndeterminee && (contrat.joursFixe?.length ?? 0) === 0 && (
-                    <span
-                      className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700"
-                      title="Sans jours de séance renseignés, ce contrat ne peut pas se renouveler automatiquement"
-                    >
-                      ⚠️ Jours non renseignés
-                    </span>
-                  )}
                 </div>
                 <div className="text-sm font-semibold text-dark flex items-center gap-1.5">
                   {new Date(contrat.dateDebut + 'T12:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
@@ -542,9 +529,9 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
                   )}
                 </div>
                 <div className="text-xs text-gray-500 mt-0.5">
-                  {labelFrequence(contrat)}
+                  {frequenceContrat(contrat)}
                   {/* Jours et heures réellement pratiqués : l'heure du contrat (souvent 8 h) était celle de la création. */}
-                  {suivi.rythme.creneaux.length > 0 ? ` · ${decrireRythme(suivi.rythme)}` : ` · ${contrat.dureeMinutes} min`}
+                  {suivi.rythme.creneaux.length > 0 ? ` · ${decrireRythme(suivi.rythme)}` : ` · ${contrat.dureeMinutes} min · jours variables, séances à placer dans l’agenda`}
                   {seancesChargees && (contrat.statut === 'actif' || contrat.statut === 'a_venir') && contrat.dateFin > today && (
                     <button onClick={() => setAChanger(contrat)} className="ml-2 font-semibold text-primary underline">Changer les jours</button>
                   )}
@@ -723,6 +710,7 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
           rythmeActuel={suiviContrat(aChanger, seances, today).rythme}
           agenda={seances}
           changerRythme={changerRythme}
+          passerEnJoursVariables={passerEnJoursVariables}
           retirerPlanifiees={retirerPlanifiees}
           creerSeances={bulkCreerSeances}
           onClose={() => setAChanger(null)}

@@ -7,7 +7,7 @@ import {
 } from 'recharts';
 import {
   Edit3, ChevronDown, ChevronUp, CheckCircle, ClipboardList, FileClock,
-  CalendarX2, UserRoundX, Target, AlertTriangle, Sparkles,
+  UserRoundX, Target, AlertTriangle, Sparkles,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import PageWrapper from '../components/layout/PageWrapper';
@@ -629,7 +629,7 @@ export default function StatsPage() {
   const { seances: rawSeances } = useAgenda();
   const {
     contratActifDeParticipant, contrats: rawContrats,
-    contratsARenouveler: contratsARenouvelerTous, contratsSansJours: contratsSansJoursTous,
+    contratsARenouveler: contratsARenouvelerTous,
   } = useContrats();
   const { statsPro, sauvegarder } = useStatsPro();
   const { lignes: lignesCA } = useCaDouzeMois();
@@ -717,7 +717,6 @@ export default function StatsPage() {
 
   // ── À faire : mêmes règles que l'accueil (Dashboard.tsx)
   const contratsARenouveler = contratsDesBeneficiairesActifs(contratsARenouvelerTous, participants);
-  const contratsSansJours = contratsDesBeneficiairesActifs(contratsSansJoursTous, participants);
   const groupesAFaire = [
     {
       cle: 'bilans', titre: 'Bilans à faire', couleur: AMBRE, icone: <ClipboardList size={15} />,
@@ -727,10 +726,6 @@ export default function StatsPage() {
     {
       cle: 'renouveler', titre: 'Contrats à renouveler', couleur: AMBRE, icone: <FileClock size={15} />,
       lignes: contratsARenouveler.map(c => ({ id: c.participantId, nom: nomComplet(c.participantId), detail: c.joursRestants < 0 ? `Terminé le ${dateCourte(c.dateFin)}, pas de contrat en cours` : `Fin le ${dateCourte(c.dateFin)}` })),
-    },
-    {
-      cle: 'sansJours', titre: 'Contrats sans jours de séance', couleur: ROUGE, icone: <CalendarX2 size={15} />,
-      lignes: contratsSansJours.map(c => ({ id: c.participantId, nom: nomComplet(c.participantId), detail: 'Ne se renouvelle pas' })),
     },
     {
       cle: 'relancer', titre: 'Sans séance depuis 3 semaines', couleur: ENCRE_2, icone: <UserRoundX size={15} />,
