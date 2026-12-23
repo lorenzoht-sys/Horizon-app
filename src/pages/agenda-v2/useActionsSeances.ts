@@ -234,17 +234,26 @@ export function useActionsSeances({
   // d'origine passe en statut "reportee" sans changer de date/heure (garde
   // une trace historique fidèle), et une nouvelle séance "planifiee" est
   // créée à la date choisie, avec une note explicite sur son origine.
+  //
+  // La nouvelle séance D'ABORD (23/12/2026) : si elle est refusée, l'originale reste planifiée au lieu de
+  // disparaître du planning. Vrai si le report est complet ; sinon l'erreur a été affichée.
+  async function reporterSeance(seance: Seance, nouvelleDate: string): Promise<boolean> {
+    try {
+      await creerSeance(seanceReportee(seance, nouvelleDate, participantMap.get(seance.participantId)));
+    } catch {
+      return false;
+    }
+    return modifierSeance(seance.id, { statut: 'reportee' });
+  }
+
   async function handleReporterSeance(seance: Seance, nouvelleDate: string) {
-    const ok = await modifierSeance(seance.id, { statut: 'reportee' });
-    if (!ok) return;
-    await creerSeance(seanceReportee(seance, nouvelleDate, participantMap.get(seance.participantId)));
-    toast.success(`Séance reportée au ${formatDate(nouvelleDate)}`);
+    if (await reporterSeance(seance, nouvelleDate)) toast.success(`Séance reportée au ${formatDate(nouvelleDate)}`);
   }
 
   return {
     dropPendant, setDropPendant, choixSerie, setChoixSerie, choixSerieLoading, setChoixSerieLoading,
     conflitAConfirmer, setConflitAConfirmer,
     handleConfirmerCreation, handleEventDrop, handleEnregistrerSeance, handleRestaurerSeance,
-    handleSupprimerSeance, handleReporterSeance,
+    handleSupprimerSeance, handleReporterSeance, reporterSeance,
   };
 }

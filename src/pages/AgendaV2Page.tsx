@@ -150,7 +150,7 @@ export default function AgendaV2Page() {
   const {
     dropPendant, setDropPendant,
     handleConfirmerCreation, handleEventDrop, handleEnregistrerSeance, handleRestaurerSeance,
-    handleSupprimerSeance, handleReporterSeance,
+    handleSupprimerSeance, handleReporterSeance, reporterSeance,
   } = actions;
 
   const participantSelectionne = participantSelectionneId ? participantMap.get(participantSelectionneId) ?? null : null;
@@ -322,6 +322,7 @@ export default function AgendaV2Page() {
           participantMap={participantMap}
           creerEvenements={creerEvenements}
           annulerEnGroupe={annulerEnGroupe}
+          reporterSeance={reporterSeance}
           onClose={() => setAbsenceOuverte(false)}
         />
       )}

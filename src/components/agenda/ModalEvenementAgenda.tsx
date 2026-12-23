@@ -63,7 +63,7 @@ export default function ModalEvenementAgenda({ evenement, absence, onEdit, onDel
         </div>
 
         <div className="flex gap-3 px-6 py-4 border-t border-gray-100">
-          <button onClick={() => setConfirmSuppr(true)} aria-label="Supprimer"
+          <button onClick={() => setConfirmSuppr(true)} aria-label="Retirer de l’agenda"
             className="flex items-center justify-center border border-red/20 text-red rounded-xl px-3 hover:bg-red-light transition-colors">
             <Trash2 size={15} />
           </button>

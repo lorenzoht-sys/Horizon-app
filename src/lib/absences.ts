@@ -51,6 +51,20 @@ export function periodesAbsence(evenements: readonly EvenementAgenda[]): Eveneme
   return periodes;
 }
 
+/**
+ * Date proposée pour reporter une séance : le premier jour travaillé après l'absence où cette personne n'a pas déjà
+ * une séance (la base n'en accepte qu'une par contrat et par jour).
+ */
+export function dateDeReport(seance: Seance, fin: string, seances: readonly Seance[], absents: ReadonlySet<string>): string {
+  let d = ajouterJoursCalendaires(fin, 1);
+  while (absents.has(d) || dejaPrise(seance, d, seances)) d = ajouterJoursCalendaires(d, 1);
+  return d;
+}
+
+/** Vrai si cette personne a déjà une séance (non annulée) ce jour-là pour le même contrat. */
+export const dejaPrise = (seance: Seance, date: string, seances: readonly Seance[]) =>
+  seances.some(s => s.id !== seance.id && s.participantId === seance.participantId && s.contratId === seance.contratId && s.date === date && s.statut !== 'annulee');
+
 /** Séances encore planifiées pendant ces jours, dans l'ordre. */
 export function seancesPendant(jours: readonly string[], seances: readonly Seance[]): Seance[] {
   const absents = new Set(jours);

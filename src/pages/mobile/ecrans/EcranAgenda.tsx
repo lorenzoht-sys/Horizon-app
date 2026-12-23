@@ -267,7 +267,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
   const [absenceOuverte, setAbsenceOuverte] = useState(false);
   const absences = useMemo(() => joursAbsence(evenements), [evenements]);
   const actions = useActionsSeances({ seances, bulkCreerSeances, modifierSeance, supprimerSeance, creerSeance, participantMap });
-  const { choixSerie, conflitAConfirmer, handleEnregistrerSeance, handleRestaurerSeance, handleSupprimerSeance, handleReporterSeance } = actions;
+  const { choixSerie, conflitAConfirmer, handleEnregistrerSeance, handleRestaurerSeance, handleSupprimerSeance, handleReporterSeance, reporterSeance } = actions;
 
   // Ouverture par lien (accueil, « + ») : une seule fois, dès que les séances sont chargées.
   const ouvertureFaite = useRef(false);
@@ -336,7 +336,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
         </button>
         <button onClick={() => setAbsenceOuverte(true)}
           style={{ marginTop: 10, marginLeft: 20, background: 'none', border: 'none', padding: 0, fontSize: 12, fontWeight: 700, color: C.primary, cursor: 'pointer' }}>
-          Je suis absent
+          Poser une absence
         </button>
       </div>
 
@@ -569,6 +569,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
           participantMap={participantMap}
           creerEvenements={creerEvenements}
           annulerEnGroupe={annulerEnGroupe}
+          reporterSeance={reporterSeance}
           onClose={() => setAbsenceOuverte(false)}
         />
       )}
