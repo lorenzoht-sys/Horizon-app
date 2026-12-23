@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   EMPTY_WIZARD, newExercice, modeDepuisNiveau, defaultsFromLibrary, defaultNiveauForPatient, filtrerExercices,
   categorieDbDepuisLibelle, patchMajSeance, patchAjouterSeance, patchSupprimerSeance, patchAjouterExercice,
-  patchMajExercice, patchSupprimerExercice, patchDeplacerExercice, erreurEtape, libelleQuantite,
+  patchMajExercice, patchSupprimerExercice, patchDeplacerExercice, patchAjouterModele, seancesSansJour, versSeancesModele, erreurEtape, libelleQuantite,
   type FormExercice, type WizardData,
 } from './programmeWizard';
-import type { Exercice, NiveauConfig } from '../types';
+import type { Exercice, NiveauConfig, ProgrammeModele } from '../types';
 
 // Fige le comportement du wizard de programme (ProgrammeWizard.tsx) au moment
 // de son découpage (décembre 2026, lots Q-11/Q-71).
@@ -184,5 +184,40 @@ describe('libelleQuantite', () => {
     expect(libelleQuantite({ mode: 'reps', series: 3, repetitions: 10, dureeSecondes: 30 })).toBe('3 × 10 rép.');
     expect(libelleQuantite({ mode: 'duree', series: 2, repetitions: 10, dureeSecondes: 30 })).toBe('2 × 30s');
     expect(libelleQuantite({ mode: 'total', series: 2, repetitions: 10, dureeSecondes: 90 })).toBe('90s');
+  });
+});
+
+describe('ajouter un modèle à un programme (23/12/2026)', () => {
+  const modele: ProgrammeModele = {
+    id: 'm', nom: 'Marche', type: 'domicile', createdAt: '',
+    seances: [
+      { id: 'b', modeleId: 'm', nom: 'Marche B', ordre: 1, exercices: [] },
+      { id: 'a', modeleId: 'm', nom: 'Marche A', ordre: 0, exercices: [
+        { id: 'e2', seanceId: 'a', nom: 'Retour au calme', dureeSecondes: 60, ordre: 1 },
+        { id: 'e1', seanceId: 'a', nom: 'Marche rapide', series: 2, dureeSecondes: 120, ordre: 0 },
+      ] },
+    ],
+    planning: [{ id: 'p1', modeleId: 'm', seanceId: 'a', jour: 'lundi' }, { id: 'p2', modeleId: 'm', seanceId: 'a', jour: 'mardi' }],
+  };
+  const avant = wizard({ nom: 'Équilibre', seances: [{ tempId: 's1', nom: 'Séance A', exercices: [formEx('x')] }], planning: { lundi: 's1', mercredi: null } });
+  const apres = { ...avant, ...patchAjouterModele(avant, versSeancesModele(modele)) };
+
+  it('ajoute à la suite sans toucher à l’existant, dans l’ordre du modèle', () => {
+    expect(apres.nom).toBe('Équilibre');
+    expect(apres.seances[0]).toBe(avant.seances[0]);
+    expect(apres.seances.map(s => s.nom)).toEqual(['Séance A', 'Marche A', 'Marche B']);
+    expect(apres.seances[1].exercices.map(e => [e.nom, e.mode, e.dureeSecondes])).toEqual([['Marche rapide', 'duree', 120], ['Retour au calme', 'total', 60]]);
+  });
+  it('ne prend que les jours libres', () => {
+    expect(apres.planning).toEqual({ lundi: 's1', mercredi: null, mardi: apres.seances[1].tempId });
+  });
+  it('crée des copies : jamais les identifiants du modèle, même ajouté deux fois', () => {
+    const deux = { ...apres, ...patchAjouterModele(apres, versSeancesModele(modele)) };
+    const ids = deux.seances.flatMap(s => [s.tempId, ...s.exercices.map(e => e.tempId)]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).not.toContain('a');
+  });
+  it('signale les séances sans jour', () => {
+    expect(seancesSansJour(apres).map(s => s.nom)).toEqual(['Marche B']);
   });
 });

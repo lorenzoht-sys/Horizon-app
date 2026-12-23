@@ -1,5 +1,5 @@
 import { JOURS_PROGRAMME as JP } from '../../../types';
-import type { WizardData } from '../../../lib/programmeWizard';
+import { seancesSansJour, type WizardData } from '../../../lib/programmeWizard';
 import { inputStyle, JOUR_COURT } from './communs';
 
 export default function EtapePlanning({ data, onChange }: {
@@ -8,6 +8,7 @@ export default function EtapePlanning({ data, onChange }: {
 }) {
   const jourActifs = JP.filter(j => data.planning[j]);
   const totalSeances = jourActifs.length;
+  const sansJour = seancesSansJour(data);
 
   return (
     <div>
@@ -40,6 +41,11 @@ export default function EtapePlanning({ data, onChange }: {
           {' · '}
           {JP.filter(j => data.planning[j]).map(j => JOUR_COURT[j]).join(' · ')}
         </div>
+      )}
+      {sansJour.length > 0 && (
+        <p style={{ margin: '12px 0 0', background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: 10, padding: '12px 16px', fontSize: 13, color: '#92400E' }}>
+          Sans jour : <strong>{sansJour.map(s => s.nom || 'Sans nom').join(', ')}</strong>. Le bénéficiaire pourra lire les exercices, mais la séance ne lui sera jamais proposée.
+        </p>
       )}
     </div>
   );

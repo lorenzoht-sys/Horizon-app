@@ -40,7 +40,7 @@ function entree(id: string, cours: Partial<CoursCollectif> = {}, participation: 
 }
 
 function dossier(mode: 'praticien' | 'patient', coursRealises?: EntreeCours[]): DossierPDFProps {
-  return { participant: PARTICIPANT, bilans: [], contratActif: null, programmeActif: null, compteRendus: [], settings: SETTINGS, mode, coursRealises };
+  return { participant: PARTICIPANT, bilans: [], contratActif: null, programmes: [], compteRendus: [], settings: SETTINGS, mode, coursRealises };
 }
 const texteDuDossier = (p: DossierPDFProps) => texteDe((DossierPDF as unknown as (p: DossierPDFProps) => unknown)(p));
 

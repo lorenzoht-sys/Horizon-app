@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { Plus, Trash2, Activity, ChevronUp, ChevronDown } from 'lucide-react';
+import { Plus, Trash2, Activity, LayoutTemplate, ChevronUp, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Participant, Exercice } from '../../../types';
 import { loadExercicesPraticien, saveExercicePersonnalise } from '../../../lib/bibliothequeExercices';
 import {
   categorieDbDepuisLibelle, patchMajSeance, patchAjouterSeance, patchSupprimerSeance, patchAjouterExercice,
-  patchMajExercice, patchSupprimerExercice, patchDeplacerExercice, type FormExercice, type FormSeance, type WizardData,
+  patchMajExercice, patchSupprimerExercice, patchDeplacerExercice, patchAjouterModele, type FormExercice, type FormSeance, type WizardData,
 } from '../../../lib/programmeWizard';
+import AjouterDepuisModele from './AjouterDepuisModele';
 import ExerciceForm from './ExerciceForm';
 import ExercicePickerModal from './ExercicePickerModal';
 import { inputStyle, btnPrimary, btnSecondary, btnDeleteSmall } from './communs';
@@ -18,6 +19,7 @@ export default function EtapeSeances({ data, onChange, participant }: {
   participant?: Participant;
 }) {
   const [pickerFor, setPickerFor] = useState<number | null>(null);
+  const [choixModele, setChoixModele] = useState(false);
   const [allExercices, setAllExercices] = useState<Exercice[]>([]);
   useEffect(() => { loadExercicesPraticien().then(setAllExercices); }, []);
 
@@ -94,9 +96,15 @@ export default function EtapeSeances({ data, onChange, participant }: {
           </button>
         </div>
       ))}
-      <button onClick={addSeance} style={btnPrimary}>
-        <Plus size={15} /> Ajouter un bloc de séance
-      </button>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        <button onClick={addSeance} style={btnPrimary}>
+          <Plus size={15} /> Ajouter un bloc de séance
+        </button>
+        <button onClick={() => setChoixModele(true)} style={btnSecondary}>
+          <LayoutTemplate size={14} /> Ajouter depuis un modèle
+        </button>
+      </div>
+      {choixModele && <AjouterDepuisModele onAjouter={m => onChange(patchAjouterModele(data, m))} onClose={() => setChoixModele(false)} />}
 
       {pickerFor !== null && (
         <ExercicePickerModal
