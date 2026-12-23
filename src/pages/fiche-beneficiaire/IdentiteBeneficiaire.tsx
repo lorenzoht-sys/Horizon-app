@@ -4,7 +4,7 @@ import { MapPin, RefreshCw, Phone, Mail, ShieldCheck, Clock, Building2 } from 'l
 import type { Bilan, Participant, Structure } from '../../types';
 import type { BrouillonBilan } from '../../hooks/useBrouillonBilan';
 import { TAG_CONFIG } from '../../data/profiles';
-import { echeanceBilan, type ContexteBilan } from '../../lib/tableauDeBord';
+import { bilanASignaler, echeanceBilan, type ContexteBilan } from '../../lib/tableauDeBord';
 import { formatDateLongue, METHODE_LABEL } from '../../lib/ficheBeneficiaire';
 import { PROFILS_HANDICAP } from './profilsHandicap';
 
@@ -188,15 +188,17 @@ function PastillesEcheances({ participant, today, contexteBilan, brouillon, late
 }) {
   const navigate = useNavigate();
   const echeance = echeanceBilan(participant.bilans, today, contexteBilan);
-  const aPrevoir = echeance.etat === 'retard' || echeance.etat === 'initial' || echeance.etat === 'bientot';
+  const aPrevoir = bilanASignaler(echeance.etat);
+  // Bilan posé dans l'agenda : on ouvre son jour, pour le confirmer, le déplacer ou l'annuler.
+  const dateAgenda = echeance.etat === 'a_confirmer' ? contexteBilan?.aConfirmer : echeance.etat === 'planifie' ? contexteBilan?.prochainPlanifie : null;
   if (!aPrevoir && !brouillon && !latestBilan) return null;
   return (
     <div className="mt-2.5 flex flex-wrap gap-2">
       {aPrevoir ? (
         <button
-          onClick={() => navigate('/agenda-v2')}
+          onClick={() => navigate(dateAgenda ? `/agenda-v2?date=${dateAgenda}` : '/agenda-v2')}
           className="inline-flex items-center gap-2 text-[12px] font-bold px-3 py-1.5 rounded-[10px] hover:opacity-90 transition-opacity"
-          style={echeance.etat === 'bientot' ? { background: '#E6F5F1', color: '#147A64' } : { background: '#FEF5E7', color: '#8A5300' }}
+          style={echeance.etat === 'bientot' || echeance.etat === 'planifie' ? { background: '#E6F5F1', color: '#147A64' } : { background: '#FEF5E7', color: '#8A5300' }}
         >
           <Clock size={13} aria-hidden="true" />
           {echeance.etat === 'initial' ? 'Bilan initial à faire' : `Prochain bilan : ${echeance.libelle.toLowerCase()}`}

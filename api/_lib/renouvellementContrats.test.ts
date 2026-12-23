@@ -36,15 +36,17 @@ beforeAll(() => {
 // (lecture filtrée), insert (ajoute des lignes), update+eq (modifie les
 // lignes correspondantes). Les tables sont de simples tableaux mutables —
 // ce qui permet de vérifier l'idempotence en relisant l'état après coup.
-type Table = 'contrats' | 'seances' | 'participants';
+type Table = 'contrats' | 'seances' | 'participants' | 'praticiens' | 'evenements_agenda';
 type Row = Record<string, unknown>;
-type Filtre = { field: string; kind: 'eq' | 'neq' | 'lte' | 'in'; value: unknown };
+type Filtre = { field: string; kind: 'eq' | 'neq' | 'lte' | 'gte' | 'in'; value: unknown };
 
-function creerSupabaseFake(initial: { contrats?: Row[]; seances?: Row[]; participants?: Row[] }) {
+function creerSupabaseFake(initial: { contrats?: Row[]; seances?: Row[]; participants?: Row[]; praticiens?: Row[]; evenements_agenda?: Row[] }) {
   const store: Record<Table, Row[]> = {
     contrats: (initial.contrats ?? []).map(r => ({ ...r })),
     seances: (initial.seances ?? []).map(r => ({ ...r })),
     participants: (initial.participants ?? []).map(r => ({ ...r })),
+    praticiens: (initial.praticiens ?? []).map(r => ({ ...r })),
+    evenements_agenda: (initial.evenements_agenda ?? []).map(r => ({ ...r })),
   };
 
   function matches(row: Row, filtres: Filtre[]) {
@@ -52,6 +54,7 @@ function creerSupabaseFake(initial: { contrats?: Row[]; seances?: Row[]; partici
       if (f.kind === 'eq') return row[f.field] === f.value;
       if (f.kind === 'neq') return row[f.field] !== f.value;
       if (f.kind === 'lte') return (row[f.field] as string) <= (f.value as string);
+      if (f.kind === 'gte') return (row[f.field] as string) >= (f.value as string);
       if (f.kind === 'in') return (f.value as unknown[]).includes(row[f.field]);
       return true;
     });
@@ -68,6 +71,7 @@ function creerSupabaseFake(initial: { contrats?: Row[]; seances?: Row[]; partici
       eq(field: string, value: unknown) { filtres.push({ field, kind: 'eq', value }); return builder; },
       neq(field: string, value: unknown) { filtres.push({ field, kind: 'neq', value }); return builder; },
       lte(field: string, value: unknown) { filtres.push({ field, kind: 'lte', value }); return builder; },
+      gte(field: string, value: unknown) { filtres.push({ field, kind: 'gte', value }); return builder; },
       in(field: string, value: unknown[]) { filtres.push({ field, kind: 'in', value }); return builder; },
       insert(rows: Row[]) { mode = 'insert'; insertRows = rows; return builder; },
       update(patch: Row) { mode = 'update'; updatePatch = patch; return builder; },
@@ -330,6 +334,34 @@ describe('renouvelerUnContrat (avec faux Supabase)', () => {
     expect(resultat).toMatchObject({ contratId: 'contrat-1', nouvelleDateFin: '2027-01-05', seancesCreees: 0 });
     expect(store.seances.length).toBe(0);
     expect(store.contrats.find(x => x.id === 'contrat-1')?.date_fin).toBe('2027-01-05');
+  });
+});
+
+describe('jours non travaillés et heures par jour (23/12/2026)', () => {
+  const venMar = contrat({ jours_fixe: ['mar', 'ven'], nb_seances_semaine: 2, durees_seances: [45, 60], heure_debut: '09:00', date_debut: '2025-12-20', date_fin: '2026-12-20' });
+
+  it('saute les fériés décochés et les absences posées ; les autres fériés sont créés', async () => {
+    const { client, store } = creerSupabaseFake({
+      contrats: [venMar], participants: [{ id: 'participant-1' }],
+      praticiens: [{ id: 'praticien-1', feries_territoire: null, feries_non_travailles: ['noel'] }],
+      evenements_agenda: [
+        { praticien_id: 'praticien-1', type: 'indisponibilite', date: '2026-12-29', heure_debut: '00:00:00', heure_fin: '23:59:00' },
+        { praticien_id: 'praticien-1', type: 'indisponibilite', date: '2027-01-05', heure_debut: '12:00', heure_fin: '14:00' },
+      ],
+    });
+    await renouvelerUnContrat(client, venMar, '2026-12-20');
+    const dates = store.seances.map(s => s.date);
+    expect(dates).not.toContain('2026-12-25'); // Noël, décoché
+    expect(dates).not.toContain('2026-12-29'); // absence d'une journée
+    expect(dates).toContain('2027-01-01'); // férié travaillé
+    expect(dates).toContain('2027-01-05'); // indisponible deux heures seulement
+  });
+
+  it('garde l’heure de chaque jour quand l’agenda ne dit rien', async () => {
+    const c = { ...venMar, heures_seances: ['09:00', '14:30'] };
+    const { client, store } = creerSupabaseFake({ contrats: [c], participants: [{ id: 'participant-1' }] });
+    await renouvelerUnContrat(client, c, '2026-12-20');
+    expect(new Set(store.seances.map(s => `${new Date(`${s.date}T12:00Z`).getUTCDay()} ${s.heure_debut}`))).toEqual(new Set(['2 09:00', '5 14:30']));
   });
 });
 

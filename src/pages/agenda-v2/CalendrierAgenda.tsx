@@ -8,6 +8,7 @@ import type { CalEvent } from '../../lib/agendaCommun';
 import { styleEvenementCalendrier, titreSemaine } from '../../lib/agendaV2';
 import type { Participant } from '../../types';
 import { jourFerie } from '../../lib/joursFeries';
+import { useReglagesFeries } from '../../hooks/useReglagesFeries';
 import { dePrenom } from '../../lib/elision';
 import MenuAjouter from './MenuAjouter';
 
@@ -39,10 +40,6 @@ const localizer = dateFnsLocalizer({
   locales: { fr },
 });
 
-/** Nom du jour férié à côté de la date (vues Semaine et Jour). */
-const ferieDe = (date: Date) => jourFerie(format(date, 'yyyy-MM-dd'));
-const avecFerie = (libelle: string, date: Date) => { const f = ferieDe(date); return f ? `${libelle} · ${f}` : libelle; };
-
 interface Props {
   events: CalEvent[];
   /** Jour à ouvrir (lien d'une notification) ; aujourd'hui sinon. */
@@ -66,6 +63,10 @@ export default function CalendrierAgenda({
   events, dateInitiale, participantSelectionne, categories, onNouvelleSeance, onNouveauCoursCollectif, onNouvelEvenement, onAbsence, absences,
   onSelectEvent, onDropFromOutside, dragFromOutsideItem, onEventDrop, onSelectSlot, slotPropGetter,
 }: Props) {
+  const { territoire } = useReglagesFeries();
+  /** Nom du jour férié à côté de la date (vues Semaine et Jour). */
+  const ferieDe = (date: Date) => jourFerie(format(date, 'yyyy-MM-dd'), territoire);
+  const avecFerie = (libelle: string, date: Date) => { const f = ferieDe(date); return f ? `${libelle} · ${f}` : libelle; };
   return (
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between mb-3">

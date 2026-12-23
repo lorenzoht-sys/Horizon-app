@@ -42,12 +42,12 @@ function CardHeader({ title, subtitle, badge, children }: {
   title: string; subtitle: string; badge?: BadgeInfo | null; children?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between mb-4">
+    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 mb-4">
       <div className="min-w-0">
         <h3 className="text-[15px] font-medium text-dark">{title}</h3>
         <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>
       </div>
-      <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {badge && <BadgeResultat {...badge} />}
         {children}
       </div>
@@ -367,8 +367,8 @@ export default function Step2_Physical({ form, update, previous, testsActifs, be
       {active.includes('equilibre') && (
         <section className="bg-white rounded-xl border border-gray-200 p-5">
           <CardHeader title="Équilibre unipodal" subtitle="Appui unipodal, yeux ouverts — équilibre statique" badge={badgeEquilibre}>
-            <DeltaIndicator delta={d.equilibreDroite} unit="s" />
-            <DeltaIndicator delta={d.equilibreGauche} unit="s" />
+            <DeltaIndicator delta={d.equilibreDroite} libelle="Droite" unit="s" />
+            <DeltaIndicator delta={d.equilibreGauche} libelle="Gauche" unit="s" />
           </CardHeader>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -404,8 +404,8 @@ export default function Step2_Physical({ form, update, previous, testsActifs, be
       {active.includes('handGrip') && (
         <section className="bg-white rounded-xl border border-gray-200 p-5">
           <CardHeader title={TEST_LABELS.handGrip} subtitle="Force de préhension au dynamomètre — marqueur sarcopénie (EWGSOP2)" badge={badgeHandGrip}>
-            <DeltaIndicator delta={d.handGripDroite} unit="kg" />
-            <DeltaIndicator delta={d.handGripGauche} unit="kg" />
+            <DeltaIndicator delta={d.handGripDroite} libelle="Droite" unit="kg" />
+            <DeltaIndicator delta={d.handGripGauche} libelle="Gauche" unit="kg" />
           </CardHeader>
           {(beneficiaireNom || dateNaissance !== undefined) && (
             <div className="flex items-center justify-between gap-3 mb-3 px-3 py-2 rounded-lg bg-gray-50 border border-gray-100 text-sm">

@@ -20,6 +20,8 @@ interface CreerContratData {
   /** Défaut 'semaine' si absent. */
   periodicite?: PeriodiciteContrat;
   heureDebut: string;
+  /** Heure de chaque jour, dans l'ordre de joursFixe ; null = la même. */
+  heuresSeances?: string[] | null;
   /** Durée de chaque séance de la semaine, dans l'ordre chronologique (séance 1, séance 2...). */
   dureesSeances: number[];
   /** Jours de la semaine, obligatoire, même longueur que dureesSeances — voir
@@ -62,6 +64,7 @@ export function useContrats() {
       nbSeancesSemaine: data.nbSeancesSemaine,
       periodicite,
       heureDebut: data.heureDebut,
+      heuresSeances: data.heuresSeances ?? null,
       dureeMinutes: data.dureesSeances[0] ?? 45,
       dureesSeances: data.dureesSeances,
       statut: data.statut ?? 'actif',
@@ -102,7 +105,7 @@ export function useContrats() {
     const cols = colonnesDuRythme(rythme);
     return cols === null ? {} : {
       joursFixe: cols.jours_fixe, dureesSeances: cols.durees_seances, nbSeancesSemaine: cols.nb_seances_semaine,
-      heureDebut: cols.heure_debut, dureeMinutes: cols.duree_minutes,
+      heureDebut: cols.heure_debut, heuresSeances: cols.heures_seances, dureeMinutes: cols.duree_minutes,
     };
   }
 
@@ -186,10 +189,10 @@ export function useContrats() {
   async function passerEnJoursVariables(id: string, nb: number, duree: number, periodicite: PeriodiciteContrat): Promise<boolean> {
     const durees = Array<number>(nb).fill(duree);
     const { data, error } = await supabase.from('contrats')
-      .update({ jours_fixe: null, heure_debut: null, nb_seances_semaine: nb, durees_seances: durees, duree_minutes: duree, periodicite })
+      .update({ jours_fixe: null, heure_debut: null, heures_seances: null, nb_seances_semaine: nb, durees_seances: durees, duree_minutes: duree, periodicite })
       .eq('id', id).select(COLONNES_LUES).single();
     if (error) { console.error('Erreur jours variables:', error); toast.error('Erreur : ' + error.message); return false; }
-    appliquerLu(id, data, { joursFixe: [], heureDebut: '', nbSeancesSemaine: nb, dureesSeances: durees, dureeMinutes: duree, periodicite });
+    appliquerLu(id, data, { joursFixe: [], heureDebut: '', heuresSeances: null, nbSeancesSemaine: nb, dureesSeances: durees, dureeMinutes: duree, periodicite });
     return true;
   }
 

@@ -35,9 +35,10 @@ function enSemaines(jours: number): string {
 /**
  * « planifie » : un bilan est déjà posé dans l'agenda, le rappel cède la place à sa date.
  * « a_saisir » : un bilan a été fait dans l'agenda (séance réalisée) mais ses résultats ne sont pas saisis.
+ * « a_confirmer » : un bilan était prévu, sa date est passée, et l'agenda ne dit pas s'il a eu lieu (23/12/2026).
  * « aucun » : rien à rappeler (bénéficiaire archivé).
  */
-export type EtatEcheance = 'initial' | 'retard' | 'a_saisir' | 'bientot' | 'a_jour' | 'planifie' | 'aucun';
+export type EtatEcheance = 'initial' | 'retard' | 'a_saisir' | 'a_confirmer' | 'bientot' | 'a_jour' | 'planifie' | 'aucun';
 
 interface EcheanceBilan {
   etat: EtatEcheance;
@@ -61,6 +62,10 @@ export interface ContexteBilan {
    * postérieur au dernier bilan saisi : ses résultats restent à saisir (audit du 2026-12-01).
    */
   aSaisir?: string | null;
+  /** Date (AAAA-MM-JJ) d'un bilan prévu, passé, ni confirmé ni annulé, et sans bilan saisi depuis. */
+  aConfirmer?: string | null;
+  /** Séance d'agenda dont parle l'échéance (à confirmer, sinon prochain bilan planifié). */
+  seanceId?: string | null;
 }
 
 /** Ajoute des mois à un jour civil, en restant au dernier jour du mois si besoin (31/01 + 1 mois = 28/02). */
@@ -90,8 +95,11 @@ export function echeanceBilan(
   if (contexte.archive) return { etat: 'aucun', libelle: 'Plus suivi' };
   // Avant tout rappel : un bilan déjà fait attend sa saisie, c'est la seule action utile.
   if (contexte.aSaisir) return { etat: 'a_saisir', libelle: `Résultats du ${jjmm(contexte.aSaisir)} à saisir` };
+  // Un bilan prévu reste affiché jusqu'à ce qu'il soit fait (Pierre, 21/12/2026). Sa date passée, il quittait la liste :
+  // selon la dernière échéance, la personne redevenait « en retard » ou n'apparaissait plus du tout.
+  if (contexte.aConfirmer) return { etat: 'a_confirmer', libelle: `${jjmm(contexte.aConfirmer)}, à confirmer` };
   if (contexte.prochainPlanifie && contexte.prochainPlanifie >= aujourdhui) {
-    return { etat: 'planifie', libelle: `Prévu le ${jjmm(contexte.prochainPlanifie)}` };
+    return { etat: 'planifie', libelle: contexte.prochainPlanifie === aujourdhui ? 'Prévu aujourd’hui' : `Prévu le ${jjmm(contexte.prochainPlanifie)}` };
   }
   if (contexte.suivi === 'aucun') return { etat: 'aucun', libelle: 'Pas de bilan prévu' };
   const dernier = [...bilans].map(b => b.date.slice(0, 10)).sort().at(-1);
@@ -112,14 +120,19 @@ export function echeanceBilan(
   return { etat: 'a_jour', libelle: `Dans ${enSemaines(restant)}` };
 }
 
-/** « Bilan à faire » : initial, en retard ou à saisir (un bilan planifié ou un archivé n'en est pas un). */
+/** Sur la fiche, une ligne à part : tout sauf un suivi à jour, sans date posée, ou l'absence de suivi. */
+export function bilanASignaler(etat: EtatEcheance): boolean {
+  return etat !== 'a_jour' && etat !== 'aucun';
+}
+
+/** « Bilan à faire » : initial, en retard, à saisir ou à confirmer (un bilan planifié ou un archivé n'en est pas un). */
 export function bilanAFaire(bilans: readonly Pick<Bilan, 'date'>[], aujourdhui: string, contexte: ContexteBilan = {}): boolean {
   const { etat } = echeanceBilan(bilans, aujourdhui, contexte);
-  return etat === 'initial' || etat === 'retard' || etat === 'a_saisir';
+  return etat === 'initial' || etat === 'retard' || etat === 'a_saisir' || etat === 'a_confirmer';
 }
 
 /** Séance qui compte comme bilan : type bilan, ou séance habituelle passée dans la catégorie « Bilan ». */
-export function estSeanceBilan(s: Pick<Seance, 'type' | 'categorieId'>, categorieBilanId?: string | null): boolean {
+function estSeanceBilan(s: Pick<Seance, 'type' | 'categorieId'>, categorieBilanId?: string | null): boolean {
   return s.type === 'bilan' || s.type === 'bilan_initial' || (!!categorieBilanId && s.categorieId === categorieBilanId);
 }
 
@@ -134,37 +147,48 @@ export function contextesBilans(
   aujourdhui: string,
   categorieBilanId?: string | null,
 ): Map<string, ContexteBilan> {
-  const prochain = new Map<string, string>();
-  const faits = new Map<string, { id: string; date: string }[]>();
+  type BilanAgenda = { id: string; date: string };
+  const prochain = new Map<string, BilanAgenda>();
+  const faits = new Map<string, BilanAgenda[]>();
+  const passes = new Map<string, BilanAgenda[]>();
+  const ajouter = (m: Map<string, BilanAgenda[]>, s: { id: string; participantId: string; date: string }) =>
+    m.set(s.participantId, [...(m.get(s.participantId) ?? []), { id: s.id, date: s.date }]);
   for (const s of seances) {
     if (!estSeanceBilan(s, categorieBilanId)) continue;
     if (s.statut === 'planifiee' && s.date >= aujourdhui) {
       const deja = prochain.get(s.participantId);
-      if (!deja || s.date < deja) prochain.set(s.participantId, s.date);
+      if (!deja || s.date < deja.date) prochain.set(s.participantId, { id: s.id, date: s.date });
+    } else if (s.statut === 'planifiee') {
+      ajouter(passes, s);
     } else if (s.statut === 'realisee' && s.date <= aujourdhui) {
-      faits.set(s.participantId, [...(faits.get(s.participantId) ?? []), { id: s.id, date: s.date }]);
+      ajouter(faits, s);
     }
   }
-  return new Map(participants.map(p => [p.id, {
-    archive: p.archive,
-    ...reglages.get(p.id),
-    prochainPlanifie: prochain.get(p.id) ?? null,
-    aSaisir: bilanASaisir(faits.get(p.id) ?? [], p.bilans ?? []),
-  }]));
+  return new Map(participants.map(p => {
+    const aConfirmer = sansBilanSaisi(passes.get(p.id) ?? [], p.bilans ?? []);
+    const planifie = prochain.get(p.id);
+    return [p.id, {
+      archive: p.archive,
+      ...reglages.get(p.id),
+      prochainPlanifie: planifie?.date ?? null,
+      aSaisir: sansBilanSaisi(faits.get(p.id) ?? [], p.bilans ?? [])?.date ?? null,
+      aConfirmer: aConfirmer?.date ?? null,
+      seanceId: (aConfirmer ?? planifie)?.id ?? null,
+    }];
+  }));
 }
 
-/** Dernier bilan fait dans l'agenda, sans fiche liée et postérieur au dernier bilan saisi ; sinon null. */
-function bilanASaisir(
-  faits: readonly { id: string; date: string }[],
+/** Dernier bilan de l'agenda parmi ceux donnés (faits, ou prévus et passés), sans fiche liée et postérieur au dernier bilan saisi ; sinon null. */
+function sansBilanSaisi(
+  dates: readonly { id: string; date: string }[],
   bilans: readonly Pick<Bilan, 'date' | 'seanceId'>[],
-): string | null {
+): { id: string; date: string } | null {
   const lies = new Set(bilans.map(b => b.seanceId).filter(Boolean));
   const dernierSaisi = bilans.map(b => b.date.slice(0, 10)).sort().at(-1) ?? '';
   // Un bilan saisi le même jour, même sans lien (saisi avant 20261201110000), vaut saisie : `>` strict.
-  return faits
+  return dates
     .filter(f => !lies.has(f.id) && f.date > dernierSaisi)
-    .map(f => f.date)
-    .sort()
+    .sort((a, b) => a.date.localeCompare(b.date))
     .at(-1) ?? null;
 }
 
@@ -472,7 +496,7 @@ export function progresDepuisInitial(bilans: readonly Bilan[]): Progres | null {
   return meilleur?.progres ?? null;
 }
 
-const RANG_ECHEANCE: Record<EtatEcheance, number> = { retard: 0, a_saisir: 1, initial: 2, bientot: 3, planifie: 4, a_jour: 5, aucun: 6 };
+const RANG_ECHEANCE: Record<EtatEcheance, number> = { retard: 0, a_saisir: 1, a_confirmer: 2, initial: 3, bientot: 4, planifie: 5, a_jour: 6, aucun: 7 };
 
 export interface BilanAPrevoir {
   participantId: string;
@@ -480,25 +504,37 @@ export interface BilanAPrevoir {
   libelle: string;
   /** « Bilan initial », « Bilan de suivi n° 2 » : même numéro que sur le bilan lui-même. */
   type: string;
+  /** Séance d'agenda, pour un bilan prévu (à venir ou à confirmer). */
+  seanceId: string | null;
 }
 
-/** Les prochains bilans, du plus urgent au plus lointain. */
+/** Tous les bilans à venir ou à faire, du plus urgent au plus lointain ; les bilans prévus par date. */
 export function prochainsBilans(
   participants: readonly { id: string; bilans: readonly Pick<Bilan, 'date'>[] }[],
   aujourdhui: string,
-  combien = 4,
   contextes: ReadonlyMap<string, ContexteBilan> = new Map(),
 ): BilanAPrevoir[] {
   return participants
     .map(p => {
-      const e = echeanceBilan(p.bilans, aujourdhui, contextes.get(p.id));
+      const contexte = contextes.get(p.id);
+      const e = echeanceBilan(p.bilans, aujourdhui, contexte);
       const rang = p.bilans.length + 1;
-      return { participantId: p.id, etat: e.etat, libelle: e.libelle, type: rang === 1 ? 'Bilan initial' : libelleBilan({ type: 'trimestriel', trimestre: rang - 1 }), dernier: [...p.bilans].map(b => b.date).sort().at(-1) ?? '' };
+      return { participantId: p.id, etat: e.etat, libelle: e.libelle, type: rang === 1 ? 'Bilan initial' : libelleBilan({ type: 'trimestriel', trimestre: rang - 1 }), tri: (e.etat === 'planifie' ? contexte?.prochainPlanifie : [...p.bilans].map(b => b.date).sort().at(-1)) ?? '',
+        seanceId: e.etat === 'planifie' || e.etat === 'a_confirmer' ? contexte?.seanceId ?? null : null };
     })
     .filter(b => b.etat !== 'aucun')
-    .sort((a, b) => RANG_ECHEANCE[a.etat] - RANG_ECHEANCE[b.etat] || a.dernier.localeCompare(b.dernier))
-    .slice(0, combien)
-    .map(({ participantId, etat, libelle, type }) => ({ participantId, etat, libelle, type }));
+    .sort((a, b) => RANG_ECHEANCE[a.etat] - RANG_ECHEANCE[b.etat] || a.tri.localeCompare(b.tri))
+    .map(({ participantId, etat, libelle, type, seanceId }) => ({ participantId, etat, libelle, type, seanceId }));
+}
+
+/**
+ * Ce que l'accueil montre d'emblée. Les plus urgents, mais la moitié des lignes reste aux bilans déjà prévus : dès
+ * quatre retards, plus aucun rendez-vous de bilan n'était visible. Le reste est derrière « Tout voir ».
+ */
+export function apercuBilans(bilans: readonly BilanAPrevoir[], combien = 4): BilanAPrevoir[] {
+  const prevus = bilans.filter(b => b.etat === 'planifie').slice(0, Math.floor(combien / 2));
+  const autres = bilans.filter(b => !prevus.includes(b)).slice(0, combien - prevus.length);
+  return bilans.filter(b => prevus.includes(b) || autres.includes(b));
 }
 
 export interface ResumeFactures {
