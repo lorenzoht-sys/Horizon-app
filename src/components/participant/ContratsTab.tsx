@@ -1,19 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { format, addDays } from 'date-fns';
 import type { useContrats } from '../../hooks/useContrats';
 import type { useAgenda } from '../../hooks/useAgenda';
-import { Plus, PauseCircle, XCircle, RefreshCw, FileText, Pencil, AlertTriangle } from 'lucide-react';
+import { Plus, PauseCircle, XCircle, RefreshCw, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Contrat, Participant, Seance } from '../../types';
 import ModalGenerationContrat from './ModalGenerationContrat';
-import ModalProlongerContrat from './ModalProlongerContrat';
+import ModalFinContrat from './ModalFinContrat';
+import ModalReprendreContrat from './ModalReprendreContrat';
 import { frequenceContrat } from '../../lib/frequenceContrat';
 import { decrireRythme } from '../../lib/rythmeContrat';
 import SectionTarifContrat from './SectionTarifContrat';
 import SectionPayeurContrat from './SectionPayeurContrat';
-import { evaluerReprise, calculerSeancesReprise, rythmeReelDuContrat } from '../../utils/repriseContrat';
-import { ChevauchementError } from '../../utils/horaires';
+import { ajouterJoursCalendaires } from '../../utils/horaires';
 import { aujourdhui } from '../../lib/dates';
 import { supprimerSeancesPlanifiees } from '../../lib/acces/seancesPlanifiees';
 import { PRESENTATIONS_FACTURE } from '../../lib/profilFacturation';
@@ -31,110 +30,6 @@ const STATUT_BADGE: Record<string, { label: string; class: string }> = {
 
 function formatDateCourt(date: string): string {
   return new Date(date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-// Modification de la date de fin d'un contrat — en deux temps : d'abord la
-// saisie de la nouvelle date, puis (si des séances planifiées existent
-// au-delà) un récapitulatif obligatoire avant toute suppression. Jamais
-// automatique ni silencieux : si aucune séance n'est impactée, la date est
-// appliquée directement sans étape supplémentaire (rien de destructif ne se
-// produit dans ce cas).
-//
-// Suppression réelle, pas annulation (changement demandé le 15/07) : ces
-// séances futures n'ont jamais eu lieu et n'auront jamais lieu — les garder
-// indéfiniment visibles en "Annulée" pollue l'agenda sans valeur d'historique,
-// contrairement à une annulation ponctuelle (maladie, etc.). Irréversible,
-// d'où le récapitulatif obligatoire ci-dessous et la trace côté serveur
-// (audit_logs, voir api/seances/supprimer-planifiees.ts).
-function ModalModifierDateFin({ contrat, seancesImpacteesPour, onConfirmer, onCancel }: {
-  contrat: Contrat;
-  seancesImpacteesPour: (nouvelleDateFin: string) => Seance[];
-  onConfirmer: (nouvelleDateFin: string, seancesASupprimer: Seance[]) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const [dateFin, setDateFin] = useState(contrat.dateFin);
-  const [etape, setEtape] = useState<'saisie' | 'recap'>('saisie');
-  const [loading, setLoading] = useState(false);
-
-  const dateInvalide = !dateFin || dateFin < contrat.dateDebut;
-  const seancesASupprimer = seancesImpacteesPour(dateFin);
-
-  function handleValiderSaisie() {
-    if (dateInvalide) return;
-    if (seancesASupprimer.length === 0) {
-      handleConfirmer();
-      return;
-    }
-    setEtape('recap');
-  }
-
-  async function handleConfirmer() {
-    setLoading(true);
-    try {
-      await onConfirmer(dateFin, seancesASupprimer);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const datesTriees = [...seancesASupprimer].map(s => s.date).sort();
-
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4" style={{ zIndex: 1010 }}>
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4">
-        {etape === 'saisie' ? (
-          <>
-            <h3 className="font-semibold text-dark">Modifier la date de fin</h3>
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">Nouvelle date de fin</label>
-              <input
-                type="date"
-                value={dateFin}
-                min={contrat.dateDebut}
-                onChange={e => setDateFin(e.target.value)}
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary"
-              />
-              {dateInvalide && (
-                <p className="text-xs text-red mt-1">La date de fin doit être après le début du contrat ({formatDateCourt(contrat.dateDebut)}).</p>
-              )}
-            </div>
-            <div className="flex gap-3">
-              <button onClick={onCancel} className="flex-1 py-2 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 transition-colors">
-                Annuler
-              </button>
-              <button onClick={handleValiderSaisie} disabled={dateInvalide}
-                className="flex-1 py-2 rounded-xl text-sm font-semibold bg-primary text-white hover:bg-dark transition-colors disabled:opacity-50">
-                Continuer
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <h3 className="font-semibold text-dark">Confirmer la suppression</h3>
-            <div className="bg-red-light border border-red/20 rounded-xl px-4 py-3">
-              <p className="text-sm text-dark">
-                <span className="font-semibold">{seancesASupprimer.length} séance{seancesASupprimer.length > 1 ? 's' : ''}</span>
-                {' '}planifiée{seancesASupprimer.length > 1 ? 's' : ''} sera{seancesASupprimer.length > 1 ? 'ont' : ''}{' '}
-                <span className="font-semibold">définitivement supprimée{seancesASupprimer.length > 1 ? 's' : ''}</span>, du{' '}
-                <span className="font-medium">{formatDateCourt(datesTriees[0])}</span> au{' '}
-                <span className="font-medium">{formatDateCourt(datesTriees[datesTriees.length - 1])}</span>.
-              </p>
-              <p className="text-xs text-gray-500 mt-1.5">Action irréversible — ces séances ne seront plus visibles dans l'agenda ni dans l'historique.</p>
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => setEtape('saisie')} disabled={loading} className="flex-1 py-2 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50">
-                Retour
-              </button>
-              <button onClick={handleConfirmer} disabled={loading}
-                className="flex-1 py-2 rounded-xl text-sm font-semibold bg-red text-white hover:opacity-90 transition-opacity disabled:opacity-50">
-                {loading ? 'Suppression…' : 'Confirmer la suppression'}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
 }
 
 // Mise en pause d'un contrat : date de reprise prévue (facultative — pause
@@ -214,24 +109,18 @@ interface Props {
 
 export default function ContratsTab({ participant, contratsFiche, agenda }: Props) {
   const participantId = participant.id;
-  const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, prolongerContrat, modifierDateFin, modifierPresentationFacture, changerRythme, passerEnJoursVariables, supprimerContrat } = contratsFiche;
+  const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, changerFin, modifierPresentationFacture, changerRythme, passerEnJoursVariables, supprimerContrat } = contratsFiche;
   const { seances, seancesChargees, bulkCreerSeances, retirerPlanifiees, detacherDuContrat, retirerPlanifieesLocales } = agenda;
   const [modalPDF, setModalPDF] = useState<Contrat | null>(null);
-  const [modalProlonger, setModalProlonger] = useState<Contrat | null>(null);
+  const [modalFin, setModalFin] = useState<Contrat | null>(null);
   const [aPlacer, setAPlacer] = useState<Contrat | null>(null);
   const [aChanger, setAChanger] = useState<Contrat | null>(null);
-  const [modalDateFin, setModalDateFin] = useState<Contrat | null>(null);
   const [modalPause, setModalPause] = useState<Contrat | null>(null);
   const [confirmSuppr, setConfirmSuppr] = useState<{ contratId: string; futures: string[]; nbRealisees: number } | null>(null);
   const [supprimant, setSupprimant] = useState(false);
   const [confirmTerminer, setConfirmTerminer] = useState<{ contratId: string; nbSeances: number } | null>(null);
   const [terminant, setTerminant] = useState(false);
-  // Contrat à durée fixe dont l'échéance est passée pendant la pause : la
-  // reprise est refusée, et cette modale est le SEUL chemin vers la
-  // correction de la date de fin (le crayon de ModalModifierDateFin est
-  // réservé aux contrats actif/a_venir — un contrat suspendu n'y a pas accès).
-  const [blocageReprise, setBlocageReprise] = useState<{ contrat: Contrat; dateFinExpiree: string } | null>(null);
-  const [reprenant, setReprenant] = useState(false);
+  const [aReprendre, setAReprendre] = useState<Contrat | null>(null);
 
   // Date de Paris : en UTC, une reprise ou une fin cliquée entre minuit et 1 h (2 h l'été) partait de la veille.
   const today = aujourdhui();
@@ -244,82 +133,6 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
       .sort((a, b) => a.date.localeCompare(b.date))[0];
     if (!prochaine) return null;
     return new Date(prochaine.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  }
-
-  // Reprise d'un contrat en pause. Ce qui décide du blocage est la date
-  // RÉELLE du clic (today), jamais contrat.dateReprisePrevue : cette
-  // dernière n'est qu'un pense-bête saisi au moment de la pause, qui peut
-  // être largement dépassé. Voir evaluerReprise (utils/repriseContrat.ts).
-  //
-  // Ordre volontaire : les séances sont créées AVANT le passage en 'actif'.
-  // Si l'insert échoue, le contrat reste suspendu et un nouveau clic
-  // retentera proprement ; l'inverse laisserait un contrat actif sans
-  // aucune séance, sans bouton pour rattraper (« Reprendre » disparaît dès
-  // que le statut change).
-  async function handleReprendre(contrat: Contrat) {
-    const decision = evaluerReprise(contrat, today);
-
-    if (decision.type === 'bloque') {
-      setBlocageReprise({ contrat, dateFinExpiree: decision.dateFinExpiree });
-      return;
-    }
-
-    setReprenant(true);
-    try {
-      // Dates déjà pourvues pour ce contrat, annulées exclues : reflète la
-      // contrainte d'unicité seances_no_double_contrat_idx. Filtré ici,
-      // avant l'insert, plutôt que de laisser la base rejeter l'opération.
-      const dejaCouvertes = seances
-        .filter(s => s.contratId === contrat.id && s.statut !== 'annulee')
-        .map(s => s.date);
-
-      // Rythme de l'agenda d'avant la pause (rythmeContrat.ts, 21/12/2026), écrit aussi sur le contrat.
-      const seancesDuContrat = seances.filter(s => s.contratId === contrat.id);
-      const rythme = rythmeReelDuContrat(contrat, seancesDuContrat, decision.debutGeneration);
-      const nouvelles = calculerSeancesReprise({
-        contrat,
-        participant,
-        debutGeneration: decision.debutGeneration,
-        finGeneration: decision.finGeneration,
-        datesDejaCouvertes: dejaCouvertes,
-        seancesDuContrat,
-      });
-
-      if (nouvelles.length > 0) {
-        await bulkCreerSeances(nouvelles);
-      }
-
-      const ok = await reprendreContrat(
-        contrat.id,
-        decision.type === 'prolonge' ? decision.nouvelleDateFin : undefined,
-        rythme,
-      );
-      if (!ok) return;
-
-      const nb = nouvelles.length;
-      const partSeances = nb > 0
-        ? ` — ${nb} séance${nb > 1 ? 's' : ''} replanifiée${nb > 1 ? 's' : ''}`
-        : ' — aucune séance à replanifier';
-      // Le rythme repris est dit au praticien : il est aussi écrit sur le contrat.
-      const partRythme = rythme.source === 'agenda' && nb > 0 ? ` au rythme de votre agenda (${decrireRythme(rythme)})` : '';
-      toast.success(
-        decision.type === 'prolonge'
-          ? `Contrat repris et prolongé jusqu'au ${formatDateCourt(decision.nouvelleDateFin)}${partSeances}${partRythme}`
-          : `Contrat repris${partSeances}${partRythme}`
-      );
-    } catch (err) {
-      // Un créneau libre avant la pause a pu être attribué à quelqu'un
-      // d'autre pendant l'arrêt : on refuse plutôt que de superposer deux
-      // bénéficiaires au même horaire. Le contrat reste en pause.
-      if (err instanceof ChevauchementError) {
-        toast.error(`Reprise impossible : ${err.conflits.length} créneau${err.conflits.length > 1 ? 'x' : ''} est déjà occupé par une autre séance. Libérez l'agenda, puis reprenez le contrat.`);
-        return;
-      }
-      console.error('[handleReprendre]', err);
-      toast.error(err instanceof Error ? err.message : 'Erreur lors de la reprise du contrat');
-    } finally {
-      setReprenant(false);
-    }
   }
 
   // Séances futures de ce contrat qui tombent au-delà de la date proposée —
@@ -335,33 +148,12 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
     );
   }
 
-  // Suppression réelle (pas annulation, changement du 15/07) via l'endpoint
-  // déjà utilisé par handleSupprimerAvecSeances — même garde-fous côté
-  // serveur (ownership du contrat, statut='planifiee' uniquement). dateMin
-  // est le lendemain de la nouvelle date de fin : l'endpoint supprime tout ce
-  // qui est >= dateMin, il faut donc décaler d'un jour pour obtenir la
-  // sémantique "strictement après" attendue ici. raison: 'fin_de_contrat'
-  // déclenche la trace audit_logs côté serveur.
-  async function handleConfirmerDateFin(contrat: Contrat, nouvelleDateFin: string, seancesASupprimer: Seance[]) {
-    if (seancesASupprimer.length > 0) {
-      const dateMinSuppression = format(addDays(new Date(nouvelleDateFin + 'T12:00'), 1), 'yyyy-MM-dd');
-      try {
-        const supprimees = await supprimerSeancesPlanifiees({ contratId: contrat.id, dateMin: dateMinSuppression, raison: 'fin_de_contrat', participantId: contrat.participantId });
-        retirerPlanifieesLocales([contrat.id], dateMinSuppression);
-        const ok = await modifierDateFin(contrat.id, nouvelleDateFin);
-        if (!ok) { setModalDateFin(null); return; }
-        toast.success(`Date de fin modifiée — ${supprimees} séance${supprimees > 1 ? 's' : ''} supprimée${supprimees > 1 ? 's' : ''}`);
-        setModalDateFin(null);
-      } catch (err) {
-        console.error('[handleConfirmerDateFin]', err);
-        toast.error(err instanceof Error ? err.message : 'Erreur lors de la suppression des séances');
-      }
-      return;
-    }
-    const ok = await modifierDateFin(contrat.id, nouvelleDateFin);
-    if (!ok) { setModalDateFin(null); return; }
-    toast.success('Date de fin modifiée');
-    setModalDateFin(null);
+  // Suppression réelle (pas annulation, changement du 15/07) : ces séances n'ont pas eu lieu et n'auront pas lieu.
+  // Passe par le serveur (accès au dossier, planifiées seulement, trace d'audit). Lève une erreur en cas d'échec.
+  async function retirerSeancesDes(contratId: string, dateMin: string, raison: 'fin_de_contrat' | 'pause'): Promise<number> {
+    const nb = await supprimerSeancesPlanifiees({ contratId, dateMin, raison, participantId });
+    retirerPlanifieesLocales([contratId], dateMin);
+    return nb;
   }
 
   // Mise en pause : ouvre le modal (date de reprise + récapitulatif des
@@ -371,16 +163,13 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
     setModalPause(contrat);
   }
 
-  // Même mécanisme que handleConfirmerDateFin (endpoint, garde-fous, trace
-  // audit) mais cutoff fixe = aujourd'hui plutôt qu'une date choisie, et
+  // Même mécanisme que pour avancer la fin, mais cutoff fixe = aujourd'hui plutôt qu'une date choisie, et
   // statut='suspendu' + date_reprise_prevue au lieu de date_fin.
   async function handleConfirmerPause(contrat: Contrat, dateReprisePrevue: string | null) {
     const seancesASupprimer = seancesImpacteesPourContrat(contrat, today);
     if (seancesASupprimer.length > 0) {
-      const dateMinSuppression = format(addDays(new Date(today + 'T12:00'), 1), 'yyyy-MM-dd');
       try {
-        await supprimerSeancesPlanifiees({ contratId: contrat.id, dateMin: dateMinSuppression, raison: 'pause', participantId: contrat.participantId });
-        retirerPlanifieesLocales([contrat.id], dateMinSuppression);
+        await retirerSeancesDes(contrat.id, ajouterJoursCalendaires(today, 1), 'pause');
       } catch (err) {
         console.error('[handleConfirmerPause]', err);
         toast.error(err instanceof Error ? err.message : 'Erreur lors de la suppression des séances');
@@ -413,8 +202,7 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
     if (!confirmTerminer) return;
     setTerminant(true);
     try {
-      const supprimees = await supprimerSeancesPlanifiees({ contratId: confirmTerminer.contratId, dateMin: today, raison: 'fin_de_contrat', participantId });
-      retirerPlanifieesLocales([confirmTerminer.contratId], today);
+      const supprimees = await retirerSeancesDes(confirmTerminer.contratId, today, 'fin_de_contrat');
       if (!(await terminerContrat(confirmTerminer.contratId))) return;
       if (supprimees === 0) {
         toast.warning('Contrat terminé mais aucune séance n\'a pu être retirée — vérifiez votre agenda manuellement');
@@ -518,15 +306,6 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
                   {new Date(contrat.dateDebut + 'T12:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
                   {' → '}
                   {new Date(contrat.dateFin + 'T12:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
-                  {(contrat.statut === 'actif' || contrat.statut === 'a_venir') && (
-                    <button
-                      onClick={() => setModalDateFin(contrat)}
-                      className="text-gray-300 hover:text-primary transition-colors"
-                      title="Modifier la date de fin"
-                    >
-                      <Pencil size={12} />
-                    </button>
-                  )}
                 </div>
                 <div className="text-xs text-gray-500 mt-0.5">
                   {frequenceContrat(contrat)}
@@ -645,36 +424,26 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
                     <XCircle size={12} />
                     Terminer
                   </button>
-                  {/* « Prolonger » remplace « Renouveler » (21/12/2026) : même contrat, une seule facture par mois. */}
-                  <button
-                    onClick={() => setModalProlonger(contrat)}
-                    className="flex items-center gap-1.5 text-xs border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"
-                    title="Nouvelle date de fin sur ce même contrat, séances créées au rythme de votre agenda"
-                  >
-                    <RefreshCw size={12} />
-                    Prolonger
-                  </button>
                 </>
               )}
-              {contrat.statut === 'termine' && contrat.id === contrats[0]?.id && (
+              {/* Une seule entrée pour la fin du contrat : plus tard, plus tôt, ou sans date. */}
+              {(contrat.statut === 'actif' || contrat.statut === 'a_venir' || (contrat.statut === 'termine' && contrat.id === contrats[0]?.id)) && (
                 <button
-                  onClick={() => setModalProlonger(contrat)}
+                  onClick={() => setModalFin(contrat)}
                   className="flex items-center gap-1.5 text-xs border border-gray-200 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"
-                  title="Reprendre le suivi sur ce même contrat, avec une nouvelle date de fin"
                 >
                   <RefreshCw size={12} />
-                  Prolonger
+                  {contrat.statut === 'termine' ? 'Prolonger' : 'Prolonger ou raccourcir'}
                 </button>
               )}
               {contrat.statut === 'suspendu' && (
                 <button
-                  onClick={() => handleReprendre(contrat)}
-                  disabled={reprenant}
+                  onClick={() => setAReprendre(contrat)}
                   className="flex items-center gap-1.5 text-xs border border-green-200 text-green-600 px-3 py-1.5 rounded-lg hover:bg-green-50 transition-colors disabled:opacity-50"
                   title="Replanifie les séances restantes à partir d'aujourd'hui (ou de la date de reprise prévue si elle est encore à venir)"
                 >
                   <RefreshCw size={12} />
-                  {reprenant ? 'Reprise…' : 'Reprendre'}
+                  Reprendre
                 </button>
               )}
             </div>
@@ -682,14 +451,27 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
         );
       })}
 
-      {modalProlonger && (
-        <ModalProlongerContrat
-          contrat={modalProlonger}
+      {modalFin && (
+        <ModalFinContrat
+          contrat={modalFin}
           participant={participant}
-          seancesDuContrat={seances.filter(s => s.contratId === modalProlonger.id)}
+          agenda={seances}
           creerSeances={bulkCreerSeances}
-          prolonger={prolongerContrat}
-          onClose={() => setModalProlonger(null)}
+          retirerAPartirDe={dateMin => retirerSeancesDes(modalFin.id, dateMin, 'fin_de_contrat')}
+          changerFin={changerFin}
+          onClose={() => setModalFin(null)}
+        />
+      )}
+
+      {aReprendre && (
+        <ModalReprendreContrat
+          contrat={aReprendre}
+          participant={participant}
+          agenda={seances}
+          creerSeances={bulkCreerSeances}
+          reprendre={reprendreContrat}
+          onChangerFin={() => { setModalFin(aReprendre); setAReprendre(null); }}
+          onClose={() => setAReprendre(null)}
         />
       )}
 
@@ -698,6 +480,7 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
           contrat={aPlacer}
           participant={participant}
           suivi={suiviContrat(aPlacer, seances, today)}
+          agenda={seances}
           creerSeances={bulkCreerSeances}
           onClose={() => setAPlacer(null)}
         />
@@ -723,18 +506,6 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
           contrat={modalPDF}
           participant={participant}
           onClose={() => setModalPDF(null)}
-        />
-      )}
-
-      {/* Modal modification date de fin — supprime réellement les séances
-          futures planifiées du contrat au-delà de la nouvelle date, avec
-          récapitulatif et confirmation obligatoires (voir ModalModifierDateFin). */}
-      {modalDateFin && (
-        <ModalModifierDateFin
-          contrat={modalDateFin}
-          seancesImpacteesPour={nouvelleDateFin => seancesImpacteesPourContrat(modalDateFin, nouvelleDateFin)}
-          onConfirmer={(nouvelleDateFin, seancesASupprimer) => handleConfirmerDateFin(modalDateFin, nouvelleDateFin, seancesASupprimer)}
-          onCancel={() => setModalDateFin(null)}
         />
       )}
 
@@ -786,48 +557,6 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
           onConfirmer={dateReprisePrevue => handleConfirmerPause(modalPause, dateReprisePrevue)}
           onCancel={() => setModalPause(null)}
         />
-      )}
-
-      {/* Blocage de reprise — contrat à durée FIXE expiré pendant la pause.
-          Refuser sans offrir la sortie serait un cul-de-sac : le crayon qui
-          ouvre ModalModifierDateFin est réservé aux contrats actif/a_venir,
-          donc un contrat suspendu n'a aucun autre chemin vers cette modale.
-          Le bouton ci-dessous est cette sortie. */}
-      {blocageReprise && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4" style={{ zIndex: 1005 }}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
-            <div className="flex items-start gap-3">
-              <AlertTriangle size={18} className="text-orange-500 flex-shrink-0 mt-0.5" />
-              <div>
-                <h3 className="font-semibold text-dark">Reprise impossible</h3>
-                <p className="text-sm text-gray-600 mt-1.5">
-                  Ce contrat a expiré le{' '}
-                  <span className="font-semibold text-dark">{formatDateCourt(blocageReprise.dateFinExpiree)}</span>,
-                  pendant la pause. Sa date de fin a été fixée à la prescription : elle n'est pas
-                  prolongée automatiquement.
-                </p>
-                <p className="text-xs text-gray-500 mt-2">
-                  Corrigez la date de fin, puis reprenez le contrat.
-                </p>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <button
-                onClick={() => { const c = blocageReprise.contrat; setBlocageReprise(null); setModalDateFin(c); }}
-                className="w-full flex items-center justify-center gap-2 py-2.5 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-dark transition-colors"
-              >
-                <Pencil size={13} />
-                Corriger la date de fin
-              </button>
-              <button
-                onClick={() => setBlocageReprise(null)}
-                className="w-full py-2 text-xs text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                Annuler
-              </button>
-            </div>
-          </div>
-        </div>
       )}
 
       {/* Dialog confirmation "Terminer" avec séances — même mécanisme que la

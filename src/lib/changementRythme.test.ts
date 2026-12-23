@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Seance } from '../types';
+import { trouveChevauchements } from '../utils/horaires';
 import type { Rythme } from './rythmeContrat';
 import { planChangementRythme } from './changementRythme';
 
@@ -55,7 +56,7 @@ describe('planChangementRythme', () => {
   it('les séances retirées ne comptent pas comme créneaux pris, les autres bénéficiaires si', () => {
     const autre = seance('z', '2027-01-11', '10:30', { participantId: 'p2', contratId: 'c2' });
     const plan = planChangementRythme({ contrat, rythmeActuel, seances: [...lundis, autre], debut: '2027-01-02', jours: ['lun'], horaires: { lun: h('10:15') }, periodicite: 'semaine' });
-    expect(plan.conflits.map(c => c.existante.id)).toEqual(['z']);
+    expect(trouveChevauchements(plan.agendaRestant, plan.aCreer).map(c => c.existante.id)).toEqual(['z']);
   });
 
   it('signale les séances déplacées à la main parmi celles qui sont retirées', () => {

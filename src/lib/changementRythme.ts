@@ -5,7 +5,7 @@
 // l'agenda ne change jamais la fréquence d'un contrat (rythmeContrat.ts), qui restait donc fausse.
 
 import type { Contrat, PeriodiciteContrat, Seance } from '../types';
-import { ajouterJoursCalendaires, genererDatesSeances, jourDeSemaineCalendaire, trouveChevauchements } from '../utils/horaires';
+import { ajouterJoursCalendaires, genererDatesSeances, jourDeSemaineCalendaire } from '../utils/horaires';
 import { genererSeancesDuRythme, type Rythme, type SeanceGeneree } from './rythmeContrat';
 import { trierJours, type Horaire, type JourSeance } from './seancesNouveauContrat';
 
@@ -21,8 +21,8 @@ interface PlanChangementRythme {
   /** Séances hors du nouveau rythme, mais préparées ou signalées : le praticien décide lui-même. */
   gardees: Seance[];
   aCreer: SeanceGeneree[];
-  /** Séances à créer qui tombent en même temps qu'un autre rendez-vous. */
-  conflits: { creneau: SeanceGeneree; existante: Seance }[];
+  /** L'agenda sans les séances retirées, pour repérer les créneaux pris. */
+  agendaRestant: Seance[];
 }
 
 /** Une séance que le praticien a préparée, ou dont le bénéficiaire a signalé l'absence, ne disparaît pas toute seule. */
@@ -67,8 +67,8 @@ export function planChangementRythme(p: {
     : [];
 
   const retirees = new Set(aRetirer.map(s => s.id));
-  const restantes = p.seances.filter(s => !retirees.has(s.id));
+  const agendaRestant = p.seances.filter(s => !retirees.has(s.id));
   // Les dates annulées comptent comme couvertes : le praticien a déjà décidé pour ce jour-là.
   const aCreer = generer(duContrat.filter(s => !retirees.has(s.id)).map(s => s.date));
-  return { rythme, aRetirer, deplacees, gardees, aCreer, conflits: trouveChevauchements(restantes, aCreer) };
+  return { rythme, aRetirer, deplacees, gardees, aCreer, agendaRestant };
 }

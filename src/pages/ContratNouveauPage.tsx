@@ -7,10 +7,9 @@ import { useAgenda } from '../hooks/useAgenda';
 import PageWrapper from '../components/layout/PageWrapper';
 import { ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
-import { calculerNbSeancesEstime, calculerDateFinParFrequence, trouveChevauchements, CYCLE_SEMAINES } from '../utils/horaires';
-import AvertissementJours from '../components/contrat/AvertissementJours';
-import { useJoursParticuliers } from '../hooks/useJoursParticuliers';
-import AvertissementConflits from '../components/contrat/AvertissementConflits';
+import { calculerNbSeancesEstime, calculerDateFinParFrequence, CYCLE_SEMAINES } from '../utils/horaires';
+import { usePlacement } from '../hooks/usePlacement';
+import AvertissementsPlacement from '../components/contrat/AvertissementsPlacement';
 import ChoixRythme, { type JoursVariables } from '../components/contrat/ChoixRythme';
 import { frequenceContrat } from '../lib/frequenceContrat';
 import type { PeriodiciteContrat } from '../types';
@@ -65,8 +64,6 @@ export default function ContratNouveauPage() {
   const [dureeParDefaut, setDureeParDefaut] = useState(45);
   // Séances placées dans l'agenda avec le contrat. Se décoche pour les placer soi-même.
   const [placerSeances, setPlacerSeances] = useState(true);
-  const [placerConflits, setPlacerConflits] = useState(false);
-  const joursParticuliers = useJoursParticuliers();
   const [enCours, setEnCours] = useState(false);
   // Rien ne se crée avant d'avoir lu l'agenda et les contrats : sur une connexion lente, un second contrat passait
   // sans l'avertissement (deux factures le même mois), et une séance pouvait en recouvrir une autre (22/12/2026).
@@ -123,10 +120,8 @@ export default function ContratNouveauPage() {
     dateDebut, dateFin: dateFinEffective, periodicite, aujourdhui: aujourdhui(),
     maximum: mode === 'seances' ? nbSeancesPrescrites : undefined,
   }) : [];
-  const seancesVoulues = seancesPrevues.filter(s => joursParticuliers.garde(s.date));
-  const conflits = trouveChevauchements(seances, seancesVoulues);
-  const datesEnConflit = new Set(conflits.map(c => c.creneau.date));
-  const seancesAPlacer = placerConflits ? seancesVoulues : seancesVoulues.filter(s => !datesEnConflit.has(s.date));
+  const placement = usePlacement(seancesPrevues, seances);
+  const seancesAPlacer = placement.retenues;
 
   const enContinuite = id ? contratsEnContinuite(contrats, id, dateDebut, dateFinEffective) : [];
 
@@ -420,7 +415,7 @@ export default function ContratNouveauPage() {
                 Un second contrat sur le même mois donne <strong>deux factures</strong> pour ce mois.
               </p>
               <p className="text-gray-600 text-xs">
-                Pour continuer le suivi, gardez plutôt le contrat existant : dans l'onglet Contrats, « Prolonger » change sa durée ou son tarif, « Changer les jours » son rythme.
+                Pour continuer le suivi, gardez plutôt le contrat existant : dans l'onglet Contrats, « Prolonger ou raccourcir » change sa durée ou son tarif, « Changer les jours » son rythme.
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <Link to={`/participant/${id}?onglet=contrats`} className="text-xs font-semibold text-primary hover:underline">
@@ -434,8 +429,7 @@ export default function ContratNouveauPage() {
             </div>
           )}
 
-          <AvertissementJours dates={seancesPrevues.map(s => s.date)} jours={joursParticuliers} />
-          <AvertissementConflits conflits={conflits} placer={placerConflits} onPlacer={setPlacerConflits} />
+          <AvertissementsPlacement placement={placement} />
 
           <div className="flex gap-3 pt-2">
             <button

@@ -23,20 +23,18 @@ function Encadre({ dates, quand, nomDe, travailler, onTravailler }: {
 }
 
 /** Séances d'une série qui tombent un jour férié ou pendant une absence : l'enseignant décide. */
-export default function AvertissementJours({ dates, jours, onChange }: {
+export default function AvertissementJours({ dates, jours }: {
   dates: readonly string[];
   jours: ReturnType<typeof useJoursParticuliers>;
-  /** Appelé après un choix (les conflits déjà comptés ne valent plus). */
-  onChange?: () => void;
 }) {
   const absents = dates.filter(d => jours.absences.has(d));
   const feries = dates.filter(d => !jours.absences.has(d) && jourFerie(d));
   return (
     <>
       <Encadre dates={absents} quand="pendant votre absence" nomDe={d => jours.absences.get(d)}
-        travailler={jours.travaillerAbsences} onTravailler={v => { jours.setTravaillerAbsences(v); onChange?.(); }} />
+        travailler={jours.travaillerAbsences} onTravailler={jours.setTravaillerAbsences} />
       <Encadre dates={feries} quand="un jour férié" nomDe={jourFerie}
-        travailler={jours.travaillerFeries} onTravailler={v => { jours.setTravaillerFeries(v); onChange?.(); }} />
+        travailler={jours.travaillerFeries} onTravailler={jours.setTravaillerFeries} />
     </>
   );
 }
