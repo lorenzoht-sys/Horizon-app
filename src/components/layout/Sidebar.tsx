@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
-  Home, Calendar, Settings, Users, Building2,
+  Home, Calendar, Settings,
   LogOut, Map, BarChart2, Bot, Library, ShieldCheck, User, Receipt,
 } from 'lucide-react';
 import { initialesPraticien } from '../../lib/initiales';
@@ -27,10 +27,8 @@ interface ItemNav { path: string; icon: typeof Home; label: string; end: boolean
 
 const NAV_ITEMS: ItemNav[] = [
   { path: '/',          icon: Home,      label: 'Tableau de bord', end: true  },
-  // Même place que sur téléphone (22/12/2026) : la liste n'était visible qu'en bas du tableau de bord,
-  // les structures derrière un filtre de cette liste.
-  { path: '/#beneficiaires', icon: Users, label: 'Bénéficiaires', end: false },
-  { path: '/structures', icon: Building2, label: 'Structures',   end: false },
+  // Ni « Bénéficiaires » ni « Structures » ici (retour de Pierre, 23/12/2026) : les deux listes sont déjà sur
+  // le tableau de bord. Une entrée de menu doit mener à quelque chose qui n'est pas ailleurs.
   { path: '/agenda-v2', icon: Calendar,  label: 'Agenda',          end: false },
   { path: '/bibliotheque', icon: Library, label: 'Bibliothèque',    end: false },
   { path: '/assistant',  icon: Bot,       label: 'Mon assistant',   end: false },
@@ -45,14 +43,12 @@ const NAV_ITEMS: ItemNav[] = [
 export default function Sidebar({ onLogout }: Props) {
   const [praticien, setPraticien] = useState<PraticienInfo | null>(null);
   const { estAdmin } = useAppRole();
-  const { pathname, hash } = useLocation();
-  const surBeneficiaires = (pathname === '/' && hash === '#beneficiaires') || pathname.startsWith('/participant');
-  // React Router ignore l'ancre pour décider du lien actif : elle est comparée ici.
-  const estActif = (item: ItemNav, isActive: boolean) => {
-    if (item.path === '/#beneficiaires') return surBeneficiaires;
-    if (item.path === '/') return isActive && !surBeneficiaires;
-    return isActive || Boolean(item.prefixe && pathname.startsWith(item.prefixe));
-  };
+  const { pathname } = useLocation();
+  // Fiches bénéficiaire et structure : on y arrive depuis le tableau de bord, qui reste donc allumé.
+  const depuisTableauDeBord = /^\/(participant|structures)/.test(pathname);
+  const estActif = (item: ItemNav, isActive: boolean) => isActive
+    || (item.path === '/' && depuisTableauDeBord)
+    || Boolean(item.prefixe && pathname.startsWith(item.prefixe));
 
   async function fetchPraticien() {
     const user = await utilisateurCourant();

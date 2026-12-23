@@ -143,14 +143,6 @@ export default function Dashboard() {
     if (ids.length > 0) void chargerRetoursParBeneficiaire(ids).then(setRetours);
   }, [participants, participantsLoading]);
 
-  // Entrée « Bénéficiaires » du menu (22/12/2026) : descend à la liste, une fois celle-ci affichée.
-  // `location.key` : un second clic y ramène aussi, même si l'adresse n'a pas changé.
-  useEffect(() => {
-    if (location.hash !== '#beneficiaires' || participantsLoading) return;
-    const t = setTimeout(() => document.getElementById('beneficiaires')?.scrollIntoView({ block: 'start' }), 50);
-    return () => clearTimeout(t);
-  }, [location.hash, location.key, participantsLoading]);
-
   useEffect(() => {
     if (location.state?.activeTab) {
       setActiveTab(location.state.activeTab as DashTab);
@@ -356,7 +348,7 @@ export default function Dashboard() {
           <LigneASurveiller elements={aSurveiller} />
 
           {/* Bénéficiaires suivis */}
-          <section id="beneficiaires" aria-labelledby="titre-beneficiaires" className="flex flex-col gap-3.5 scroll-mt-6">
+          <section aria-labelledby="titre-beneficiaires" className="flex flex-col gap-3.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3.5 flex-wrap">
                 <h2 id="titre-beneficiaires" className="m-0 font-heading font-extrabold text-[19px]" style={{ color: 'var(--color-ink)' }}>
