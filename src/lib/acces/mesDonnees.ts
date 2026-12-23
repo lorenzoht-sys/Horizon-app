@@ -100,6 +100,15 @@ export const listerMesCours = () => pourMoi(moi => lireToutesLesPages((de, a) =>
   .order('id', { ascending: true })
   .range(de, a)));
 
+/** Cours collectifs sur [debut, finExclue), avec leurs inscrits et le nom de la structure : pour « Mon mois ». */
+export const listerMesCoursDuMois = (debut: string, finExclue: string) => pourMoi(moi => lireToutesLesPages((de, a) => supabase
+  .from('cours_collectifs')
+  .select('id, titre, date, heure_debut, duree_minutes, statut, mode_facturation, structure_id, structures(nom), participations_cours_collectifs(participant_id, statut_presence)')
+  .eq('praticien_id', moi).gte('date', debut).lt('date', finExclue)
+  .order('date', { ascending: true })
+  .order('id', { ascending: true })
+  .range(de, a)));
+
 /**
  * Présences à ces cours, dans l'ordre d'inscription : la fenêtre de présence et la liste « à relancer » les
  * affichent telles quelles. La table n'a pas de praticien : c'est celui du cours qui compte.

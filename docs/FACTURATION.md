@@ -491,6 +491,10 @@ Pour que ça ne se reproduise pas (aucun changement de base) :
   mois donnent deux factures. « Mon mois » le signale une fois le mois fini et regroupe les séances sur un seul contrat,
   seulement si le tarif, le payeur et les réglages sont les mêmes. Aucun montant ne change ; sinon, il dit pourquoi.
 
+- **Cours collectifs** (`src/lib/coursDuMois.ts`, 23/12/2026) : « Mon mois » liste ceux du mois par payeur (structure, ou chaque
+  participant), avec un détail à copier dans l'autre logiciel. Aucun montant : le cours ne porte pas de prix. Le texte
+  destiné à une structure ne contient aucun nom de bénéficiaire.
+
 ## Génération et écrans praticien (étapes 3 et 4)
 
 - **Génération** : voir « Facture progressive » ci-dessous. La tâche `facturation` de `/api/cron/rappels`
