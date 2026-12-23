@@ -9,6 +9,7 @@ import { ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { calculerNbSeancesEstime, calculerDateFinParFrequence, CYCLE_SEMAINES } from '../utils/horaires';
 import { usePlacement } from '../hooks/usePlacement';
+import { heuresParJour } from '../lib/rythmeContrat';
 import AvertissementsPlacement from '../components/contrat/AvertissementsPlacement';
 import ChoixRythme, { type JoursVariables } from '../components/contrat/ChoixRythme';
 import { frequenceContrat } from '../lib/frequenceContrat';
@@ -166,8 +167,8 @@ export default function ContratNouveauPage() {
         joursFixe: jours,
         nbSeancesSemaine,
         periodicite,
-        // Le contrat ne garde qu'une heure, celle du premier jour ; les autres se lisent dans l'agenda (rythmeContrat.ts).
         heureDebut: horaires[0]?.heureDebut ?? '',
+        heuresSeances: heuresParJour(horaires.map(h => h.heureDebut)),
         dureesSeances: variables.actif ? Array<number>(nbSeancesSemaine).fill(variables.duree) : horaires.map(h => h.dureeMinutes),
         statut: 'actif',
         notes: notes || undefined,

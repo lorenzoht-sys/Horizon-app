@@ -13,6 +13,7 @@ import { validerSiret, normaliserSiret } from '../lib/siret';
 import { SectionAlertesPraticien } from './parametres/SectionAlertesPraticien';
 import { SectionDonnees } from './parametres/SectionDonnees';
 import { SectionExportPlanning } from './parametres/SectionExportPlanning';
+import { SectionJoursFeries } from './parametres/SectionJoursFeries';
 import { SectionIndisponibilites } from './parametres/SectionIndisponibilites';
 import { SectionRappelsGlobal } from './parametres/SectionRappelsGlobal';
 import { BOUTON_PRINCIPAL, Field, Section, inputClass } from './parametres/communs';
@@ -234,6 +235,7 @@ export default function SettingsPage() {
         {onglet === 'agenda' && (
           <div className="space-y-5 pb-6">
             <SectionIndisponibilites />
+            <SectionJoursFeries />
             <SectionRappelsGlobal />
             <SectionAlertesPraticien />
             <SectionExportPlanning />

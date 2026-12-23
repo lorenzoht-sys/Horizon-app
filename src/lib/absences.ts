@@ -5,8 +5,8 @@
 // ajouter en base, et le lien vers Google Agenda la suit sans changement. Les jours qui se suivent avec le même motif
 // se lisent et se suppriment comme une seule période.
 
-import type { EvenementAgenda, Seance } from '../types';
-import { ajouterJoursCalendaires } from '../utils/horaires';
+import type { EvenementAgenda, Seance } from '../types/index.js';
+import { ajouterJoursCalendaires } from '../utils/horaires.js';
 
 const DEBUT = '00:00', FIN = '23:59';
 /** Au-delà, c'est sans doute une erreur de saisie. */

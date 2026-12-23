@@ -37,6 +37,7 @@ export function rythmeReelDuContrat(contrat: Contrat, seancesDuContrat: Seance[]
       joursFixe: contrat.joursFixe ?? [],
       dureesSeances: contrat.dureesSeances ?? [],
       heureDebut: contrat.heureDebut,
+      heuresSeances: contrat.heuresSeances,
       dureeMinutes: contrat.dureeMinutes,
       periodicite: contrat.periodicite,
       nbSeancesSemaine: contrat.nbSeancesSemaine,

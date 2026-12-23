@@ -81,7 +81,7 @@ describe('deduireRythme', () => {
     const seances = [...serie('2026-10-09', 8, '10:30', 60), ...serie('2026-10-06', 8, '14:00', 45)];
     const r = deduireRythme({ contrat: contrat2, seances, avant: '2026-12-21' });
     expect(r.creneaux.map(c => `${c.jour} ${c.heureDebut} ${c.dureeMinutes}`)).toEqual(['mar 14:00 45', 'ven 10:30 60']);
-    expect(colonnesDuRythme(r)).toEqual({ jours_fixe: ['mar', 'ven'], durees_seances: [45, 60], nb_seances_semaine: 2, heure_debut: '14:00', duree_minutes: 45 });
+    expect(colonnesDuRythme(r)).toEqual({ jours_fixe: ['mar', 'ven'], durees_seances: [45, 60], nb_seances_semaine: 2, heure_debut: '14:00', heures_seances: ['14:00', '10:30'], duree_minutes: 45 });
   });
 
   it("durée absente : relue dans l'heure de fin, sinon celle du contrat, jamais 0 ni null", () => {
@@ -176,6 +176,26 @@ describe('genererSeancesDuRythme', () => {
     expect(genererSeancesDuRythme({ rythme: r, debut: '2027-01-01', fin: '2027-01-31', datesCouvertes: ['2027-01-12'] }).map(s => s.date))
       .toEqual(['2027-01-05', '2027-01-19', '2027-01-26']);
     expect(genererSeancesDuRythme({ rythme: r, debut: '2027-02-01', fin: '2027-01-31', datesCouvertes: [] })).toEqual([]);
+  });
+});
+
+describe('une heure par jour (contrats.heures_seances)', () => {
+  const c: ContratRythme = { ...contrat, joursFixe: ['ven', 'mar'], dureesSeances: [45, 60], heureDebut: '09:00:00', heuresSeances: ['09:00', '14:30'] };
+  const heures = (x: ContratRythme) => rythmeDuContrat(x).creneaux.map(k => `${k.jour} ${k.heureDebut}`);
+  it('chaque jour garde son heure ; sans détail, la même partout', () => {
+    expect(heures(c)).toEqual(['mar 09:00', 'ven 14:30']);
+    expect(heures({ ...c, heuresSeances: null })).toEqual(['mar 09:00', 'ven 09:00']);
+  });
+  it('ignore des heures qui ne vont plus avec le contrat', () => {
+    expect(heures({ ...c, joursFixe: ['mar'] })).toEqual(['mar 09:00']);
+    expect(heures({ ...c, heureDebut: '10:00' })).toEqual(['mar 10:00', 'ven 10:00']);
+  });
+  it('ce qui est écrit se relit à l’identique, et rien n’est écrit pour une heure unique', () => {
+    const cols = colonnesDuRythme(rythmeDuContrat(c))!;
+    expect(cols.heures_seances).toEqual(['09:00', '14:30']);
+    expect(contratDiffereDuRythme(c, rythmeDuContrat(c))).toBe(false);
+    expect(contratDiffereDuRythme({ ...c, heuresSeances: null }, rythmeDuContrat(c))).toBe(true);
+    expect(colonnesDuRythme(rythmeDuContrat({ ...c, heuresSeances: null }))!.heures_seances).toBeNull();
   });
 });
 

@@ -1,5 +1,4 @@
 import type { useJoursParticuliers } from '../../hooks/useJoursParticuliers';
-import { jourFerie } from '../../lib/joursFeries';
 
 const jour = (d: string) => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' }).replace(' 1 ', ' 1er ');
 
@@ -28,12 +27,15 @@ export default function AvertissementJours({ dates, jours }: {
   jours: ReturnType<typeof useJoursParticuliers>;
 }) {
   const absents = dates.filter(d => jours.absences.has(d));
-  const feries = dates.filter(d => !jours.absences.has(d) && jourFerie(d));
+  const feries = dates.filter(d => !jours.absences.has(d) && !jours.chome(d) && jours.nomFerie(d));
+  const chomes = dates.filter(d => !jours.absences.has(d) && jours.chome(d));
   return (
     <>
       <Encadre dates={absents} quand="pendant votre absence" nomDe={d => jours.absences.get(d)}
         travailler={jours.travaillerAbsences} onTravailler={jours.setTravaillerAbsences} />
-      <Encadre dates={feries} quand="un jour férié" nomDe={jourFerie}
+      <Encadre dates={chomes} quand="un jour férié où vous ne travaillez pas" nomDe={jours.nomFerie}
+        travailler={jours.travaillerChomes} onTravailler={jours.setTravaillerChomes} />
+      <Encadre dates={feries} quand="un jour férié" nomDe={jours.nomFerie}
         travailler={jours.travaillerFeries} onTravailler={jours.setTravaillerFeries} />
     </>
   );

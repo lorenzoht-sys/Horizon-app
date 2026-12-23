@@ -41,6 +41,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ajouterJoursCalendaires } from '../../src/utils/horaires.js';
 import { ajouterAns, aujourdhui } from '../../src/lib/dates.js';
 import { deduireRythme, genererSeancesDuRythme, colonnesDuRythme, contratDiffereDuRythme, type Rythme } from '../../src/lib/rythmeContrat.js';
+import { estAbsence } from '../../src/lib/absences.js';
+import { ferieChome, lireReglagesFeries } from '../../src/lib/joursFeries.js';
 import { chargerIdsParticipantsArchives, exclureBeneficiairesArchives } from './participantsArchives.js';
 
 // Marge de sécurité avant l'échéance réelle : le job sélectionne les
@@ -62,6 +64,8 @@ export interface ContratEligible {
   nb_seances_semaine: number;
   durees_seances: number[] | null;
   heure_debut: string | null;
+  /** Heure de chaque jour ; null = heure_debut tous les jours. */
+  heures_seances?: string[] | null;
 }
 
 export interface NouvelleSeance {
@@ -141,6 +145,24 @@ export function calculerSeancesARenouveler(params: {
     }));
 }
 
+// Jours où ce praticien ne travaille pas : fériés qu'il a décochés dans ses Paramètres, absences posées dans l'agenda
+// (23/12/2026). Avant, le renouvellement de nuit y plaçait des séances sans que personne ne puisse le voir. Les autres
+// fériés sont créés, comme à l'écran. Une lecture en échec arrête ce contrat : il sera repris au passage suivant.
+async function chargerJoursNonTravailles(supabase: SupabaseClient, praticienId: string | null, depuis: string): Promise<(date: string) => boolean> {
+  if (!praticienId) return () => false;
+  const [reglages, evenements] = await Promise.all([
+    supabase.from('praticiens').select('feries_territoire, feries_non_travailles').eq('id', praticienId),
+    supabase.from('evenements_agenda').select('date, type, heure_debut, heure_fin').eq('praticien_id', praticienId).eq('type', 'indisponibilite').gte('date', depuis),
+  ]);
+  if (reglages.error) throw new Error(reglages.error.message);
+  if (evenements.error) throw new Error(evenements.error.message);
+  const feries = lireReglagesFeries(reglages.data?.[0]);
+  const absents = new Set((evenements.data ?? [])
+    .filter(e => estAbsence({ type: e.type, heureDebut: e.heure_debut ?? '', heureFin: e.heure_fin ?? '' }))
+    .map(e => String(e.date)));
+  return date => absents.has(date) || ferieChome(date, feries);
+}
+
 // Contrats candidats : durée indéterminée, actifs, dont date_fin tombe à ou
 // avant seuilDateFin (le cron passe aujourd'hui+marge, le script de
 // remédiation passe hier — voir les deux appelants).
@@ -153,7 +175,7 @@ export function calculerSeancesARenouveler(params: {
 export async function chargerContratsEligibles(supabase: SupabaseClient, seuilDateFin: string): Promise<ContratEligible[]> {
   const { data, error } = await supabase
     .from('contrats')
-    .select('id, participant_id, praticien_id, date_debut, date_fin, periodicite, jours_fixe, nb_seances_semaine, durees_seances, heure_debut')
+    .select('id, participant_id, praticien_id, date_debut, date_fin, periodicite, jours_fixe, nb_seances_semaine, durees_seances, heure_debut, heures_seances')
     .eq('duree_indeterminee', true)
     .eq('statut', 'actif')
     .lte('date_fin', seuilDateFin);
@@ -210,10 +232,11 @@ export async function renouvelerUnContrat(
   const nouvelleDateFin = calculerNouvelleDateFin(contrat.date_fin);
   const debutGeneration = calculerDebutGeneration(contrat.date_fin, aujourdhuiStr);
 
-  const [seancesResult, adresseParticipant] = await Promise.all([
+  const [seancesResult, adresseParticipant, nonTravaille] = await Promise.all([
     // Annulées comprises : elles comptent pour le rythme (deduireRythme), pas pour les dates déjà pourvues.
     supabase.from('seances').select('date, heure_debut, heure_fin, duree_minutes, statut, type').eq('contrat_id', contrat.id),
     chargerAdresseParticipant(supabase, contrat.participant_id),
+    chargerJoursNonTravailles(supabase, contrat.praticien_id, debutGeneration),
   ]);
 
   if (seancesResult.error) return { contratId: contrat.id, erreur: seancesResult.error.message };
@@ -228,6 +251,7 @@ export async function renouvelerUnContrat(
     joursFixe: (contrat.jours_fixe ?? []).filter((j): j is string => !!j),
     dureesSeances: contrat.durees_seances && contrat.durees_seances.length > 0 ? contrat.durees_seances : [45],
     heureDebut: contrat.heure_debut,
+    heuresSeances: contrat.heures_seances,
     periodicite,
     nbSeancesSemaine: contrat.nb_seances_semaine,
   };
@@ -249,7 +273,7 @@ export async function renouvelerUnContrat(
     contratId: contrat.id,
     adresse: adresseParticipant.adresse,
     coordonnees: adresseParticipant.coordonnees,
-  });
+  }).filter(s => !nonTravaille(s.date));
 
   if (nouvellesSeances.length > 0) {
     const { error: insertError } = await supabase.from('seances').insert(nouvellesSeances);
