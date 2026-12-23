@@ -36,7 +36,7 @@ export function OngletAssiduite({ seancesStats, retours }: {
               <div>
                 <div className="font-semibold">Douleur signalée</div>
                 <div className="text-[12px] mt-0.5 opacity-80">
-                  Le {new Date(alerteDouleur.dateSeance + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} : "{alerteDouleur.commentairePatient}"
+                  Le {new Date(alerteDouleur.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}, {alerteDouleur.texte}
                 </div>
               </div>
             </div>
@@ -193,8 +193,13 @@ export function OngletAssiduite({ seancesStats, retours }: {
                     )}
                   </div>
                   {sp.commentairePatient && (
-                    <div className="text-[12px] text-gray-400 italic mt-0.5 truncate">"{sp.commentairePatient}"</div>
+                    <div className="text-[12px] text-gray-600 italic mt-0.5 break-words">« {sp.commentairePatient} »</div>
                   )}
+                  {sp.remarques.map((r, i) => (
+                    <div key={i} className="text-[12px] text-gray-600 mt-0.5 break-words">
+                      <span className="font-semibold">{r.exercice}</span>{r.realise ? '' : ' (passé)'} : <span className="italic">« {r.texte} »</span>
+                    </div>
+                  ))}
                   {retour && (
                     <div className="text-[12px] mt-0.5" style={{ color: retour.borgRpe >= 8 || retour.bienEtre >= 4 ? '#B45309' : '#6B7280' }}>
                       Effort : {labelBorgPraticien(retour.borgRpe)} · Ressenti : {labelBienEtre(retour.bienEtre)}

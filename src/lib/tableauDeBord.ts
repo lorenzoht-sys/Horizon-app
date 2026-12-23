@@ -76,7 +76,7 @@ function plusMois(iso: string, mois: number): string {
   return new Date(Date.UTC(annee, moisCible, Math.min(j, dernierJour))).toISOString().slice(0, 10);
 }
 
-function jjmm(iso: string): string {
+export function jjmm(iso: string): string {
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 }
 
@@ -288,8 +288,9 @@ export function seancesNonConfirmees(seances: readonly Seance[], aujourdhui: str
 // pastilles, une action par point. Ordre : la santé, puis l'administratif. Les séances à
 // confirmer ont leur propre bloc.
 
-// « douleur » (douleur signalée dans le journal de séance) retiré le 02/12/2026 avec le journal.
-type TypeATraiter = 'ressentis' | 'brouillon' | 'contrat' | 'relancer';
+// « douleur » : écrite par le bénéficiaire dans son espace (src/lib/douleurSignalee.ts), de retour le 23/12/2026. Il
+// était parti le 02/12 avec le journal de séance, où c'est le praticien qui la notait.
+type TypeATraiter = 'douleur' | 'ressentis' | 'brouillon' | 'contrat' | 'relancer';
 
 export interface ElementATraiter {
   cle: string;
@@ -303,6 +304,7 @@ export interface ElementATraiter {
 }
 
 interface EntreesATraiter {
+  douleurs: { id: string; nom: string; date: string; texte: string }[];
   ressentis: { id: string; nom: string }[];
   brouillons: { participantId: string; nom: string; etape: number }[];
   /** joursRestants négatif : contrat terminé depuis ce nombre de jours (src/lib/contratsARenouveler.ts). */
@@ -311,6 +313,13 @@ interface EntreesATraiter {
 
 export function elementsATraiter(e: EntreesATraiter): ElementATraiter[] {
   const liste: ElementATraiter[] = [];
+  for (const d of e.douleurs) {
+    liste.push({
+      cle: `douleur-${d.id}`, type: 'douleur', gravite: 'haute',
+      titre: 'Douleur signalée', detail: `${d.nom} · le ${jjmm(d.date)}, ${d.texte}`,
+      action: 'Voir', lien: `/participant/${d.id}?onglet=assiduite`,
+    });
+  }
   for (const r of e.ressentis) {
     liste.push({
       cle: `ressentis-${r.id}`, type: 'ressentis', gravite: 'haute',
@@ -589,6 +598,7 @@ export function astuceDuJour(aujourdhui: string, ecartees: ReadonlySet<string>):
 // affiche une pastille par type (« 5 bilans commencés »), qui se déplie sur la liste des noms.
 
 const LIBELLES_GROUPE: Record<TypeATraiter, [string, string]> = {
+  douleur: ['douleur signalée', 'douleurs signalées'],
   ressentis: ['bénéficiaire aux ressentis dégradés', 'bénéficiaires aux ressentis dégradés'],
   brouillon: ['bilan commencé', 'bilans commencés'],
   contrat: ['contrat bientôt terminé', 'contrats bientôt terminés'],
@@ -596,7 +606,7 @@ const LIBELLES_GROUPE: Record<TypeATraiter, [string, string]> = {
 };
 
 // Santé d'abord, puis l'administratif.
-const ORDRE_GROUPES: TypeATraiter[] = ['ressentis', 'brouillon', 'contrat', 'relancer'];
+const ORDRE_GROUPES: TypeATraiter[] = ['douleur', 'ressentis', 'brouillon', 'contrat', 'relancer'];
 
 interface GroupeASurveiller {
   type: TypeATraiter;

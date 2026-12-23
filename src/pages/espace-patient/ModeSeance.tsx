@@ -391,16 +391,20 @@ export function ModeSeance({
         </div>
 
         {/* Commentaire optionnel */}
-        {showComment ? (
+        {showComment ? (<>
           <textarea
             autoFocus
             value={exState.commentaire}
             onChange={e => updateComment(e.target.value.slice(0, 200))}
             rows={3}
             placeholder="Comment ça s'est passé ? Douleur ? Difficulté ?"
-            style={{ width: '100%', border: `1px solid ${C.border}`, borderRadius: 12, padding: '12px 14px', fontSize: 14, resize: 'none', marginBottom: 12, boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none', background: 'white' }}
+            style={{ width: '100%', border: `1px solid ${C.border}`, borderRadius: 12, padding: '12px 14px', fontSize: 14, resize: 'none', marginBottom: 6, boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none', background: 'white' }}
           />
-        ) : (
+          {/* Dit ce que devient la remarque, et qu'elle n'appelle personne (23/12/2026). */}
+          <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5, marginBottom: 12 }}>
+            Votre enseignant APA pourra lire votre remarque. Si vous avez mal, arrêtez l’exercice ; si la douleur est forte ou persiste, contactez votre médecin.
+          </div>
+        </>) : (
           <button
             onClick={() => setShowComment(true)}
             style={{ width: '100%', background: 'white', border: `1px dashed ${C.border}`, borderRadius: 12, padding: '12px 16px', fontSize: 13, color: C.muted, textAlign: 'left', cursor: 'pointer', marginBottom: 12 }}

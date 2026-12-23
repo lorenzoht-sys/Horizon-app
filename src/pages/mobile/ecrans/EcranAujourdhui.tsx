@@ -19,12 +19,13 @@ import { URLS_MOBILE } from '../../../lib/routesMobile';
 import { lienPoursuivreContrat } from '../../../lib/prolongationContrat';
 import { beneficiairesARelancer } from '../../../lib/beneficiairesARelancer';
 import { contratsDesBeneficiairesActifs } from '../../../lib/archivage';
+import { useDouleursSignalees } from '../../../hooks/useDouleursSignalees';
 import { chargerRetoursParBeneficiaire, ressentisPreoccupants } from '../../../lib/suiviBeneficiaire';
 import { separerBrouillons } from '../../../lib/facturesAValider';
 import { dateCivileParis } from '../../../lib/tarifsContrats';
 import { niveauBienEtre, niveauEffort } from '../../../lib/ressentiCours';
 import {
-  astuceDuJour, contexteBeneficiaire, delaiProchainDuJour, delaiRendezVous, apercuBilans, prochainsBilans, libelleRendezVous, phraseDuJour,
+  astuceDuJour, contexteBeneficiaire, delaiProchainDuJour, delaiRendezVous, apercuBilans, prochainsBilans, libelleRendezVous, phraseDuJour, jjmm,
   prochainRendezVous, progresDepuisInitial, resumeFactures,
 } from '../../../lib/tableauDeBord';
 import { formatDateCourt } from './communs';
@@ -118,6 +119,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
   const maintenant = new Date();
   const today = dateCivileParis(maintenant);
   const contextesBilans = useContextesBilans(participantsActifs, allSeances, today);
+  const douleurs = useDouleursSignalees(participantsActifs, allSeances, today);
   const [tousLesBilans, setTousLesBilans] = useState(false);
   const currentTimeStr = `${String(maintenant.getHours()).padStart(2, '0')}:${String(maintenant.getMinutes()).padStart(2, '0')}`;
   const actifs = new Set(participantsActifs.map(p => p.id));
@@ -158,6 +160,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
     .map(p => ({ p, g: progresDepuisInitial(p.bilans) }))
     .find(x => x.g !== null);
   const astuce = astuceDuJour(today, astucesEcartees);
+  const douleursAVoir = participantsActifs.flatMap(p => { const d = douleurs.get(p.id); return d ? [{ p, d }] : []; });
   const ressentis = participantsActifs.filter(p => ressentisPreoccupants(retours[p.id] ?? []));
 
   // Les boutons demandent d'abord confirmation ; l'écriture n'a lieu qu'après « Confirmer ».
@@ -235,6 +238,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
           const adresse = [p?.adresseRue, p?.adresseVille].filter(Boolean).join(', ');
           const cat = categorieDe(rdv);
           const contexte = contexteBeneficiaire(p?.bilans ?? []);
+          const douleur = p ? douleurs.get(p.id) : undefined;
           const dernier = p ? retours[p.id]?.[0] : undefined;
           const bienEtre = dernier ? niveauBienEtre(dernier.bienEtre) : null;
           const effort = dernier ? niveauEffort(dernier.borgRpe) : null;
@@ -273,6 +277,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
                     {rdv.objectif || rdv.notes || contexte.objectif || contexte.vigilance ? 'Modifier' : 'Ajouter une note'}
                   </button>
                 </div>
+                {douleur && <div className="break-words"><strong style={{ color: '#B42318' }}>Douleur signalée</strong> · Le {jjmm(douleur.date)}, {douleur.texte}</div>}
                 {rdv.objectif && <div><strong style={{ color: VERT_TEXTE }}>Objectif de la séance</strong> · {rdv.objectif}</div>}
                 {rdv.notes && <div className="whitespace-pre-line"><strong style={{ color: VERT_TEXTE }}>Ma note</strong> · {rdv.notes}</div>}
                 {contexte.objectif && <div><strong style={{ color: VERT_TEXTE }}>Son objectif</strong> · « {contexte.objectif} »</div>}
@@ -280,7 +285,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
                 {(bienEtre || effort) && (
                   <div><strong style={{ color: SECONDAIRE }}>La dernière fois</strong> · {[bienEtre && `se sentait « ${bienEtre.label.toLowerCase()} »`, effort && `effort « ${effort.label.toLowerCase()} »`].filter(Boolean).join(', ')}</div>
                 )}
-                {!(rdv.objectif || rdv.notes || contexte.objectif || contexte.vigilance || bienEtre || effort) && (
+                {!(douleur || rdv.objectif || rdv.notes || contexte.objectif || contexte.vigilance || bienEtre || effort) && (
                   <div style={{ color: SECONDAIRE }}>Une note pour cette séance : fatigue, équilibre, ce qui a bien marché…</div>
                 )}
               </div>
@@ -476,9 +481,15 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
         )}
 
         {/* ── À SURVEILLER ────────────────────────────────────────── */}
-        {(ressentis.length > 0 || contratsARenouveler.length > 0 || aRelancer.length > 0) && (
+        {(douleursAVoir.length > 0 || ressentis.length > 0 || contratsARenouveler.length > 0 || aRelancer.length > 0) && (
           <section aria-labelledby="m-surveiller" style={CARTE} className="flex flex-col gap-1">
             <Titre id="m-surveiller">À surveiller</Titre>
+            {douleursAVoir.map(({ p, d }) => (
+              <button key={`douleur-${p.id}`} type="button" onClick={() => navigate(`/participant/${p.id}?onglet=assiduite`)} className="min-h-11 py-1 flex items-center gap-2 text-left text-[13px]" style={{ color: ENCRE }}>
+                <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: '#E8544A' }} aria-hidden="true" />
+                <span className="min-w-0 break-words"><strong>{nomDe(p)}</strong> : douleur signalée le {jjmm(d.date)}, {d.texte}</span>
+              </button>
+            ))}
             {ressentis.map(p => (
               <button key={p.id} type="button" onClick={() => onVoirFiche(p.id)} className="min-h-11 flex items-center gap-2 text-left text-[13px]" style={{ color: ENCRE }}>
                 <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: '#E8544A' }} aria-hidden="true" />

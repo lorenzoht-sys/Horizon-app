@@ -9,6 +9,7 @@
 // 2 000 lignes. Les pages ne gardent que l'affichage.
 import { supabase } from './supabase';
 import { enLots } from './lots';
+import { douleurDeLaSeance, type DouleurSignalee, type RemarqueExercice } from './douleurSignalee';
 
 export interface RetourSeance {
   id: string;
@@ -27,9 +28,24 @@ export interface SeancePatientStat {
   dureeMinutes: number | null;
   nbRealises: number;
   nbTotal: number;
+  /** Ce que le bénéficiaire a écrit sur ses exercices. */
+  remarques: RemarqueExercice[];
 }
 
-interface ExerciceRealise { seance_patient_id: string; realise: boolean }
+interface ExerciceRealise {
+  seance_patient_id: string;
+  realise: boolean;
+  commentaire: string | null;
+  programme_exercices: { nom: string } | null;
+}
+
+const COLONNES_EXERCICE_REALISE = 'seance_patient_id, realise, commentaire, programme_exercices(nom)';
+
+function versRemarques(exercices: readonly Omit<ExerciceRealise, 'seance_patient_id'>[]): RemarqueExercice[] {
+  return exercices.flatMap(e => (e.commentaire?.trim()
+    ? [{ exercice: e.programme_exercices?.nom ?? 'Exercice', realise: e.realise, texte: e.commentaire.trim() }]
+    : []));
+}
 
 /**
  * Règle d'alerte « à surveiller » : sur les 3 derniers retours (du plus
@@ -49,7 +65,7 @@ async function chargerExercicesRealises(seancePatientIds: string[]): Promise<Exe
   const client = supabase;
   const reponses = await Promise.all(enLots(seancePatientIds).map(lot => client
     .from('exercices_realises')
-    .select('seance_patient_id, realise')
+    .select(COLONNES_EXERCICE_REALISE)
     .in('seance_patient_id', lot)));
   return reponses.flatMap(r => (r.data ?? []) as unknown as ExerciceRealise[]);
 }
@@ -117,8 +133,35 @@ export async function chargerSeancesStats(participantId: string): Promise<Seance
       dureeMinutes: sp.duree_minutes ?? null,
       nbRealises: items.filter(e => e.realise).length,
       nbTotal: items.length,
+      remarques: versRemarques(items),
     };
   });
+}
+
+/** Douleurs écrites par ces bénéficiaires dans leur espace depuis une date (AAAA-MM-JJ), par bénéficiaire. */
+export async function chargerDouleursParBeneficiaire(
+  participantIds: string[],
+  depuis: string,
+): Promise<Record<string, DouleurSignalee[]>> {
+  const client = supabase;
+  const reponses = await Promise.all(enLots(participantIds).map(lot => client
+    .from('seances_patient')
+    .select('participant_id, date_seance, commentaire_patient, exercices_realises(realise, commentaire, programme_exercices(nom))')
+    .in('participant_id', lot)
+    .gte('date_seance', depuis)));
+  const parBeneficiaire: Record<string, DouleurSignalee[]> = {};
+  for (const r of reponses) {
+    // Une panne ne doit pas se lire « personne n'a mal » sans laisser de trace.
+    if (r.error) console.error('Erreur chargement des douleurs signalées :', r.error);
+    for (const s of (r.data ?? []) as unknown as {
+      participant_id: string; date_seance: string; commentaire_patient: string | null;
+      exercices_realises: Omit<ExerciceRealise, 'seance_patient_id'>[];
+    }[]) {
+      const d = douleurDeLaSeance({ dateSeance: s.date_seance, commentairePatient: s.commentaire_patient, remarques: versRemarques(s.exercices_realises) });
+      if (d) (parBeneficiaire[s.participant_id] ??= []).push(d);
+    }
+  }
+  return parBeneficiaire;
 }
 
 /** Nombre d'appareils du bénéficiaire abonnés aux rappels. null si Supabase n'est pas configuré. */

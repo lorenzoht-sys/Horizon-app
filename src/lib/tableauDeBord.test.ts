@@ -204,34 +204,38 @@ describe('seancesNonConfirmees', () => {
 });
 
 describe('elementsATraiter', () => {
-  const vide = { ressentis: [], brouillons: [], contratsARenouveler: [] };
+  const vide = { douleurs: [], ressentis: [], brouillons: [], contratsARenouveler: [] };
   it('ne montre rien quand tout est à jour', () => {
     expect(elementsATraiter(vide)).toEqual([]);
   });
   it('regroupe les points dans l’ordre santé, administratif', () => {
     const l = elementsATraiter({
+      douleurs: [{ id: 'd', nom: 'C D', date: '2026-11-20', texte: '« mal au dos »' }],
       ressentis: [{ id: 'r', nom: 'A B' }],
       brouillons: [{ participantId: 'b', nom: 'C D', etape: 1 }],
       contratsARenouveler: [{ id: 'k', participantId: 'c', nom: 'E F', joursRestants: 1 }],
     });
-    expect(l.map(x => x.type)).toEqual(['ressentis', 'brouillon', 'contrat']);
+    expect(l.map(x => x.type)).toEqual(['douleur', 'ressentis', 'brouillon', 'contrat']);
     expect(l[0].gravite).toBe('haute');
-    expect(l[1].detail).toBe('C D · arrêté à l’étape 2');
-    expect(l[2].detail).toBe('E F · dans 1 jour');
-    expect(l[2].lien).toBe('/participant/c?onglet=contrats&poursuivre=k');
+    expect(l[0].detail).toBe('C D · le 20/11, « mal au dos »');
+    expect(l[0].lien).toBe('/participant/d?onglet=assiduite');
+    expect(l[2].detail).toBe('C D · arrêté à l’étape 2');
+    expect(l[3].detail).toBe('E F · dans 1 jour');
+    expect(l[3].lien).toBe('/participant/c?onglet=contrats&poursuivre=k');
   });
 });
 
 describe('regrouperASurveiller', () => {
   it('une pastille par type, la santé d’abord, avec le nombre accordé', () => {
     const l = elementsATraiter({
+      douleurs: [{ id: 'd', nom: 'C D', date: '2026-11-20', texte: '« mal au dos »' }],
       ressentis: [{ id: 'r', nom: 'A B' }],
       brouillons: [{ participantId: 'b1', nom: 'C D', etape: 1 }, { participantId: 'b2', nom: 'E F', etape: 2 }],
       contratsARenouveler: [{ id: 'k', participantId: 'c', nom: 'G H', joursRestants: 3 }],
     });
     const g = regrouperASurveiller(l);
-    expect(g.map(x => x.libelle)).toEqual(['1 bénéficiaire aux ressentis dégradés', '2 bilans commencés', '1 contrat bientôt terminé']);
+    expect(g.map(x => x.libelle)).toEqual(['1 douleur signalée', '1 bénéficiaire aux ressentis dégradés', '2 bilans commencés', '1 contrat bientôt terminé']);
     expect(g[0].gravite).toBe('haute');
-    expect(g[1].elements.map(e => e.lien)).toEqual(['/participant/b1/bilan/new', '/participant/b2/bilan/new']);
+    expect(g[2].elements.map(e => e.lien)).toEqual(['/participant/b1/bilan/new', '/participant/b2/bilan/new']);
   });
 });
