@@ -487,6 +487,10 @@ Pour que ça ne se reproduise pas (aucun changement de base) :
   réalisées que rien ne facturera (`seancesHorsFacture`, `src/lib/suiviSeances.ts`), contrats sans tarif, adresses
   incomplètes. L'écran à part `/factures/seances` a disparu le 23/12/2026 : son adresse renvoie ici.
 
+- **« Plusieurs factures pour la même personne »** (`src/lib/facturesEnDouble.ts`, 23/12/2026) : deux contrats le même
+  mois donnent deux factures. « Mon mois » le signale une fois le mois fini et regroupe les séances sur un seul contrat,
+  seulement si le tarif, le payeur et les réglages sont les mêmes. Aucun montant ne change ; sinon, il dit pourquoi.
+
 ## Génération et écrans praticien (étapes 3 et 4)
 
 - **Génération** : voir « Facture progressive » ci-dessous. La tâche `facturation` de `/api/cron/rappels`

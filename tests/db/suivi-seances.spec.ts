@@ -152,6 +152,32 @@ decrire('Suivi de la facturation des séances : états et motifs', () => {
     expect((await suivi(p, M.periode)).map(l => l.seance_id)).toEqual([c.seanceIds[0]]);
   });
 
+  // « Regrouper en une facture » de « Mon mois » (23/12/2026) : l'écran ne déplace que les séances, la base refait les brouillons.
+  it('deux contrats le même mois : regrouper les séances donne une seule facture, au même total', async () => {
+    const p = await pro();
+    const M = moisDuTest();
+    const c = await creerContrat(p, M, { seances: [{ jour: 3 }] });
+    const second = randomUUID();
+    await pg(async cl => {
+      await cl.query(`INSERT INTO public.contrats (id, participant_id, praticien_id, date_debut, date_fin, duree_indeterminee, statut, jours_fixe)
+                      VALUES ($1, $2, $3, $4, $5, false, 'actif', ARRAY['mar'])`, [second, c.participantId, p.id, M.debut, M.fin]);
+      await cl.query(`INSERT INTO public.tarifs_contrats (contrat_id, tarif_seance, date_debut_validite) VALUES ($1, 45, $2)`, [second, M.debut]);
+    });
+    const deplacees = [await seance(p, c.participantId, second, M.jour(10)), await seance(p, c.participantId, second, M.jour(17))];
+    expect((await lignesDe(c.contratId, M.periode)).factures[0].ht).toBe(45);
+    expect((await lignesDe(second, M.periode)).factures[0].ht).toBe(90);
+
+    const r = await p.client.from('seances').update({ contrat_id: c.contratId })
+      .in('id', deplacees).eq('contrat_id', second).eq('statut', 'realisee').select('id');
+    expect(r.error).toBeNull();
+    expect(r.data).toHaveLength(2);
+    expect((await lignesDe(second, M.periode)).factures).toEqual([]);
+    const une = await lignesDe(c.contratId, M.periode);
+    expect(une.factures).toHaveLength(1);
+    expect(une.factures[0].ht).toBe(135);
+    expect(une.lignes).toHaveLength(3);
+  });
+
   it('cloisonnement : un autre praticien ne voit rien ; anon ne peut pas appeler la fonction', async () => {
     const a = await pro();
     const b = await pro();

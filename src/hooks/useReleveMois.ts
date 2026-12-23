@@ -3,7 +3,7 @@ import { utilisateurCourant } from '../lib/session';
 import { ajouterMois } from '../lib/chiffreAffaires';
 import { chargerTarifsContrat } from './useTarifsContrat';
 import {
-  annulerHorsHorizon, annulerReglementHorsHorizon, chargerReleve, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, restaurerBrouillon, rattacherSeance, lireSuiviSeances,
+  annulerHorsHorizon, annulerReglementHorsHorizon, chargerReleve, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, restaurerBrouillon, rattacherSeance, lireSuiviSeances, changerContratDesSeances,
   lireReglageBilans, lireSeancesRealisees, modifierHorsHorizon, payerFactureHorizon, reglerHorsHorizon,
   validerFactureHorizon,
 } from '../lib/acces/releveMois';
@@ -13,6 +13,7 @@ import { messageErreurSeance } from '../utils/horaires';
 import { erreurEcriture } from '../lib/ecritureCiblee';
 import { dbToContrat } from '../lib/mappers';
 import { lireLigneSuivi, seancesHorsFacture, type SeanceHorsFacture } from '../lib/suiviSeances';
+import { empreinteFacturation, planRegroupement, type FacturesEnDouble, type PlanRegroupement } from '../lib/facturesEnDouble';
 import { dateCivileParis } from '../lib/tarifsContrats';
 import {
   moyenFactureHorizon, texteFactureExterne,
@@ -154,6 +155,27 @@ export function useReleveMois(mois: string) {
     return apres(echec && { message: messageErreurSeance(echec) });
   }, [apres]);
 
+  /** Relu au moment du clic : ce qui sera regroupé est ce que la base contient, pas ce que l'écran a affiché. */
+  const preparerRegroupement = useCallback(async (d: FacturesEnDouble): Promise<PlanRegroupement> => {
+    const [s, k, ...t] = await Promise.all([lireSuiviSeances(mois), listerMesContrats(), ...d.lignes.map(l => chargerTarifsContrat(l.contratId))]);
+    const echec = s.error ?? k.error;
+    if (echec) return { erreur: echec.message };
+    return planRegroupement({
+      lignes: d.lignes,
+      seances: ((s.data ?? []) as Record<string, unknown>[]).map(lireLigneSuivi),
+      contrats: ((k.data ?? []) as Record<string, unknown>[]).map(c => ({ id: String(c.id), dateDebut: String(c.date_debut), empreinte: empreinteFacturation(c) })),
+      tarifs: new Map(d.lignes.map((l, i) => [l.contratId, t[i]])),
+    });
+  }, [mois]);
+
+  const regrouper = useCallback(async (plan: Exclude<PlanRegroupement, { erreur: string }>): Promise<Resultat> => {
+    for (const { contratId, seanceIds } of plan.depuis) {
+      const echec = erreurEcriture(await changerContratDesSeances(seanceIds, contratId, plan.versContrat));
+      if (echec) return apres({ message: messageErreurSeance(echec) });
+    }
+    return apres(null);
+  }, [apres]);
+
   /** Valide des brouillons Horizon l'un après l'autre (numéros définitifs) ; un refus n'arrête pas les suivants. */
   const validerHorizon = useCallback(async (choix: LigneReleve[]): Promise<BilanValidation> => {
     const ids = choix.flatMap(l => (l.facture?.statut === 'brouillon' ? [l.facture.id] : []));
@@ -188,7 +210,7 @@ export function useReleveMois(mois: string) {
   const nomDe = useMemo(() => (id: string) => noms[id] ?? 'Bénéficiaire', [noms]);
 
   return {
-    lignes, aConfirmer, horsFacture, rattacher, nomDe, chargement, erreur, recharger, marquerFacture, modifier, annulerFacturation, regler, annulerReglement,
+    lignes, aConfirmer, horsFacture, rattacher, preparerRegroupement, regrouper, nomDe, chargement, erreur, recharger, marquerFacture, modifier, annulerFacturation, regler, annulerReglement,
     texteAColler, confirmer, validerHorizon, envoyer, restaurer,
   };
 }
