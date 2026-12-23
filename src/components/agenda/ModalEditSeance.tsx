@@ -5,6 +5,7 @@ import SelecteurCategorie from './SelecteurCategorie';
 import { addMinutes, trouveChevauchement, ajouterJoursCalendaires } from '../../utils/horaires';
 import { calculerFutures, type MiseAJourSeance } from '../../lib/planificationManuelle';
 import { contratsDuBeneficiaire, contratSuggere, libelleContrat } from '../../lib/contratSeance';
+import { jourFerie } from '../../lib/joursFeries';
 import { formatDate, LABEL_STATUT, OPTIONS_RAISON_ANNULATION, LABEL_RAISON_ANNULATION } from '../../lib/agendaCommun';
 
 // ── Édition / suppression d'une séance existante (étape 3) — remplace la
@@ -234,6 +235,10 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
               <p className="text-xs text-gray-400 mt-0.5">→ fin {heureFin}</p>
             </div>
           </div>
+
+          {jourFerie(date) && (
+            <p className="text-xs text-dark bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">Jour férié : {jourFerie(date)}.</p>
+          )}
 
           <div>
             <label className="block text-xs text-gray-500 mb-1">Durée de la séance</label>

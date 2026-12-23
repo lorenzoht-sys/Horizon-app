@@ -4,6 +4,8 @@ import { format } from 'date-fns';
 import type { Participant, Seance } from '../../types';
 import { datesManquantes, trouveChevauchements, addMinutes } from '../../utils/horaires';
 import { formatDate, type DropPendant } from '../../lib/agendaCommun';
+import { jourFerie } from '../../lib/joursFeries';
+import AvertissementFeries from '../contrat/AvertissementFeries';
 import { datesDuDepot } from '../../lib/agendaV2';
 
 // ── Confirmation de création (équivalent de ModalConfirmDrop, non exporté
@@ -14,13 +16,14 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
   info: DropPendant;
   seances: Seance[];
   participantMap: Map<string, Participant>;
-  // datesExclues : occurrences en conflit que l'enseignant a choisi de ne pas créer.
+  // datesExclues : occurrences en conflit ou fériées que l'enseignant a choisi de ne pas créer.
   onConfirm: (heureDebut: string, duree: number, datesExclues: string[], seulementCeJour: boolean) => Promise<void>;
   onCancel: () => void;
 }) {
   const { participant, contrat, date } = info;
   const [heureDebut, setHeureDebut] = useState(format(date, 'HH:mm'));
   const [duree, setDuree] = useState(contrat.dureeMinutes);
+  const [placerFeries, setPlacerFeries] = useState(true);
   const [loading, setLoading] = useState(false);
   // Retour de Pierre (21/12/2026) : déposer une personne sur un jour créait toute la série, et il fallait
   // supprimer les autres une à une. La séance du jour visé d'abord ; la série reste à un clic.
@@ -29,10 +32,11 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
   const heureFin = addMinutes(heureDebut, duree);
 
   const datesGenerees = useMemo(() => datesDuDepot(info, seulementCeJour), [info, seulementCeJour]);
-  const dates = useMemo(
+  const datesPrevues = useMemo(
     () => datesManquantes(seances, participant.id, contrat.id, datesGenerees),
     [seances, participant.id, contrat.id, datesGenerees],
   );
+  const dates = useMemo(() => placerFeries ? datesPrevues : datesPrevues.filter(d => !jourFerie(d)), [datesPrevues, placerFeries]);
 
   const conflits = useMemo(
     () => trouveChevauchements(seances, dates.map(d => ({ date: d, heureDebut, heureFin }))),
@@ -53,7 +57,7 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
     if (exclureConflits && nbSansConflit === 0) return;
     setLoading(true);
     try {
-      await onConfirm(heureDebut, duree, exclureConflits ? datesEnConflit : [], seulementCeJour);
+      await onConfirm(heureDebut, duree, [...datesPrevues.filter(d => !dates.includes(d)), ...(exclureConflits ? datesEnConflit : [])], seulementCeJour);
     } catch {
       // Déjà signalé par un toast (message humain, voir messageErreurSeance
       // dans useAgenda) — on absorbe juste l'exception pour ne pas la
@@ -122,19 +126,21 @@ export default function ModalConfirmerCreation({ info, seances, participantMap, 
               <p className="text-xs text-gray-400 mt-0.5">
                 {seulementCeJour ? formatDate(dates[0]) : `${formatDate(dates[0])} → ${formatDate(dates[dates.length - 1])}`}
               </p>
-              {datesGenerees.length > dates.length && (
+              {datesGenerees.length > datesPrevues.length && (
                 <p className="text-xs text-gray-400 mt-0.5">
-                  ({datesGenerees.length - dates.length} déjà existante{datesGenerees.length - dates.length > 1 ? 's' : ''} pour ce contrat, ignorée{datesGenerees.length - dates.length > 1 ? 's' : ''})
+                  ({datesGenerees.length - datesPrevues.length} déjà existante{datesGenerees.length - datesPrevues.length > 1 ? 's' : ''} pour ce contrat, ignorée{datesGenerees.length - datesPrevues.length > 1 ? 's' : ''})
                 </p>
               )}
             </div>
-          ) : (
+          ) : datesPrevues.length === 0 && (
             <p className="text-xs text-orange-700 bg-orange-50 rounded-xl px-4 py-3">
               {datesGenerees.length === 0
                 ? seulementCeJour ? 'Ce jour est en dehors des dates du contrat.' : 'Aucune date disponible dans ce contrat.'
                 : `${participant.prenom} a déjà une séance ${seulementCeJour ? 'ce jour-là' : 'planifiée à chacune de ces dates'} pour ce contrat.`}
             </p>
           )}
+
+          <AvertissementFeries dates={datesPrevues} placer={placerFeries} onPlacer={setPlacerFeries} />
 
           {conflits.length > 0 && (
             <div className="bg-amber-light border border-amber/20 rounded-xl px-4 py-3" data-testid="avertissement-conflits-serie">
