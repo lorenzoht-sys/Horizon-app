@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import type { ProgrammeSeanceV2 } from '../../types';
 import { patientSauvegarderSeance, patientEnvoyerRetour } from '../../lib/patientApi';
+import { dateCivileParis } from '../../lib/tarifsContrats';
+import { CONSIGNE_DOULEUR, RAISONS_EXERCICE, type RaisonExercice } from '../../lib/raisonsPatient';
 import { C } from './communs';
 
 // ── Mode séance ──────────────────────────────────────────────────────────────
@@ -16,6 +18,7 @@ interface ExState {
   id: string;
   realise: boolean | null;
   commentaire: string;
+  raison?: RaisonExercice;
 }
 
 export function ModeSeance({
@@ -29,7 +32,7 @@ export function ModeSeance({
   token: string;
   objectifSeancesAutonomes?: number;
   seancesAutonomesRealisees: number;
-  onTermine: () => void;
+  onTermine: (seanceEnregistree: boolean) => void;
 }) {
   const { seance, progId } = seanceActive;
   const exercices = [...seance.exercices].sort((a, b) => a.ordre - b.ordre);
@@ -39,6 +42,7 @@ export function ModeSeance({
     exercices.map(ex => ({ id: ex.id, realise: null, commentaire: '' }))
   );
   const [showComment, setShowComment] = useState(false);
+  const [demandeRaison, setDemandeRaison] = useState(false);
   const [showFin, setShowFin] = useState(false);
   const [commentaireGlobal, setCommentaireGlobal] = useState('');
   const [saving, setSaving] = useState(false);
@@ -56,8 +60,10 @@ export function ModeSeance({
   const realises = states.filter(s => s.realise === true).length;
   const passes  = states.filter(s => s.realise === false).length;
 
-  function marquer(realise: boolean) {
-    const newStates = states.map((s, i) => i === idx ? { ...s, realise } : s);
+  function marquer(realise: boolean, raison?: RaisonExercice) {
+    const newStates = states.map((s, i) => i === idx ? { ...s, realise, raison } : s);
+    setDemandeRaison(false);
+    if (raison === 'douleur') toast.info(`C’est noté. ${CONSIGNE_DOULEUR}`, { duration: 6000 });
     setStates(newStates);
     setShowComment(false);
     if (idx < exercices.length - 1) {
@@ -82,7 +88,7 @@ export function ModeSeance({
       const result = await patientSauvegarderSeance(token, {
         programmeId: progId,
         seanceId: seance.id,
-        dateSeance: new Date().toISOString().split('T')[0],
+        dateSeance: dateCivileParis(new Date()),
         statut,
         commentairePatient: commentaireGlobal.trim() || null,
         dureeMinutes: dureeMins,
@@ -90,6 +96,7 @@ export function ModeSeance({
           id: es.id,
           realise: es.realise ?? false,
           commentaire: es.commentaire.trim() || undefined,
+          raison: es.raison,
         })),
       });
 
@@ -135,7 +142,7 @@ export function ModeSeance({
     const ok = await patientEnvoyerRetour(token, { seanceId: savedSeanceId, borgRpe, bienEtre });
     setSendingRetour(false);
     if (!ok) { setErreurRetour(true); return; }
-    onTermine();
+    onTermine(true);
   }
 
   if (showRetour) {
@@ -219,7 +226,7 @@ export function ModeSeance({
         </button>
 
         <button
-          onClick={onTermine}
+          onClick={() => onTermine(true)}
           style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: C.muted, padding: 8 }}
         >
           Passer
@@ -301,7 +308,7 @@ export function ModeSeance({
         </button>
 
         <button
-          onClick={onTermine}
+          onClick={() => onTermine(false)}
           style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: C.muted, padding: 8 }}
         >
           ← Retour au programme
@@ -322,7 +329,7 @@ export function ModeSeance({
       <div style={{ background: C.dark, padding: '14px 18px', flexShrink: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <button
-            onClick={onTermine}
+            onClick={() => onTermine(false)}
             style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: 'white', borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 13 }}
           >
             ✕ Quitter
@@ -401,7 +408,7 @@ export function ModeSeance({
             style={{ width: '100%', border: `1px solid ${C.border}`, borderRadius: 12, padding: '12px 14px', fontSize: 14, resize: 'none', marginBottom: 6, boxSizing: 'border-box', fontFamily: 'inherit', outline: 'none', background: 'white' }}
           />
           {/* Dit ce que devient la remarque, et qu'elle n'appelle personne (23/12/2026). */}
-          <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5, marginBottom: 12 }}>
+          <div style={{ fontSize: 13, color: '#4A6080', lineHeight: 1.5, marginBottom: 12 }}>
             Votre enseignant APA pourra lire votre remarque. Si vous avez mal, arrêtez l’exercice ; si la douleur est forte ou persiste, contactez votre médecin.
           </div>
         </>) : (
@@ -416,6 +423,23 @@ export function ModeSeance({
 
       {/* Boutons d'action */}
       <div style={{ padding: '14px 20px 32px', background: 'white', borderTop: `1px solid ${C.border}`, flexShrink: 0 }}>
+        {demandeRaison ? (
+          <div role="group" aria-label="Pourquoi passer cet exercice ?">
+            <div style={{ fontSize: 15, fontWeight: 700, color: C.dark, marginBottom: 10 }}>Pourquoi le passer ?</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+              {RAISONS_EXERCICE.map(r => (
+                <button key={r.valeur} onClick={() => marquer(false, r.valeur)}
+                  style={{ flex: '1 1 30%', minHeight: 52, padding: '10px 8px', background: 'white', border: `1.5px solid ${C.border}`, borderRadius: 14, fontSize: 15, fontWeight: 700, color: C.dark, cursor: 'pointer' }}>
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <button onClick={() => setDemandeRaison(false)} style={{ minHeight: 44, padding: '0 8px', background: 'none', border: 'none', fontSize: 15, color: '#4A6080', cursor: 'pointer' }}>Revenir à l’exercice</button>
+              <button onClick={() => marquer(false)} style={{ minHeight: 44, padding: '0 8px', background: 'none', border: 'none', fontSize: 15, color: '#4A6080', cursor: 'pointer' }}>Passer sans préciser</button>
+            </div>
+          </div>
+        ) : (<>
         <button
           onClick={() => marquer(true)}
           style={{ width: '100%', padding: '18px', background: C.teal, color: 'white', border: 'none', borderRadius: 16, fontSize: 16, fontWeight: 800, cursor: 'pointer', marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}
@@ -423,11 +447,12 @@ export function ModeSeance({
           ✅ J'ai fait cet exercice
         </button>
         <button
-          onClick={() => marquer(false)}
+          onClick={() => setDemandeRaison(true)}
           style={{ width: '100%', padding: '13px', background: 'white', color: C.muted, border: `1px solid ${C.border}`, borderRadius: 14, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}
         >
           ⏭️ Passer cet exercice
         </button>
+        </>)}
       </div>
     </div>
   );

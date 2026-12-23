@@ -3,6 +3,7 @@
 // de son découpage (lots Q-11 / Q-71, 2026-12), règles inchangées.
 // Chargement des données : voir lib/suiviBeneficiaire.ts.
 import type { RetourSeance, SeancePatientStat } from './suiviBeneficiaire';
+import { seanceFaite } from './raisonsPatient';
 import { douleurDeLaSeance, type DouleurSignalee } from './douleurSignalee';
 
 // Libellés Borg RPE simplifié (valeurs utilisées : 2/4/6/8/10)
@@ -46,6 +47,9 @@ interface PointRessenti {
 }
 
 interface StatsAssiduite {
+  nbFaites: number;
+  /** Séances que le bénéficiaire a notées « pas faites » sur 30 jours. */
+  nonFaites30: number;
   seances30: number;
   totalRealises30: number;
   totalEx30: number;
@@ -63,15 +67,18 @@ interface StatsAssiduite {
  * (voir chargerSeancesStats / chargerRetoursSeance).
  */
 export function statsAssiduite(
-  seancesStats: readonly SeancePatientStat[],
+  toutes: readonly SeancePatientStat[],
   retours: readonly RetourSeance[],
   now: Date,
 ): StatsAssiduite {
+  const seancesStats = toutes.filter(seanceFaite);
   const j30 = new Date(now); j30.setDate(j30.getDate() - 30);
   const j14 = new Date(now); j14.setDate(j14.getDate() - 14);
 
   const s30 = seancesStats.filter(s => new Date(s.dateSeance) >= j30);
   const s14 = seancesStats.filter(s => new Date(s.dateSeance) >= j14);
+
+  const nonFaites30 = toutes.filter(s => !seanceFaite(s) && new Date(s.dateSeance) >= j30).length;
 
   const totalRealises30 = s30.reduce((a, s) => a + s.nbRealises, 0);
   const totalEx30       = s30.reduce((a, s) => a + s.nbTotal, 0);
@@ -86,7 +93,7 @@ export function statsAssiduite(
     ? Math.floor((now.getTime() - new Date(derniereSeance.dateSeance).getTime()) / 86400000)
     : null;
 
-  const alerteDouleur = seancesStats.slice(0, 5).map(douleurDeLaSeance).find(d => d !== null) ?? null;
+  const alerteDouleur = toutes.slice(0, 5).map(douleurDeLaSeance).find(d => d !== null) ?? null;
 
   // Ressentis post-séance (Borg RPE + bien-être) : alerte si 3 dernières séances dégradées
   const last3 = retours.slice(0, 3);
@@ -101,6 +108,7 @@ export function statsAssiduite(
   }));
 
   return {
+    nbFaites: seancesStats.length, nonFaites30,
     seances30: s30.length, totalRealises30, totalEx30, taux30, taux14,
     joursInactivite, alerteDouleur, alerteEffort, alerteBienEtre, chartData,
   };

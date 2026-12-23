@@ -4,7 +4,7 @@
 // Supabase locale. L'appel est celui de l'écran : enregistrerModificationProgramme (src/lib/acces/
 // programmesV2.ts) avec le client et le jeton du praticien.
 //   - séances et exercices conservés gardent leur identifiant : l'historique du bénéficiaire reste ;
-//   - retirer une séance ou un exercice déjà réalisé est refusé, avec le message de l'écran, sans rien écrire ;
+//   - une séance ou un exercice déjà réalisé quitte le programme sans être effacé (retire_le, 20261230100000) ;
 //   - une erreur en cours de route annule tout (plus d'état « partiel ») ;
 //   - un autre praticien ne peut rien ;
 //   - concurrence : une validation du bénéficiaire en cours pendant l'enregistrement n'est jamais effacée.
@@ -111,34 +111,58 @@ decrire('Enregistrement atomique d\'un programme (enregistrer_programme)', () =>
     expect(apres.retours).toEqual([{ seance_id: r.spA }]);
   });
 
-  it('refuse de retirer une séance déjà réalisée, avec le message de l\'écran, sans rien écrire', async () => {
+  const retires = (r: Programme) => pg(async c => (await c.query(
+    `SELECT id FROM public.programme_seances WHERE programme_id = $1 AND retire_le IS NOT NULL
+     UNION ALL SELECT pe.id FROM public.programme_exercices pe JOIN public.programme_seances ps ON ps.id = pe.seance_id
+      WHERE ps.programme_id = $1 AND pe.retire_le IS NOT NULL`, [r.id])).rows.map(x => x.id as string).sort());
+
+  it('retirer une séance déjà réalisée l\'archive avec ses exercices, historique intact', async () => {
     const p = await pro();
     const r = await programmeAvecHistorique(p);
     const avant = await etat(r);
     const payload = payloadInchange(r);
-    payload.nom = 'Nouveau nom';
     payload.seances = [payload.seances[1]];
     payload.planning = { jeudi: r.sB };
 
-    expect(await enregistrer(p, r.id, payload)).toEqual({
-      ok: false,
-      message: 'La séance « Séance A » a déjà été réalisée par le bénéficiaire : elle ne peut pas être retirée du programme.',
-    });
-    expect(await etat(r)).toEqual(avant);
+    expect(await enregistrer(p, r.id, payload)).toEqual({ ok: true });
+    expect(await retires(r)).toEqual([r.sA, r.eA1, r.eA2].sort());
+    const apres = await etat(r);
+    expect(apres.seancesPatient).toEqual(avant.seancesPatient);
+    expect(apres.exercicesRealises).toEqual(avant.exercicesRealises);
+    expect(apres.retours).toEqual(avant.retours);
+    expect(apres.planning).toEqual([{ jour: 'jeudi', seance_id: r.sB }]);
   });
 
-  it('refuse de retirer un exercice déjà réalisé, sans rien écrire', async () => {
+  it('retirer un exercice déjà réalisé l\'archive ; un écran resté ouvert qui le renvoie le réactive', async () => {
     const p = await pro();
     const r = await programmeAvecHistorique(p);
     const avant = await etat(r);
     const payload = payloadInchange(r);
     payload.seances[0].exercices = [payload.seances[0].exercices[1]];
 
-    expect(await enregistrer(p, r.id, payload)).toEqual({
-      ok: false,
-      message: 'L\'exercice « Squat » a déjà été réalisé par le bénéficiaire : il ne peut pas être retiré du programme.',
-    });
-    expect(await etat(r)).toEqual(avant);
+    expect(await enregistrer(p, r.id, payload)).toEqual({ ok: true });
+    expect(await retires(r)).toEqual([r.eA1]);
+    expect((await etat(r)).exercicesRealises).toEqual(avant.exercicesRealises);
+
+    // Enregistrer de nouveau sans lui ne l'efface pas.
+    expect(await enregistrer(p, r.id, payload)).toEqual({ ok: true });
+    expect(await retires(r)).toEqual([r.eA1]);
+
+    expect(await enregistrer(p, r.id, payloadInchange(r))).toEqual({ ok: true });
+    expect(await retires(r)).toEqual([]);
+  });
+
+  it('raison : seulement pour un exercice passé ou une séance non faite', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    const essai = (sql: string, v: unknown[]) => pg(async c => { try { await c.query(sql, v); return 'ok'; } catch (e) { return (e as { constraint?: string }).constraint; } });
+    const exercice = `INSERT INTO public.exercices_realises (seance_patient_id, exercice_id, realise, raison) VALUES ($1, $2, $3, $4)`;
+    expect(await essai(exercice, [r.spA, r.eB1, false, 'douleur'])).toBe('ok');
+    expect(await essai(exercice, [r.spA, r.eB1, true, 'douleur'])).toBe('exercices_realises_raison_connue');
+    expect(await essai(exercice, [r.spA, r.eB1, false, 'inconnue'])).toBe('exercices_realises_raison_connue');
+    const seance = `INSERT INTO public.seances_patient (participant_id, programme_id, seance_id, date_seance, statut, raison) VALUES ($1, $2, $3, $4, $5, $6)`;
+    expect(await essai(seance, [r.participantId, r.id, r.sB, '2099-02-01', 'non_realisee', 'fatigue'])).toBe('ok');
+    expect(await essai(seance, [r.participantId, r.id, r.sB, '2099-02-02', 'terminee', 'fatigue'])).toBe('seances_patient_raison_connue');
   });
 
   it('retire séance et exercice sans historique, ajoute les nouveaux, recrée le planning', async () => {
@@ -244,7 +268,7 @@ decrire('Enregistrement atomique d\'un programme (enregistrer_programme)', () =>
     expect((await etat(r)).seances).toHaveLength(2);
   });
 
-  it('concurrence : une validation en cours de la séance retirée est attendue, puis bloque le retrait', async () => {
+  it('concurrence : une validation en cours de la séance retirée est attendue, puis la séance est archivée, jamais effacée', async () => {
     const p = await pro();
     const r = await programmeAvecHistorique(p);
     const payload = payloadInchange(r);
@@ -264,10 +288,8 @@ decrire('Enregistrement atomique d\'un programme (enregistrer_programme)', () =>
       expect(fini).toBe(false);   // l'enregistrement attend le verrou
 
       await patient.query('COMMIT');
-      expect(await enCours).toEqual({
-        ok: false,
-        message: 'La séance « Séance B » a déjà été réalisée par le bénéficiaire : elle ne peut pas être retirée du programme.',
-      });
+      expect(await enCours).toEqual({ ok: true });
+      expect(await retires(r)).toEqual([r.sB]);
     } finally {
       await patient.end();
     }

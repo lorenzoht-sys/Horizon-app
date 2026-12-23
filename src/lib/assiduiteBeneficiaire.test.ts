@@ -9,7 +9,7 @@ const NOW = new Date('2026-12-14T12:00:00Z');
 function seance(dateSeance: string, nbRealises: number, nbTotal: number, commentairePatient: string | null = null): SeancePatientStat {
   return {
     id: dateSeance, seanceId: 's', programmeId: 'p', dateSeance, statut: 'terminee',
-    commentairePatient, dureeMinutes: null, nbRealises, nbTotal, remarques: [],
+    commentairePatient, dureeMinutes: null, nbRealises, nbTotal, remarques: [], raison: null,
   };
 }
 const retour = (date: string, borgRpe: number, bienEtre: number): RetourSeance => ({ id: date, date, borgRpe, bienEtre });
@@ -76,6 +76,12 @@ describe('statsAssiduite', () => {
     expect(statsAssiduite(s, [], NOW).alerteDouleur?.date).toBe('2026-12-12');
     const anciennes = [1, 2, 3, 4, 5].map(i => seance(`2026-12-0${i}`, 1, 1)).concat(seance('2026-11-30', 1, 1, 'douleur'));
     expect(statsAssiduite(anciennes, [], NOW).alerteDouleur).toBeNull();
+  });
+  it('une séance notée « pas faite » ne compte pas comme faite, mais se voit ; sa douleur alerte', () => {
+    const pasFaite: SeancePatientStat = { ...seance('2026-12-13', 0, 0), statut: 'non_realisee', raison: 'douleur' };
+    const stats = statsAssiduite([pasFaite, seance('2026-12-04', 2, 2)], [], NOW);
+    expect(stats).toMatchObject({ nbFaites: 1, nonFaites30: 1, seances30: 1, taux30: 100, joursInactivite: 10 });
+    expect(stats.alerteDouleur).toEqual({ date: '2026-12-13', texte: 'séance pas faite à cause d’une douleur' });
   });
   it('alerte effort / bien-être sur les 3 derniers retours', () => {
     const effort = statsAssiduite([], [retour('2026-12-13', 8, 1), retour('2026-12-12', 10, 2), retour('2026-12-11', 8, 3)], NOW);

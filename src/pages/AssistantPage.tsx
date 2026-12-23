@@ -1,4 +1,5 @@
 // ── Types ─────────────────────────────────────────────────────────────────────
+import { seanceFaite } from '../lib/raisonsPatient';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -247,7 +248,7 @@ export default function AssistantPage() {
     const planningReel = calculerPlanningReel(seancesReelles, new Date(), fenetrePlanningJours);
 
     let adherence: PatientExtras['adherence'] = undefined;
-    const spData = spRes.status === 'fulfilled' ? (spRes.value.data as Record<string, unknown>[] | null) ?? [] : [];
+    const spData = spRes.status === 'fulfilled' ? ((spRes.value.data as (Record<string, unknown> & { statut: string | null })[] | null) ?? []).filter(seanceFaite) : [];
     if (spData.length > 0) {
       const j30 = new Date(); j30.setDate(j30.getDate() - 30);
       const sp30 = spData.filter(s => new Date(s.date_seance as string) >= j30);

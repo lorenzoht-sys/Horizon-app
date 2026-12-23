@@ -9,6 +9,7 @@
 // 2 000 lignes. Les pages ne gardent que l'affichage.
 import { supabase } from './supabase';
 import { enLots } from './lots';
+import type { RaisonExercice, RaisonSeance } from './raisonsPatient';
 import { douleurDeLaSeance, type DouleurSignalee, type RemarqueExercice } from './douleurSignalee';
 
 export interface RetourSeance {
@@ -24,6 +25,8 @@ export interface SeancePatientStat {
   programmeId: string;
   dateSeance: string;
   statut: string;
+  /** Pourquoi elle n'a pas été faite (statut « non_realisee »). */
+  raison: RaisonSeance | null;
   commentairePatient: string | null;
   dureeMinutes: number | null;
   nbRealises: number;
@@ -36,14 +39,15 @@ interface ExerciceRealise {
   seance_patient_id: string;
   realise: boolean;
   commentaire: string | null;
+  raison: RaisonExercice | null;
   programme_exercices: { nom: string } | null;
 }
 
-const COLONNES_EXERCICE_REALISE = 'seance_patient_id, realise, commentaire, programme_exercices(nom)';
+const COLONNES_EXERCICE_REALISE = 'seance_patient_id, realise, commentaire, raison, programme_exercices(nom)';
 
 function versRemarques(exercices: readonly Omit<ExerciceRealise, 'seance_patient_id'>[]): RemarqueExercice[] {
-  return exercices.flatMap(e => (e.commentaire?.trim()
-    ? [{ exercice: e.programme_exercices?.nom ?? 'Exercice', realise: e.realise, texte: e.commentaire.trim() }]
+  return exercices.flatMap(e => (e.commentaire?.trim() || e.raison
+    ? [{ exercice: e.programme_exercices?.nom ?? 'Exercice', realise: e.realise, raison: e.raison, texte: e.commentaire?.trim() ?? '' }]
     : []));
 }
 
@@ -111,12 +115,12 @@ export async function chargerRetoursSeance(participantId: string): Promise<Retou
 /** 30 dernières séances réalisées par un bénéficiaire, avec le nombre d'exercices cochés. */
 export async function chargerSeancesStats(participantId: string): Promise<SeancePatientStat[]> {
   const { data } = await supabase.from('seances_patient')
-    .select('id, seance_id, programme_id, date_seance, statut, commentaire_patient, duree_minutes')
+    .select('id, seance_id, programme_id, date_seance, statut, raison, commentaire_patient, duree_minutes')
     .eq('participant_id', participantId)
     .order('date_seance', { ascending: false })
     .limit(30);
   const lignes = (data ?? []) as unknown as {
-    id: string; seance_id: string; programme_id: string; date_seance: string; statut: string;
+    id: string; seance_id: string; programme_id: string; date_seance: string; statut: string; raison: RaisonSeance | null;
     commentaire_patient: string | null; duree_minutes: number | null;
   }[];
   if (lignes.length === 0) return [];
@@ -129,6 +133,7 @@ export async function chargerSeancesStats(participantId: string): Promise<Seance
       programmeId: sp.programme_id,
       dateSeance: sp.date_seance,
       statut: sp.statut,
+      raison: sp.raison,
       commentairePatient: sp.commentaire_patient ?? null,
       dureeMinutes: sp.duree_minutes ?? null,
       nbRealises: items.filter(e => e.realise).length,
@@ -146,7 +151,7 @@ export async function chargerDouleursParBeneficiaire(
   const client = supabase;
   const reponses = await Promise.all(enLots(participantIds).map(lot => client
     .from('seances_patient')
-    .select('participant_id, date_seance, commentaire_patient, exercices_realises(realise, commentaire, programme_exercices(nom))')
+    .select('participant_id, date_seance, raison, commentaire_patient, exercices_realises(realise, commentaire, raison, programme_exercices(nom))')
     .in('participant_id', lot)
     .gte('date_seance', depuis)));
   const parBeneficiaire: Record<string, DouleurSignalee[]> = {};
@@ -154,10 +159,10 @@ export async function chargerDouleursParBeneficiaire(
     // Une panne ne doit pas se lire « personne n'a mal » sans laisser de trace.
     if (r.error) console.error('Erreur chargement des douleurs signalées :', r.error);
     for (const s of (r.data ?? []) as unknown as {
-      participant_id: string; date_seance: string; commentaire_patient: string | null;
+      participant_id: string; date_seance: string; raison: RaisonSeance | null; commentaire_patient: string | null;
       exercices_realises: Omit<ExerciceRealise, 'seance_patient_id'>[];
     }[]) {
-      const d = douleurDeLaSeance({ dateSeance: s.date_seance, commentairePatient: s.commentaire_patient, remarques: versRemarques(s.exercices_realises) });
+      const d = douleurDeLaSeance({ dateSeance: s.date_seance, raison: s.raison, commentairePatient: s.commentaire_patient, remarques: versRemarques(s.exercices_realises) });
       if (d) (parBeneficiaire[s.participant_id] ??= []).push(d);
     }
   }

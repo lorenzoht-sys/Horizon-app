@@ -40,7 +40,7 @@ test.describe('Séance du jour — coche d\'exercice', () => {
       // au-delà de l'accumulation, ce filet évite aussi ce blocage.
       const admin = clientAdminTest();
       if (admin && participantId) {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });   // même jour que l'écran
         const { data: sp } = await admin
           .from('seances_patient')
           .select('id')

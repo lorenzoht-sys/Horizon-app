@@ -1,11 +1,15 @@
+import { Link } from 'react-router-dom';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import type { RetourSeance, SeancePatientStat } from '../../lib/suiviBeneficiaire';
+import { LIBELLE_RAISON } from '../../lib/raisonsPatient';
 import { labelBorg, labelBienEtre, labelBorgPraticien, retourDuJour, couleurTaux, statsAssiduite } from '../../lib/assiduiteBeneficiaire';
 
 // Onglet « Assiduité » : séances faites par le bénéficiaire dans son espace et ressentis après séance.
-export function OngletAssiduite({ seancesStats, retours }: {
+export function OngletAssiduite({ seancesStats, retours, lienProgramme }: {
   seancesStats: SeancePatientStat[];
   retours: RetourSeance[];
+  /** Page Programme, pour retirer ou alléger l'exercice douloureux. */
+  lienProgramme?: string;
 }) {
   if (seancesStats.length === 0) return (
     <div className="text-center py-12 text-gray-400">
@@ -16,7 +20,7 @@ export function OngletAssiduite({ seancesStats, retours }: {
   );
 
   const {
-    seances30, totalRealises30, totalEx30, taux30, taux14, joursInactivite,
+    nbFaites, nonFaites30, seances30, totalRealises30, totalEx30, taux30, taux14, joursInactivite,
     alerteDouleur, alerteEffort, alerteBienEtre, chartData,
   } = statsAssiduite(seancesStats, retours, new Date());
 
@@ -33,11 +37,12 @@ export function OngletAssiduite({ seancesStats, retours }: {
           {alerteDouleur && (
             <div className="flex items-start gap-2.5 rounded-lg px-3 py-2.5 text-sm" style={{ background: '#FCEBEB', color: '#A32D2D' }}>
               <span className="font-bold flex-shrink-0">⚠️</span>
-              <div>
+              <div className="flex-1 min-w-0">
                 <div className="font-semibold">Douleur signalée</div>
                 <div className="text-[12px] mt-0.5 opacity-80">
                   Le {new Date(alerteDouleur.date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}, {alerteDouleur.texte}
                 </div>
+                {lienProgramme && <Link to={lienProgramme} className="inline-flex items-center min-h-11 lg:min-h-0 lg:mt-1 font-bold underline">Adapter le programme</Link>}
               </div>
             </div>
           )}
@@ -77,10 +82,13 @@ export function OngletAssiduite({ seancesStats, retours }: {
             <div className="text-[11px] text-gray-400 mt-0.5">Séances 30j</div>
           </div>
           <div className="rounded-xl border border-gray-200/70 p-3 text-center">
-            <div className="text-2xl font-bold text-gray-800">{seancesStats.length}</div>
+            <div className="text-2xl font-bold text-gray-800">{nbFaites}</div>
             <div className="text-[11px] text-gray-400 mt-0.5">Total</div>
           </div>
         </div>
+        {nonFaites30 > 0 && (
+          <p className="m-0 mt-2 text-[12px] text-gray-600">{nonFaites30} séance{nonFaites30 > 1 ? 's' : ''} notée{nonFaites30 > 1 ? 's' : ''} « pas faite{nonFaites30 > 1 ? 's' : ''} » sur 30 jours</p>
+        )}
         {taux30 !== null && (
           <div className="mt-3">
             <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
@@ -168,7 +176,7 @@ export function OngletAssiduite({ seancesStats, retours }: {
         <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400 mb-3">Détail des séances</div>
         <div className="space-y-2">
           {seancesStats.slice(0, 15).map(sp => {
-            const emoji = sp.statut === 'terminee' ? '✅' : sp.statut === 'partielle' ? '⚠️' : '🔄';
+            const emoji = sp.statut === 'terminee' ? '✅' : sp.statut === 'partielle' ? '⚠️' : sp.statut === 'non_realisee' ? '⏸️' : '🔄';
             const dateLabel = new Date(sp.dateSeance + 'T12:00').toLocaleDateString('fr-FR', {
               weekday: 'short', day: 'numeric', month: 'short',
             });
@@ -179,6 +187,9 @@ export function OngletAssiduite({ seancesStats, retours }: {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[13px] font-semibold text-gray-800">{dateLabel}</span>
+                    {sp.statut === 'non_realisee' && (
+                      <span className="text-[12px] text-gray-600">pas faite{sp.raison ? ` : ${LIBELLE_RAISON[sp.raison]}` : ''}</span>
+                    )}
                     {sp.nbTotal > 0 && (
                       <span className="text-[12px] font-medium px-1.5 py-0.5 rounded-full"
                         style={{
@@ -197,7 +208,7 @@ export function OngletAssiduite({ seancesStats, retours }: {
                   )}
                   {sp.remarques.map((r, i) => (
                     <div key={i} className="text-[12px] text-gray-600 mt-0.5 break-words">
-                      <span className="font-semibold">{r.exercice}</span>{r.realise ? '' : ' (passé)'} : <span className="italic">« {r.texte} »</span>
+                      <span className="font-semibold">{r.exercice}</span>{r.realise ? '' : r.raison ? ` (passé, ${LIBELLE_RAISON[r.raison]})` : ' (passé)'}{r.texte && <> : <span className="italic">« {r.texte} »</span></>}
                     </div>
                   ))}
                   {retour && (

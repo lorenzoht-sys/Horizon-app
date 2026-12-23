@@ -19,6 +19,18 @@ export const DUREE_SEANCE_MAX_MINUTES = 24 * 60;
 
 const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+// Mêmes valeurs que src/lib/raisonsPatient.ts et que les contraintes de la migration 20261230100000.
+const RAISONS_EXERCICE: readonly unknown[] = ['douleur', 'trop_difficile', 'pas_le_temps'];
+const RAISONS_SEANCE: readonly unknown[] = ['douleur', 'fatigue', 'pas_le_temps', 'autre'];
+
+/** La raison si elle est connue et a un sens ici (exercice passé, séance non faite), sinon null : facultative. */
+export function raisonExercice(ex: { realise?: unknown; raison?: unknown }): string | null {
+  return ex.realise !== true && RAISONS_EXERCICE.includes(ex.raison) ? ex.raison as string : null;
+}
+export function raisonSeance(statut: unknown, raison: unknown): string | null {
+  return statut === 'non_realisee' && RAISONS_SEANCE.includes(raison) ? raison as string : null;
+}
+
 /** Vrai pour une date civile AAAA-MM-JJ qui existe (pas de 2026-02-31). */
 export function dateCivileValide(valeur: unknown): valeur is string {
   if (typeof valeur !== 'string' || !DATE_ISO.test(valeur)) return false;

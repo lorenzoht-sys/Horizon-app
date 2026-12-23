@@ -4,10 +4,14 @@
 // demande pourtant l'écran) n'était affiché nulle part au praticien ; et la recherche du mot « mal » dans le
 // commentaire de séance prenait « normal » ou « pas mal » pour une douleur.
 
-/** Remarque laissée sur un exercice d'une séance. */
+import type { RaisonExercice, RaisonSeance } from './raisonsPatient';
+
+/** Remarque laissée sur un exercice d'une séance, ou raison de l'avoir passé. */
 export interface RemarqueExercice {
   exercice: string;
   realise: boolean;
+  raison: RaisonExercice | null;
+  /** Vide si seule la raison est donnée. */
   texte: string;
 }
 
@@ -31,10 +35,12 @@ export function parleDeDouleur(texte: string | null | undefined): boolean {
 
 /** Ce que la séance dit d'une douleur, ou null. L'exercice d'abord : c'est lui qu'il faudra adapter. */
 export function douleurDeLaSeance(s: {
-  dateSeance: string; commentairePatient: string | null; remarques: readonly RemarqueExercice[];
+  dateSeance: string; raison: RaisonSeance | null; commentairePatient: string | null; remarques: readonly RemarqueExercice[];
 }): DouleurSignalee | null {
   const morceaux = [
-    ...s.remarques.filter(r => parleDeDouleur(r.texte)).map(r => `${r.exercice} : «\u00a0${r.texte}\u00a0»`),
+    ...s.remarques.filter(r => r.raison === 'douleur' || parleDeDouleur(r.texte))
+      .map(r => `${r.exercice} : ${r.texte ? `«\u00a0${r.texte}\u00a0»` : 'passé à cause d’une douleur'}`),
+    ...(s.raison === 'douleur' ? ['séance pas faite à cause d’une douleur'] : []),
     ...(parleDeDouleur(s.commentairePatient) ? [`«\u00a0${s.commentairePatient}\u00a0»`] : []),
   ];
   return morceaux.length > 0 ? { date: s.dateSeance.slice(0, 10), texte: morceaux.join(' · ') } : null;

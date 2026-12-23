@@ -315,7 +315,7 @@ export default function ParticipantProfile() {
       {onglet === 'documents' && (
         <DocumentsTab participantId={participant.id} />
       )}
-      {onglet === 'assiduite' && <OngletAssiduite seancesStats={seancesStats} retours={retours} />}
+      {onglet === 'assiduite' && <OngletAssiduite seancesStats={seancesStats} retours={retours} lienProgramme={`/participant/${participant.id}/programme`} />}
       {onglet === 'rappels' && (
         <SectionRappelsPatient participantId={participant.id} />
       )}

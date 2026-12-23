@@ -5,6 +5,8 @@ import { JOURS_PROGRAMME } from '../../types';
 import { loadExercices } from '../../lib/bibliothequeExercices';
 import { exportProgrammePDF } from '../../components/export/pdfALaDemande';
 import { ModeSeance, type SeanceActive } from './ModeSeance';
+import { SeanceDuJour } from './SeanceDuJour';
+import { dateCivileParis } from '../../lib/tarifsContrats';
 import { C, type SeancePatientRecord, loadPraticien } from './communs';
 
 function fmtHistoDate(iso: string): string {
@@ -34,6 +36,12 @@ function getSeancesAujourdHuiV2(prog: ProgrammeV2): ProgrammeSeanceV2[] {
 function getJoursActifsV2(prog: ProgrammeV2): JourProgramme[] {
   const active = new Set(prog.planning.map(p => p.jour));
   return JOURS_PROGRAMME.filter(j => active.has(j));
+}
+
+// Même jour que celui envoyé à l'enregistrement (heure de Paris).
+function etatDuJour(historique: SeancePatientRecord[], seanceId: string): 'faite' | 'non_realisee' | null {
+  const ligne = historique.find(h => h.seanceId === seanceId && h.dateSeance.slice(0, 10) === dateCivileParis(new Date()));
+  return !ligne ? null : ligne.statut === 'non_realisee' ? 'non_realisee' : 'faite';
 }
 
 // ── Carte exercice patient ────────────────────────────────────────────────────
@@ -106,6 +114,8 @@ export function EcranProgramme({ participant, programmesV2, historiqueSeances, s
 }) {
   const [selectedProgId, setSelectedProgId] = useState<string | null>(null);
   const [modeSeance, setModeSeance] = useState<SeanceActive | null>(null);
+  // Ce qui vient d'être enregistré : l'historique du serveur n'est relu qu'à l'ouverture suivante.
+  const [faitesIci, setFaitesIci] = useState<Record<string, 'faite' | 'non_realisee'>>({});
   const [pdfLoading, setPdfLoading] = useState(false);
   const praticien = loadPraticien();
   const exercicesCatalog = loadExercices();
@@ -144,7 +154,10 @@ export function EcranProgramme({ participant, programmesV2, historiqueSeances, s
         token={token}
         objectifSeancesAutonomes={progActif?.objectifSeancesAutonomes}
         seancesAutonomesRealisees={seancesAutonomesCount[modeSeance.progId] ?? 0}
-        onTermine={() => setModeSeance(null)}
+        onTermine={enregistree => {
+          if (enregistree) setFaitesIci(f => ({ ...f, [modeSeance.seance.id]: 'faite' }));
+          setModeSeance(null);
+        }}
       />
     );
   }
@@ -300,34 +313,13 @@ export function EcranProgramme({ participant, programmesV2, historiqueSeances, s
             <div style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 16, padding: '20px', textAlign: 'center', color: C.muted, fontSize: 14 }}>
               😌 Repos aujourd'hui
             </div>
-          ) : seancesAujourdHui.map(s => {
-            const dureeEstimee = s.exercices.length * 5;
-            return (
-              <div key={s.id} style={{ background: 'white', border: '2px solid rgba(43,191,191,0.35)', borderRadius: 18, padding: '18px 16px', marginBottom: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-                  <span style={{ fontSize: 22 }}>🏋️</span>
-                  <div>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: C.dark }}>{s.nom} · {s.progNom}</div>
-                    <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
-                      {s.exercices.length} exercice{s.exercices.length > 1 ? 's' : ''} · ~{dureeEstimee} min
-                    </div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setModeSeance({ seance: s, progId: s.progId, progNom: s.progNom })}
-                  style={{ width: '100%', padding: '16px', background: C.teal, color: 'white', border: 'none', borderRadius: 14, fontSize: 15, fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 10 }}
-                >
-                  ▶️ COMMENCER LA SÉANCE
-                </button>
-                <button
-                  onClick={() => setSelectedProgId(s.progId)}
-                  style={{ width: '100%', padding: '11px', background: 'none', border: `1px solid ${C.border}`, borderRadius: 12, fontSize: 13, color: C.muted, cursor: 'pointer' }}
-                >
-                  Voir les exercices
-                </button>
-              </div>
-            );
-          })}
+          ) : seancesAujourdHui.map(s => (
+            <SeanceDuJour key={s.id} seance={s} token={token}
+              etat={faitesIci[s.id] ?? etatDuJour(historiqueSeances, s.id)}
+              onCommencer={() => setModeSeance({ seance: s, progId: s.progId, progNom: s.progNom })}
+              onVoir={() => setSelectedProgId(s.progId)}
+              onNonFaite={() => setFaitesIci(f => ({ ...f, [s.id]: 'non_realisee' }))} />
+          ))}
         </div>
       )}
 
@@ -341,7 +333,7 @@ export function EcranProgramme({ participant, programmesV2, historiqueSeances, s
             {historiqueSeances.map(sp => {
               const prog = programmesV2.find(p => p.id === sp.programmeId);
               const seance = prog?.seances.find(s => s.id === sp.seanceId);
-              const emoji = sp.statut === 'terminee' ? '✅' : sp.statut === 'partielle' ? '⚠️' : '🔄';
+              const emoji = sp.statut === 'terminee' ? '✅' : sp.statut === 'partielle' ? '⚠️' : sp.statut === 'non_realisee' ? '⏸️' : '🔄';
               return (
                 <div key={sp.id} style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 14, padding: '12px 14px' }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
@@ -350,6 +342,7 @@ export function EcranProgramme({ participant, programmesV2, historiqueSeances, s
                       <div style={{ fontSize: 13, fontWeight: 700, color: C.dark }}>
                         {fmtHistoDate(sp.dateSeance)}
                         {seance && <span style={{ fontWeight: 400, color: C.muted, marginLeft: 6 }}>· {seance.nom}</span>}
+                        {sp.statut === 'non_realisee' && <span style={{ fontWeight: 400, color: C.muted, marginLeft: 6 }}>· pas faite</span>}
                         {sp.nbTotal > 0 && (
                           <span style={{ fontWeight: 600, color: sp.nbRealises === sp.nbTotal ? C.green : C.orange, marginLeft: 6 }}>
                             · {sp.nbRealises}/{sp.nbTotal}

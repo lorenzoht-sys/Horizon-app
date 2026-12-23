@@ -1,3 +1,4 @@
+import { seanceFaite } from '../lib/raisonsPatient';
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '../lib/supabase';
@@ -116,7 +117,7 @@ export function useProgrammeV2(participantId: string) {
 
     // Load seances + planning for all programmes in parallel
     const [seancesRes, planningRes] = await Promise.all([
-      supabase.from('programme_seances').select('*').in('programme_id', progRows.map(p => p.id)).order('ordre'),
+      supabase.from('programme_seances').select('*').in('programme_id', progRows.map(p => p.id)).is('retire_le', null).order('ordre'),
       supabase.from('programme_planning').select('*').in('programme_id', progRows.map(p => p.id)),
     ]);
 
@@ -133,6 +134,7 @@ export function useProgrammeV2(participantId: string) {
         .from('programme_exercices')
         .select('*')
         .in('seance_id', allSeanceRows.map(s => s.id as string))
+        .is('retire_le', null)
         .order('ordre');
       if (erreurExercices) { lectureRatee(erreurExercices); return; }
       allExerciceRows = (exRows ?? []) as Record<string, unknown>[];
@@ -160,12 +162,12 @@ export function useProgrammeV2(participantId: string) {
     // pour la progression "X / objectif" côté praticien.
     const { data: spRows } = await supabase
       .from('seances_patient')
-      .select('programme_id, date_seance')
+      .select('programme_id, date_seance, statut')
       .in('programme_id', progRows.map(p => p.id))
       .order('date_seance', { ascending: false });
 
     const stats: Record<string, SeancesAutonomesStats> = {};
-    for (const row of (spRows ?? []) as { programme_id: string; date_seance: string }[]) {
+    for (const row of ((spRows ?? []) as { programme_id: string; date_seance: string; statut: string | null }[]).filter(seanceFaite)) {
       const entry = stats[row.programme_id] ?? { count: 0, dates: [] };
       entry.count += 1;
       if (entry.dates.length < 8) entry.dates.push(row.date_seance);
