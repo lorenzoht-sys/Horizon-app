@@ -84,3 +84,17 @@ export function contratsEnContinuite(
     && (!fin || c.dateDebut <= fin),
   );
 }
+
+// En cours, puis en pause, puis à venir, puis terminé ; à égalité, celui qui va le plus loin.
+const RANG: Record<Contrat['statut'], number> = { actif: 0, suspendu: 1, a_venir: 2, termine: 3 };
+
+/** Le contrat à poursuivre plutôt que d'en créer un autre ; undefined pour un premier contrat. */
+export function contratAPoursuivre(contrats: readonly Contrat[], participantId: string): Contrat | undefined {
+  return contrats
+    .filter(c => c.participantId === participantId)
+    .sort((a, b) => RANG[a.statut] - RANG[b.statut] || b.dateFin.localeCompare(a.dateFin))[0];
+}
+
+/** Ouvre directement la fenêtre qui poursuit ce contrat : sa fin, ou sa reprise s'il est en pause. */
+export const lienPoursuivreContrat = (c: Pick<Contrat, 'id' | 'participantId'>) =>
+  `/participant/${c.participantId}?onglet=contrats&poursuivre=${c.id}`;

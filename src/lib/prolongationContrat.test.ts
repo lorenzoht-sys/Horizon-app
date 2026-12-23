@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Contrat, Seance } from '../types';
-import { choixDeProlongation, planProlongation, contratsEnContinuite } from './prolongationContrat';
+import { contratAPoursuivre, choixDeProlongation, planProlongation, contratsEnContinuite } from './prolongationContrat';
 
 const contrat: Contrat = {
   id: 'c1', participantId: 'p1', dateDebut: '2026-09-01', dateFin: '2026-12-27',
@@ -74,5 +74,20 @@ describe('contratsEnContinuite', () => {
   });
   it('rien si le nouveau contrat commence le mois suivant la fin du précédent', () => {
     expect(contratsEnContinuite(autres.filter(c => c.id === 'fini-avant'), 'p1', '2026-12-01', '2027-06-30')).toEqual([]);
+  });
+});
+
+describe('contratAPoursuivre', () => {
+  const c = (id: string, statut: Contrat['statut'], dateFin: string, participantId = 'p') => ({ id, statut, dateFin, participantId }) as Contrat;
+  it('aucun contrat : rien à poursuivre', () => {
+    expect(contratAPoursuivre([c('x', 'actif', '2027-01-01', 'autre')], 'p')).toBeUndefined();
+  });
+  it('en cours d’abord, puis en pause, puis à venir, puis le terminé le plus récent', () => {
+    const t1 = c('t1', 'termine', '2026-03-01'), t2 = c('t2', 'termine', '2026-12-01');
+    const v = c('v', 'a_venir', '2027-12-01'), s = c('s', 'suspendu', '2026-06-01'), a = c('a', 'actif', '2026-12-27');
+    expect(contratAPoursuivre([t1, t2], 'p')?.id).toBe('t2');
+    expect(contratAPoursuivre([t2, v], 'p')?.id).toBe('v');
+    expect(contratAPoursuivre([t2, v, s], 'p')?.id).toBe('s');
+    expect(contratAPoursuivre([t2, v, s, a], 'p')?.id).toBe('a');
   });
 });

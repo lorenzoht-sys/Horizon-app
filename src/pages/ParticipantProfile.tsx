@@ -41,6 +41,7 @@ import { SectionRappelsPatient } from './fiche-beneficiaire/SectionRappelsPatien
 import { TabsSection } from './fiche-beneficiaire/TabsSection';
 import { type TabId } from './fiche-beneficiaire/communs';
 import { progressionContrat } from '../lib/progressionContrat';
+import { contratAPoursuivre } from '../lib/prolongationContrat';
 import { ongletFicheInitial, vueFicheInitiale, type VueFiche, couleurAvatar, calculerImc, prochaineSeanceDe } from '../lib/ficheBeneficiaire';
 import { OngletAssiduite } from './fiche-beneficiaire/OngletAssiduite';
 import { OngletBilans } from './fiche-beneficiaire/OngletBilans';
@@ -90,7 +91,7 @@ export default function ParticipantProfile() {
   const [ouvertureEspacePatient, setOuvertureEspacePatient] = useState(false);
   const [showModeleModal, setShowModeleModal] = useState(false);
   // ?onglet=contrats : accès direct depuis le contrôle de la facturation (2026-11-19).
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const ongletDemande = params.get('onglet');
   const [activeTab, setActiveTab]           = useState<TabId>(ongletFicheInitial(ongletDemande));
   const [vueMobile, setVueMobile]           = useState<VueFiche>(vueFicheInitiale(ongletDemande));
@@ -260,7 +261,9 @@ export default function ParticipantProfile() {
     />
   );
   const carteStats = (
-    <CarteStats participant={participant} contratActif={contratActif} prochaineSeance={prochaineSeance} seances={seances} />
+    <CarteStats participant={participant} contratActif={contratActif} prochaineSeance={prochaineSeance} seances={seances}
+      dernierContrat={contratAPoursuivre(contratsFiche.contrats, participant.id)}
+      onPoursuivre={c => { setActiveTab('contrats'); setVueMobile(vueFicheInitiale('contrats')); setParams({ onglet: 'contrats', poursuivre: c.id }, { replace: true }); }} />
   );
   const carteSuiviBilans = (
     <SectionSuiviBilans participant={participant} onChange={() => setVersionSuiviBilans(v => v + 1)} />
