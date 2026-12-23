@@ -16,13 +16,13 @@ export const ajouterJournalAssistant = (ligne: object) => supabase.from('assista
 
 export const supprimerJournalAssistant = (id: string) => supabase.from('assistant_logs').delete().eq('id', id);
 
-// ── Programme actif du bénéficiaire ──────────────────────────────────────
-export const lireProgrammeActif = (participantId: string) => supabase
+// ── Programmes actifs du bénéficiaire ──────────────────────────────────────
+export const lireProgrammesActifs = (participantId: string) => supabase
   .from('programmes')
   .select('*')
   .eq('participant_id', participantId)
   .eq('actif', true)
-  .limit(1);
+  .order('created_at', { ascending: false });
 
 export const lireSeancesProgramme = (programmeId: unknown) =>
   supabase.from('programme_seances').select('*').eq('programme_id', programmeId).order('ordre');

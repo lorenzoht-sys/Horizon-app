@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import { X } from 'lucide-react';
+import type { ProgrammeModele } from '../../types';
+import CatalogueModelesMouvApa from './CatalogueModelesMouvApa';
+import { MODELES_MOUVAPA, type ModeleMouvApa } from '../../data/modelesMouvApa';
+
+/** Fenêtre « choisir un modèle », la même pour créer un programme et pour en compléter un (23/12/2026). */
+export default function ChoixModele({ titre, libelleAction, modeles, chargement, enCours = null, onModele, onModeleHorizon, onClose }: {
+  titre: string;
+  libelleAction: string;
+  modeles: readonly ProgrammeModele[];
+  chargement: boolean;
+  /** Modèle en cours d'application. */
+  enCours?: string | null;
+  onModele: (modele: ProgrammeModele) => void;
+  onModeleHorizon: (modele: ModeleMouvApa) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [onglet, setOnglet] = useState<'mes' | 'mouvapa'>('mes');
+  return (
+    <div className="fixed inset-0 bg-black/50 z-[1200] flex items-start justify-center p-4 overflow-y-auto" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={titre} className={`bg-white rounded-2xl w-full ${onglet === 'mouvapa' ? 'max-w-[760px]' : 'max-w-[480px]'} max-h-[85vh] flex flex-col`} onClick={e => e.stopPropagation()}>
+        <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
+          <div className="font-semibold text-[15px] text-[#0D2B2B]">{titre}</div>
+          <button onClick={onClose} aria-label="Fermer le choix du modèle" className="text-gray-400"><X size={18} /></button>
+        </div>
+        <div className="flex gap-1 border-b border-gray-100 px-4 flex-shrink-0" role="tablist">
+          {([['mes', 'Mes modèles'], ['mouvapa', `Modèles Horizon (${MODELES_MOUVAPA.length})`]] as const).map(([id, libelle]) => (
+            <button key={id} role="tab" aria-selected={onglet === id} onClick={() => setOnglet(id)}
+              className={`px-3 py-2 text-[13px] font-medium border-b-2 -mb-px ${onglet === id ? 'border-primary text-primary' : 'border-transparent text-gray-500'}`}>
+              {libelle}
+            </button>
+          ))}
+        </div>
+        <div className="flex-1 overflow-y-auto p-4 space-y-2">
+          {onglet === 'mouvapa' ? (
+            <CatalogueModelesMouvApa libelleAction={libelleAction} onAction={onModeleHorizon} />
+          ) : chargement ? (
+            <div className="text-center py-8 text-gray-400 text-sm">Chargement…</div>
+          ) : modeles.length === 0 ? (
+            <div className="text-center py-8 text-gray-400 text-sm">
+              Aucun modèle pour l'instant. Choisissez un modèle Horizon (onglet ci-dessus) ou créez-en un depuis « Modèles ».
+            </div>
+          ) : modeles.map(modele => {
+            const totalEx = modele.seances.reduce((sum, s) => sum + s.exercices.length, 0);
+            return (
+              <div key={modele.id} className="flex items-center justify-between gap-3 border border-gray-100 rounded-lg p-3">
+                <div className="min-w-0">
+                  <div className="text-[14px] font-semibold text-gray-800">{modele.nom}</div>
+                  <div className="text-[12px] text-gray-400">
+                    {modele.seances.length} séance{modele.seances.length > 1 ? 's' : ''}
+                    {totalEx > 0 && ` · ${totalEx} exercice${totalEx > 1 ? 's' : ''}`}
+                  </div>
+                </div>
+                <button onClick={() => onModele(modele)} disabled={enCours !== null}
+                  className="flex-shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg text-white disabled:opacity-50" style={{ background: 'var(--color-teal)' }}>
+                  {enCours === modele.id ? 'Application…' : libelleAction}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

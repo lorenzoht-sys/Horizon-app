@@ -15,7 +15,7 @@ import { MODELES_MOUVAPA, versDonneesModele } from '../data/modelesMouvApa';
 import { EXERCICES_BASE } from '../data/exercices';
 import { ProgrammeWizardModal } from '../components/programme/ProgrammeWizard';
 import { JOUR_COURT, btnPrimary } from '../components/programme/wizard/communs';
-import type { WizardData, FormSeance } from '../lib/programmeWizard';
+import { modeDepuisQuantites, type WizardData, type FormSeance } from '../lib/programmeWizard';
 
 // Miroir de progV2ToWizard (ProgrammePage.tsx) — même wizard partagé, source
 // différente. ModeleExercice n'a pas de exerciceId/niveau (absents de
@@ -35,11 +35,7 @@ function progModeleToWizard(modele: ProgrammeModele): WizardData {
           categorie: ex.categorie ?? 'Équilibre',
           description: ex.description ?? '',
           conseilSecurite: ex.conseilSecurite ?? '',
-          mode: (ex.dureeSecondes != null && ex.series == null)
-            ? 'total' as const
-            : ex.dureeSecondes != null
-            ? 'duree' as const
-            : 'reps' as const,
+          mode: modeDepuisQuantites(ex),
           series: ex.series ?? 3,
           repetitions: ex.repetitions ?? 10,
           dureeSecondes: ex.dureeSecondes ?? 30,

@@ -35,15 +35,24 @@ describe('buildChampsAcroFormPrompt — programme en cours', () => {
       patient: participant(),
       structure: structure(),
       contratActif: null,
-      programmeActif: programmeV2(),
+      programmes: [programmeV2()],
     });
     expect(prompt).toContain('Exercices principaux : Équilibre unipodal');
+  });
+
+  it('reprend tous les programmes actifs, pas seulement le premier', () => {
+    const prompt = buildChampsAcroFormPrompt({
+      champs: [], patient: participant(), structure: structure(), contratActif: null,
+      programmes: [programmeV2(), programmeV2({ id: 'prog-2', nom: 'Programme marche' })],
+    });
+    expect(prompt).toContain('Titre : Programme équilibre');
+    expect(prompt).toContain('Titre : Programme marche');
   });
 
   it('ne montre pas la ligne "Exercices principaux" sans aucun exercice', () => {
     const prompt = buildChampsAcroFormPrompt({
       champs: [], patient: participant(), structure: structure(), contratActif: null,
-      programmeActif: programmeV2({ seances: [] }),
+      programmes: [programmeV2({ seances: [] })],
     });
     expect(prompt).toContain('Titre : Programme équilibre');
     expect(prompt).not.toContain('Exercices principaux');
@@ -59,7 +68,7 @@ describe('séances du contrat (audit du 2026-12-01 : comptées dans l\'agenda, p
 
   it('le prompt reprend la progression fournie', () => {
     const prompt = buildChampsAcroFormPrompt({
-      champs: [], patient: participant(), structure: structure(), contratActif: contrat, programmeActif: null,
+      champs: [], patient: participant(), structure: structure(), contratActif: contrat, programmes: [],
       progression: { realisees: 7, aVenir: 3, total: 10 },
     });
     expect(prompt).toContain('Séances réalisées : 7 (3 encore planifiées)');
@@ -67,10 +76,10 @@ describe('séances du contrat (audit du 2026-12-01 : comptées dans l\'agenda, p
 
   it('sans progression lue : « non disponible », jamais un chiffre inventé', () => {
     const prompt = buildChampsAcroFormPrompt({
-      champs: [], patient: participant(), structure: structure(), contratActif: contrat, programmeActif: null,
+      champs: [], patient: participant(), structure: structure(), contratActif: contrat, programmes: [],
     });
     expect(prompt).toContain('Séances réalisées : non disponible');
-    expect(analyserDonneesDisponibles(participant(), contrat, null).nbSeancesRealisees).toBeNull();
-    expect(analyserDonneesDisponibles(participant(), contrat, null, { realisees: 7, aVenir: 3, total: 10 }).nbSeancesRealisees).toBe(7);
+    expect(analyserDonneesDisponibles(participant(), contrat, []).nbSeancesRealisees).toBeNull();
+    expect(analyserDonneesDisponibles(participant(), contrat, [], { realisees: 7, aVenir: 3, total: 10 }).nbSeancesRealisees).toBe(7);
   });
 });

@@ -1,7 +1,8 @@
 // Calculs de la fiche bénéficiaire (ParticipantProfile.tsx), sortis de la page
 // lors de son découpage (lots Q-11 / Q-71, 2026-12) pour être testés sans
 // rendu. Les règles sont reprises telles quelles : toute évolution se fait ici.
-import type { Participant, ProgrammeV2, Seance } from '../types';
+import type { JourProgramme, Participant, ProgrammeV2, Seance } from '../types';
+import { JOURS_PROGRAMME } from '../types';
 
 type OngletFiche = 'bilans' | 'contrats' | 'cours' | 'assiduite' | 'documents' | 'rappels';
 
@@ -73,9 +74,24 @@ interface ExerciceAffiche {
   dureeSecondes?: number; notes?: string; seanceNom?: string;
 }
 
+/**
+ * Programmes que le bénéficiaire voit dans son espace : tous les actifs, pas seulement le dernier (23/12/2026). La
+ * fiche, le dossier PDF, le compte rendu et l'assistant n'en lisaient qu'un, alors que l'espace les montrait tous.
+ */
+export const programmesEnCours = (programmes: readonly ProgrammeV2[]): ProgrammeV2[] => programmes.filter(p => p.actif);
+
+export const JOUR_COURT: Record<JourProgramme, string> = {
+  lundi: 'Lun', mardi: 'Mar', mercredi: 'Mer', jeudi: 'Jeu', vendredi: 'Ven', samedi: 'Sam', dimanche: 'Dim',
+};
+
+/** « Lun · Mer · Ven », ou « Aucun jour prévu ». */
+export function joursDuProgramme(programme: Pick<ProgrammeV2, 'planning'>): string {
+  const jours = new Set(programme.planning.map(p => p.jour));
+  return JOURS_PROGRAMME.filter(j => jours.has(j)).map(j => JOUR_COURT[j]).join(' · ') || 'Aucun jour prévu';
+}
+
 /** Exercices du programme, séances et exercices dans l'ordre. */
-export function exercicesAffichesProgramme(programme: ProgrammeV2 | null): ExerciceAffiche[] {
-  if (!programme) return [];
+export function exercicesAffichesProgramme(programme: ProgrammeV2): ExerciceAffiche[] {
   return [...programme.seances]
     .sort((a, b) => a.ordre - b.ordre)
     .flatMap(s => [...s.exercices]

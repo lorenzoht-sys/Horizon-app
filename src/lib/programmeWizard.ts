@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import type { TypeProgramme, JourProgramme, Participant, Bilan, Exercice, NiveauConfig, CategorieExercice } from '../types';
+import type { TypeProgramme, JourProgramme, Participant, Bilan, Exercice, NiveauConfig, CategorieExercice, ProgrammeModele } from '../types';
 import { JOURS_PROGRAMME as JP } from '../types';
 
 // Logique pure du wizard de programme (ProgrammeWizard.tsx), sortie du
@@ -212,6 +212,59 @@ export function patchDeplacerExercice(data: WizardData, seanceIdx: number, exIdx
   });
   return { seances };
 }
+
+// ── Séances reprises d'un modèle ──────────────────────────────────────────────
+
+/** Quantités d'un exercice enregistré → mode du formulaire. */
+export function modeDepuisQuantites(ex: { series?: number | null; dureeSecondes?: number | null }): FormExercice['mode'] {
+  if (ex.dureeSecondes == null) return 'reps';
+  return ex.series == null ? 'total' : 'duree';
+}
+
+/** Forme commune à « Mes modèles » (versSeancesModele) et aux modèles Horizon (versDonneesModele). */
+export interface SeancesModele {
+  seances: { tempId: string; nom: string; exercices: { nom: string; categorie?: string; description?: string; conseilSecurite?: string; series?: number; repetitions?: number; dureeSecondes?: number }[] }[];
+  planning: Partial<Record<JourProgramme, string | null>>;
+}
+
+/** Un modèle enregistré, séances et exercices dans l'ordre. */
+export function versSeancesModele(modele: ProgrammeModele): SeancesModele {
+  const ordonner = <T extends { ordre: number }>(l: readonly T[]) => [...l].sort((a, b) => a.ordre - b.ordre);
+  return {
+    seances: ordonner(modele.seances).map(s => ({ tempId: s.id, nom: s.nom, exercices: ordonner(s.exercices) })),
+    planning: Object.fromEntries(modele.planning.map(p => [p.jour, p.seanceId])),
+  };
+}
+
+const versFormExercice = (ex: SeancesModele['seances'][number]['exercices'][number]): FormExercice => ({
+  ...newExercice(),
+  nom: ex.nom,
+  categorie: ex.categorie ?? 'Équilibre',
+  description: ex.description ?? '',
+  conseilSecurite: ex.conseilSecurite ?? '',
+  mode: modeDepuisQuantites(ex),
+  series: ex.series ?? 3,
+  repetitions: ex.repetitions ?? 10,
+  dureeSecondes: ex.dureeSecondes ?? 30,
+});
+
+/**
+ * Ajoute les séances d'un modèle à la suite (Pierre, 21/12/2026 : « ajouter un bloc »). Rien de ce qui est déjà saisi
+ * ne change : le modèle ne prend que ses jours encore libres. Copies indépendantes, avec de nouveaux identifiants.
+ */
+export function patchAjouterModele(data: WizardData, modele: SeancesModele): Partial<WizardData> {
+  const nouvelles = new Map(modele.seances.map(s => [s.tempId, { tempId: uuidv4(), nom: s.nom, exercices: s.exercices.map(versFormExercice) }]));
+  const planning = { ...data.planning };
+  for (const jour of JP) {
+    const cible = nouvelles.get(modele.planning[jour] ?? '');
+    if (cible && !planning[jour]) planning[jour] = cible.tempId;
+  }
+  return { seances: [...data.seances, ...nouvelles.values()], planning };
+}
+
+/** Séances placées sur aucun jour : le bénéficiaire ne les voit jamais dans « Aujourd'hui ». */
+export const seancesSansJour = (data: Pick<WizardData, 'seances' | 'planning'>): FormSeance[] =>
+  data.seances.filter(s => !JP.some(j => data.planning[j] === s.tempId));
 
 // ── Navigation et récapitulatif ───────────────────────────────────────────────
 

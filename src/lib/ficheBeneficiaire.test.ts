@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { ProgrammeV2 } from '../types';
 import {
   ongletFicheInitial, vueFicheInitiale, lienItineraire, couleurAvatar, calculerImc, prochaineSeanceDe, formatDateLongue,
-  exercicesAffichesProgramme, detailExercice, pourcentageObjectif,
+  exercicesAffichesProgramme, joursDuProgramme, programmesEnCours, detailExercice, pourcentageObjectif,
 } from './ficheBeneficiaire';
 
 describe('ongletFicheInitial', () => {
@@ -112,8 +112,17 @@ describe('exercicesAffichesProgramme', () => {
     ]);
     expect(exercicesAffichesProgramme(prog)[0].seanceNom).toBeUndefined();
   });
-  it('sans programme : aucun exercice', () => {
-    expect(exercicesAffichesProgramme(null)).toEqual([]);
+});
+
+describe('programmes de la fiche (les mêmes que dans l’espace du bénéficiaire)', () => {
+  it('garde tous les programmes actifs, dans l’ordre', () => {
+    const p = (id: string, actif: boolean) => ({ ...programmeV2([]), id, actif });
+    expect(programmesEnCours([p('a', true), p('b', false), p('c', true)]).map(x => x.id)).toEqual(['a', 'c']);
+  });
+  it('jours de la semaine, une fois chacun', () => {
+    const planning = (['vendredi', 'lundi', 'lundi'] as const).map((jour, i) => ({ id: String(i), programmeId: 'prog', seanceId: 's', jour }));
+    expect(joursDuProgramme({ planning })).toBe('Lun · Ven');
+    expect(joursDuProgramme({ planning: [] })).toBe('Aucun jour prévu');
   });
 });
 

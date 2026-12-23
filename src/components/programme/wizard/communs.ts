@@ -1,14 +1,10 @@
 import type { CSSProperties } from 'react';
-import type { JourProgramme } from '../../../types';
 
 // Styles et libellés partagés par les étapes du wizard de programme et par
 // ProgrammeIA.tsx, sortis de ProgrammeWizard.tsx en décembre 2026 (lots
 // Q-11/Q-71) sans changement.
 
-export const JOUR_COURT: Record<JourProgramme, string> = {
-  lundi: 'Lun', mardi: 'Mar', mercredi: 'Mer', jeudi: 'Jeu',
-  vendredi: 'Ven', samedi: 'Sam', dimanche: 'Dim',
-};
+export { JOUR_COURT } from '../../../lib/ficheBeneficiaire';
 
 export const inputStyle: CSSProperties = {
   width: '100%',
