@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, CheckCheck } from 'lucide-react';
 import type { CoursCollectif, Participant, Seance } from '../../types';
@@ -24,7 +25,8 @@ export function CarteAConfirmer({ seances, coursAConfirmer, participants, aujour
   onToutConfirmer?: () => void;
 }) {
   const triees = [...seances].sort((a, b) => b.date.localeCompare(a.date) || b.heureDebut.localeCompare(a.heureDebut));
-  const affichees = triees.slice(0, VISIBLES);
+  const [toutes, setToutes] = useState(false);
+  const affichees = toutes ? triees : triees.slice(0, VISIBLES);
   return (
     <Carte
       id="titre-a-confirmer"
@@ -81,9 +83,9 @@ export function CarteAConfirmer({ seances, coursAConfirmer, participants, aujour
       {(seances.length > VISIBLES || (onToutConfirmer && seances.length >= 2)) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {seances.length > VISIBLES ? (
-            <Link to="/factures/seances" className="text-[13px] font-bold text-primary-dark hover:underline">
-              Voir les {seances.length - VISIBLES} autres
-            </Link>
+            <button type="button" aria-expanded={toutes} onClick={() => setToutes(v => !v)} className="text-[13px] font-bold text-primary-dark hover:underline">
+              {toutes ? 'Réduire' : `Voir les ${seances.length - VISIBLES} autres`}
+            </button>
           ) : <span />}
           {onToutConfirmer && seances.length >= 2 && (
             <button type="button" onClick={onToutConfirmer}

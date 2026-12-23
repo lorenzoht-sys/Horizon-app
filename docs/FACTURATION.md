@@ -482,13 +482,10 @@ Pour que ça ne se reproduise pas (aucun changement de base) :
 - **Onglet Contrats** : un premier tarif part par défaut du début du contrat ; un contrat sans tarif, ou dont
   le tarif commence après son début, est signalé, avec « Appliquer … depuis le début du contrat » (ajoute une
   version close sur l'écart, aux mêmes montants, sans toucher aux versions existantes).
-- **Contrôle de la facturation** (`/factures/seances?mois=AAAA-MM-01`, `src/lib/controleFacturation.ts`) :
-  chaque bénéficiaire du mois est « prêt », « à vérifier » (séances passées non confirmées, tarif incomplet)
-  ou « bloqué » (séance réalisée non facturable : sans contrat, sans tarif…), avec un lien vers la
-  correction. Les séances passées restées « planifiées » se confirment d'un clic (réalisée ou annulée) ;
-  une séance n'est jamais considérée réalisée parce que sa date est passée.
-- **Factures à valider** : un bandeau résume, pour le mois écoulé et le mois courant, les dossiers bloqués,
-  les séances à confirmer et les contrats incomplets.
+- **« Mon mois », carte « À régler avant de facturer »** : séances passées non confirmées (réalisée ou annulée d'un
+  clic), séances réalisées sans contrat (rattachées d'un clic au contrat qui couvre leur date, `contratSuggere`), séances
+  réalisées que rien ne facturera (`seancesHorsFacture`, `src/lib/suiviSeances.ts`), contrats sans tarif, adresses
+  incomplètes. L'écran à part `/factures/seances` a disparu le 23/12/2026 : son adresse renvoie ici.
 
 ## Génération et écrans praticien (étapes 3 et 4)
 

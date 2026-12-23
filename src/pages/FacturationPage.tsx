@@ -28,7 +28,11 @@ export default function FacturationPage() {
   const moisCourant = useMemo(() => moisCourantParis(), []);
   const [params] = useSearchParams();
   const onglet: Onglet = ONGLETS.some(o => o.id === params.get('onglet')) ? params.get('onglet') as Onglet : 'mois';
-  const [mois, setMois] = useState(() => moisAFacturer(aujourdhui));
+  const [mois, setMois] = useState(() => {
+    // ?mois=AAAA-MM-01 : liens vers un mois précis.
+    const demande = params.get('mois');
+    return demande && /^\d{4}-\d{2}-01$/.test(demande) && demande <= moisCourant ? demande : moisAFacturer(aujourdhui);
+  });
 
   const actif = ONGLETS.find(o => o.id === onglet) ?? ONGLETS[0];
 

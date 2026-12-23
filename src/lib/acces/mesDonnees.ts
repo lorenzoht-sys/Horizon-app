@@ -68,13 +68,15 @@ export const listerMesSeances = () => pourMoiPartagee('seances', moi => lireTout
   .order('id', { ascending: true })
   .range(de, a)));
 
-/** Séances passées restées « planifiées » sur [debut, avant) : à confirmer avant de facturer. */
+/** Séances passées restées « planifiées » sur [debut, avant) : à confirmer avant de facturer. Sans contrat comprises depuis le
+ * 23/12/2026 (l'accueil les montrait déjà), sauf le bilan initial d'un prospect, qui ne se facture pas. */
 export const listerMesSeancesAConfirmer = (debut: string, avant: string) =>
   pourMoi(moi => lireToutesLesPages((de, a) => supabase
     .from('seances')
     .select('id, date, heure_debut, participant_id, contrat_id, type')
     .or(lignesDe(moi))
-    .eq('statut', 'planifiee').gte('date', debut).lt('date', avant).not('contrat_id', 'is', null)
+    .eq('statut', 'planifiee').gte('date', debut).lt('date', avant)
+    .or('contrat_id.not.is.null,type.neq.bilan_initial')
     .order('date').order('heure_debut').order('id', { ascending: true })
     .range(de, a)));
 
