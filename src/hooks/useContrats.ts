@@ -160,24 +160,17 @@ export function useContrats() {
   }
 
   /**
-   * Prolonger un contrat (21/12/2026) : nouvelle date de fin sur le MÊME contrat, au lieu de
-   * « Renouveler », qui créait un second contrat sans terminer le premier. Deux contrats le même
-   * mois donnaient deux factures (une facture = un contrat et un mois) : retour de Pierre du
-   * 20/12. Le rythme lu dans l'agenda est écrit sur le contrat dans la même écriture.
+   * Nouvelle fin sur le MÊME contrat (plus tard, plus tôt ou sans date) : un second contrat donnait deux factures le
+   * même mois (retour de Pierre du 20/12/2026). Fin et durée indéterminée s'écrivent ensemble : raccourcir un contrat
+   * sans date de fin en gardant « indéterminée » le faisait prolonger d'un an la nuit suivante. Un contrat terminé
+   * repasse « actif » par la base elle-même (contrats_statut_dates, 20261201120000).
    */
-  async function prolongerContrat(id: string, dateFin: string, rythme?: Rythme): Promise<boolean> {
-    // Un contrat terminé repasse « actif » par la base elle-même (contrats_statut_dates, 20261201120000).
-    const patch: Record<string, unknown> = { date_fin: dateFin, ...colonnesRythmeAgenda(rythme) };
-    const { data, error } = await supabase.from('contrats').update(patch).eq('id', id).select(COLONNES_LUES).single();
-    if (error) { console.error('Erreur prolongation contrat:', error); toast.error('Erreur : ' + error.message); return false; }
+  async function changerFin(id: string, dateFin: string, dureeIndeterminee: boolean, rythme?: Rythme): Promise<boolean> {
+    const { data, error } = await supabase.from('contrats')
+      .update({ date_fin: dateFin, duree_indeterminee: dureeIndeterminee, ...colonnesRythmeAgenda(rythme) })
+      .eq('id', id).select(COLONNES_LUES).single();
+    if (error) { console.error('Erreur changement de fin de contrat:', error); toast.error('Erreur : ' + error.message); return false; }
     appliquerLu(id, data, patchRythme(rythme));
-    return true;
-  }
-
-  async function modifierDateFin(id: string, dateFin: string): Promise<boolean> {
-    const { data, error } = await supabase.from('contrats').update({ date_fin: dateFin }).eq('id', id).select(COLONNES_LUES).single();
-    if (error) { console.error('Erreur modification date de fin contrat:', error); toast.error('Erreur : ' + error.message); return false; }
-    appliquerLu(id, data);
     return true;
   }
 
@@ -241,8 +234,7 @@ export function useContrats() {
     terminerContrat,
     mettreEnPause,
     reprendreContrat,
-    prolongerContrat,
-    modifierDateFin,
+    changerFin,
     modifierPresentationFacture,
     changerRythme,
     passerEnJoursVariables,

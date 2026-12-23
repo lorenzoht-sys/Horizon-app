@@ -9,9 +9,8 @@ import type { Rythme } from '../../lib/rythmeContrat';
 import { trierJours, versSeancesAgenda, type Horaire, type JourSeance } from '../../lib/seancesNouveauContrat';
 import ChoixRythme, { type JoursVariables } from '../contrat/ChoixRythme';
 import { joursVariables } from '../../lib/frequenceContrat';
-import AvertissementJours from '../contrat/AvertissementJours';
-import { useJoursParticuliers } from '../../hooks/useJoursParticuliers';
-import AvertissementConflits from '../contrat/AvertissementConflits';
+import { usePlacement } from '../../hooks/usePlacement';
+import AvertissementsPlacement from '../contrat/AvertissementsPlacement';
 
 const seances = (n: number, suite: string) => `${n} séance${n > 1 ? 's' : ''} ${suite}${n > 1 ? 's' : ''}`;
 const dates = (liste: Seance[]) => liste.slice(0, 5).map(s => formatDate(s.date)).join(', ') + (liste.length > 5 ? '…' : '');
@@ -36,8 +35,6 @@ export default function ModalChangerRythme({ contrat, participant, rythmeActuel,
   const [horaires, setHoraires] = useState<Partial<Record<JourSeance, Horaire>>>(() =>
     Object.fromEntries(rythmeActuel.creneaux.map(c => [c.jour, { heureDebut: c.heureDebut, dureeMinutes: c.dureeMinutes }])));
   const [variables, setVariables] = useState<JoursVariables>({ actif: joursVariables(contrat), nb: contrat.nbSeancesSemaine, duree: contrat.dureeMinutes });
-  const [placerConflits, setPlacerConflits] = useState(false);
-  const joursParticuliers = useJoursParticuliers();
   const [enCours, setEnCours] = useState(false);
 
   // Un jour ajouté reprend l'heure et la durée du premier jour actuel.
@@ -50,10 +47,8 @@ export default function ModalChangerRythme({ contrat, participant, rythmeActuel,
   const plan = !variables.actif && dateValide && complet ? planChangementRythme({
     contrat, rythmeActuel, seances: agenda, debut, jours, periodicite, horaires: Object.fromEntries(jours.map(j => [j, horaireDe(j)])),
   }) : null;
-  const { garde } = joursParticuliers;
-  const conflits = plan?.conflits.filter(c => garde(c.creneau.date)) ?? [];
-  const enConflit = new Set(conflits.map(c => c.creneau.date));
-  const aPlacer = plan?.aCreer.filter(s => garde(s.date) && (placerConflits || !enConflit.has(s.date))) ?? [];
+  const placement = usePlacement(plan?.aCreer ?? [], plan?.agendaRestant ?? agenda);
+  const aPlacer = placement.retenues;
   const rienAChanger = plan !== null && plan.aRetirer.length === 0 && plan.aCreer.length === 0;
 
   async function enregistrer() {
@@ -111,8 +106,7 @@ export default function ModalChangerRythme({ contrat, participant, rythmeActuel,
             <p className="text-xs text-gray-600">Les séances passées et le tarif ne changent pas.</p>
           </div>
         )}
-        {plan && <AvertissementJours dates={plan.aCreer.map(s => s.date)} jours={joursParticuliers} />}
-        {plan && <AvertissementConflits conflits={conflits} placer={placerConflits} onPlacer={setPlacerConflits} />}
+        <AvertissementsPlacement placement={placement} />
         <div className="flex gap-3">
           <button onClick={onClose} disabled={enCours} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50">Annuler</button>
           <button onClick={() => void enregistrer()} disabled={enCours || (!variables.actif && (!plan || rienAChanger))}
