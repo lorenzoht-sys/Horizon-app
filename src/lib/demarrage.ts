@@ -344,7 +344,7 @@ export function phraseManquesFacturation(manquants: string[]): string | null {
   if (manquants.length === 0) return null;
   const liste = manquants.join(', ');
   const identite = manquants.some(m => m === 'SIRET' || m === 'nom');
-  return `Il manque encore : ${liste}.${identite ? ' Le SIRET et le nom se renseignent dans « Paramètres ».' : ''}`;
+  return `Il manque encore : ${liste}.${identite ? ' Le SIRET et le nom se renseignent dans « Mon profil ».' : ''}`;
 }
 
 type Destination =

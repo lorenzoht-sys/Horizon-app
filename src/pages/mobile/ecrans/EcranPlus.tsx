@@ -89,7 +89,7 @@ export function EcranPlus({ onLogout, onNaviguer }: { onLogout: () => void; onNa
       <SectionMobile titre="Mon activité">
         <ItemMobile Icone={IconCalendar} label="Agenda" onClick={() => onNaviguer(URLS_MOBILE.agenda)} />
         <ItemMobile Icone={IconReceipt} label="Facturation" onClick={() => onNaviguer(URLS_MOBILE.facturation)} />
-        <ItemMobile Icone={IconChartBar} label="Statistiques" onClick={() => onNaviguer(URLS_MOBILE.statistiques)} />
+        <ItemMobile Icone={IconChartBar} label="Mes stats" onClick={() => onNaviguer(URLS_MOBILE.statistiques)} />
       </SectionMobile>
 
       {/* Section Bénéficiaires */}
@@ -104,7 +104,7 @@ export function EcranPlus({ onLogout, onNaviguer }: { onLogout: () => void; onNa
 
       {/* Section Contenu */}
       <SectionMobile titre="Contenu">
-        <ItemMobile Icone={IconDumbbell} label="Bibliothèque exercices" onClick={() => onNaviguer('/bibliotheque')} />
+        <ItemMobile Icone={IconDumbbell} label="Bibliothèque" onClick={() => onNaviguer('/bibliotheque')} />
       </SectionMobile>
 
       {/* Section Compte */}

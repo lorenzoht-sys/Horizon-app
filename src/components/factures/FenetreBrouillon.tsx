@@ -311,7 +311,7 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
                   </button>
                 ))}
               </div>
-              <span className="text-xs text-[#5A6B7A]">Réglage de ce contrat. Le réglage par défaut est dans Paramètres › Profil de facturation.</span>
+              <span className="text-xs text-[#5A6B7A]">Réglage de ce contrat. Le réglage par défaut est dans Paramètres › Facturation.</span>
             </div>
           )}
 

@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Save, Upload, Trash2 } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Save, Upload, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import PageWrapper from '../components/layout/PageWrapper';
 import { SectionApplication } from '../components/pwa/PWAComponents';
+import { NavigationParametres } from './parametres/NavigationParametres';
 import { SectionPriseEnMain } from './parametres/SectionPriseEnMain';
 import { lirePraticien } from '../lib/acces/praticien';
 import { utilisateurCourant } from '../lib/session';
@@ -55,7 +56,12 @@ function focaliserPremierChampEnErreur(
 // ── Page principale ───────────────────────────────────────────────────────────
 
 export default function SettingsPage() {
+  const [params] = useSearchParams();
+  const demande = params.get('onglet');
+  const onglet = demande === 'agenda' || demande === 'application' ? demande : 'profil';
   const [form, setForm]     = useState<SettingsPraticien>(DEFAULTS);
+  const [enregistre, setEnregistre] = useState<SettingsPraticien>(DEFAULTS);
+  const modifie = JSON.stringify(form) !== JSON.stringify(enregistre);
   const [errors, setErrors] = useState<Partial<Record<keyof SettingsPraticien, string>>>({});
   const [loading, setLoading] = useState(true);
   // Profil non lu : pas de formulaire vide, l'enregistrer effacerait le logo, le SIRET et le reste (22/12/2026).
@@ -79,6 +85,7 @@ export default function SettingsPage() {
       if (data) {
         const charge = rowToSettings(data);
         setForm(charge);
+        setEnregistre(charge);
         siretInitial.current = charge.siret;
         // Erreur affichee des l'ouverture, sans attendre une tentative
         // d'enregistrement : un SIRET herite invalide doit se voir, meme
@@ -180,7 +187,9 @@ export default function SettingsPage() {
       toast.error(`Erreur : ${err instanceof Error ? err.message : 'enregistrement impossible'}`);
       return;
     }
-    toast.success('Paramètres enregistrés');
+    setForm(toSave);
+    setEnregistre(toSave);
+    toast.success('Profil enregistré');
   }
 
   if (erreurLecture) {
@@ -219,13 +228,33 @@ export default function SettingsPage() {
         </Link>
 
         {/* En-tête */}
-        <div className="mb-8">
-          <h1 className="font-heading font-bold text-2xl text-dark">Paramètres</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Ces informations apparaissent sur tous vos documents générés (PDFs, attestations, comptes-rendus).
-          </p>
-        </div>
+        <h1 className="font-heading font-bold text-2xl text-dark mb-4">Paramètres</h1>
+        <NavigationParametres actif={onglet} modifie={modifie} onAbandonner={() => { setForm(enregistre); setErrors({}); }} />
 
+        {onglet === 'agenda' && (
+          <div className="space-y-10 pb-6">
+            <SectionIndisponibilites />
+            <SectionRappelsGlobal />
+            <SectionExportPlanning />
+          </div>
+        )}
+
+        {onglet === 'application' && (
+          <div className="space-y-10 pb-6">
+            <section>
+              <SectionTitle title="📱 Application" />
+              <SectionApplication />
+            </section>
+            <SectionAlertesPraticien />
+            <SectionPriseEnMain />
+            <SectionDonnees />
+          </div>
+        )}
+
+        {onglet === 'profil' && (<>
+        <p className="text-sm text-gray-500 mb-6">
+          Ces informations apparaissent sur tous vos documents : factures, contrats, attestations, comptes-rendus.
+        </p>
         <div className="space-y-10">
 
           {/* ── Profil professionnel ── */}
@@ -374,57 +403,21 @@ export default function SettingsPage() {
             </p>
           </section>
 
-          {/* ── Facturation (étape 4) : les informations sans lesquelles une facture ne peut pas
-              être validée (régime de TVA, agrément, IBAN…) vivent sur leur propre écran. Le lien
-              est ici, pas dans la barre principale. ── */}
-          <section>
-            <SectionTitle title="Facturation" />
-            <Link to="/settings/facturation" data-testid="lien-profil-facturation"
-              className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 py-3 text-sm hover:border-primary/40 hover:bg-primary/5 transition-colors no-underline">
-              <span>
-                <span className="block font-semibold text-dark">Profil de facturation</span>
-                <span className="block text-xs text-gray-500 mt-0.5">Régime de TVA, agrément SAP, adresse de facturation, IBAN, conditions de paiement</span>
-              </span>
-              <ArrowRight size={16} className="text-gray-400 flex-shrink-0" />
-            </Link>
-          </section>
-
-          {/* ── Prise en main : rouvrir le guide du tableau de bord ── */}
-          <SectionPriseEnMain />
-
-          {/* ── Application (PWA) ── */}
-          <section>
-            <SectionTitle title="📱 Application" />
-            <SectionApplication />
-          </section>
-
-          {/* ── Alertes praticien (notifications push) ── */}
-          <SectionAlertesPraticien />
-
-          {/* ── Export du planning (iCalendar) ── */}
-          <SectionExportPlanning />
-
-          {/* ── Rappels automatiques ── */}
-          <SectionRappelsGlobal />
-
-          {/* ── Indisponibilités ── */}
-          <SectionIndisponibilites />
-
-          {/* ── Import / Export données ── */}
-          <SectionDonnees />
-
         </div>
 
         {/* Bouton sauvegarde */}
-        <div className="mt-10 pt-6 border-t border-gray-100">
+        <div className="mt-10 pt-6 border-t border-gray-100 flex flex-wrap items-center gap-3">
           <button
             onClick={handleSave}
-            className="flex items-center gap-2 bg-primary text-white px-6 py-3 rounded-xl text-sm font-semibold hover:bg-dark transition-colors"
+            disabled={!modifie}
+            className="disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 bg-primary text-white px-6 py-3 rounded-xl text-sm font-semibold hover:bg-dark transition-colors"
           >
             <Save size={16} />
-            Enregistrer les paramètres
+            Enregistrer mon profil
           </button>
+          {!modifie && <span className="text-xs text-gray-500">Aucune modification à enregistrer</span>}
         </div>
+        </>)}
 
       </div>
     </PageWrapper>

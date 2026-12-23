@@ -34,7 +34,7 @@ test.describe('Bibliothèque (exercices, modèles) sur mobile (route fusionnée 
 
     // ── Entrée réelle : Plus → Bibliothèque exercices ───────────────────
     await page.goto('/?onglet=plus');
-    await page.getByRole('button', { name: 'Bibliothèque exercices' }).click();
+    await page.getByRole('button', { name: 'Bibliothèque' }).click();
     await page.waitForURL(/\/bibliotheque$/);
     // Route fusionnée : la barre de navigation reste montée (pas l'écran
     // « Bientôt en version mobile » que servait PREFIXES_DESKTOP_SEULEMENT

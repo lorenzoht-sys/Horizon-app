@@ -6,7 +6,7 @@ test.describe('Rappels automatiques - réglages praticien', () => {
 
   test('un praticien peut modifier les réglages globaux de rappels', async ({ page }) => {
     await loginPraticien(page);
-    await page.goto('/settings');
+    await page.goto('/settings?onglet=agenda');
 
     const section = page.locator('section').filter({ hasText: '🔔 Rappels automatiques' });
     await expect(section).toBeVisible();
