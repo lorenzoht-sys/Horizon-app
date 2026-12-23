@@ -331,23 +331,6 @@ export default function OnboardingPage({ onComplete }: Props) {
                                 choisi={r.tva === 'a_voir'} onClick={() => maj('tva', 'a_voir')} />
                             </div>
                           </div>
-
-                          <div className={`grid gap-3 ${r.lieux.includes('domicile') ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
-                            <Champ libelle="Tarif d'une séance d'1 h" aide="Proposé par défaut, modifiable à chaque contrat.">
-                              <div className="relative">
-                                <Saisie inputMode="decimal" value={r.tarifHoraire} onChange={e => maj('tarifHoraire', e.target.value)} />
-                                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-ink-2">€</span>
-                              </div>
-                            </Champ>
-                            {r.lieux.includes('domicile') && (
-                              <Champ libelle="Frais kilométriques" aide="Par km, 0 si vous n'en facturez pas.">
-                                <div className="relative">
-                                  <Saisie inputMode="decimal" value={r.fraisKm} onChange={e => maj('fraisKm', e.target.value)} />
-                                  <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-ink-2">€/km</span>
-                                </div>
-                              </Champ>
-                            )}
-                          </div>
                         </div>
                       )}
 

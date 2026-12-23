@@ -23,17 +23,23 @@ export interface ContratPDFData {
   };
   contrat: {
     dateDebut: string;
+    /** null : sans date de fin. */
+    dateFin: string | null;
     duree: string;
     frequence: string;
     lieu: string;
   };
-  tarif: number;
-  fraisKm: number;
+  /** Ce qui sera facturé : tarif daté du contrat, jamais un réglage général. */
+  tarifSeance: number;
+  fraisDeplacement: number;
   droitImage: string;
   conditionParticuliere: string;
   villeSignature: string;
   dateSignature: string;
 }
+
+/** Espaces ordinaires : la police du PDF n'a pas les espaces insécables fines. */
+const euros = (n: number) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }).replace(/[\u00a0\u202f]/g, ' ')} €`;
 
 const DARK = '#0D2B2B';
 
@@ -188,7 +194,9 @@ export default function ContratPDF({ data }: { data: ContratPDFData }) {
           <Text style={S.articleBody}>
             Le contrat débute le {data.contrat.dateDebut}.{'\n\n'}
             Une période d'essai de deux séances est prévue afin de permettre à chaque partie de vérifier si l'accompagnement correspond aux attentes.{'\n\n'}
-            À l'issue de cette période, le contrat se poursuit pour une durée indéterminée par tacite reconduction, sauf résiliation par l'une ou l'autre des parties avec un préavis d'un mois.
+            {data.contrat.dateFin
+              ? `À l'issue de cette période, le contrat se poursuit jusqu'au ${data.contrat.dateFin}. Il peut être prolongé d'un commun accord, et résilié avant cette date par l'une ou l'autre des parties avec un préavis d'un mois.`
+              : "À l'issue de cette période, le contrat se poursuit pour une durée indéterminée par tacite reconduction, sauf résiliation par l'une ou l'autre des parties avec un préavis d'un mois."}
           </Text>
 
           <View style={S.articleTitle}><Text>Article 3 – Organisation des séances</Text></View>
@@ -201,8 +209,8 @@ export default function ContratPDF({ data }: { data: ContratPDFData }) {
 
           <View style={S.articleTitle}><Text>Article 4 – Rémunération et règlement</Text></View>
           <Text style={S.articleBody}>
-            Tarif horaire : {data.tarif} € (ce tarif est susceptible d'être révisé par le Prestataire, avec un préavis de 30 jours).{'\n\n'}
-            Frais kilométriques : lorsque les séances nécessitent un déplacement au domicile du Participant, des frais kilométriques pourront être facturés en sus sur la base de {data.fraisKm} €/km.{'\n\n'}
+            Tarif par séance : {euros(data.tarifSeance)} (ce tarif est susceptible d'être révisé par le Prestataire, avec un préavis de 30 jours).{'\n\n'}
+            {data.fraisDeplacement > 0 ? `Frais de déplacement : ${euros(data.fraisDeplacement)} par séance, en plus du tarif.\n\n` : ''}
             Le règlement s'effectue à la fin de chaque mois, sur présentation d'une facture remise par le Prestataire.
           </Text>
         </View>
