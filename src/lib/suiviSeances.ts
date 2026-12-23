@@ -15,7 +15,7 @@ type MotifSeance =
   | 'beneficiaire_sap' | 'forfait' | 'bilan_initial' | 'bilan_non_facture' | 'reglement_sans_facture'
   | 'sans_contrat' | 'contrat_a_venir' | 'hors_periode_contrat' | 'sans_tarif' | 'mois_deja_facture' | 'en_attente';
 
-interface LigneSuivi {
+export interface LigneSuivi {
   seanceId: string;
   date: string;
   heure: string;

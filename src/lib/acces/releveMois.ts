@@ -56,6 +56,10 @@ export const lireSuiviSeances = (mois: string) => supabase.rpc('suivi_facturatio
 export const rattacherSeance = (id: string, contratId: string) =>
   supabase.from('seances').update({ contrat_id: contratId }).eq('id', id).is('contrat_id', null).select('id');
 
+/** Passe les séances réalisées `ids` d'un contrat à un autre, pour une seule facture ; les brouillons se recalculent seuls. */
+export const changerContratDesSeances = (ids: string[], depuis: string, vers: string) =>
+  supabase.from('seances').update({ contrat_id: vers }).in('id', ids).eq('contrat_id', depuis).eq('statut', 'realisee').select('id');
+
 export const validerFactureHorizon = (factureId: string) => supabase.rpc('valider_facture', { p_facture_id: factureId });
 
 /** Envoi par lien (facturation-envoi) ; `envoiId` est la clé d'idempotence, tirée à chaque clic. */

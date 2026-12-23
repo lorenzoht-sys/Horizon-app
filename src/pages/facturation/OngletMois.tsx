@@ -8,11 +8,13 @@ import { dePrenom } from '../../lib/elision';
 import { ajouterMois, libelleMois } from '../../lib/chiffreAffaires';
 import { formaterEuro } from '../../lib/facturesAValider';
 import {
-  aFacturerDuMois, actionPrincipale, etatLigne, moisTermine, moyenParDefaut, totaux,
+  aFacturerDuMois, actionPrincipale, etatLigne, moisTermine, montantLigne, moyenParDefaut, totaux,
   type LigneReleve, type MoyenReglement,
 } from '../../lib/releveMois';
 import { useAvantDeFacturer } from '../../hooks/useAvantDeFacturer';
 import { AvantDeFacturer } from './AvantDeFacturer';
+import { CarteFacturesEnDouble } from './CarteFacturesEnDouble';
+import { facturesEnDouble, type FacturesEnDouble } from '../../lib/facturesEnDouble';
 import { CarteBlocages } from './CarteBlocages';
 import { EtapesMois } from './EtapesMois';
 import { Bandeau, ChiffreCle, TitreSection, Tuile } from './Elements';
@@ -46,6 +48,8 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
   const enAttente = lignes.filter(l => etatDe(l) === 'facture');
   const sansTarif = lignes.filter(l => etatDe(l) === 'bloque');
   const triees = [...lignes].sort((a, b) => nomDe(a.participantId).localeCompare(nomDe(b.participantId), 'fr'));
+  // Une fois le mois fini : avant, une séance à venir recréerait la seconde facture.
+  const doubles = termine ? facturesEnDouble(lignes) : [];
   const nbAFacturer = aFacturer.aValider.length + aFacturer.aMarquer.length;
   // Lignes que « Tout facturer » laisse de côté : sans tarif, ou dont les séances sont encore à confirmer.
   const nbBloques = lignes.filter(l => ['bloque', 'a_confirmer'].includes(etatDe(l))).length;
@@ -59,6 +63,22 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
     return true;
   }
 
+  async function regrouper(d: FacturesEnDouble) {
+    setEnCours(true);
+    const plan = await r.preparerRegroupement(d);
+    setEnCours(false);
+    if ('erreur' in plan) { toast.error(plan.erreur); return; }
+    const total = d.lignes.reduce((s, l) => s + montantLigne(l), 0);
+    setConfirmation({
+      titre: `Une seule facture pour ${nomDe(d.participantId)} ?`,
+      message: `Les ${pluriel(plan.nbSeances, 'séance')} ${dePrenom(libelleMois(mois))} passent sur le même contrat : une facture de ${formaterEuro(total)}, le même total qu'aujourd'hui. Pensez ensuite à terminer le contrat en trop.`,
+      libelle: 'Regrouper',
+      action: async () => {
+        if (await avec(() => r.regrouper(plan), 'Une seule facture pour ce mois')) void avant.rafraichir();
+      },
+    });
+  }
+
   function toutFacturer() {
     const { aValider, aMarquer, total } = aFacturer;
     const aRevoir = lignes.filter(l => etatDe(l) === 'a_valider' && l.facture?.aRevoir).length;
@@ -68,7 +88,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
     ].filter(Boolean);
     setConfirmation({
       titre: `Facturer ${libelleMois(mois)} : ${formaterEuro(total)}`,
-      message: `${parties.join(' et ')}. Les lignes bloquées ne sont pas concernées.${aRevoir > 0
+      message: `${parties.join(' et ')}. Les lignes bloquées ne sont pas concernées.${doubles.length > 0 ? ` ${pluriel(doubles.length, 'personne')} ${doubles.length > 1 ? 'auront' : 'aura'} plusieurs factures.` : ''}${aRevoir > 0
         ? ` ${aRevoir > 1 ? `${aRevoir} factures modifiées à la main sont` : '1 facture modifiée à la main est'} à relire d'abord (« Vérifier et valider »).`
         : ''}`,
       libelle: 'Tout facturer',
@@ -151,7 +171,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
           ) : lignes.length === 0 ? (
             <>Aucune séance réalisée ce mois-là : rien à facturer.</>
           ) : nbAFacturer > 0 ? (
-            <>Votre mois est prêt : {pluriel(nbAFacturer, 'bénéficiaire')} à facturer, {formaterEuro(aFacturer.total)}.
+            <>Votre mois est prêt : {pluriel(new Set([...aFacturer.aValider, ...aFacturer.aMarquer].map(l => l.participantId)).size, 'bénéficiaire')} à facturer, {formaterEuro(aFacturer.total)}.
               <span className="block text-[15px] font-normal text-[#3D4C5A] mt-1">
                 Un clic facture tout le mois, ou ligne par ligne plus bas.
                 {nbBloques > 0 && <> {nbBloques > 1 ? `${nbBloques} autres seront facturés` : '1 autre sera facturé'} une fois l'encadré orange réglé.</>}
@@ -182,6 +202,8 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
       <CarteBlocages seances={aConfirmer} horsFacture={r.horsFacture} onRattacher={(id, contratId) => void avec(() => r.rattacher(id, contratId), 'Séance rattachée : elle entre dans la facture du mois')}
         sansTarif={sansTarif} sansAdresse={termine ? avant.sansAdresse : []} nomDe={nomDe} enCours={enCours}
         onConfirmer={(id, statut) => void avec(() => r.confirmer(id, statut), statut === 'realisee' ? 'Séance confirmée' : 'Séance annulée')} />
+
+      <CarteFacturesEnDouble doubles={doubles} nomDe={nomDe} enCours={enCours} onRegrouper={d => void regrouper(d)} />
 
       <TitreSection detail={`${pluriel(t.nbSeances, 'séance')} réalisée${t.nbSeances > 1 ? 's' : ''}`}>En chiffres</TitreSection>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="totaux-mois">

@@ -16,7 +16,7 @@ export function useAvantDeFacturer(mois: string) {
       sansAdresse: validables.filter(f => f.periode === mois).flatMap(f => {
         const manque = adresseBeneficiaireManquante(f.beneficiaire);
         return manque.length > 0 ? [{ id: f.id, participantId: f.participantId, manque }] : [];
-      }),
+      }).filter((a, i, tous) => tous.findIndex(b => b.participantId === a.participantId) === i), // une adresse, une ligne
       autresMois: [...autres].sort(([a], [b]) => b.localeCompare(a)).map(([periode, nb]) => ({ periode, nb })),
       rafraichir,
     };
