@@ -24,6 +24,12 @@ describe('testsAuDepart', () => {
     expect(testsAuDepart(undefined, bilan(), null)).toEqual(ALL_TESTS);
     expect(testsAuDepart([], bilan(), null)).toEqual(ALL_TESTS);
   });
+  it('jamais choisis, mais un bilan précédent : ses tests, et ceux déjà remplis dans celui-ci', () => {
+    const avant = bilan({ tug3m: 9, chairStand30: 12 });
+    expect(testsAuDepart(undefined, bilan({ mocaScore: 20 }), avant)).toEqual(['chairStand', 'tug', 'moca']);
+    expect(testsAuDepart(undefined, bilan(), bilan())).toEqual(ALL_TESTS);
+    expect(testsAuDepart(['equilibre'], bilan(), avant), 'le choix du praticien passe avant').toEqual(['equilibre']);
+  });
   it('sélection habituelle, dans l’ordre du catalogue', () => {
     expect(testsAuDepart(['tug', 'equilibre'], bilan(), bilan())).toEqual(['equilibre', 'tug']);
   });

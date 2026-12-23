@@ -11,6 +11,7 @@ import { useContextesBilans } from '../../../hooks/useContextesBilans';
 import { useFacturesAValider, useFacturesValidees } from '../../../hooks/useFacturesAValider';
 import ModalPresenceCoursCollectif from '../../../components/agenda/ModalPresenceCoursCollectif';
 import { Pastille, type TonPastille } from '../../../components/ui/Carte';
+import { TON_ECHEANCE } from '../../../components/tableau-de-bord/tonEcheance';
 import type { CoursCollectif, Participant, Seance } from '../../../types';
 import { LABEL_TYPE } from '../../../lib/agendaCommun';
 import { getContreIndications } from '../../../lib/anamnese';
@@ -23,8 +24,8 @@ import { separerBrouillons } from '../../../lib/facturesAValider';
 import { dateCivileParis } from '../../../lib/tarifsContrats';
 import { niveauBienEtre, niveauEffort } from '../../../lib/ressentiCours';
 import {
-  astuceDuJour, contexteBeneficiaire, delaiProchainDuJour, delaiRendezVous, echeanceBilan, estSeanceBilan, libelleRendezVous, phraseDuJour,
-  prochainRendezVous, progresDepuisInitial, resumeFactures, type EtatEcheance,
+  astuceDuJour, contexteBeneficiaire, delaiProchainDuJour, delaiRendezVous, apercuBilans, prochainsBilans, libelleRendezVous, phraseDuJour,
+  prochainRendezVous, progresDepuisInitial, resumeFactures,
 } from '../../../lib/tableauDeBord';
 import { formatDateCourt } from './communs';
 import { usePraticienSettings } from '../../../hooks/usePraticienSettings';
@@ -76,7 +77,6 @@ function Titre({ id, children, droite }: { id: string; children: React.ReactNode
   );
 }
 
-const TON_ECHEANCE: Record<EtatEcheance, TonPastille> = { retard: 'rouge', a_saisir: 'orange', initial: 'orange', bientot: 'orange', planifie: 'vert', a_jour: 'neutre', aucun: 'neutre' };
 
 export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => void; onNaviguerSaisie?: () => void }) {
   // `participants` (tous) sert aux recherches par identifiant ; les listes du quotidien
@@ -118,7 +118,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
   const maintenant = new Date();
   const today = dateCivileParis(maintenant);
   const contextesBilans = useContextesBilans(participantsActifs, allSeances, today);
-  const categorieBilanId = categories.find(c => c.estBilan)?.id ?? null;
+  const [tousLesBilans, setTousLesBilans] = useState(false);
   const currentTimeStr = `${String(maintenant.getHours()).padStart(2, '0')}:${String(maintenant.getMinutes()).padStart(2, '0')}`;
   const actifs = new Set(participantsActifs.map(p => p.id));
   const seances = seancesDuJour(today);
@@ -142,18 +142,10 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
     .sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
   const coursSelectionne = coursCollectifs.find(c => c.id === coursSelectionneId) ?? null;
 
-  // Bilans : d'abord ceux déjà planifiés (date dans l'agenda, séance violette « Bilan » comprise), puis
-  // ceux à prévoir, selon la même règle que l'ordinateur (fréquence de la fiche, 3 mois sinon).
-  const bilansPlanifies = allSeances
-    .filter(sc => estSeanceBilan(sc, categorieBilanId) && sc.statut === 'planifiee' && sc.date > today && actifs.has(sc.participantId))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.heureDebut.localeCompare(b.heureDebut))
-    .slice(0, 3);
-  const dejaPlanifies = new Set(bilansPlanifies.map(b => b.participantId));
-  const bilansAPrevoir = participantsActifs
-    .filter(p => !dejaPlanifies.has(p.id))
-    .map(p => ({ p, e: echeanceBilan(p.bilans, today, contextesBilans.get(p.id)) }))
-    .filter(x => x.e.etat === 'retard' || x.e.etat === 'initial' || x.e.etat === 'a_saisir')
-    .slice(0, 2);
+  // Même liste que l'ordinateur (23/12/2026) : elle avait ses propres règles, sans ordre d'urgence.
+  // Sans les bilans à jour : sur petit écran, seulement ce qui est prévu ou à faire.
+  const bilansAPrevoir = prochainsBilans(participantsActifs, today, contextesBilans).filter(b => b.etat !== 'a_jour');
+  const apercuDesBilans = apercuBilans(bilansAPrevoir);
 
   const resume = resumeFactures(separerBrouillons(brouillonsFactures, today).validables.length, factures);
   const detailFactures = [
@@ -440,36 +432,34 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
         </section>
 
         {/* ── BILANS ──────────────────────────────────────────────── */}
-        {(bilansPlanifies.length > 0 || bilansAPrevoir.length > 0) && (
+        {bilansAPrevoir.length > 0 && (
           <section aria-labelledby="m-bilans" style={CARTE}>
             <Titre id="m-bilans">Bilans à prévoir</Titre>
             <ul className="list-none m-0 p-0">
-              {bilansPlanifies.map((b, i) => {
-                const p = participants.find(x => x.id === b.participantId);
+              {(tousLesBilans ? bilansAPrevoir : apercuDesBilans).map((b, i) => {
+                const seanceBilan = b.seanceId ? allSeances.find(s => s.id === b.seanceId) : undefined;
                 return (
-                  <li key={b.id} style={{ borderTop: i === 0 ? 'none' : '1px solid #EEF4F4' }}>
-                    <button type="button" onClick={() => navigate(URLS_MOBILE.agendaSeance(b.id))} className="w-full flex items-center gap-2.5 py-2.5 text-left">
+                  <li key={b.participantId} style={{ borderTop: i === 0 ? 'none' : '1px solid #EEF4F4' }}>
+                    <button type="button" onClick={() => (b.seanceId ? navigate(URLS_MOBILE.agendaSeance(b.seanceId)) : onVoirFiche(b.participantId))}
+                      className="w-full flex items-center gap-2.5 py-2.5 text-left">
                       <span className="flex-1 min-w-0">
-                        <span className="block text-sm font-bold truncate" style={{ color: ENCRE }}>{nomDe(p)}</span>
-                        <span className="block text-xs" style={{ color: AIDE }}>{LABEL_TYPE[b.type]} planifié</span>
+                        <span className="block text-sm font-bold truncate" style={{ color: ENCRE }}>{nomDe(participants.find(p => p.id === b.participantId))}</span>
+                        <span className="block text-xs" style={{ color: AIDE }}>{b.type}</span>
                       </span>
-                      <Pastille ton="neutre">{libelleRendezVous(b, today)}</Pastille>
+                      <Pastille ton={TON_ECHEANCE[b.etat]}>
+                        {b.etat === 'initial' ? 'À faire' : b.etat === 'planifie' && seanceBilan ? libelleRendezVous(seanceBilan, today) : b.libelle}
+                      </Pastille>
                     </button>
                   </li>
                 );
               })}
-              {bilansAPrevoir.map(({ p, e }, i) => (
-                <li key={p.id} style={{ borderTop: i === 0 && bilansPlanifies.length === 0 ? 'none' : '1px solid #EEF4F4' }}>
-                  <button type="button" onClick={() => onVoirFiche(p.id)} className="w-full flex items-center gap-2.5 py-2.5 text-left">
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-bold truncate" style={{ color: ENCRE }}>{nomDe(p)}</span>
-                      <span className="block text-xs" style={{ color: AIDE }}>{e.etat === 'initial' ? 'Bilan initial' : 'Pas encore planifié'}</span>
-                    </span>
-                    <Pastille ton={TON_ECHEANCE[e.etat]}>{e.etat === 'initial' ? 'À faire' : e.libelle}</Pastille>
-                  </button>
-                </li>
-              ))}
             </ul>
+            {bilansAPrevoir.length > apercuDesBilans.length && (
+              <button type="button" onClick={() => setTousLesBilans(v => !v)} aria-expanded={tousLesBilans}
+                className="min-h-11 text-sm font-semibold text-primary-dark">
+                {tousLesBilans ? 'Réduire' : `Tout voir (${bilansAPrevoir.length})`}
+              </button>
+            )}
           </section>
         )}
 

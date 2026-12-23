@@ -16,11 +16,14 @@ export function testsRenseignes(bilan: Bilan): TestKey[] {
  * Tests affichés à l'ouverture d'un bilan : la sélection habituelle du bénéficiaire et tout test déjà rempli,
  * pour qu'aucun résultat ne disparaisse. La mémoire s'affichait toujours, même décochée : elle suit désormais
  * la sélection, sauf si le bilan précédent l'a mesurée (le suivi continue tant qu'on ne la retire pas).
- * Une sélection vide veut dire « jamais choisie » : tous les tests, comme avant.
+ * Une sélection vide veut dire « jamais choisie » : les tests du bilan précédent, pour comparer les mêmes d'une fois
+ * sur l'autre (Pierre, 23/12/2026) ; tous au premier bilan.
  */
 export function testsAuDepart(habituels: TestKey[] | undefined, bilan: Bilan, precedent: Bilan | null): TestKey[] {
-  if (!habituels?.length) return ALL_TESTS;
-  const voulus = new Set<TestKey>([...habituels, ...testsRenseignes(bilan)]);
-  if (precedent && testsRenseignes(precedent).includes('memoire')) voulus.add('memoire');
+  const avant = precedent ? testsRenseignes(precedent) : [];
+  const base = habituels?.length ? habituels : avant;
+  if (base.length === 0) return ALL_TESTS;
+  const voulus = new Set<TestKey>([...base, ...testsRenseignes(bilan)]);
+  if (avant.includes('memoire')) voulus.add('memoire');
   return ALL_TESTS.filter(t => voulus.has(t));
 }

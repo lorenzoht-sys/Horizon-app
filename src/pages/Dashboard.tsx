@@ -225,7 +225,7 @@ export default function Dashboard() {
   const prochainAujourdhui = prochain && prochain.date === aujourdhui ? prochain : null;
   const nbBilansAujourdhui = journee.filter(s => actifs.has(s.participantId) && s.type !== 'seance' && s.statut === 'planifiee' && s.heureDebut.slice(0, 5) > heure).length;
 
-  const bilansAPrevoir = prochainsBilans(participantsActifs, aujourdhui, 4, contextesBilans);
+  const bilansAPrevoir = prochainsBilans(participantsActifs, aujourdhui, contextesBilans);
   const resume = resumeFactures(separerBrouillons(brouillonsFactures, aujourdhui).validables.length, factures);
   const progres = participantsActifs
     .map(p => ({ participant: p, progres: progresDepuisInitial(p.bilans) }))
