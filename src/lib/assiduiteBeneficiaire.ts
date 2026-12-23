@@ -3,6 +3,7 @@
 // de son découpage (lots Q-11 / Q-71, 2026-12), règles inchangées.
 // Chargement des données : voir lib/suiviBeneficiaire.ts.
 import type { RetourSeance, SeancePatientStat } from './suiviBeneficiaire';
+import { douleurDeLaSeance, type DouleurSignalee } from './douleurSignalee';
 
 // Libellés Borg RPE simplifié (valeurs utilisées : 2/4/6/8/10)
 const BORG_LABEL: Record<number, string> = {
@@ -51,7 +52,7 @@ interface StatsAssiduite {
   taux30: number | null;
   taux14: number | null;
   joursInactivite: number | null;
-  alerteDouleur: SeancePatientStat | undefined;
+  alerteDouleur: DouleurSignalee | null;
   alerteEffort: boolean;
   alerteBienEtre: boolean;
   chartData: PointRessenti[];
@@ -85,9 +86,7 @@ export function statsAssiduite(
     ? Math.floor((now.getTime() - new Date(derniereSeance.dateSeance).getTime()) / 86400000)
     : null;
 
-  const alerteDouleur = seancesStats.slice(0, 5).find(s =>
-    s.commentairePatient?.toLowerCase().match(/douleur|mal|fait mal|douloureux/)
-  );
+  const alerteDouleur = seancesStats.slice(0, 5).map(douleurDeLaSeance).find(d => d !== null) ?? null;
 
   // Ressentis post-séance (Borg RPE + bien-être) : alerte si 3 dernières séances dégradées
   const last3 = retours.slice(0, 3);

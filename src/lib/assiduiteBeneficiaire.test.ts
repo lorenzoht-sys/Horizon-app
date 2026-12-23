@@ -9,7 +9,7 @@ const NOW = new Date('2026-12-14T12:00:00Z');
 function seance(dateSeance: string, nbRealises: number, nbTotal: number, commentairePatient: string | null = null): SeancePatientStat {
   return {
     id: dateSeance, seanceId: 's', programmeId: 'p', dateSeance, statut: 'terminee',
-    commentairePatient, dureeMinutes: null, nbRealises, nbTotal,
+    commentairePatient, dureeMinutes: null, nbRealises, nbTotal, remarques: [],
   };
 }
 const retour = (date: string, borgRpe: number, bienEtre: number): RetourSeance => ({ id: date, date, borgRpe, bienEtre });
@@ -73,9 +73,9 @@ describe('statsAssiduite', () => {
       seance('2026-12-13', 1, 1), seance('2026-12-12', 1, 1, 'J’ai eu MAL au genou'),
       seance('2026-12-11', 1, 1, 'douloureux'),
     ];
-    expect(statsAssiduite(s, [], NOW).alerteDouleur?.dateSeance).toBe('2026-12-12');
+    expect(statsAssiduite(s, [], NOW).alerteDouleur?.date).toBe('2026-12-12');
     const anciennes = [1, 2, 3, 4, 5].map(i => seance(`2026-12-0${i}`, 1, 1)).concat(seance('2026-11-30', 1, 1, 'douleur'));
-    expect(statsAssiduite(anciennes, [], NOW).alerteDouleur).toBeUndefined();
+    expect(statsAssiduite(anciennes, [], NOW).alerteDouleur).toBeNull();
   });
   it('alerte effort / bien-être sur les 3 derniers retours', () => {
     const effort = statsAssiduite([], [retour('2026-12-13', 8, 1), retour('2026-12-12', 10, 2), retour('2026-12-11', 8, 3)], NOW);
