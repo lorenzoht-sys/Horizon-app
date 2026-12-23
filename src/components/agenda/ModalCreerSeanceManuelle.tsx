@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import type { Participant, Seance, TypeSeance, CategorieSeance, Contrat } from '../../types';
 import SelecteurCategorie from './SelecteurCategorie';
 import { addMinutes } from '../../utils/horaires';
-import { jourFerie } from '../../lib/joursFeries';
+import MentionJour from '../contrat/MentionJour';
 import { contratsDuBeneficiaire, contratSuggere, libelleContrat } from '../../lib/contratSeance';
 
 // ── Création manuelle d'une séance (port de ModalCreerSeance, AgendaPage.tsx)
@@ -163,9 +163,7 @@ export default function ModalCreerSeanceManuelle({ participants, contrats = [], 
               rows={2} placeholder="Observations rapides…"
               className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary resize-none" />
           </div>
-          {jourFerie(form.date) && (
-            <p className="text-xs text-dark bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">Jour férié : {jourFerie(form.date)}.</p>
-          )}
+          <MentionJour date={form.date} />
           {conflits.length > 0 && (
             /* Averti, pas bloqué (23/12/2026) : même règle qu'au déplacement et à la modification d'une séance. */
             <div className="bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">

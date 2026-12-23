@@ -52,6 +52,8 @@ interface Props {
   onNouvelleSeance: () => void;
   onNouveauCoursCollectif: () => void;
   onNouvelEvenement: () => void;
+  onAbsence: () => void;
+  absences: ReadonlyMap<string, string>;
   onSelectEvent: (event: CalEvent) => void;
   onDropFromOutside: (args: DragFromOutsideItemArgs) => void;
   dragFromOutsideItem: () => CalEvent;
@@ -61,7 +63,7 @@ interface Props {
 }
 
 export default function CalendrierAgenda({
-  events, dateInitiale, participantSelectionne, categories, onNouvelleSeance, onNouveauCoursCollectif, onNouvelEvenement,
+  events, dateInitiale, participantSelectionne, categories, onNouvelleSeance, onNouveauCoursCollectif, onNouvelEvenement, onAbsence, absences,
   onSelectEvent, onDropFromOutside, dragFromOutsideItem, onEventDrop, onSelectSlot, slotPropGetter,
 }: Props) {
   return (
@@ -109,7 +111,7 @@ export default function CalendrierAgenda({
           </div>
 
           <div className="flex-shrink-0 flex gap-2">
-            <MenuAjouter onSeance={onNouvelleSeance} onCoursCollectif={onNouveauCoursCollectif} onAutre={onNouvelEvenement} />
+            <MenuAjouter onSeance={onNouvelleSeance} onCoursCollectif={onNouveauCoursCollectif} onAutre={onNouvelEvenement} onAbsence={onAbsence} />
           </div>
         </div>
 
@@ -141,7 +143,9 @@ export default function CalendrierAgenda({
             selectable
             onSelectSlot={onSelectSlot}
             slotPropGetter={slotPropGetter}
-            dayPropGetter={(date: Date) => (ferieDe(date) ? { style: { backgroundColor: '#FFF7ED' } } : {})}
+            dayPropGetter={(date: Date) => absences.has(format(date, 'yyyy-MM-dd'))
+              ? { style: { backgroundColor: '#F3F4F6' } }
+              : ferieDe(date) ? { style: { backgroundColor: '#FFF7ED' } } : {}}
             step={15}
             timeslots={4}
             min={new Date(0, 0, 0, 7, 0)}

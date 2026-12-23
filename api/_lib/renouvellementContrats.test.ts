@@ -185,7 +185,7 @@ describe('renouvelerUnContrat (avec faux Supabase)', () => {
 
     const resultat = await renouvelerUnContrat(client, c, '2026-01-02');
 
-    expect('erreur' in resultat || 'anomalie' in resultat).toBe(false);
+    expect('erreur' in resultat).toBe(false);
     if (!('seancesCreees' in resultat)) throw new Error('résultat inattendu');
     expect(resultat.nouvelleDateFin).toBe('2027-01-05');
     expect(resultat.seancesCreees).toBeGreaterThan(0);
@@ -321,23 +321,15 @@ describe('renouvelerUnContrat (avec faux Supabase)', () => {
     expect(dates.length).toBe(new Set(dates).size);
   });
 
-  it('contrat sans jours_fixe : ni renouvelé ni signalé en erreur — anomalie renvoyée, rien n\'est modifié', async () => {
-    const c = contrat({ jours_fixe: [], date_fin: '2026-01-05' });
+  it.each([[[]], [null]])('contrat à jours variables (jours_fixe %j) : prolongé, sans créer de séance', async jours_fixe => {
+    const c = contrat({ jours_fixe, date_fin: '2026-01-05' });
     const { client, store } = creerSupabaseFake({ participants: [participant()], contrats: [c] });
 
     const resultat = await renouvelerUnContrat(client, c, '2026-01-02');
 
-    expect(resultat).toEqual({ contratId: 'contrat-1', anomalie: 'jours_fixe_manquant' });
+    expect(resultat).toMatchObject({ contratId: 'contrat-1', nouvelleDateFin: '2027-01-05', seancesCreees: 0 });
     expect(store.seances.length).toBe(0);
-    // date_fin inchangée en base : aucun update tenté, pas seulement "aucune ligne trouvée".
-    expect(store.contrats.find(x => x.id === 'contrat-1')?.date_fin).toBe('2026-01-05');
-  });
-
-  it('contrat avec jours_fixe null (legacy, jamais complété) : même anomalie', async () => {
-    const { client } = creerSupabaseFake({ participants: [participant()] });
-    const c = contrat({ jours_fixe: null, date_fin: '2026-01-05' });
-    const resultat = await renouvelerUnContrat(client, c, '2026-01-02');
-    expect(resultat).toEqual({ contratId: 'contrat-1', anomalie: 'jours_fixe_manquant' });
+    expect(store.contrats.find(x => x.id === 'contrat-1')?.date_fin).toBe('2027-01-05');
   });
 });
 

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarPlus, ChevronDown, Handshake, Plus, Users } from 'lucide-react';
+import { CalendarOff, CalendarPlus, ChevronDown, Handshake, Plus, Users } from 'lucide-react';
 
 // Entrée unique de création de l'agenda (22/12/2026, demande de Pierre : « un seul bouton »).
 // Trois boutons côte à côte obligeaient à connaître la différence entre séance, cours et événement
-// avant de cliquer. Le menu l'explique ; les trois formulaires ne changent pas.
-export default function MenuAjouter({ onSeance, onCoursCollectif, onAutre }: {
+// avant de cliquer. Le menu l'explique ; les formulaires ne changent pas.
+export default function MenuAjouter({ onSeance, onCoursCollectif, onAutre, onAbsence }: {
   onSeance: () => void;
   onCoursCollectif: () => void;
   onAutre: () => void;
+  onAbsence: () => void;
 }) {
   const [ouvert, setOuvert] = useState(false);
   const racine = useRef<HTMLDivElement>(null);
@@ -24,7 +25,8 @@ export default function MenuAjouter({ onSeance, onCoursCollectif, onAutre }: {
   const choix = [
     { titre: 'Séance ou bilan', detail: 'Un rendez-vous avec un bénéficiaire', Icone: CalendarPlus, action: onSeance },
     { titre: 'Cours collectif', detail: 'Un groupe, avec ou sans structure', Icone: Users, action: onCoursCollectif },
-    { titre: 'Autre rendez-vous', detail: 'Première rencontre, réunion, indisponibilité', Icone: Handshake, action: onAutre },
+    { titre: 'Autre rendez-vous', detail: 'Première rencontre, réunion', Icone: Handshake, action: onAutre },
+    { titre: 'Absence', detail: 'Congés, formation : annule les séances concernées', Icone: CalendarOff, action: onAbsence },
   ];
 
   return (

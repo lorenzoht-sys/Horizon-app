@@ -264,7 +264,7 @@ export function seancesNonConfirmees(seances: readonly Seance[], aujourdhui: str
 // confirmer ont leur propre bloc.
 
 // « douleur » (douleur signalée dans le journal de séance) retiré le 02/12/2026 avec le journal.
-type TypeATraiter = 'ressentis' | 'brouillon' | 'contrat' | 'contrat_jours' | 'relancer';
+type TypeATraiter = 'ressentis' | 'brouillon' | 'contrat' | 'relancer';
 
 export interface ElementATraiter {
   cle: string;
@@ -282,7 +282,6 @@ interface EntreesATraiter {
   brouillons: { participantId: string; nom: string; etape: number }[];
   /** joursRestants négatif : contrat terminé depuis ce nombre de jours (src/lib/contratsARenouveler.ts). */
   contratsARenouveler: { participantId: string; nom: string; joursRestants: number }[];
-  contratsSansJours: { participantId: string; nom: string }[];
 }
 
 export function elementsATraiter(e: EntreesATraiter): ElementATraiter[] {
@@ -308,13 +307,6 @@ export function elementsATraiter(e: EntreesATraiter): ElementATraiter[] {
       detail: `${c.nom} · ${libelleEcheanceContrat(c.joursRestants)}`,
       // « Prolonger » le contrat existant plutôt qu'en créer un second (deux factures le même mois, 21/12/2026).
       action: 'Prolonger', lien: `/participant/${c.participantId}?onglet=contrats`,
-    });
-  }
-  for (const c of e.contratsSansJours) {
-    liste.push({
-      cle: `jours-${c.participantId}`, type: 'contrat_jours', gravite: 'normale',
-      titre: 'Jours de séance manquants', detail: `${c.nom} · jours de séance du contrat à compléter`,
-      action: 'Compléter', lien: `/participant/${c.participantId}`,
     });
   }
   return liste;
@@ -563,12 +555,11 @@ const LIBELLES_GROUPE: Record<TypeATraiter, [string, string]> = {
   ressentis: ['bénéficiaire aux ressentis dégradés', 'bénéficiaires aux ressentis dégradés'],
   brouillon: ['bilan commencé', 'bilans commencés'],
   contrat: ['contrat bientôt terminé', 'contrats bientôt terminés'],
-  contrat_jours: ['contrat sans jours de séance', 'contrats sans jours de séance'],
   relancer: ['bénéficiaire sans séance depuis 3 semaines', 'bénéficiaires sans séance depuis 3 semaines'],
 };
 
 // Santé d'abord, puis l'administratif.
-const ORDRE_GROUPES: TypeATraiter[] = ['ressentis', 'brouillon', 'contrat', 'contrat_jours', 'relancer'];
+const ORDRE_GROUPES: TypeATraiter[] = ['ressentis', 'brouillon', 'contrat', 'relancer'];
 
 interface GroupeASurveiller {
   type: TypeATraiter;

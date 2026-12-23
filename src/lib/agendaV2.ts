@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { format } from 'date-fns';
 import { resumeAnnonces, libelleCompactAnnonces } from './coursCollectifs';
+import { estAbsence, periodesAbsence } from './absences';
 import { genererDatesSeances, datesManquantes } from '../utils/horaires';
 import {
   LABEL_TYPE, LABEL_TYPE_EVENEMENT, getCouleurEvenement, couleurCategorieDe, titreEvenementSeance, heureToDate, formatDate,
@@ -61,7 +62,17 @@ export function construireEvenementsCalendrier(
       resource: s,
     };
   });
-  const eventsAgenda: CalEvent[] = evenements.map(e => ({
+  // Une absence est une bande au-dessus des jours, pas un bloc de 24 h qui cacherait les séances.
+  const eventsAbsences: CalEvent[] = periodesAbsence(evenements).map(p => ({
+    id: p[0].id,
+    title: `Absent : ${p[0].titre}`,
+    start: heureToDate(p[0].date, '00:00'),
+    end: heureToDate(p[p.length - 1].date, '23:59'),
+    allDay: true,
+    kind: 'evenement',
+    resource: p[0],
+  }));
+  const eventsAgenda: CalEvent[] = evenements.filter(e => !estAbsence(e)).map(e => ({
     id: e.id,
     title: `${LABEL_TYPE_EVENEMENT[e.type]} — ${e.titre}`,
     start: heureToDate(e.date, e.heureDebut),
@@ -87,7 +98,7 @@ export function construireEvenementsCalendrier(
         resource: c,
       };
     });
-  return [...eventsSeances, ...eventsAgenda, ...eventsCoursCollectifs];
+  return [...eventsSeances, ...eventsAbsences, ...eventsAgenda, ...eventsCoursCollectifs];
 }
 
 export function nomBeneficiaireDe(s: Seance, participantMap: Map<string, PersonneNommee>): string {

@@ -409,10 +409,11 @@ export function contratToDb(c: Contrat): Record<string, unknown> {
     praticien_id: c.praticienId ?? null,
     date_debut: c.dateDebut,
     date_fin: c.dateFin,
-    jours_fixe: c.joursFixe,
+    // La base refuse un tableau vide (contrats_jours_fixe_non_vide) : jours variables = null.
+    jours_fixe: c.joursFixe.length > 0 ? c.joursFixe : null,
     nb_seances_semaine: c.nbSeancesSemaine,
     periodicite: c.periodicite ?? 'semaine',
-    heure_debut: c.heureDebut,
+    heure_debut: c.heureDebut || null,
     duree_minutes: c.dureesSeances[0] ?? c.dureeMinutes,
     durees_seances: c.dureesSeances,
     statut: c.statut,

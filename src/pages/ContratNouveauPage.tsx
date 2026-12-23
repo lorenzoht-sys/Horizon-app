@@ -8,10 +8,11 @@ import PageWrapper from '../components/layout/PageWrapper';
 import { ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { calculerNbSeancesEstime, calculerDateFinParFrequence, trouveChevauchements, CYCLE_SEMAINES } from '../utils/horaires';
-import AvertissementFeries from '../components/contrat/AvertissementFeries';
-import { jourFerie } from '../lib/joursFeries';
+import AvertissementJours from '../components/contrat/AvertissementJours';
+import { useJoursParticuliers } from '../hooks/useJoursParticuliers';
 import AvertissementConflits from '../components/contrat/AvertissementConflits';
-import ChoixRythme from '../components/contrat/ChoixRythme';
+import ChoixRythme, { type JoursVariables } from '../components/contrat/ChoixRythme';
+import { frequenceContrat } from '../lib/frequenceContrat';
 import type { PeriodiciteContrat } from '../types';
 import { validerNouveauContrat } from '../utils/contratValidation';
 import { getOrganisation, trouverOptionFrequence } from '../lib/anamnese';
@@ -51,9 +52,10 @@ export default function ContratNouveauPage() {
   // Jours de séance, obligatoires. Persistés sur contrats.jours_fixe : repli du renouvellement automatique
   // (api/_lib/renouvellementContrats.ts) quand l'agenda ne dit rien de net.
   const [joursSelectionnes, setJoursSelectionnes] = useState<JourSeance[]>([]);
+  const [variables, setVariables] = useState<JoursVariables>({ actif: false, nb: 1, duree: 45 });
   const souhait = organisation ? trouverOptionFrequence(organisation.nbSeancesSemaine, organisation.periodicite) : undefined;
   // Avant le choix des jours, l'estimation s'appuie sur le souhait noté sur la fiche.
-  const nbSeancesSemaine = joursSelectionnes.length || souhait?.nbSeancesSemaine || 1;
+  const nbSeancesSemaine = variables.actif ? (periodicite === 'semaine' ? variables.nb : 1) : joursSelectionnes.length || souhait?.nbSeancesSemaine || 1;
   // Taux hebdomadaire effectif — dilué pour un cycle de 2/3 semaines (1 séance
   // toutes les 2 semaines = 0.5/semaine) ; utilisé pour les estimations de
   // durée/nombre de séances, qui raisonnent en taux par semaine.
@@ -64,7 +66,7 @@ export default function ContratNouveauPage() {
   // Séances placées dans l'agenda avec le contrat. Se décoche pour les placer soi-même.
   const [placerSeances, setPlacerSeances] = useState(true);
   const [placerConflits, setPlacerConflits] = useState(false);
-  const [placerFeries, setPlacerFeries] = useState(true);
+  const joursParticuliers = useJoursParticuliers();
   const [enCours, setEnCours] = useState(false);
   // Rien ne se crée avant d'avoir lu l'agenda et les contrats : sur une connexion lente, un second contrat passait
   // sans l'avertissement (deux factures le même mois), et une séance pouvait en recouvrir une autre (22/12/2026).
@@ -86,7 +88,8 @@ export default function ContratNouveauPage() {
     if (organisation.periodicite) setPeriodicite(organisation.periodicite);
 
     const duree = organisation.dureesSeances?.[0] ?? parseInt(String(organisation.dureeSeance ?? ''), 10);
-    if (duree) setDureeParDefaut(duree);
+    if (duree) { setDureeParDefaut(duree); setVariables(v => ({ ...v, duree })); }
+    if (organisation.nbSeancesSemaine) setVariables(v => ({ ...v, nb: Math.min(4, organisation.nbSeancesSemaine ?? 1) }));
   }, [organisation]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pour "durée indéterminée", générer 1 an de séances par défaut — cohérent
@@ -106,7 +109,7 @@ export default function ContratNouveauPage() {
     ? calculerDateFinParFrequence(dateDebut, tauxHebdo, nbSeancesPrescrites)
     : dateFinPourGeneration;
 
-  const jours = trierJours(joursSelectionnes);
+  const jours = variables.actif ? [] : trierJours(joursSelectionnes);
   function horaireDe(jour: JourSeance): Horaire {
     const creneau = creneauxParJour[JOURS_SEANCE.find(j => j.key === jour)?.label ?? '']?.[0];
     return { heureDebut: creneau?.debut ?? HEURE_DEFAUT, dureeMinutes: dureeParDefaut, ...horairesSaisis[jour] };
@@ -120,7 +123,7 @@ export default function ContratNouveauPage() {
     dateDebut, dateFin: dateFinEffective, periodicite, aujourdhui: aujourdhui(),
     maximum: mode === 'seances' ? nbSeancesPrescrites : undefined,
   }) : [];
-  const seancesVoulues = placerFeries ? seancesPrevues : seancesPrevues.filter(s => !jourFerie(s.date));
+  const seancesVoulues = seancesPrevues.filter(s => joursParticuliers.garde(s.date));
   const conflits = trouveChevauchements(seances, seancesVoulues);
   const datesEnConflit = new Set(conflits.map(c => c.creneau.date));
   const seancesAPlacer = placerConflits ? seancesVoulues : seancesVoulues.filter(s => !datesEnConflit.has(s.date));
@@ -143,7 +146,8 @@ export default function ContratNouveauPage() {
       modeDuree: mode,
       dureeIndeterminee,
       dateFin,
-      joursFixe: joursSelectionnes,
+      joursFixe: jours,
+      joursVariables: variables.actif,
     });
     if (erreurValidation) {
       toast.error(erreurValidation);
@@ -171,8 +175,8 @@ export default function ContratNouveauPage() {
         nbSeancesSemaine,
         periodicite,
         // Le contrat ne garde qu'une heure, celle du premier jour ; les autres se lisent dans l'agenda (rythmeContrat.ts).
-        heureDebut: horaires[0].heureDebut,
-        dureesSeances: horaires.map(h => h.dureeMinutes),
+        heureDebut: horaires[0]?.heureDebut ?? '',
+        dureesSeances: variables.actif ? Array<number>(nbSeancesSemaine).fill(variables.duree) : horaires.map(h => h.dureeMinutes),
         statut: 'actif',
         notes: notes || undefined,
         dureeIndeterminee: dureeIndeterminee || undefined,
@@ -336,22 +340,22 @@ export default function ContratNouveauPage() {
               {mode === 'seances'
                 ? `Fin prévue : ${dateFinEffective ? new Date(dateFinEffective + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}`
                 : dureeIndeterminee
-                  ? 'Un an de séances est placé d’abord, puis prolongé automatiquement.'
+                  ? variables.actif ? 'Le contrat se prolonge tout seul.' : 'Un an de séances est placé d’abord, puis prolongé automatiquement.'
                   : nbSeances > 0 ? `Environ ${nbSeances} séance${nbSeances > 1 ? 's' : ''} sur cette période.` : null}
             </div>
           </div>
 
           <div>
             {souhait && <p className="text-sm text-gray-600 mb-3">Souhait noté sur la fiche : <strong>{souhait.label}</strong>.</p>}
-            <ChoixRythme periodicite={periodicite} jours={jours} horaireDe={horaireDe}
+            <ChoixRythme periodicite={periodicite} jours={jours} horaireDe={horaireDe} variables={variables} onVariables={setVariables}
               onPeriodicite={setPeriodicite} onJours={setJoursSelectionnes} onHoraire={changerHoraire} />
-            <label className="flex items-start gap-2.5 cursor-pointer mt-4">
+            {!variables.actif && <label className="flex items-start gap-2.5 cursor-pointer mt-4">
               <input type="checkbox" checked={placerSeances} onChange={e => setPlacerSeances(e.target.checked)} className="w-4 h-4 mt-0.5 accent-primary" />
               <span className="text-sm text-gray-700">
                 Placer les séances dans l'agenda
                 <span className="block text-xs text-gray-500 mt-0.5">Chacune se déplace ou s'annule ensuite, comme d'habitude.</span>
               </span>
-            </label>
+            </label>}
           </div>
 
           {/* Tarif */}
@@ -391,7 +395,7 @@ export default function ContratNouveauPage() {
           <div className="bg-primary/5 border border-primary/10 rounded-xl p-4 space-y-1 text-sm">
             <div className="font-semibold text-dark mb-2">Récapitulatif</div>
             <div className="text-gray-700">
-              📅 <strong>{periodicite === 'semaine' ? `${pluriel(nbSeancesSemaine, 'séance')} par semaine` : `1 séance toutes les ${CYCLE_SEMAINES[periodicite]} semaines`}</strong>
+              📅 <strong>{frequenceContrat({ nbSeancesSemaine, periodicite })}</strong>
               {placerSeances && jours.length > 0
                 ? ` — ${pluriel(seancesAPlacer.length, 'séance')} dans l'agenda`
                 : nbSeances > 0 && ` — environ ${nbSeances} séances sur la période`}
@@ -404,7 +408,7 @@ export default function ContratNouveauPage() {
             <div className="text-gray-600">
               🗓 {jours.length > 0
                 ? jours.map(j => { const h = horaireDe(j); return `${JOURS_SEANCE.find(o => o.key === j)?.nom.toLowerCase()} ${h.heureDebut} (${h.dureeMinutes} min)`; }).join(', ')
-                : 'Aucun jour choisi'}
+                : variables.actif ? `Jours variables (${variables.duree} min), séances à placer dans l’agenda` : 'Aucun jour choisi'}
             </div>
           </div>
 
@@ -430,7 +434,7 @@ export default function ContratNouveauPage() {
             </div>
           )}
 
-          <AvertissementFeries dates={seancesPrevues.map(s => s.date)} placer={placerFeries} onPlacer={setPlacerFeries} />
+          <AvertissementJours dates={seancesPrevues.map(s => s.date)} jours={joursParticuliers} />
           <AvertissementConflits conflits={conflits} placer={placerConflits} onPlacer={setPlacerConflits} />
 
           <div className="flex gap-3 pt-2">
@@ -440,7 +444,7 @@ export default function ContratNouveauPage() {
               className="flex-1 flex items-center justify-center gap-2 bg-primary text-white rounded-xl py-3 font-semibold text-sm hover:bg-dark transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Check size={16} />
-              {enCours ? 'Création…' : !pret ? 'Lecture de votre agenda…' : placerSeances ? 'Créer le contrat et placer les séances' : 'Créer le contrat'}
+              {enCours ? 'Création…' : !pret ? 'Lecture de votre agenda…' : placerSeances && !variables.actif ? 'Créer le contrat et placer les séances' : 'Créer le contrat'}
             </button>
             <Link
               to={`/participant/${id}`}

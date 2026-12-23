@@ -211,18 +211,11 @@ async function traiterRenouvellementContrats(supabase: SupabaseClient, maintenan
   const resultats = await renouvelerContratsEligibles(supabase, seuilDateFin, aujourdhuiStr);
   const seancesCreees = resultats.reduce((acc, r) => acc + ('seancesCreees' in r ? r.seancesCreees : 0), 0);
   const erreurs = resultats.filter((r): r is { contratId: string; erreur: string } => 'erreur' in r);
-  // jours_fixe manquant : ni erreur technique ni renouvellement, contrat
-  // volontairement non touché. Remonté ici pour les logs Vercel, mais le
-  // signalement qui compte pour Pierre est côté UI (useContrats.ts,
-  // contratsSansJours), indépendant de cette réponse.
-  const anomalies = resultats.filter((r): r is { contratId: string; anomalie: 'jours_fixe_manquant' } => 'anomalie' in r);
-
   return {
     examines: resultats.length,
-    renouveles: resultats.length - erreurs.length - anomalies.length,
+    renouveles: resultats.length - erreurs.length,
     seancesCreees,
     erreurs,
-    anomalies,
   };
 }
 

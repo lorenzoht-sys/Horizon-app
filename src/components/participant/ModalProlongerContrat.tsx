@@ -7,8 +7,8 @@ import { toast } from 'sonner';
 import type { Contrat, Seance, Participant } from '../../types';
 import { useTarifsContrat } from '../../hooks/useTarifsContrat';
 import { creerSeancesDuContrat, type ModeConflits } from '../../lib/creationSeancesContrat';
-import { jourFerie } from '../../lib/joursFeries';
-import AvertissementFeries from '../contrat/AvertissementFeries';
+import AvertissementJours from '../contrat/AvertissementJours';
+import { useJoursParticuliers } from '../../hooks/useJoursParticuliers';
 import { aujourdhui } from '../../lib/dates';
 import { choixDeProlongation, planProlongation } from '../../lib/prolongationContrat';
 import { ChoixConflits } from './ModalPlacerSeances';
@@ -33,7 +33,7 @@ export default function ModalProlongerContrat({ contrat, participant, seancesDuC
   const [tarif, setTarif] = useState('');
   const [frais, setFrais] = useState('');
   const [conflits, setConflits] = useState<number | null>(null);
-  const [placerFeries, setPlacerFeries] = useState(true);
+  const joursParticuliers = useJoursParticuliers();
   const [enCours, setEnCours] = useState(false);
   const { versionActuelle, modifierTarif } = useTarifsContrat(contrat.id);
 
@@ -43,7 +43,7 @@ export default function ModalProlongerContrat({ contrat, participant, seancesDuC
   );
 
   const prevues = 'erreur' in plan ? [] : plan.seances;
-  const voulues = placerFeries ? prevues : prevues.filter(s => !jourFerie(s.date));
+  const voulues = prevues.filter(s => joursParticuliers.garde(s.date));
 
   async function prolongerMaintenant(mode: ModeConflits) {
     if ('erreur' in plan) return;
@@ -119,7 +119,7 @@ export default function ModalProlongerContrat({ contrat, participant, seancesDuC
           </div>
         )}
 
-        <AvertissementFeries dates={prevues.map(s => s.date)} placer={placerFeries} onPlacer={v => { setPlacerFeries(v); setConflits(null); }} />
+        <AvertissementJours dates={prevues.map(s => s.date)} jours={joursParticuliers} onChange={() => setConflits(null)} />
 
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-sm text-dark">
