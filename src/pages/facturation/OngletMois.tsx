@@ -13,6 +13,7 @@ import {
 } from '../../lib/releveMois';
 import { useAvantDeFacturer } from '../../hooks/useAvantDeFacturer';
 import { AvantDeFacturer } from './AvantDeFacturer';
+import { CarteCoursCollectifs } from './CarteCoursCollectifs';
 import { CarteFacturesEnDouble } from './CarteFacturesEnDouble';
 import { facturesEnDouble, type FacturesEnDouble } from '../../lib/facturesEnDouble';
 import { CarteBlocages } from './CarteBlocages';
@@ -169,7 +170,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
             <>Mois en cours : {formaterEuro(t.realise)} réalisés à ce jour.<span className="block text-[15px] font-normal text-[#3D4C5A] mt-1">
               La facturation s'ouvre le 1er {libelleMois(ajouterMois(mois, 1)).replace(/ \d+$/, '')}, une fois toutes les séances passées.</span></>
           ) : lignes.length === 0 ? (
-            <>Aucune séance réalisée ce mois-là : rien à facturer.</>
+            <>Aucune séance individuelle réalisée ce mois-là.</>
           ) : nbAFacturer > 0 ? (
             <>Votre mois est prêt : {pluriel(new Set([...aFacturer.aValider, ...aFacturer.aMarquer].map(l => l.participantId)).size, 'bénéficiaire')} à facturer, {formaterEuro(aFacturer.total)}.
               <span className="block text-[15px] font-normal text-[#3D4C5A] mt-1">
@@ -264,6 +265,8 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
           Un virement regroupe plusieurs factures ? « J'ai reçu un virement » : saisissez son montant, Horizon retrouve lesquelles.
         </p>
       )}
+
+      <CarteCoursCollectifs mois={mois} aujourdhui={aujourdhui} nomDe={nomDe} />
 
       {reglement && (
         <FenetreReglement enAttente={enAttente} preselection={reglement} moyenPropose={moyenPropose} aujourdhui={aujourdhui}
