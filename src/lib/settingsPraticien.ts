@@ -27,6 +27,8 @@
 
 import { supabase } from './supabase';
 import { lireSession } from './auth';
+import { lireReglagesFeries } from './joursFeries';
+import { ecrireCacheFeries } from './reglagesFeries';
 
 const CLE_SETTINGS_PRATICIEN = 'settings_praticien';
 
@@ -190,6 +192,7 @@ export async function hydraterSettingsPraticien(): Promise<ResultatHydratation> 
     if (!data) return { ok: false, echec: 'fiche-absente' };
 
     ecrireCacheSettingsPraticien(rowToSettings(data as Record<string, unknown>));
+    ecrireCacheFeries(lireReglagesFeries(data as Record<string, unknown>));
     return { ok: true };
   } catch (err) {
     return { ok: false, echec: 'erreur', message: err instanceof Error ? err.message : undefined };

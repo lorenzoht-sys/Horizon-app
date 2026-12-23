@@ -462,6 +462,8 @@ export interface Contrat {
   /** Défaut 'semaine' si absent (contrats créés avant cette fonctionnalité). */
   periodicite?: PeriodiciteContrat;
   heureDebut: string;
+  /** Heure de chaque jour, dans l'ordre de joursFixe ; null = heureDebut tous les jours. */
+  heuresSeances?: string[] | null;
   /** Représentatif = dureesSeances[0] — conservé pour les affichages à valeur unique. */
   dureeMinutes: number;
   /** Durée de chaque séance de la semaine, dans l'ordre chronologique (séance 1, séance 2...). */

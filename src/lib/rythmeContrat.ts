@@ -70,6 +70,8 @@ export interface ContratRythme {
   joursFixe: string[];
   dureesSeances: number[];
   heureDebut: string | null;
+  /** Heure de chaque jour (contrats.heures_seances, 23/12/2026) ; absent = heureDebut pour tous. */
+  heuresSeances?: readonly string[] | null;
   dureeMinutes?: number;
   periodicite?: PeriodiciteContrat | null;
   /** Séances par semaine de cycle déclarées : référence de fréquence quand joursFixe est vide (anciens contrats). */
@@ -124,17 +126,23 @@ function trierCreneaux(creneaux: Creneau[]): Creneau[] {
   return [...creneaux].sort((a, b) => ORDRE.indexOf(a.jour) - ORDRE.indexOf(b.jour) || a.heureDebut.localeCompare(b.heureDebut));
 }
 
-/** Rythme déclaré sur le contrat : jours_fixe[i] va avec durees_seances[i] dans l'ordre lundi → dimanche. */
+/**
+ * Rythme déclaré sur le contrat : jours_fixe[i] va avec durees_seances[i] et heures_seances[i], du lundi au dimanche.
+ * Des heures qui ne vont plus avec les jours ou avec heure_debut (écrits par une ancienne version de l'application
+ * encore ouverte) sont ignorées : l'heure unique fait foi, comme avant.
+ */
 export function rythmeDuContrat(contrat: ContratRythme): Rythme {
   const jours = [...new Set(contrat.joursFixe)]
     .filter((j): j is CleJour => (ORDRE as string[]).includes(j))
     .sort((a, b) => ORDRE.indexOf(a) - ORDRE.indexOf(b));
   const heure = heureCourte(contrat.heureDebut ?? '') || '08:00';
+  const heures = (contrat.heuresSeances ?? []).map(heureCourte);
+  const parJour = heures.length === jours.length && heures[0] === heure && heures.every(Boolean);
   return {
     source: 'contrat',
     creneaux: jours.map((jour, i) => ({
       jour,
-      heureDebut: heure,
+      heureDebut: parJour ? heures[i] : heure,
       dureeMinutes: contrat.dureesSeances[i] ?? contrat.dureesSeances[0] ?? contrat.dureeMinutes ?? 45,
       ancrage: contrat.dateDebut,
     })),
@@ -259,12 +267,15 @@ export function genererSeancesDuRythme(params: {
   return sortie.sort((a, b) => a.date.localeCompare(b.date) || a.heureDebut.localeCompare(b.heureDebut));
 }
 
+/** Heures du lundi au dimanche, ou null si c'est la même chaque jour. */
+export const heuresParJour = (heures: readonly string[]): string[] | null => (new Set(heures).size > 1 ? [...heures] : null);
+
 /**
  * Colonnes du contrat qui décrivent ce rythme, pour les remettre d'accord avec l'agenda après une
- * reprise, un renouvellement ou une prolongation. Le contrat ne garde qu'une heure : celle du
- * premier créneau de la semaine (les autres heures restent lues dans l'agenda à la fois suivante).
+ * reprise, un renouvellement ou une prolongation. heures_seances reste vide quand l'heure est la même chaque jour :
+ * heure_debut (premier créneau de la semaine) suffit.
  */
-export function colonnesDuRythme(rythme: Rythme): { jours_fixe: CleJour[]; durees_seances: number[]; nb_seances_semaine: number; heure_debut: string; duree_minutes: number } | null {
+export function colonnesDuRythme(rythme: Rythme): { jours_fixe: CleJour[]; durees_seances: number[]; nb_seances_semaine: number; heure_debut: string; heures_seances: string[] | null; duree_minutes: number } | null {
   if (rythme.creneaux.length === 0) return null;
   const tries = trierCreneaux(rythme.creneaux);
   return {
@@ -272,18 +283,20 @@ export function colonnesDuRythme(rythme: Rythme): { jours_fixe: CleJour[]; duree
     durees_seances: tries.map(c => c.dureeMinutes),
     nb_seances_semaine: tries.length,
     heure_debut: tries[0].heureDebut,
+    heures_seances: heuresParJour(tries.map(c => c.heureDebut)),
     duree_minutes: tries[0].dureeMinutes,
   };
 }
 
-/** Vrai si les colonnes du contrat ne décrivent pas ce rythme (jours, durées ou heure du premier créneau). */
+/** Vrai si les colonnes du contrat ne décrivent pas ce rythme (jours, durées ou heures). */
 export function contratDiffereDuRythme(contrat: ContratRythme, rythme: Rythme): boolean {
   const cols = colonnesDuRythme(rythme);
   if (!cols) return false;
   const declare = rythmeDuContrat(contrat).creneaux;
   return JSON.stringify(declare.map(c => c.jour)) !== JSON.stringify(cols.jours_fixe)
     || JSON.stringify(declare.map(c => c.dureeMinutes)) !== JSON.stringify(cols.durees_seances)
-    || heureCourte(contrat.heureDebut ?? '') !== cols.heure_debut;
+    || heureCourte(contrat.heureDebut ?? '') !== cols.heure_debut
+    || JSON.stringify(declare.map(c => c.heureDebut)) !== JSON.stringify(trierCreneaux(rythme.creneaux).map(c => c.heureDebut));
 }
 
 const NOMS_JOURS: Record<CleJour, string> = {

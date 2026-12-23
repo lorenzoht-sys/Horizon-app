@@ -1,3 +1,4 @@
+import { ecrireCacheFeries } from './lib/reglagesFeries';
 import { Suspense, useState, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { supabase, typeLienAuth, erreurLienAuth } from './lib/supabase';
@@ -198,6 +199,7 @@ export default function App() {
         // Restaurer les brouillons cloud dans localStorage (après logout ou changement d'appareil)
         void loadAllBrouillonsFromSupabase(session.user.id);
         localStorage.removeItem('settings_praticien');
+        ecrireCacheFeries(null);
         setIsLoggedIn(true);
         needsOnboarding(session.user.id).then(setShowOnboarding);
       } else if (event === 'SIGNED_OUT') {
@@ -208,6 +210,7 @@ export default function App() {
         effacerTousEtatsSession();
         setCurrentUserId(null);
         localStorage.removeItem('settings_praticien');
+        ecrireCacheFeries(null);
         setIsLoggedIn(false);
         setShowOnboarding(false);
       }

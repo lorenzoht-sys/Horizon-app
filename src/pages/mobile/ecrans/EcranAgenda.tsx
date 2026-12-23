@@ -1,4 +1,5 @@
 import { jourFerie } from '../../../lib/joursFeries';
+import { useReglagesFeries } from '../../../hooks/useReglagesFeries';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { format, addDays, addMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay } from 'date-fns';
@@ -157,7 +158,8 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
   // Listes À venir / Passées : par pages, pour ne pas rendre des années de séances d'un coup.
   const [nbListe, setNbListe] = useState(30);
   const dateStr = format(jour, 'yyyy-MM-dd');
-  const ferie = jourFerie(dateStr);
+  const { territoire } = useReglagesFeries();
+  const ferie = jourFerie(dateStr, territoire);
   const absenceDuJour = evenements.find(e => e.date === dateStr && estAbsence(e));
   const jourCle = CLE_JOUR_PAR_DOW[jour.getDay()];
 
@@ -381,12 +383,12 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
               const indisponible = joursSemaineIndisponibles.has(CLE_JOUR_PAR_DOW[d.getDay()]);
               const absenceSignalee = joursAvecAbsenceSignalee.has(dStr);
               return (
-                <button key={dStr} onClick={() => { setJour(d); setVue('jour'); }} aria-label={[formatDateAgenda(dStr), absences.has(dStr) && 'absent', jourFerie(dStr)].filter(Boolean).join(', ')}
+                <button key={dStr} onClick={() => { setJour(d); setVue('jour'); }} aria-label={[formatDateAgenda(dStr), absences.has(dStr) && 'absent', jourFerie(dStr, territoire)].filter(Boolean).join(', ')}
                   style={{
                     position: 'relative', aspectRatio: '1', display: 'flex', flexDirection: 'column',
                     alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 8,
                     border: estAujourdhui ? `2px solid ${C.primary}` : '1px solid transparent',
-                    background: absences.has(dStr) ? '#D1D5DB' : jourFerie(dStr) ? '#FFEDD5' : 'white', cursor: 'pointer', opacity: horsMois ? 0.35 : 1,
+                    background: absences.has(dStr) ? '#D1D5DB' : jourFerie(dStr, territoire) ? '#FFEDD5' : 'white', cursor: 'pointer', opacity: horsMois ? 0.35 : 1,
                   }}>
                   <span style={{ fontSize: 13, fontWeight: estAujourdhui ? 700 : 500, color: C.text }}>{d.getDate()}</span>
                   {(couleursParJour.get(dStr)?.length ?? 0) > 0 && (

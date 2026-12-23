@@ -371,6 +371,7 @@ export function dbToContrat(row: any): Contrat {
     nbSeancesSemaine: row.nb_seances_semaine ?? (joursFixe.length > 0 ? joursFixe.length : 2),
     periodicite: row.periodicite ?? 'semaine',
     heureDebut: row.heure_debut,
+    heuresSeances: row.heures_seances ?? null,
     dureeMinutes: row.duree_minutes,
     // Fallback défensif : si une ligne échappe à la migration (durees_seances
     // non backfillé), retombe sur l'ancienne durée unique.
@@ -400,6 +401,8 @@ export function contratToDb(c: Contrat): Record<string, unknown> {
     nb_seances_semaine: c.nbSeancesSemaine,
     periodicite: c.periodicite ?? 'semaine',
     heure_debut: c.heureDebut || null,
+    // Vide = la même heure chaque jour : rien à écrire (20261229100000).
+    ...(c.heuresSeances ? { heures_seances: c.heuresSeances } : {}),
     duree_minutes: c.dureesSeances[0] ?? c.dureeMinutes,
     durees_seances: c.dureesSeances,
     statut: c.statut,
