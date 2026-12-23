@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Bilan, Seance } from '../types';
-import {
+import { apercuBilans,
   echeanceBilan, bilanAFaire, contextesBilans, prochainsBilans, resultatsCles, prochaineSeance, libelleRendezVous,
   seancesNonConfirmees, elementsATraiter, regrouperASurveiller,
 } from './tableauDeBord';
@@ -66,7 +66,7 @@ describe('contextesBilans et prochainsBilans', () => {
   let n = 0;
   const s = (participantId: string, date: string, type: Seance['type'], statut: Seance['statut'] = 'planifiee', categorieId?: string) =>
     ({ id: `s${++n}`, participantId, date, type, statut, categorieId });
-  it('retient le prochain bilan planifié, séance violette « Bilan » comprise, jamais un annulé ni un passé', () => {
+  it('retient le prochain bilan planifié, séance violette « Bilan » comprise, jamais un annulé ; un passé reste à confirmer', () => {
     const ctx = contextesBilans(
       [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd', archive: true }],
       [
@@ -78,9 +78,9 @@ describe('contextesBilans et prochainsBilans', () => {
       JOUR,
       'cat-bilan',
     );
-    expect(ctx.get('a')).toEqual({ archive: undefined, prochainPlanifie: '2026-12-15', aSaisir: null });
+    expect(ctx.get('a')).toEqual({ archive: undefined, prochainPlanifie: '2026-12-15', aSaisir: null, aConfirmer: null, seanceId: 's2' });
     expect(ctx.get('b')?.prochainPlanifie).toBe('2026-12-01');
-    expect(ctx.get('c')).toEqual({ archive: undefined, frequenceMois: 6, prochainPlanifie: null, aSaisir: null });
+    expect(ctx.get('c')).toEqual({ archive: undefined, frequenceMois: 6, prochainPlanifie: null, aSaisir: null, aConfirmer: '2026-11-01', seanceId: 's6' });
     expect(ctx.get('d')?.archive).toBe(true);
   });
   it('bilan fait dans l\'agenda sans fiche saisie : « résultats à saisir » (audit du 2026-12-01)', () => {
@@ -106,6 +106,27 @@ describe('contextesBilans et prochainsBilans', () => {
     expect(e).toEqual({ etat: 'a_saisir', libelle: 'Résultats du 20/11 à saisir' });
     expect(bilanAFaire([{ date: '2026-08-01' }], JOUR, ctx.get('a'))).toBe(true);
   });
+  it('bilan prévu, date passée : reste affiché jusqu’à la saisie ou l’annulation (Pierre, 21/12/2026)', () => {
+    const prevu = { id: 'x', participantId: 'a', date: '2026-11-20', type: 'bilan' as const, statut: 'planifiee' as const };
+    const suivant = { ...prevu, id: 'y', date: '2027-02-20' };
+    const de = (bilans: { date: string; seanceId?: string }[], statut: Seance['statut'] = 'planifiee') =>
+      echeanceBilan(bilans, JOUR, contextesBilans([{ id: 'a', bilans }], [{ ...prevu, statut }, suivant], new Map(), JOUR).get('a'));
+    expect(de([{ date: '2026-11-01' }])).toEqual({ etat: 'a_confirmer', libelle: '20/11, à confirmer' });
+    expect(de([{ date: '2026-11-21' }]).etat, 'saisi depuis, même sans lien').toBe('planifie');
+    expect(de([{ date: '2026-11-01' }], 'annulee').etat).toBe('planifie');
+    expect(bilanAFaire([], JOUR, { aConfirmer: '2026-11-20' })).toBe(true);
+  });
+  it('les bilans prévus gardent leur place sur l’accueil, même avec beaucoup de retards, du plus proche au plus lointain', () => {
+    const retards = ['r1', 'r2', 'r3', 'r4', 'r5'].map(id => ({ id, bilans: [{ date: '2026-07-01' }] }));
+    const liste = prochainsBilans(
+      [...retards, { id: 'loin', bilans: [{ date: '2026-01-01' }] }, { id: 'proche', bilans: [{ date: '2026-09-01' }] }], JOUR,
+      new Map([['loin', { prochainPlanifie: '2027-01-10', seanceId: 's-loin' }], ['proche', { prochainPlanifie: '2026-11-25' }]]),
+    );
+    expect(liste).toHaveLength(7);
+    expect(liste.at(-1)).toMatchObject({ participantId: 'loin', seanceId: 's-loin' });
+    expect(apercuBilans(liste).map(b => b.participantId)).toEqual(['r1', 'r2', 'proche', 'loin']);
+    expect(apercuBilans(liste.slice(0, 5)).map(b => b.participantId)).toEqual(['r1', 'r2', 'r3', 'r4']);
+  });
   it('résultats à saisir passent avant un bilan déjà planifié ; un archivé n\'a rien à saisir', () => {
     expect(echeanceBilan([], JOUR, { aSaisir: '2026-11-20', prochainPlanifie: '2027-01-10' }).etat).toBe('a_saisir');
     expect(echeanceBilan([], JOUR, { aSaisir: '2026-11-20', archive: true }).etat).toBe('aucun');
@@ -113,7 +134,7 @@ describe('contextesBilans et prochainsBilans', () => {
   it('prochainsBilans écarte les archivés et place les bilans planifiés après les retards', () => {
     const liste = prochainsBilans(
       [{ id: 'retard', bilans: [{ date: '2026-07-01' }] }, { id: 'prevu', bilans: [{ date: '2026-06-01' }] }, { id: 'parti', bilans: [] }],
-      JOUR, 4,
+      JOUR,
       new Map([['prevu', { prochainPlanifie: '2026-12-01' }], ['parti', { archive: true }]]),
     );
     expect(liste.map(b => [b.participantId, b.etat])).toEqual([['retard', 'retard'], ['prevu', 'planifie']]);

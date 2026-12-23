@@ -10,7 +10,7 @@ import { Pastille } from '../../../components/ui/Carte';
 import { getContreIndications } from '../../../lib/anamnese';
 import { couleurAvatarMobile, lienItineraire } from '../../../lib/ficheBeneficiaire';
 import { URLS_MOBILE } from '../../../lib/routesMobile';
-import { echeanceBilan, type ContexteBilan } from '../../../lib/tableauDeBord';
+import { bilanASignaler, echeanceBilan, type ContexteBilan } from '../../../lib/tableauDeBord';
 import { PROFILS_HANDICAP } from '../profilsHandicap';
 
 // En-tête de la fiche sur téléphone (15/12/2026, demande de Lorenzo : « un vieux visuel depuis la
@@ -42,7 +42,7 @@ export function EnTeteFicheMobile({
   const profil = PROFILS_HANDICAP.find(p => p.id === participant.profilHandicap);
   const itineraire = lienItineraire(participant);
   const echeance = echeanceBilan(participant.bilans, today, contexteBilan);
-  const bilanAPrevoir = echeance.etat === 'retard' || echeance.etat === 'initial' || echeance.etat === 'bientot';
+  const bilanAPrevoir = bilanASignaler(echeance.etat);
   const etiquettes = (participant.tags ?? []).filter(t => t in TAG_CONFIG).map(t => TAG_CONFIG[t].label);
   const aDesPastilles = participant.archive || etiquettes.length > 0 || profil || !participant.rgpd?.consentementObtenu;
 
@@ -123,7 +123,7 @@ export function EnTeteFicheMobile({
               onClick={() => navigate(URLS_MOBILE.agendaJour(prochaineSeance.date))} />
           )}
           {bilanAPrevoir && (
-            <LigneInfo Icone={IconClipboardText} ton={echeance.etat === 'bientot' ? 'vert' : 'orange'}
+            <LigneInfo Icone={IconClipboardText} ton={echeance.etat === 'bientot' || echeance.etat === 'planifie' ? 'vert' : 'orange'}
               titre={echeance.etat === 'initial' ? 'Bilan initial' : 'Prochain bilan'}
               detail={echeance.etat === 'initial' ? 'À faire' : majuscule(echeance.libelle)}
               // Avant : /agenda-v2, qui n'existe pas sur téléphone (« Bientôt en version mobile »).
