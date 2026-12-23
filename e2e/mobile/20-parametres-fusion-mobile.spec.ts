@@ -48,6 +48,9 @@ test.describe('Fusion des paramètres sur mobile (390×844)', () => {
     await expect(adresseRue).toBeVisible();
     await expect(adresseRue).toBeEditable();
 
+    // Paramètres en quatre écrans depuis le 23/12/2026.
+    await page.getByRole('navigation', { name: 'Paramètres' }).getByRole('link', { name: 'Agenda et rappels' }).click();
+
     // ── Rappels automatiques (SectionRappelsGlobal) ───────────────────────
     const rappelToggle = page.getByText('Rappel avant la séance');
     await rappelToggle.scrollIntoViewIfNeeded();

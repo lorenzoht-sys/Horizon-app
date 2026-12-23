@@ -198,7 +198,7 @@ decrire('Profil de facturation : écriture directe sous la RLS', () => {
       // L'interface annonçait déjà les mêmes manques AVANT le clic, avec le même vocabulaire.
       // La forme juridique (20261031100000) n'est contrôlée qu'après ces manques : le serveur ne la cite pas encore.
       expect(profilFacturationManquant(await profilLu(a))).toEqual(['SIRET', 'régime de TVA', 'forme juridique']);
-      expect(champsManquantsPourValider(await identiteLue(a), FORMULAIRE_VIDE).map(m => m.libelle)).toEqual(['SIRET (dans Paramètres)', 'Régime de TVA', 'Forme juridique']);
+      expect(champsManquantsPourValider(await identiteLue(a), FORMULAIRE_VIDE).map(m => m.libelle)).toEqual(['SIRET (dans Mon profil)', 'Régime de TVA', 'Forme juridique']);
     });
 
     it('le formulaire ne supprime que ce qu\'il renseigne : le message suit chaque manque, un à un', async () => {

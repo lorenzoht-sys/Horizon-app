@@ -1,8 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Loader, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Loader } from 'lucide-react';
 import PageWrapper from '../components/layout/PageWrapper';
+import { NavigationParametres } from './parametres/NavigationParametres';
 import { useProfilFacturation } from '../hooks/useProfilFacturation';
 import {
   PRESENTATIONS_FACTURE,
@@ -17,12 +18,11 @@ import {
 
 // Profil de facturation du praticien (facturation, étape 4) : les informations sans lesquelles
 // valider_facture refuse une facture (« Profil de facturation incomplet : … »), enfin modifiables
-// depuis l'application. Atteint depuis Paramètres (/settings), pas depuis la barre principale.
+// depuis l'application. Onglet « Facturation » des Paramètres.
 //
 // Lecture et écriture directes sous la RLS de `praticiens` (hook useProfilFacturation), aucune
-// route /api. L'identité (SIRET, nom, n° SAP, n° TVA, adresse professionnelle) reste éditée dans
-// Paramètres : elle est rappelée ici en lecture, avec ce qui manque, pour ne pas avoir deux
-// endroits qui écrivent les mêmes colonnes.
+// route /api. L'identité (SIRET, nom, n° SAP, n° TVA, adresse, logo) se saisit dans « Mon profil » ; son rappel en
+// lecture a disparu le 23/12/2026, les deux écrans étant devenus voisins. Ce qui manque est toujours signalé.
 //
 // Responsive (une colonne, pas de barre fixe en bas : la barre de navigation mobile y serait en
 // recouvrement), servi aussi sous 768 px, voir routesMobile.ts.
@@ -62,26 +62,6 @@ function Champ({ etiquette, requis, erreur, aide, children }: {
       {erreur && <p role="alert" className="text-red-500 text-xs mt-1">{erreur}</p>}
     </div>
   );
-}
-
-function LigneIdentite({ libelle, valeur, requis, alerte }: { libelle: string; valeur: string; requis?: boolean; alerte?: string | null }) {
-  const manque = requis && !valeur.trim();
-  return (
-    <li className="flex items-start justify-between gap-3 py-2 text-sm" data-testid={`identite-${libelle}`}>
-      <div className="min-w-0">
-        <div className="text-xs text-gray-400">{libelle}{requis && ' · requis pour valider'}</div>
-        <div className={manque ? 'text-amber-800 font-medium' : 'text-gray-800'}>{valeur.trim() || (manque ? 'À renseigner' : 'Non renseigné')}</div>
-        {alerte && <div className="text-xs text-amber-700 mt-0.5">{alerte}</div>}
-      </div>
-      {requis && (manque || alerte
-        ? <XCircle size={16} className="text-amber-600 flex-shrink-0 mt-1" aria-label="manquant" />
-        : <CheckCircle2 size={16} className="text-emerald-600 flex-shrink-0 mt-1" aria-label="renseigné" />)}
-    </li>
-  );
-}
-
-function adresseTexte(i: IdentiteProfil): string {
-  return [i.adresseRue, [i.adresseCodePostal, i.adresseVille].filter(s => s.trim()).join(' ')].filter(s => s.trim()).join(', ');
 }
 
 export default function ProfilFacturationPage() {
@@ -163,12 +143,13 @@ function Formulaire({ identite, initial, enregistrer }: {
   return (
     <PageWrapper>
       <div className="max-w-2xl">
-        <Link to="/settings" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-primary mb-4 transition-colors">
-          <ArrowLeft size={14} /> Paramètres
+        <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-primary mb-4 transition-colors">
+          <ArrowLeft size={14} /> Tableau de bord
         </Link>
-        <h1 className="font-heading font-bold text-2xl text-dark">Profil de facturation</h1>
-        <p className="text-sm text-gray-500 mt-1 mb-5">
-          Ces informations figurent sur vos factures. Tant que les éléments « requis pour valider » manquent, la validation d'une facture est refusée.
+        <h1 className="font-heading font-bold text-2xl text-dark mb-4">Paramètres</h1>
+        <NavigationParametres actif="facturation" modifie={modifie} />
+        <p className="text-sm text-gray-500 mb-5">
+          Votre nom, votre SIRET, votre adresse et votre logo viennent de <Link to="/settings" className="text-primary underline">Mon profil</Link>. Les informations ci-dessous figurent sur vos factures. Tant que les éléments « requis pour valider » manquent, la validation d'une facture est refusée.
         </p>
 
         {complet ? (
@@ -185,34 +166,19 @@ function Formulaire({ identite, initial, enregistrer }: {
             <div>
               <div className="font-semibold">Pour pouvoir valider une facture, il manque :</div>
               <ul className="list-disc pl-5 mt-1">
-                {manquants.map(m => <li key={m.libelle} data-testid="manque">{m.libelle}</li>)}
+                {manquants.map(m => <li key={m.libelle} data-testid="manque">{m.ou === 'parametres' ? <Link to="/settings" className="underline font-semibold">{m.libelle}</Link> : m.libelle}</li>)}
               </ul>
             </div>
           </div>
         )}
 
+        {alerteSiret && (
+          <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 mb-5 text-sm text-amber-900">
+            Votre SIRET semble incorrect. {alerteSiret} <Link to="/settings" className="underline font-semibold">Le corriger</Link>
+          </div>
+        )}
+
         <div className="space-y-5">
-          <Section titre="Identité (lecture)" aide={<>Modifiable dans <Link to="/settings" className="text-primary underline">Paramètres</Link>.</>}>
-            <ul className="divide-y divide-gray-50 -mt-2">
-              <LigneIdentite libelle="Nom" valeur={identite.nom} requis />
-              <LigneIdentite libelle="SIRET" valeur={identite.siret} requis alerte={alerteSiret} />
-              <LigneIdentite libelle="N° de déclaration SAP" valeur={identite.numeroSap} />
-              <LigneIdentite libelle="N° de TVA intracommunautaire" valeur={identite.numeroTva} />
-              <LigneIdentite libelle="Adresse professionnelle" valeur={adresseTexte(identite)} />
-            </ul>
-          </Section>
-
-          <Section titre="Logo (lecture)" aide={<>Le logo de vos PDF, modifiable dans <Link to="/settings" className="text-primary underline">Paramètres</Link>. Il est figé sur chaque facture au moment de sa validation : le changer ensuite ne modifie pas les factures déjà validées.</>}>
-            <div className="flex items-center gap-4" data-testid="logo-facture">
-              <div className="w-28 h-14 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
-                {identite.logo
-                  ? <img src={identite.logo} alt="Logo figurant sur les factures" className="w-full h-full object-contain p-1" />
-                  : <span className="text-xs text-gray-300">Aucun logo</span>}
-              </div>
-              <p className="text-sm text-gray-600">{identite.logo ? 'Ce logo figurera en haut à droite de vos prochaines factures.' : 'Vos factures sont émises sans logo.'}</p>
-            </div>
-          </Section>
-
           <Section titre="Forme juridique">
             <Champ etiquette="Forme juridique" requis erreur={erreurs.formeJuridique}
               aide="Entrepreneur individuel (micro-entrepreneur compris) : la mention « EI » est imprimée à côté de votre nom sur vos factures, comme la loi l'exige depuis 2022.">
@@ -274,7 +240,7 @@ function Formulaire({ identite, initial, enregistrer }: {
             </Champ>
           </Section>
 
-          <Section titre="Adresse de facturation" aide="Facultative si votre adresse professionnelle est renseignée dans Paramètres : c'est alors celle-ci qui figure sur les factures. Renseignez les trois champs, ou aucun.">
+          <Section titre="Adresse de facturation" aide="Facultative si votre adresse professionnelle est renseignée dans « Mon profil » : c'est alors celle-ci qui figure sur les factures. Renseignez les trois champs, ou aucun.">
             <Champ etiquette="Rue" erreur={erreurs.facturationRue}>
               <input name="profil-facturationRue" value={f.facturationRue} onChange={e => maj('facturationRue', e.target.value)}
                 placeholder={identite.adresseRue || '1 rue de la Paix'} className={classeChamp(erreurs.facturationRue)} />

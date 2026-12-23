@@ -152,7 +152,7 @@ describe('phraseManquesFacturation', () => {
 
   it('liste les manques et indique où saisir le SIRET', () => {
     expect(phraseManquesFacturation(['SIRET', 'adresse']))
-      .toBe('Il manque encore : SIRET, adresse. Le SIRET et le nom se renseignent dans « Paramètres ».');
+      .toBe('Il manque encore : SIRET, adresse. Le SIRET et le nom se renseignent dans « Mon profil ».');
     expect(phraseManquesFacturation(['régime de TVA'])).toBe('Il manque encore : régime de TVA.');
   });
 });

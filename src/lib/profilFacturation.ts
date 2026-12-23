@@ -40,7 +40,7 @@ export const SELECT_PROFIL_FACTURATION =
   'nom, siret, numero_sap, numero_tva, adresse_rue, adresse_code_postal, adresse_ville, ' +
   'regime_tva, taux_tva, agrement_sap, date_declaration_sap, mode_intervention, adresse_intervention, ' +
   'facturation_adresse_rue, facturation_code_postal, facturation_ville, iban, delai_paiement_jours, penalites_retard, ' +
-  'logo_praticien, presentation_facture, factures_proche_visibles, factures_visibles_beneficiaire, facturer_bilans, forme_juridique';
+  'presentation_facture, factures_proche_visibles, factures_visibles_beneficiaire, facturer_bilans, forme_juridique';
 
 /** Rappel d'identité, édité dans Paramètres. */
 export interface IdentiteProfil {
@@ -51,8 +51,6 @@ export interface IdentiteProfil {
   adresseRue: string;
   adresseCodePostal: string;
   adresseVille: string;
-  /** Logo de Paramètres (data URL PNG/JPEG, '' si aucun) : figé sur la facture à sa validation (PR 5). */
-  logo: string;
 }
 
 /** Valeurs du formulaire : toujours des chaînes (ou un booléen), « vide » = ''. */
@@ -110,7 +108,6 @@ export function lireIdentite(row: Brut | null): IdentiteProfil {
     nom: texte(row?.nom), siret: texte(row?.siret), numeroSap: texte(row?.numero_sap),
     numeroTva: texte(row?.numero_tva), adresseRue: texte(row?.adresse_rue),
     adresseCodePostal: texte(row?.adresse_code_postal), adresseVille: texte(row?.adresse_ville),
-    logo: /^data:image\/(png|jpe?g);base64,/.test(texte(row?.logo_praticien)) ? texte(row?.logo_praticien) : '',
   };
 }
 
@@ -246,9 +243,9 @@ export function champsManquantsPourValider(identite: IdentiteProfil, f: Formulai
   for (const m of profilFacturationManquant(profilApresEnregistrement(identite, f))) {
     if (m === 'régime de TVA') manques.push({ libelle: 'Régime de TVA', ou: 'ici', champ: 'regimeTva' });
     else if (m === 'forme juridique') manques.push({ libelle: 'Forme juridique', ou: 'ici', champ: 'formeJuridique' });
-    else if (m === 'SIRET') manques.push({ libelle: 'SIRET (dans Paramètres)', ou: 'parametres' });
-    else if (m === 'nom') manques.push({ libelle: 'Nom (dans Paramètres)', ou: 'parametres' });
-    else if (m === 'adresse') manques.push({ libelle: 'Adresse de facturation, ou adresse professionnelle dans Paramètres', ou: 'ici', champ: 'facturationRue' });
+    else if (m === 'SIRET') manques.push({ libelle: 'SIRET (dans Mon profil)', ou: 'parametres' });
+    else if (m === 'nom') manques.push({ libelle: 'Nom (dans Mon profil)', ou: 'parametres' });
+    else if (m === 'adresse') manques.push({ libelle: 'Adresse de facturation, ou adresse professionnelle dans Mon profil', ou: 'ici', champ: 'facturationRue' });
     else manques.push({ libelle: m, ou: 'parametres' });
   }
   if (f.regimeTva === 'assujetti' && f.tauxTva !== '5.5' && f.tauxTva !== '10') {

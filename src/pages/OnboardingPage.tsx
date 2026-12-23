@@ -327,7 +327,7 @@ export default function OnboardingPage({ onComplete }: Props) {
                             <div role="radiogroup" className="grid gap-2.5 sm:grid-cols-2">
                               <CarteChoix titre="Je ne facture pas la TVA" aide="Franchise en base (art. 293 B du CGI), le cas de la plupart des micro-entrepreneurs"
                                 choisi={r.tva === 'franchise_293B'} onClick={() => maj('tva', 'franchise_293B')} />
-                              <CarteChoix titre="Je facture la TVA" aide="Vous choisirez le taux dans « Profil de facturation »"
+                              <CarteChoix titre="Je facture la TVA" aide="Vous choisirez le taux dans « Paramètres › Facturation »"
                                 choisi={r.tva === 'a_voir'} onClick={() => maj('tva', 'a_voir')} />
                             </div>
                           </div>
@@ -437,7 +437,7 @@ function Fin({ prenom, r, bilan, onEntrer }: {
       </ul>
       {bilan.reste.length > 0 && (
         <p className="mt-4 text-left text-[13px] leading-relaxed text-ink-2">
-          Pour votre première facture, il restera {bilan.reste.join(' et ')} à indiquer dans « Profil de facturation ». Le guide vous y mènera.
+          Pour votre première facture, il restera {bilan.reste.join(' et ')} à indiquer dans « Paramètres › Facturation ». Le guide vous y mènera.
         </p>
       )}
       <button type="button" onClick={onEntrer} data-testid="onboarding-entrer"
