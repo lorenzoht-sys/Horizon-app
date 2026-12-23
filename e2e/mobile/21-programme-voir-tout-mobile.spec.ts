@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { skipUnlessPraticien, loginPraticien, ouvrirFicheParticipant, env } from '../helpers.js';
+import { clientAdminTest } from '../nettoyageTest.js';
 
 // Chantier « Programme — consultation complète depuis la fiche mobile » :
 // ParticipantProfile.tsx (route fusionnée /participant/:id) limitait
@@ -87,17 +88,16 @@ test.describe('Programme — "Voir tout" depuis la fiche mobile (390×844)', () 
       await page.goto(participantUrl);
       await page.waitForLoadState('networkidle');
 
-      await expect(page.getByText(titreProgramme)).toBeVisible();
-      await expect(page.getByText('· 5 exercices')).toBeVisible();
+      // La fiche montre tous les programmes actifs (23/12/2026) : celui du test est repéré par son titre.
+      const carte = page.getByTestId('programme-en-cours').filter({ hasText: titreProgramme });
+      await expect(carte).toBeVisible();
+      await expect(carte.getByText('· 5 exercices')).toBeVisible();
 
-      // Aperçu par défaut : pas plus de 4 lignes, bouton "Voir tout" présent.
-      const boutonVoirTout = page.getByRole('button', { name: /Voir tout \(5\)/ });
-      await expect(boutonVoirTout).toBeVisible();
-
-      await boutonVoirTout.click();
-      await expect(page.getByRole('button', { name: 'Réduire' })).toBeVisible();
+      // Aperçu : pas tous les exercices, bouton « Voir tout » présent.
+      await carte.getByRole('button', { name: /Voir tout \(5\)/ }).click();
+      await expect(carte.getByRole('button', { name: 'Réduire' })).toBeVisible();
       for (const nom of nomsExercices) {
-        await expect(page.getByText(nom, { exact: true }).first()).toBeVisible();
+        await expect(carte.getByText(nom, { exact: true }).first()).toBeVisible();
       }
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -105,24 +105,11 @@ test.describe('Programme — "Voir tout" depuis la fiche mobile (390×844)', () 
 
       await page.screenshot({ path: 'programme-voir-tout-390.png', fullPage: false });
     } finally {
-      // ── Nettoyage : supprime le programme de test ──────────────────────
-      await page.setViewportSize({ width: 390, height: 844 }).catch(() => {});
-      await page.goto(participantUrl).catch(() => {});
-      await page.waitForLoadState('networkidle').catch(() => {});
-      const titreVisible = await page.getByText(titreProgramme).isVisible().catch(() => false);
-      if (titreVisible) {
-        // `exact: true` : sans lui, ce sélecteur matchait aussi "Supprimer
-        // ce bilan" (fiche de Julien, section Historique bilans — texte
-        // "Supprimer" en sous-chaîne), une correspondance en trop qui
-        // décalait `nth(1)` vers le mauvais bouton et bloquait le clic
-        // suivant jusqu'au timeout par défaut de Playwright. Deux boutons
-        // "Supprimer" (exact) existent une fois la modale ouverte : celui
-        // de la carte (déjà présent) et celui de la confirmation.
-        const boutonsSupprimer = page.getByRole('button', { name: 'Supprimer', exact: true });
-        await boutonsSupprimer.first().click().catch(() => {});
-        await expect(boutonsSupprimer).toHaveCount(2, { timeout: 10000 }).catch(() => {});
-        await boutonsSupprimer.nth(1).click().catch(() => {});
-        await page.getByText('Supprimer le programme ?').waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+      // ── Nettoyage : CE programme seulement (bénéficiaire partagé), par son titre horodaté ──
+      const admin = clientAdminTest();
+      if (admin) {
+        const { data } = await admin.from('programmes').select('id').eq('titre', titreProgramme).limit(1);
+        if (data?.[0]?.id) await admin.from('programmes').delete().eq('id', data[0].id);
       }
     }
   });

@@ -46,8 +46,11 @@ function buildEvolution(ancien: Bilan, recent: Bilan): string {
   return lines.join('\n') || 'Données insuffisantes pour calculer une évolution';
 }
 
-function buildProgrammeText(programme: ProgrammeV2 | null): string {
-  if (!programme) return 'Aucun programme actif';
+function buildProgrammesText(programmes: readonly ProgrammeV2[]): string {
+  return programmes.map(buildProgrammeText).join('\n\n') || 'Aucun programme actif';
+}
+
+function buildProgrammeText(programme: ProgrammeV2): string {
   const exercices = programme.seances.flatMap(s => s.exercices.map(e => e.nom));
   return [
     `Titre : ${programme.nom}`,
@@ -69,7 +72,7 @@ interface ApercuDonneesPatient {
 export function analyserDonneesDisponibles(
   patient: Participant,
   contratActif: Contrat | null,
-  programmeActif: ProgrammeV2 | null,
+  programmes: readonly ProgrammeV2[],
   progression?: ProgressionContrat,
 ): ApercuDonneesPatient {
   const sortedBilans = [...patient.bilans].sort((a, b) => b.date.localeCompare(a.date));
@@ -80,7 +83,7 @@ export function analyserDonneesDisponibles(
   const avertissements: string[] = [];
   if (sortedBilans.length === 0) avertissements.push('Aucun bilan enregistré — le compte rendu sera incomplet.');
   if (!contratActif) avertissements.push('Aucun contrat de suivi actif — assiduité et organisation des séances non disponibles.');
-  if (!programmeActif) avertissements.push('Aucun programme d\'exercices actif.');
+  if (programmes.length === 0) avertissements.push('Aucun programme d\'exercices actif.');
   if (!aObjectifs) avertissements.push('Aucun objectif renseigné pour ce bénéficiaire.');
 
   return {
@@ -89,7 +92,7 @@ export function analyserDonneesDisponibles(
     aProgression: sortedBilans.length >= 2,
     nbSeancesRealisees: contratActif && progression ? progression.realisees : null,
     aObjectifs,
-    aProgrammeActif: !!programmeActif,
+    aProgrammeActif: programmes.length > 0,
     avertissements,
   };
 }
@@ -97,7 +100,7 @@ export function analyserDonneesDisponibles(
 function buildDonneesPatientText(
   patient: ParticipantIA,
   contratActif: Contrat | null,
-  programmeActif: ProgrammeV2 | null,
+  programmes: readonly ProgrammeV2[],
   progression?: ProgressionContrat,
 ): string {
   const sortedBilans = [...patient.bilans].sort((a, b) => b.date.localeCompare(a.date));
@@ -131,7 +134,7 @@ OBJECTIFS
 ${objectifs}
 
 PROGRAMME EN COURS
-${buildProgrammeText(programmeActif)}`;
+${buildProgrammesText(programmes)}`;
 }
 
 const REGLES_STRICTES = `RÈGLES STRICTES :
@@ -155,18 +158,18 @@ export function buildChampsAcroFormPrompt(opts: {
   patient: Participant;
   structure: Structure;
   contratActif: Contrat | null;
-  programmeActif: ProgrammeV2 | null;
+  programmes: readonly ProgrammeV2[];
   /** Comptée dans l'agenda (src/lib/progressionContrat.ts) ; absente : « non disponible ». */
   progression?: ProgressionContrat;
 }): string {
-  const { champs, patient, structure, contratActif, programmeActif, progression } = opts;
+  const { champs, patient, structure, contratActif, programmes, progression } = opts;
   const listeChamps = champs.map(c => `- "${c.nom}" (${libelleTypeChamp(c)})`).join('\n');
   // Titres de programmes générés avant la pseudonymisation : ils peuvent
   // porter le prénom (« Programme Équilibre Jeanne »).
   const identite = identiteDe(patient);
-  const programmeMasque = programmeActif
-    ? { ...programmeActif, nom: masquerIdentiteConnue(programmeActif.nom, identite), objectif: masquerIdentiteConnue(programmeActif.objectif ?? '', identite) }
-    : null;
+  const programmesMasques = programmes.map(p => ({
+    ...p, nom: masquerIdentiteConnue(p.nom, identite), objectif: masquerIdentiteConnue(p.objectif ?? '', identite),
+  }));
 
   return `Tu es l'assistant d'un enseignant en Activité Physique Adaptée (APA) qui exerce en libéral et intervient auprès de structures (EHPAD, centres, associations).
 
@@ -187,5 +190,5 @@ ${listeChamps}
 ═══════════════════════════════════════
 DONNÉES DU PATIENT
 ═══════════════════════════════════════
-${buildDonneesPatientText(versParticipantIA(patient), contratActif, programmeMasque, progression)}`;
+${buildDonneesPatientText(versParticipantIA(patient), contratActif, programmesMasques, progression)}`;
 }

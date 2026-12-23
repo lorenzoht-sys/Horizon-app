@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Document, Page, View, Text, Image, StyleSheet } from '@react-pdf/renderer';
 import type { ReactNode } from 'react';
 import type { Participant, Bilan, Contrat, ProgrammeV2 } from '../../types';
@@ -65,7 +66,8 @@ export interface DossierPDFData {
   participant: Participant;
   bilans: Bilan[];
   contratActif: Contrat | null;
-  programmeActif: ProgrammeV2 | null;
+  /** Tous les programmes actifs, comme dans l'espace du bénéficiaire. */
+  programmes: ProgrammeV2[];
   compteRendus: CompteRenduSeance[];
   /**
    * Cours collectifs de CE bénéficiaire (une participation chacun). Optionnel : la carte santé du
@@ -306,10 +308,9 @@ function DossierHeader({
 // ── Composant principal ───────────────────────────────────────────────────────
 
 export default function DossierPDF({
-  participant, bilans, contratActif, programmeActif, compteRendus, coursRealises, progression, settings, mode,
+  participant, bilans, contratActif, programmes, compteRendus, coursRealises, progression, settings, mode,
 }: DossierPDFProps) {
   const isPraticien = mode === 'praticien';
-  const nombreExercicesProgramme = programmeActif?.seances.reduce((total, s) => total + s.exercices.length, 0) ?? 0;
   const sortedBilans = [...bilans].sort((a, b) => a.date.localeCompare(b.date));
   const bilanInitial = participant.bilans.find(b => b.type === 'initial') ?? null;
   const dernierBilan = sortedBilans[sortedBilans.length - 1] ?? null;
@@ -544,7 +545,7 @@ export default function DossierPDF({
         )}
 
         {/* ── SUIVI & CONTRAT (praticien uniquement) ── */}
-        {isPraticien && (contratActif || programmeActif) && (
+        {isPraticien && (contratActif || programmes.length > 0) && (
           <Card title="Suivi APA en cours" wrap={false}>
             <Row label="Praticien APA" value={praticienNom} />
             <Row label="Qualification" value={settings.titre} />
@@ -559,13 +560,13 @@ export default function DossierPDF({
                 )}
               </>
             )}
-            {programmeActif && (
-              <>
-                <Row label="Programme actif" value={programmeActif.nom} />
-                <Row label="Objectif programme" value={programmeActif.objectif ?? ''} />
-                <Row label="Exercices" value={`${nombreExercicesProgramme} exercice(s)`} />
-              </>
-            )}
+            {programmes.map(p => (
+              <Fragment key={p.id}>
+                <Row label="Programme actif" value={p.nom} />
+                <Row label="Objectif programme" value={p.objectif ?? ''} />
+                <Row label="Exercices" value={`${p.seances.reduce((total, s) => total + s.exercices.length, 0)} exercice(s)`} />
+              </Fragment>
+            ))}
           </Card>
         )}
 

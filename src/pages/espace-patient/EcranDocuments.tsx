@@ -73,10 +73,10 @@ function SectionFactures({ factures, token, avecMarge }: { factures: FacturePati
   );
 }
 
-export function EcranDocuments({ bilans, participant, programmeActif, documentsPatient, factures, token }: {
+export function EcranDocuments({ bilans, participant, programmes, documentsPatient, factures, token }: {
   bilans: Bilan[];
   participant: Participant;
-  programmeActif: ProgrammeV2 | null;
+  programmes: ProgrammeV2[];
   documentsPatient: { id: string; titre: string; contenu: string; date_creation: string }[];
   factures: FacturePatient[];
   token: string;
@@ -108,7 +108,7 @@ export function EcranDocuments({ bilans, participant, programmeActif, documentsP
           participant,
           bilans: [...bilans].sort((a, b) => a.date.localeCompare(b.date)),
           contratActif: null,
-          programmeActif,
+          programmes,
           compteRendus: [],
           settings,
         },
