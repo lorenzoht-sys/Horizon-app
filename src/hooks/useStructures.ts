@@ -67,15 +67,13 @@ export function useStructures() {
     contactNom?: string;
     contactEmail: string;
     contactTelephone?: string;
-    tarifSeance?: number;
-    frequenceFacturation?: Structure['frequenceFacturation'];
   }): Promise<Structure | null> {
     if (!praticienId) {
       console.error('[useStructures] pas de supabase ou praticienId:', { supabase: true, praticienId });
       return null;
     }
     const row = {
-      ...structureToDb({ ...data, tarifSeance: data.tarifSeance ?? 45 }),
+      ...structureToDb(data),
       id: uuidv4(),
       praticien_id: praticienId,
       token_acces: genToken(),  // généré côté client, pas de dépendance pgcrypto
@@ -111,7 +109,10 @@ export function useStructures() {
     const erreur = erreurEcriture(await supabase.from('structures').delete().eq('id', id).select('id'));
     if (erreur) {
       console.error('Erreur suppression structure:', erreur.message);
-      toast.error('La structure n’a pas pu être supprimée. Réessayez.');
+      // 23503 : contrats.payeur_structure_id (20261228100000). Une structure qui paie ne disparaît pas en silence.
+      toast.error(erreur.code === '23503'
+        ? 'Cette structure paie au moins un contrat : changez d’abord le payeur dans le contrat.'
+        : 'La structure n’a pas pu être supprimée. Réessayez.');
       return false;
     }
     setStructures(prev => prev.filter(s => s.id !== id));

@@ -395,7 +395,7 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
             )}
 
             <SectionTarifContrat contratId={contrat.id} dateDebutContrat={contrat.dateDebut} />
-            <SectionPayeurContrat contratId={contrat.id} />
+            <SectionPayeurContrat contratId={contrat.id} structureRattachee={participant.structureId} />
 
             {/* Point A : un contrat peut s'écarter du choix du profil de facturation (ex. une structure
                 qui veut une ligne par mois). Figé sur chaque facture à sa validation (20261028100000). */}

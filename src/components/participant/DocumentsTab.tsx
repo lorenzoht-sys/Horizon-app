@@ -68,7 +68,7 @@ export default function DocumentsTab({ participantId }: { participantId: string 
                       <span className="font-normal text-gray-500"> · {libellePeriode(f.periode)}</span>
                     </p>
                     <p className="text-[12px] text-gray-500 m-0 mt-0.5">
-                      Émise le {formaterDate(f.dateEmission)} · {formaterEuro(f.total)}{f.payeurProche ? ' · payée par un proche' : ''}
+                      Émise le {formaterDate(f.dateEmission)} · {formaterEuro(f.total)}{f.payeurProche ? ' · payée par un proche' : f.payeurStructure ? ' · payée par une structure' : ''}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">

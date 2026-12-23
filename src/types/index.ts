@@ -752,7 +752,6 @@ export interface Participant {
 // ── STRUCTURES ────────────────────────────────────────────────────────────────
 
 export type TypeStructure = 'ehpad' | 'centre' | 'association' | 'entreprise' | 'autre';
-export type FrequenceFacturation = 'mensuelle' | 'bimensuelle' | 'a_la_seance';
 
 export interface Structure {
   id: string;
@@ -765,8 +764,6 @@ export interface Structure {
   contactTelephone?: string;
   tokenAcces: string;
   expiresAt?: string | null;   // null = token émis avant [F-04], sans expiration
-  tarifSeance: number;
-  frequenceFacturation: FrequenceFacturation;
   actif: boolean;
   createdAt: string;
 }

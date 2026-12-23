@@ -667,8 +667,6 @@ export function dbToStructure(row: any): Structure {
     contactTelephone: row.contact_telephone ?? undefined,
     tokenAcces: row.token_acces,
     expiresAt: row.expires_at ?? null,
-    tarifSeance: Number(row.tarif_seance ?? 45),
-    frequenceFacturation: row.frequence_facturation ?? 'mensuelle',
     actif: row.actif ?? true,
     createdAt: row.created_at ?? '',
   };
@@ -684,8 +682,6 @@ export function structureToDb(s: Partial<Structure> & { nom: string; contactEmai
     contact_nom: s.contactNom ?? null,
     contact_email: s.contactEmail,
     contact_telephone: s.contactTelephone ?? null,
-    tarif_seance: s.tarifSeance ?? 45,
-    frequence_facturation: s.frequenceFacturation ?? 'mensuelle',
     actif: s.actif ?? true,
   };
 }
@@ -704,8 +700,6 @@ export function structureMiseAJourToDb(s: Partial<Omit<Structure, 'id' | 'pratic
   if ('contactNom' in s) colonnes.contact_nom = s.contactNom ?? null;
   if ('contactEmail' in s) colonnes.contact_email = s.contactEmail;
   if ('contactTelephone' in s) colonnes.contact_telephone = s.contactTelephone ?? null;
-  if ('tarifSeance' in s) colonnes.tarif_seance = s.tarifSeance ?? 45;
-  if ('frequenceFacturation' in s) colonnes.frequence_facturation = s.frequenceFacturation ?? 'mensuelle';
   if ('actif' in s) colonnes.actif = s.actif ?? true;
   return colonnes;
 }

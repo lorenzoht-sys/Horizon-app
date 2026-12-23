@@ -207,6 +207,6 @@ export function reponsesDepuisFiche(ligne: Record<string, unknown> | null, prati
   r.societe = s('societe');
   r.siret = s('siret');
   if (ligne.forme_juridique === 'ei' || ligne.forme_juridique === 'societe') r.statut = ligne.forme_juridique;
-  if (ligne.regime_tva === 'assujetti') r.tva = 'a_voir';
+  if (ligne.regime_tva === 'assujetti' || ligne.regime_tva === 'exonere') r.tva = 'a_voir';
   return r;
 }

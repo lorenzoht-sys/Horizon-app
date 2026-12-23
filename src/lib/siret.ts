@@ -41,6 +41,11 @@ export function normaliserSiret(saisie: string): string {
   return (saisie ?? '').replace(/\s/g, '');
 }
 
+/** « 732 829 320 00074 », pour l'affichage. */
+export function formaterSiret(siret: string): string {
+  return normaliserSiret(siret).replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, '$1 $2 $3 $4');
+}
+
 /**
  * Cle de Luhn sur les 14 chiffres.
  *

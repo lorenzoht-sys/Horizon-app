@@ -1,10 +1,11 @@
-// Payeur d'un contrat (point E, étape E1) : le bénéficiaire lui-même, ou un proche dont les coordonnées
-// figurent sur la facture et reçoivent l'e-mail d'envoi. Depuis le 2026-12-01 (migration 20261201130000),
+// Payeur d'un contrat (point E, étape E1) : le bénéficiaire lui-même, un proche dont les coordonnées
+// figurent sur la facture et reçoivent l'e-mail d'envoi, ou une structure (2026-12-23, 20261228100000), dont la
+// fiche porte l'adresse et l'e-mail de facturation (src/lib/facturationStructure.ts). Depuis le 2026-12-01 (migration 20261201130000),
 // le même formulaire porte le règlement du contrat (facture, relevé d'une structure, CESU déclaratif ;
 // src/lib/reglementContrat.ts).
 // Logique pure, testée (payeurContrat.test.ts).
 //
-// Colonnes et contraintes déjà en base (migration 20261006100000) : payeur_type ∈ {beneficiaire, proche} ;
+// Colonnes et contraintes déjà en base (migration 20261006100000) : payeur_type ∈ {beneficiaire, proche, structure} ;
 // un proche exige nom, adresse et e-mail ; e-mail au format ^[^@\s]+@[^@\s]+\.[^@\s]+$. Ces contrôles
 // évitent un aller-retour ; la base reste seule juge.
 //
@@ -14,9 +15,9 @@
 
 import { lireReglement, sansFacture, type Reglement } from './reglementContrat';
 
-export type TypePayeur = 'beneficiaire' | 'proche';
+export type TypePayeur = 'beneficiaire' | 'proche' | 'structure';
 
-export const SELECT_PAYEUR = 'payeur_type, payeur_nom, payeur_adresse, payeur_email, reglement';
+export const SELECT_PAYEUR = 'payeur_type, payeur_nom, payeur_adresse, payeur_email, payeur_structure_id, reglement';
 
 export interface FormulairePayeur {
   type: TypePayeur;
@@ -24,20 +25,23 @@ export interface FormulairePayeur {
   /** Adresse postale complète, sur plusieurs lignes (le PDF garde les retours à la ligne). */
   adresse: string;
   email: string;
+  /** Structure payeuse ; '' pour un autre payeur. Un choix, jamais déduit du rattachement du bénéficiaire. */
+  structureId: string;
   /** « facture » par défaut ; sans facture, le payeur n'a pas d'objet. */
   reglement: Reglement;
 }
 
-export type ErreursPayeur = Partial<Record<'nom' | 'adresse' | 'email', string>>;
+export type ErreursPayeur = Partial<Record<'nom' | 'adresse' | 'email' | 'structureId', string>>;
 
 const texte = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 export function lirePayeur(row: Record<string, unknown> | null): FormulairePayeur {
   return {
-    type: row?.payeur_type === 'proche' ? 'proche' : 'beneficiaire',
+    type: row?.payeur_type === 'proche' || row?.payeur_type === 'structure' ? row.payeur_type : 'beneficiaire',
     nom: texte(row?.payeur_nom),
     adresse: texte(row?.payeur_adresse),
     email: texte(row?.payeur_email),
+    structureId: texte(row?.payeur_structure_id),
     reglement: lireReglement(row?.reglement),
   };
 }
@@ -45,7 +49,9 @@ export function lirePayeur(row: Record<string, unknown> | null): FormulairePayeu
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export function validerPayeur(f: FormulairePayeur): ErreursPayeur {
-  if (f.type !== 'proche' || sansFacture(f.reglement)) return {};
+  if (sansFacture(f.reglement)) return {};
+  if (f.type === 'structure') return f.structureId ? {} : { structureId: 'Choisissez la structure qui paie' };
+  if (f.type !== 'proche') return {};
   const e: ErreursPayeur = {};
   if (!f.nom.trim()) e.nom = 'Nom du proche requis';
   if (!f.adresse.trim()) e.adresse = 'Adresse du proche requise : elle figure sur la facture';
@@ -61,15 +67,17 @@ export function validerPayeur(f: FormulairePayeur): ErreursPayeur {
  */
 export function payeurVersMiseAJour(f: FormulairePayeur): Record<string, string | null> {
   const reglement = { reglement: f.reglement };
-  const beneficiaire = { payeur_type: 'beneficiaire', payeur_nom: null, payeur_adresse: null, payeur_email: null };
+  const beneficiaire = { payeur_type: 'beneficiaire', payeur_nom: null, payeur_adresse: null, payeur_email: null, payeur_structure_id: null };
+  if (f.type === 'structure' && !sansFacture(f.reglement)) return { ...beneficiaire, payeur_type: 'structure', payeur_structure_id: f.structureId, ...reglement };
   if (f.type !== 'proche' || sansFacture(f.reglement)) return { ...beneficiaire, ...reglement };
   const adresse = f.adresse.split(/\r?\n/).map(l => l.trim()).filter(Boolean).join('\n');
-  return { payeur_type: 'proche', payeur_nom: f.nom.trim(), payeur_adresse: adresse, payeur_email: f.email.trim(), ...reglement };
+  return { payeur_type: 'proche', payeur_nom: f.nom.trim(), payeur_adresse: adresse, payeur_email: f.email.trim(), payeur_structure_id: null, ...reglement };
 }
 
 /** Message de la base rendu lisible (noms de contraintes de 20261006100000). */
 export function messagePayeurLisible(message: string): string {
   if (/contrats_proche_requiert_coordonnees/.test(message)) return 'Un proche payeur exige un nom, une adresse et un e-mail.';
+  if (/contrats_structure_payeuse_coherente|Structure payeuse introuvable/.test(message)) return 'Choisissez une de vos structures comme payeur.';
   if (/contrats_payeur_email_format/.test(message)) return 'Adresse e-mail invalide.';
   if (/contrats_payeur_type_valide/.test(message)) return 'Type de payeur invalide.';
   if (/contrats_reglement_valide/.test(message)) return 'Règlement invalide.';
@@ -77,6 +85,7 @@ export function messagePayeurLisible(message: string): string {
 }
 
 /** Résumé d'une ligne pour l'affichage replié. */
-export function resumePayeur(f: FormulairePayeur): string {
+export function resumePayeur(f: FormulairePayeur, nomStructure = 'Une structure'): string {
+  if (f.type === 'structure') return nomStructure;
   return f.type === 'proche' ? `${f.nom.trim() || 'Proche'} (proche) · ${f.email.trim()}` : 'Le bénéficiaire';
 }

@@ -918,7 +918,8 @@ decrire('Contrats : mode de facturation et payeur', () => {
       await refus(c, `UPDATE public.contrats SET payeur_type = 'proche' WHERE id = $1`, [ct.contratId], /contrats_proche_requiert_coordonnees/);
       await refus(c, `UPDATE public.contrats SET payeur_type = 'proche', payeur_nom = 'P', payeur_adresse = '  ', payeur_email = 'p@x.test' WHERE id = $1`, [ct.contratId], /contrats_proche_requiert_coordonnees/);
       await refus(c, `UPDATE public.contrats SET payeur_type = 'proche', payeur_nom = 'P', payeur_adresse = 'A', payeur_email = 'pas-un-email' WHERE id = $1`, [ct.contratId], /contrats_payeur_email_format/);
-      await refus(c, `UPDATE public.contrats SET payeur_type = 'structure' WHERE id = $1`, [ct.contratId], /contrats_payeur_type_valide/);
+      await refus(c, `UPDATE public.contrats SET payeur_type = 'inconnu' WHERE id = $1`, [ct.contratId], /contrats_payeur_type_valide/);
+      await refus(c, `UPDATE public.contrats SET payeur_type = 'structure' WHERE id = $1`, [ct.contratId], /contrats_structure_payeuse_coherente/);
       await c.query(`UPDATE public.contrats SET payeur_type = 'proche', payeur_nom = 'P', payeur_adresse = 'A', payeur_email = 'p@x.test' WHERE id = $1`, [ct.contratId]);
     });
   });

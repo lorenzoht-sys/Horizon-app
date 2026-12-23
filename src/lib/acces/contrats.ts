@@ -1,4 +1,4 @@
-// Table `contrats` : payeur d'un contrat (bénéficiaire ou proche), statuts de ses séances.
+// Table `contrats` : payeur d'un contrat (bénéficiaire, proche ou structure), statuts de ses séances.
 import { supabase } from '../supabase';
 import { SELECT_PAYEUR } from '../payeurContrat';
 

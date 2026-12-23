@@ -14,7 +14,7 @@ describe('lireFactureDocument', () => {
   it('lit une facture adressée au bénéficiaire', () => {
     expect(lireFactureDocument(brut())).toEqual({
       id: 'f1', type: 'facture', numero: '2026-0007', periode: '2026-09-01', dateEmission: '2026-10-02',
-      total: 110, statut: 'validee', pdfPath: 'p/2026-0007.pdf', payeurProche: false,
+      total: 110, statut: 'validee', pdfPath: 'p/2026-0007.pdf', payeurProche: false, payeurStructure: false,
     });
   });
   it('payeur proche lu dans le snapshot ; snapshot absent = bénéficiaire ; PDF absent = null', () => {
@@ -26,7 +26,7 @@ describe('lireFactureDocument', () => {
 });
 
 describe('visibleParBeneficiaire (même règle que documents_du_beneficiaire)', () => {
-  const f = (o: Partial<FactureDocument> = {}) => ({ statut: 'validee', numero: '2026-0007', payeurProche: false, ...o });
+  const f = (o: Partial<FactureDocument> = {}) => ({ statut: 'validee', numero: '2026-0007', payeurProche: false, payeurStructure: false, ...o });
   it('adressée au bénéficiaire : toujours visible, quel que soit le réglage', () => {
     expect(visibleParBeneficiaire(f(), true)).toBe(true);
     expect(visibleParBeneficiaire(f(), false)).toBe(true);
@@ -34,6 +34,10 @@ describe('visibleParBeneficiaire (même règle que documents_du_beneficiaire)', 
   it('payée par un proche : visible seulement si le réglage est à oui', () => {
     expect(visibleParBeneficiaire(f({ payeurProche: true }), true)).toBe(true);
     expect(visibleParBeneficiaire(f({ payeurProche: true }), false)).toBe(false);
+  });
+  it('payée par une structure : jamais visible, même tous réglages à oui', () => {
+    expect(lireFactureDocument(brut({ snapshot_destinataire: { role: 'structure' } })).payeurStructure).toBe(true);
+    expect(visibleParBeneficiaire(f({ payeurStructure: true }), true, true)).toBe(false);
   });
   it('factures masquées dans l\'espace (2026-12-03) : aucune n\'est visible, quel que soit le payeur', () => {
     expect(visibleParBeneficiaire(f(), true, false)).toBe(false);
