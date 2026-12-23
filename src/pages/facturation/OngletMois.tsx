@@ -4,6 +4,7 @@ import { Activity, Banknote, CalendarX2, CheckCircle2, FileText, Hourglass, Spar
 import { DialogueConfirmation } from '../../components/ui/DialogueConfirmation';
 import { FenetreBrouillon } from '../../components/factures/FenetreBrouillon';
 import { useReleveMois } from '../../hooks/useReleveMois';
+import { dePrenom } from '../../lib/elision';
 import { ajouterMois, libelleMois } from '../../lib/chiffreAffaires';
 import { formaterEuro } from '../../lib/facturesAValider';
 import {
@@ -143,7 +144,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
       {erreur && <div role="alert" className="rounded-[20px] bg-[#FEF0EF] p-4 text-sm text-[#B42318]">Impossible de charger le mois : {erreur}</div>}
 
       {!chargement && (
-        <Bandeau testid="etat-du-mois" icone={Sparkles} surtitre={`Votre mois de ${libelleMois(mois)}`}
+        <Bandeau testid="etat-du-mois" icone={Sparkles} surtitre={`Votre mois ${dePrenom(libelleMois(mois))}`}
           titre={!termine ? (
             <>Mois en cours : {formaterEuro(t.realise)} réalisés à ce jour.<span className="block text-[15px] font-normal text-[#3D4C5A] mt-1">
               La facturation s'ouvre le 1er {libelleMois(ajouterMois(mois, 1)).replace(/ \d+$/, '')}, une fois toutes les séances passées.</span></>
@@ -165,7 +166,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
             </button>
           ) : undefined}>
           {termine && lignes.length > 0 && (
-            <EtapesMois faites={[aConfirmer.length === 0 && sansTarif.length === 0, nbAFacturer === 0, enAttente.length === 0]} />
+            <EtapesMois faites={[aConfirmer.length === 0 && sansTarif.length === 0 && avant.sansAdresse.length === 0, nbAFacturer === 0, nbAFacturer === 0 && enAttente.length === 0]} />
           )}
         </Bandeau>
       )}

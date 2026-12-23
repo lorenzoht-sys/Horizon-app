@@ -84,7 +84,7 @@ decrire('Génération mensuelle contre la vraie base (RPC service_role via Postg
     // Le 1er du mois (le mois devient validable), il notifie une fois pour ce brouillon existant.
     await genererBrouillonsDuMois(serviceClient, mois.periode, { envoyerAlerte: alerte, notifierBrouillonsExistants: true });
     expect(appelsPourCePraticien()).toHaveLength(1);
-    expect(appelsPourCePraticien()[0][2]).toMatchObject({ corps: expect.stringMatching(/^1 facture à valider pour /), url: '/factures/a-valider' });
+    expect(appelsPourCePraticien()[0][2]).toMatchObject({ corps: expect.stringMatching(/^1 facture à valider pour /), url: '/factures/mois' });
   });
 
   it('filet de sécurité : des séances qui ont contourné le trigger (import en masse) → le cron crée le brouillon, une seule fois (base réelle)', async () => {
