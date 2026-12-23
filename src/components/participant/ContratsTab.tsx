@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { format, addDays } from 'date-fns';
-import { useContrats } from '../../hooks/useContrats';
-import { useAgenda } from '../../hooks/useAgenda';
+import type { useContrats } from '../../hooks/useContrats';
+import type { useAgenda } from '../../hooks/useAgenda';
 import { Plus, PauseCircle, XCircle, RefreshCw, FileText, Pencil, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Contrat, Participant, Seance } from '../../types';
@@ -14,11 +14,12 @@ import SectionPayeurContrat from './SectionPayeurContrat';
 import { evaluerReprise, calculerSeancesReprise, rythmeReelDuContrat } from '../../utils/repriseContrat';
 import { ChevauchementError } from '../../utils/horaires';
 import { aujourdhui } from '../../lib/dates';
-import { getAuthHeader } from '../../lib/supabase';
+import { supprimerSeancesPlanifiees } from '../../lib/acces/seancesPlanifiees';
 import { PRESENTATIONS_FACTURE } from '../../lib/profilFacturation';
 import { libelleProgression, progressionContrat } from '../../lib/progressionContrat';
 import { agendaIncomplet, suiviContrat } from '../../lib/suiviContrat';
 import ModalPlacerSeances from './ModalPlacerSeances';
+import ModalChangerRythme from './ModalChangerRythme';
 
 const STATUT_BADGE: Record<string, { label: string; class: string }> = {
   actif:    { label: 'Actif',    class: 'bg-green-100 text-green-700' },
@@ -210,18 +211,23 @@ function labelFrequence(contrat: Contrat): string {
 
 interface Props {
   participant: Participant;
+  // Mêmes données que le reste de la fiche (23/12/2026) : l'onglet lisait les siennes, et le résumé « Suivi en
+  // cours » gardait l'ancien nombre de séances après un ajout ou un retrait fait ici.
+  contratsFiche: ReturnType<typeof useContrats>;
+  agenda: ReturnType<typeof useAgenda>;
 }
 
-export default function ContratsTab({ participant }: Props) {
+export default function ContratsTab({ participant, contratsFiche, agenda }: Props) {
   const participantId = participant.id;
-  const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, prolongerContrat, modifierDateFin, modifierPresentationFacture, supprimerContrat } = useContrats();
-  const { seances, seancesChargees, bulkCreerSeances, retirerPlanifieesLocales } = useAgenda();
+  const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, prolongerContrat, modifierDateFin, modifierPresentationFacture, changerRythme, supprimerContrat } = contratsFiche;
+  const { seances, seancesChargees, bulkCreerSeances, retirerPlanifiees, detacherDuContrat, retirerPlanifieesLocales } = agenda;
   const [modalPDF, setModalPDF] = useState<Contrat | null>(null);
   const [modalProlonger, setModalProlonger] = useState<Contrat | null>(null);
   const [aPlacer, setAPlacer] = useState<Contrat | null>(null);
+  const [aChanger, setAChanger] = useState<Contrat | null>(null);
   const [modalDateFin, setModalDateFin] = useState<Contrat | null>(null);
   const [modalPause, setModalPause] = useState<Contrat | null>(null);
-  const [confirmSuppr, setConfirmSuppr] = useState<{ contratId: string; nbSeances: number } | null>(null);
+  const [confirmSuppr, setConfirmSuppr] = useState<{ contratId: string; futures: string[]; nbRealisees: number } | null>(null);
   const [supprimant, setSupprimant] = useState(false);
   const [confirmTerminer, setConfirmTerminer] = useState<{ contratId: string; nbSeances: number } | null>(null);
   const [terminant, setTerminant] = useState(false);
@@ -345,23 +351,11 @@ export default function ContratsTab({ participant }: Props) {
     if (seancesASupprimer.length > 0) {
       const dateMinSuppression = format(addDays(new Date(nouvelleDateFin + 'T12:00'), 1), 'yyyy-MM-dd');
       try {
-        const authHeader = await getAuthHeader();
-        const r = await fetch('/api/seances/supprimer-planifiees', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...authHeader },
-          body: JSON.stringify({
-            contratIds: [contrat.id],
-            dateMin: dateMinSuppression,
-            raison: 'fin_de_contrat',
-            participantId: contrat.participantId,
-          }),
-        });
-        const body = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(body.error ?? 'Erreur suppression séances');
+        const supprimees = await supprimerSeancesPlanifiees({ contratId: contrat.id, dateMin: dateMinSuppression, raison: 'fin_de_contrat', participantId: contrat.participantId });
         retirerPlanifieesLocales([contrat.id], dateMinSuppression);
         const ok = await modifierDateFin(contrat.id, nouvelleDateFin);
         if (!ok) { setModalDateFin(null); return; }
-        toast.success(`Date de fin modifiée — ${body.supprimees ?? seancesASupprimer.length} séance${(body.supprimees ?? seancesASupprimer.length) > 1 ? 's' : ''} supprimée${(body.supprimees ?? seancesASupprimer.length) > 1 ? 's' : ''}`);
+        toast.success(`Date de fin modifiée — ${supprimees} séance${supprimees > 1 ? 's' : ''} supprimée${supprimees > 1 ? 's' : ''}`);
         setModalDateFin(null);
       } catch (err) {
         console.error('[handleConfirmerDateFin]', err);
@@ -390,19 +384,7 @@ export default function ContratsTab({ participant }: Props) {
     if (seancesASupprimer.length > 0) {
       const dateMinSuppression = format(addDays(new Date(today + 'T12:00'), 1), 'yyyy-MM-dd');
       try {
-        const authHeader = await getAuthHeader();
-        const r = await fetch('/api/seances/supprimer-planifiees', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...authHeader },
-          body: JSON.stringify({
-            contratIds: [contrat.id],
-            dateMin: dateMinSuppression,
-            raison: 'pause',
-            participantId: contrat.participantId,
-          }),
-        });
-        const body = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(body.error ?? 'Erreur suppression séances');
+        await supprimerSeancesPlanifiees({ contratId: contrat.id, dateMin: dateMinSuppression, raison: 'pause', participantId: contrat.participantId });
         retirerPlanifieesLocales([contrat.id], dateMinSuppression);
       } catch (err) {
         console.error('[handleConfirmerPause]', err);
@@ -436,17 +418,10 @@ export default function ContratsTab({ participant }: Props) {
     if (!confirmTerminer) return;
     setTerminant(true);
     try {
-      const authHeader = await getAuthHeader();
-      const r = await fetch('/api/seances/supprimer-planifiees', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeader },
-        body: JSON.stringify({ contratIds: [confirmTerminer.contratId], dateMin: today, raison: 'fin_de_contrat', participantId }),
-      });
-      const body = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(body.error ?? 'Erreur suppression séances');
+      const supprimees = await supprimerSeancesPlanifiees({ contratId: confirmTerminer.contratId, dateMin: today, raison: 'fin_de_contrat', participantId });
       retirerPlanifieesLocales([confirmTerminer.contratId], today);
       if (!(await terminerContrat(confirmTerminer.contratId))) return;
-      if ((body.supprimees ?? -1) === 0) {
+      if (supprimees === 0) {
         toast.warning('Contrat terminé mais aucune séance n\'a pu être retirée — vérifiez votre agenda manuellement');
       } else {
         toast.success('Contrat terminé et séances futures supprimées');
@@ -475,51 +450,29 @@ export default function ContratsTab({ participant }: Props) {
   }
 
   function handleSupprimer(contratId: string) {
-    const nbFutures = seances.filter(
-      s => s.contratId === contratId && s.statut === 'planifiee' && s.date >= today
-    ).length;
-    if (nbFutures === 0) {
-      supprimerContrat(contratId);
-      toast.success('Contrat supprimé');
-      return;
-    }
-    setConfirmSuppr({ contratId, nbSeances: nbFutures });
+    const duContrat = seances.filter(s => s.contratId === contratId);
+    setConfirmSuppr({
+      contratId,
+      futures: duContrat.filter(s => s.statut === 'planifiee' && s.date >= today).map(s => s.id),
+      nbRealisees: duContrat.filter(s => s.statut === 'realisee').length,
+    });
   }
 
-  async function handleSupprimerAvecSeances() {
+  // Le contrat D'ABORD, ses séances ensuite (23/12/2026) : la base refuse de supprimer un contrat qui a des factures,
+  // et les séances futures étaient déjà parties. « Contrat supprimé » s'affichait aussi dans ce cas.
+  async function confirmerSuppression(avecSeances: boolean) {
     if (!confirmSuppr) return;
     setSupprimant(true);
     try {
-      const authHeader = await getAuthHeader();
-      const r = await fetch('/api/seances/supprimer-planifiees', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeader },
-        body: JSON.stringify({ contratIds: [confirmSuppr.contratId], dateMin: today }),
-      });
-      const body = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        throw new Error(body.error ?? 'Erreur suppression séances');
-      }
-      supprimerContrat(confirmSuppr.contratId);
-      if ((body.supprimees ?? -1) === 0) {
-        toast.warning('Contrat supprimé mais aucune séance n\'a pu être retirée — vérifiez votre agenda manuellement');
-      } else {
-        toast.success('Contrat et séances futures supprimés');
-      }
-      setConfirmSuppr(null);
-    } catch (err) {
-      console.error('[handleSupprimerAvecSeances]', err);
-      toast.error(err instanceof Error ? err.message : 'Erreur lors de la suppression');
+      if (!(await supprimerContrat(confirmSuppr.contratId))) return;
+      detacherDuContrat(confirmSuppr.contratId);
+      if (!avecSeances) toast.success('Contrat supprimé');
+      else if (await retirerPlanifiees(confirmSuppr.futures)) toast.success('Contrat et séances à venir supprimés');
+      else toast.warning('Contrat supprimé, mais des séances à venir restent dans l’agenda.');
     } finally {
       setSupprimant(false);
+      setConfirmSuppr(null);
     }
-  }
-
-  function handleSupprimerSansSeances() {
-    if (!confirmSuppr) return;
-    supprimerContrat(confirmSuppr.contratId);
-    toast.success('Contrat supprimé (séances conservées)');
-    setConfirmSuppr(null);
   }
 
   if (contrats.length === 0) {
@@ -592,12 +545,16 @@ export default function ContratsTab({ participant }: Props) {
                   {labelFrequence(contrat)}
                   {/* Jours et heures réellement pratiqués : l'heure du contrat (souvent 8 h) était celle de la création. */}
                   {suivi.rythme.creneaux.length > 0 ? ` · ${decrireRythme(suivi.rythme)}` : ` · ${contrat.dureeMinutes} min`}
+                  {seancesChargees && (contrat.statut === 'actif' || contrat.statut === 'a_venir') && contrat.dateFin > today && (
+                    <button onClick={() => setAChanger(contrat)} className="ml-2 font-semibold text-primary underline">Changer les jours</button>
+                  )}
                 </div>
               </div>
               <button
                 onClick={() => handleSupprimer(contrat.id)}
                 className="text-gray-300 hover:text-red-400 transition-colors flex-shrink-0"
-                title="Supprimer"
+                title="Supprimer ce contrat"
+                aria-label="Supprimer ce contrat"
               >
                 <XCircle size={16} />
               </button>
@@ -759,6 +716,19 @@ export default function ContratsTab({ participant }: Props) {
         />
       )}
 
+      {aChanger && (
+        <ModalChangerRythme
+          contrat={aChanger}
+          participant={participant}
+          rythmeActuel={suiviContrat(aChanger, seances, today).rythme}
+          agenda={seances}
+          changerRythme={changerRythme}
+          retirerPlanifiees={retirerPlanifiees}
+          creerSeances={bulkCreerSeances}
+          onClose={() => setAChanger(null)}
+        />
+      )}
+
       {/* Modal génération PDF */}
       {modalPDF && (
         <ModalGenerationContrat
@@ -786,27 +756,28 @@ export default function ContratsTab({ participant }: Props) {
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
             <h3 className="font-semibold text-dark">Supprimer ce contrat ?</h3>
             <p className="text-sm text-gray-600">
-              Ce contrat a{' '}
-              <span className="font-semibold text-dark">
-                {confirmSuppr.nbSeances} séance{confirmSuppr.nbSeances > 1 ? 's' : ''} planifiée{confirmSuppr.nbSeances > 1 ? 's' : ''}
-              </span>{' '}
-              à venir. Voulez-vous les supprimer également ?
+              {confirmSuppr.futures.length > 0
+                ? `Il a ${confirmSuppr.futures.length} séance${confirmSuppr.futures.length > 1 ? 's' : ''} à venir dans l’agenda.`
+                : 'Il n’a aucune séance à venir.'}
+              {confirmSuppr.nbRealisees > 0 && ` ${confirmSuppr.nbRealisees > 1 ? `Ses ${confirmSuppr.nbRealisees} séances réalisées n’auront plus de contrat et ne seront plus facturées` : 'Sa séance réalisée n’aura plus de contrat et ne sera plus facturée'} : pour arrêter le suivi, choisissez plutôt « Terminer ».`}
             </p>
             <div className="space-y-2">
               <button
-                onClick={handleSupprimerAvecSeances}
+                onClick={() => void confirmerSuppression(confirmSuppr.futures.length > 0)}
                 disabled={supprimant}
                 className="w-full py-2.5 bg-danger text-white rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-40"
               >
-                {supprimant ? 'Suppression…' : 'Supprimer le contrat et les séances futures'}
+                {supprimant ? 'Suppression…' : confirmSuppr.futures.length > 0 ? 'Supprimer le contrat et les séances à venir' : 'Supprimer le contrat'}
               </button>
-              <button
-                onClick={handleSupprimerSansSeances}
-                disabled={supprimant}
-                className="w-full py-2.5 border border-gray-200 text-gray-600 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-40"
-              >
-                Supprimer uniquement le contrat
-              </button>
+              {confirmSuppr.futures.length > 0 && (
+                <button
+                  onClick={() => void confirmerSuppression(false)}
+                  disabled={supprimant}
+                  className="w-full py-2.5 border border-gray-200 text-gray-600 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-40"
+                >
+                  Supprimer le contrat, garder les séances
+                </button>
+              )}
               <button
                 onClick={() => setConfirmSuppr(null)}
                 disabled={supprimant}

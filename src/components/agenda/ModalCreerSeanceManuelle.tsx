@@ -57,7 +57,6 @@ export default function ModalCreerSeanceManuelle({ participants, contrats = [], 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.participantId) { toast.error('Choisissez un bénéficiaire'); return; }
-    if (conflits.length > 0) { toast.error('Conflit horaire avec une autre séance'); return; }
     setLoading(true);
     try {
       await onCreer({
@@ -164,15 +163,16 @@ export default function ModalCreerSeanceManuelle({ participants, contrats = [], 
               className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary resize-none" />
           </div>
           {conflits.length > 0 && (
-            <div className="bg-red-light border border-red/20 rounded-xl px-4 py-3">
-              <p className="text-xs font-semibold text-red">Conflit horaire avec une autre séance ({conflits[0].heureDebut}–{conflits[0].heureFin}).</p>
+            /* Averti, pas bloqué (23/12/2026) : même règle qu'au déplacement et à la modification d'une séance. */
+            <div className="bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">
+              <p className="text-xs text-dark"><strong>Créneau déjà pris</strong> par une autre séance ({conflits[0].heureDebut.slice(0, 5)}–{conflits[0].heureFin.slice(0, 5)}). Vous pouvez la créer quand même.</p>
             </div>
           )}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose} className="px-5 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors text-sm">
               Annuler
             </button>
-            <button type="submit" disabled={loading || conflits.length > 0}
+            <button type="submit" disabled={loading}
               className="flex-1 bg-primary text-white rounded-xl py-2.5 font-semibold text-sm hover:bg-dark transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
               {loading ? <><Loader size={14} className="animate-spin" />En cours…</> : 'Créer la séance'}
             </button>

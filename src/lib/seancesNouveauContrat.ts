@@ -9,6 +9,12 @@ import { genererSeancesDuRythme, type SeanceGeneree } from './rythmeContrat';
 export type JourSeance = JourSemaine | 'dim';
 export interface Horaire { heureDebut: string; dureeMinutes: number }
 
+export const JOURS_SEANCE: { key: JourSeance; label: string; nom: string }[] = [
+  { key: 'lun', label: 'Lun', nom: 'Lundi' }, { key: 'mar', label: 'Mar', nom: 'Mardi' }, { key: 'mer', label: 'Mer', nom: 'Mercredi' },
+  { key: 'jeu', label: 'Jeu', nom: 'Jeudi' }, { key: 'ven', label: 'Ven', nom: 'Vendredi' }, { key: 'sam', label: 'Sam', nom: 'Samedi' },
+  { key: 'dim', label: 'Dim', nom: 'Dimanche' },
+];
+
 const ORDRE: JourSeance[] = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
 
 export const trierJours = (jours: readonly JourSeance[]) => [...jours].sort((a, b) => ORDRE.indexOf(a) - ORDRE.indexOf(b));
