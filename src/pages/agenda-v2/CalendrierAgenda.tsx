@@ -7,6 +7,7 @@ import { fr } from 'date-fns/locale';
 import type { CalEvent } from '../../lib/agendaCommun';
 import { styleEvenementCalendrier, titreSemaine } from '../../lib/agendaV2';
 import type { Participant } from '../../types';
+import { jourFerie } from '../../lib/joursFeries';
 import { dePrenom } from '../../lib/elision';
 import MenuAjouter from './MenuAjouter';
 
@@ -37,6 +38,10 @@ const localizer = dateFnsLocalizer({
   getDay,
   locales: { fr },
 });
+
+/** Nom du jour férié à côté de la date (vues Semaine et Jour). */
+const ferieDe = (date: Date) => jourFerie(format(date, 'yyyy-MM-dd'));
+const avecFerie = (libelle: string, date: Date) => { const f = ferieDe(date); return f ? `${libelle} · ${f}` : libelle; };
 
 interface Props {
   events: CalEvent[];
@@ -136,6 +141,7 @@ export default function CalendrierAgenda({
             selectable
             onSelectSlot={onSelectSlot}
             slotPropGetter={slotPropGetter}
+            dayPropGetter={(date: Date) => (ferieDe(date) ? { style: { backgroundColor: '#FFF7ED' } } : {})}
             step={15}
             timeslots={4}
             min={new Date(0, 0, 0, 7, 0)}
@@ -143,7 +149,10 @@ export default function CalendrierAgenda({
             formats={{
               // Par défaut : « décembre 21 – 27 », ordre anglais et sans l'année.
               dayRangeHeaderFormat: ({ start, end }: { start: Date; end: Date }) => titreSemaine(start, end),
-              dayHeaderFormat: (date: Date) => date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
+              dayHeaderFormat: (date: Date) => avecFerie(date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }), date),
+              dayFormat: (date: Date) => avecFerie(format(date, 'dd eee', { locale: fr }), date),
+              // Vue Mois : cases étroites, un nom long passerait sur trois lignes et pousserait les séances.
+              dateFormat: (date: Date) => (ferieDe(date) ? `férié ${format(date, 'dd')}` : format(date, 'dd')),
             }}
             popup
           />

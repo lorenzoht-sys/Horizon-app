@@ -1,3 +1,4 @@
+import { jourFerie } from '../../../lib/joursFeries';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { format, addDays, addMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay } from 'date-fns';
@@ -155,6 +156,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
   // Listes À venir / Passées : par pages, pour ne pas rendre des années de séances d'un coup.
   const [nbListe, setNbListe] = useState(30);
   const dateStr = format(jour, 'yyyy-MM-dd');
+  const ferie = jourFerie(dateStr);
   const jourCle = CLE_JOUR_PAR_DOW[jour.getDay()];
 
   // Grille du mois affiché (semaines complètes, lundi en premier — même
@@ -372,12 +374,12 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
               const indisponible = joursSemaineIndisponibles.has(CLE_JOUR_PAR_DOW[d.getDay()]);
               const absenceSignalee = joursAvecAbsenceSignalee.has(dStr);
               return (
-                <button key={dStr} onClick={() => { setJour(d); setVue('jour'); }} aria-label={formatDateAgenda(dStr)}
+                <button key={dStr} onClick={() => { setJour(d); setVue('jour'); }} aria-label={[formatDateAgenda(dStr), jourFerie(dStr)].filter(Boolean).join(', ')}
                   style={{
                     position: 'relative', aspectRatio: '1', display: 'flex', flexDirection: 'column',
                     alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 8,
                     border: estAujourdhui ? `2px solid ${C.primary}` : '1px solid transparent',
-                    background: 'white', cursor: 'pointer', opacity: horsMois ? 0.35 : 1,
+                    background: jourFerie(dStr) ? '#FFEDD5' : 'white', cursor: 'pointer', opacity: horsMois ? 0.35 : 1,
                   }}>
                   <span style={{ fontSize: 13, fontWeight: estAujourdhui ? 700 : 500, color: C.text }}>{d.getDate()}</span>
                   {(couleursParJour.get(dStr)?.length ?? 0) > 0 && (
@@ -405,6 +407,11 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
         </div>
       ) : (
       <div style={{ padding: '8px 16px' }}>
+        {ferie && (
+          <div style={{ background: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: 10, padding: '10px 12px', marginBottom: 10, fontSize: 13, color: C.text }}>
+            Jour férié : <strong>{ferie}</strong>
+          </div>
+        )}
         {indisposJour.length > 0 && (
           <div style={{ background: '#FEF2F2', border: '1px solid #FEE2E2', borderRadius: 10, padding: '10px 12px', marginBottom: 10, fontSize: 12, color: '#991B1B' }}>
             {indisposJour.map(i => (

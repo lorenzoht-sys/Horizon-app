@@ -4,6 +4,8 @@ import type { Contrat, Participant, Seance } from '../../types';
 import type { SuiviContrat } from '../../lib/suiviContrat';
 import { decrireRythme } from '../../lib/rythmeContrat';
 import { formatDate } from '../../lib/agendaCommun';
+import { jourFerie } from '../../lib/joursFeries';
+import AvertissementFeries from '../contrat/AvertissementFeries';
 import { creerSeancesDuContrat, type ModeConflits } from '../../lib/creationSeancesContrat';
 
 /** Des séances à créer tombent sur un créneau pris : le praticien choisit (prolongation, séances manquantes). */
@@ -35,12 +37,14 @@ export default function ModalPlacerSeances({ contrat, participant, suivi, creerS
 }) {
   const [enCours, setEnCours] = useState(false);
   const [conflits, setConflits] = useState<number | null>(null);
+  const [placerFeries, setPlacerFeries] = useState(true);
   const { aPlacer, rythme } = suivi;
+  const voulues = placerFeries ? aPlacer : aPlacer.filter(s => !jourFerie(s.date));
 
   async function placer(mode: ModeConflits) {
     setEnCours(true);
     try {
-      const resultat = await creerSeancesDuContrat({ contrat, participant, seances: aPlacer, mode, creerSeances });
+      const resultat = await creerSeancesDuContrat({ contrat, participant, seances: voulues, mode, creerSeances });
       if ('conflits' in resultat) { setConflits(resultat.conflits); return; }
       toast.success(resultat.creees === 0 ? 'Aucune séance placée : tous les créneaux sont pris.' : `${resultat.creees} séance${resultat.creees > 1 ? 's' : ''} placée${resultat.creees > 1 ? 's' : ''} dans l’agenda`);
       onClose();
@@ -57,14 +61,15 @@ export default function ModalPlacerSeances({ contrat, participant, suivi, creerS
       <div role="dialog" aria-modal="true" aria-labelledby="titre-placer" className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <h3 id="titre-placer" className="font-semibold text-dark">Placer les séances manquantes</h3>
         <div className="bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 space-y-1.5">
-          <p className="text-sm text-dark"><span className="font-semibold">{aPlacer.length} séances</span> du {formatDate(aPlacer[0].date)} au {formatDate(aPlacer[aPlacer.length - 1].date)}.</p>
+          <p className="text-sm text-dark"><span className="font-semibold">{voulues.length} séance{voulues.length > 1 ? 's' : ''}</span> du {formatDate(aPlacer[0].date)} au {formatDate(aPlacer[aPlacer.length - 1].date)}.</p>
           <p className="text-xs text-gray-600">Rythme {rythme.source === 'agenda' ? 'de votre agenda' : 'du contrat'} : {decrireRythme(rythme)}.</p>
         </div>
+        <AvertissementFeries dates={aPlacer.map(s => s.date)} placer={placerFeries} onPlacer={v => { setPlacerFeries(v); setConflits(null); }} />
         {conflits !== null && <ChoixConflits nb={conflits} enCours={enCours} onChoisir={mode => void placer(mode)} />}
         <div className="flex gap-3">
           <button onClick={onClose} disabled={enCours} className="flex-1 py-2 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50">Annuler</button>
           {conflits === null && (
-            <button onClick={() => void placer('normal')} disabled={enCours} className="flex-1 py-2 rounded-xl text-sm font-semibold bg-primary text-white hover:bg-dark disabled:opacity-50">
+            <button onClick={() => void placer('normal')} disabled={enCours || voulues.length === 0} className="flex-1 py-2 rounded-xl text-sm font-semibold bg-primary text-white hover:bg-dark disabled:opacity-50">
               {enCours ? 'Création…' : 'Placer dans l’agenda'}
             </button>
           )}

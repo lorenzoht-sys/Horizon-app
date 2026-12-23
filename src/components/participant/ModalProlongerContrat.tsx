@@ -7,6 +7,8 @@ import { toast } from 'sonner';
 import type { Contrat, Seance, Participant } from '../../types';
 import { useTarifsContrat } from '../../hooks/useTarifsContrat';
 import { creerSeancesDuContrat, type ModeConflits } from '../../lib/creationSeancesContrat';
+import { jourFerie } from '../../lib/joursFeries';
+import AvertissementFeries from '../contrat/AvertissementFeries';
 import { aujourdhui } from '../../lib/dates';
 import { choixDeProlongation, planProlongation } from '../../lib/prolongationContrat';
 import { ChoixConflits } from './ModalPlacerSeances';
@@ -31,6 +33,7 @@ export default function ModalProlongerContrat({ contrat, participant, seancesDuC
   const [tarif, setTarif] = useState('');
   const [frais, setFrais] = useState('');
   const [conflits, setConflits] = useState<number | null>(null);
+  const [placerFeries, setPlacerFeries] = useState(true);
   const [enCours, setEnCours] = useState(false);
   const { versionActuelle, modifierTarif } = useTarifsContrat(contrat.id);
 
@@ -38,6 +41,9 @@ export default function ModalProlongerContrat({ contrat, participant, seancesDuC
     () => planProlongation({ contrat, seancesDuContrat, nouvelleFin: dateFin, aujourdhuiStr: today }),
     [contrat, seancesDuContrat, dateFin, today],
   );
+
+  const prevues = 'erreur' in plan ? [] : plan.seances;
+  const voulues = placerFeries ? prevues : prevues.filter(s => !jourFerie(s.date));
 
   async function prolongerMaintenant(mode: ModeConflits) {
     if ('erreur' in plan) return;
@@ -51,7 +57,7 @@ export default function ModalProlongerContrat({ contrat, participant, seancesDuC
     try {
       // Ordre volontaire, comme la reprise : séances d'abord, date de fin ensuite. Si la création
       // échoue, le contrat n'est pas prolongé et un nouvel essai repart proprement.
-      const resultat = await creerSeancesDuContrat({ contrat, participant, seances: plan.seances, mode, creerSeances });
+      const resultat = await creerSeancesDuContrat({ contrat, participant, seances: voulues, mode, creerSeances });
       if ('conflits' in resultat) { setConflits(resultat.conflits); return; }
       const { creees } = resultat;
       const ok = await prolonger(contrat.id, plan.fin, plan.rythme);
@@ -99,7 +105,7 @@ export default function ModalProlongerContrat({ contrat, participant, seancesDuC
         ) : (
           <div className="bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 space-y-1.5">
             <p className="text-sm text-dark">
-              <span className="font-semibold">{plan.seances.length} séance{plan.seances.length > 1 ? 's' : ''}</span> à créer
+              <span className="font-semibold">{voulues.length} séance{voulues.length > 1 ? 's' : ''}</span> à créer
               du {formatDateCourt(plan.debut)} au {formatDateCourt(plan.fin)}.
             </p>
             {plan.rythme.creneaux.length > 0 ? (
@@ -112,6 +118,8 @@ export default function ModalProlongerContrat({ contrat, participant, seancesDuC
             )}
           </div>
         )}
+
+        <AvertissementFeries dates={prevues.map(s => s.date)} placer={placerFeries} onPlacer={v => { setPlacerFeries(v); setConflits(null); }} />
 
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-sm text-dark">
