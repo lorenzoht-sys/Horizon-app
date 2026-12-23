@@ -191,12 +191,13 @@ describe('elementsATraiter', () => {
     const l = elementsATraiter({
       ressentis: [{ id: 'r', nom: 'A B' }],
       brouillons: [{ participantId: 'b', nom: 'C D', etape: 1 }],
-      contratsARenouveler: [{ participantId: 'c', nom: 'E F', joursRestants: 1 }],
+      contratsARenouveler: [{ id: 'k', participantId: 'c', nom: 'E F', joursRestants: 1 }],
     });
     expect(l.map(x => x.type)).toEqual(['ressentis', 'brouillon', 'contrat']);
     expect(l[0].gravite).toBe('haute');
     expect(l[1].detail).toBe('C D · arrêté à l’étape 2');
     expect(l[2].detail).toBe('E F · dans 1 jour');
+    expect(l[2].lien).toBe('/participant/c?onglet=contrats&poursuivre=k');
   });
 });
 
@@ -205,7 +206,7 @@ describe('regrouperASurveiller', () => {
     const l = elementsATraiter({
       ressentis: [{ id: 'r', nom: 'A B' }],
       brouillons: [{ participantId: 'b1', nom: 'C D', etape: 1 }, { participantId: 'b2', nom: 'E F', etape: 2 }],
-      contratsARenouveler: [{ participantId: 'c', nom: 'G H', joursRestants: 3 }],
+      contratsARenouveler: [{ id: 'k', participantId: 'c', nom: 'G H', joursRestants: 3 }],
     });
     const g = regrouperASurveiller(l);
     expect(g.map(x => x.libelle)).toEqual(['1 bénéficiaire aux ressentis dégradés', '2 bilans commencés', '1 contrat bientôt terminé']);

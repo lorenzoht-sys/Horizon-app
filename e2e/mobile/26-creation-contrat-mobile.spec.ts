@@ -58,6 +58,12 @@ test.describe('Création d\'un contrat sur mobile (route fusionnée /contrat/nou
       // « Bientôt en version mobile » (ce que faisait ecranMobileDepuisUrl
       // avant ce chantier — voir routesMobile.test.ts).
       await page.waitForURL(/\/participant\/[0-9a-fA-F-]+\/contrat\/nouveau$/);
+      // Le bénéficiaire partagé peut déjà avoir un contrat : la page demande alors d'abord s'il faut le continuer
+      // (23/12/2026). Ici, on en crée bien un autre.
+      const autreContrat = page.getByRole('button', { name: /^Créer un autre contrat/ });
+      const titreFormulaire = page.getByRole('heading', { name: 'Nouveau contrat de suivi' });
+      await expect(autreContrat.or(titreFormulaire)).toBeVisible({ timeout: 15000 });
+      if (await autreContrat.isVisible()) await autreContrat.click();
       await expect(page.getByRole('heading', { name: 'Nouveau contrat de suivi' })).toBeVisible();
       await expect(page.getByText('Bientôt en version mobile')).toHaveCount(0);
 
@@ -74,12 +80,7 @@ test.describe('Création d\'un contrat sur mobile (route fusionnée /contrat/nou
       // Note unique : sert de marqueur pour la vérification ET le nettoyage.
       await page.getByPlaceholder(/séances prescrites par le Dr/).fill(marqueur);
 
-      // Le bénéficiaire partagé peut déjà avoir un contrat sur ce mois : le formulaire avertit alors
-      // (second contrat = deux factures le même mois, 21/12/2026) et demande une confirmation.
-      // Bouton actif = contrats lus : avant, l'avertissement peut encore arriver.
       await expect(page.getByRole('button', { name: /Créer le contrat/ })).toBeEnabled({ timeout: 15000 });
-      const secondContrat = page.getByLabel('Créer quand même un second contrat');
-      if (await secondContrat.isVisible()) await secondContrat.check();
       // Heure de chaque jour, puis séances réellement placées (22/12/2026 : le bouton l'annonçait sans le faire).
       await page.getByLabel('Heure du lundi').fill('06:15');
       await page.getByLabel('Heure du jeudi').fill('06:45');

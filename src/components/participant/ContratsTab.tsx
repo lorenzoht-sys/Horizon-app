@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { useContrats } from '../../hooks/useContrats';
 import type { useAgenda } from '../../hooks/useAgenda';
 import { Plus, PauseCircle, XCircle, RefreshCw, FileText } from 'lucide-react';
@@ -121,11 +121,26 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
   const [confirmTerminer, setConfirmTerminer] = useState<{ contratId: string; nbSeances: number } | null>(null);
   const [terminant, setTerminant] = useState(false);
   const [aReprendre, setAReprendre] = useState<Contrat | null>(null);
+  const [params, setParams] = useSearchParams();
 
   // Date de Paris : en UTC, une reprise ou une fin cliquée entre minuit et 1 h (2 h l'été) partait de la veille.
   const today = aujourdhui();
 
   const contrats = contratsDeParticipant(participantId);
+
+  // ?poursuivre=<id> (23/12/2026) : l'accueil, la fiche et « Nouveau contrat » ouvrent directement la bonne fenêtre.
+  // L'agenda d'abord : le rythme et les séances à placer s'y lisent.
+  const demande = seancesChargees ? contrats.find(c => c.id === params.get('poursuivre')) : undefined;
+  const joursOuverts = aChanger ?? (params.has('jours') && demande?.statut === 'actif' ? demande : null);
+  const finOuverte = modalFin ?? (demande && demande.statut !== 'suspendu' && !joursOuverts ? demande : null);
+  const repriseOuverte = aReprendre ?? (demande?.statut === 'suspendu' && !modalFin ? demande : null);
+  function oublierDemande() {
+    if (!params.has('poursuivre')) return;
+    const reste = new URLSearchParams(params);
+    reste.delete('poursuivre');
+    reste.delete('jours');
+    setParams(reste, { replace: true });
+  }
 
   function prochaineSeance(contrat: Contrat): string | null {
     const prochaine = seances
@@ -280,7 +295,7 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
         <h2 className="font-heading font-semibold text-dark text-sm uppercase tracking-wide">Contrats de suivi</h2>
         <Link
           to={`/participant/${participantId}/contrat/nouveau`}
-          className="flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-xl text-xs font-semibold hover:bg-dark transition-colors"
+          className="flex items-center gap-1.5 border border-gray-200 text-gray-600 px-4 py-2 rounded-xl text-xs font-semibold hover:bg-gray-50 transition-colors"
         >
           <Plus size={13} />
           Nouveau contrat
@@ -451,27 +466,27 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
         );
       })}
 
-      {modalFin && (
+      {finOuverte && (
         <ModalFinContrat
-          contrat={modalFin}
+          contrat={finOuverte}
           participant={participant}
           agenda={seances}
           creerSeances={bulkCreerSeances}
-          retirerAPartirDe={dateMin => retirerSeancesDes(modalFin.id, dateMin, 'fin_de_contrat')}
+          retirerAPartirDe={dateMin => retirerSeancesDes(finOuverte.id, dateMin, 'fin_de_contrat')}
           changerFin={changerFin}
-          onClose={() => setModalFin(null)}
+          onClose={() => { setModalFin(null); oublierDemande(); }}
         />
       )}
 
-      {aReprendre && (
+      {repriseOuverte && (
         <ModalReprendreContrat
-          contrat={aReprendre}
+          contrat={repriseOuverte}
           participant={participant}
           agenda={seances}
           creerSeances={bulkCreerSeances}
           reprendre={reprendreContrat}
-          onChangerFin={() => { setModalFin(aReprendre); setAReprendre(null); }}
-          onClose={() => setAReprendre(null)}
+          onChangerFin={() => { setModalFin(repriseOuverte); setAReprendre(null); oublierDemande(); }}
+          onClose={() => { setAReprendre(null); oublierDemande(); }}
         />
       )}
 
@@ -486,17 +501,17 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
         />
       )}
 
-      {aChanger && (
+      {joursOuverts && (
         <ModalChangerRythme
-          contrat={aChanger}
+          contrat={joursOuverts}
           participant={participant}
-          rythmeActuel={suiviContrat(aChanger, seances, today).rythme}
+          rythmeActuel={suiviContrat(joursOuverts, seances, today).rythme}
           agenda={seances}
           changerRythme={changerRythme}
           passerEnJoursVariables={passerEnJoursVariables}
           retirerPlanifiees={retirerPlanifiees}
           creerSeances={bulkCreerSeances}
-          onClose={() => setAChanger(null)}
+          onClose={() => { setAChanger(null); oublierDemande(); }}
         />
       )}
 

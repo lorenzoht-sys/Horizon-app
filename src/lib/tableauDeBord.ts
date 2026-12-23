@@ -3,6 +3,7 @@ import type { Bilan, Seance, SuiviBilans } from '../types';
 import { calculerNote, NORMES_SCORING } from '../data/norms';
 import { resultatTm6 } from './tm6';
 import { libelleEcheanceContrat } from './contratsARenouveler';
+import { lienPoursuivreContrat } from './prolongationContrat';
 
 /**
  * Calculs du tableau de bord praticien (refonte du 23/11/2026, maquette validée par Lorenzo).
@@ -281,7 +282,7 @@ interface EntreesATraiter {
   ressentis: { id: string; nom: string }[];
   brouillons: { participantId: string; nom: string; etape: number }[];
   /** joursRestants négatif : contrat terminé depuis ce nombre de jours (src/lib/contratsARenouveler.ts). */
-  contratsARenouveler: { participantId: string; nom: string; joursRestants: number }[];
+  contratsARenouveler: { id: string; participantId: string; nom: string; joursRestants: number }[];
 }
 
 export function elementsATraiter(e: EntreesATraiter): ElementATraiter[] {
@@ -306,7 +307,7 @@ export function elementsATraiter(e: EntreesATraiter): ElementATraiter[] {
       titre: c.joursRestants < 0 ? 'Plus de contrat en cours' : 'Contrat bientôt terminé',
       detail: `${c.nom} · ${libelleEcheanceContrat(c.joursRestants)}`,
       // « Prolonger » le contrat existant plutôt qu'en créer un second (deux factures le même mois, 21/12/2026).
-      action: 'Prolonger', lien: `/participant/${c.participantId}?onglet=contrats`,
+      action: 'Prolonger', lien: lienPoursuivreContrat(c),
     });
   }
   return liste;

@@ -18,7 +18,7 @@ import { getOrganisation, trouverOptionFrequence } from '../lib/anamnese';
 import { getTrousRecurrents } from '../lib/analyse-tournee';
 import { aujourdhui, ajouterMois, ajouterAns } from '../lib/dates';
 import { JOURS_SEANCE, seancesNouveauContrat, trierJours, versSeancesAgenda, type Horaire, type JourSeance } from '../lib/seancesNouveauContrat';
-import { contratsEnContinuite } from '../lib/prolongationContrat';
+import { contratAPoursuivre, contratsEnContinuite, lienPoursuivreContrat } from '../lib/prolongationContrat';
 
 const JOURS_DISPO_LIST = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'] as const;
 
@@ -34,9 +34,10 @@ export default function ContratNouveauPage() {
   const { participant, loading: chargementParticipants } = useDossier(id);
   const { participants } = useParticipants();
   const { creerContrat, contrats, contratsCharges } = useContrats();
-  // Second contrat dans la continuité d'un autre : deux factures le même mois (retour de Pierre du
-  // 20/12/2026). On avertit et on propose de prolonger l'existant ; créer reste possible, sur confirmation.
-  const [secondContratConfirme, setSecondContratConfirme] = useState(false);
+  // Le bénéficiaire a déjà un contrat : la question se pose AVANT le formulaire. L'avertissement était tout en bas,
+  // une fois tout rempli, et Pierre recréait un contrat au lieu de prolonger (20/12 et 23/12/2026).
+  const [autreContrat, setAutreContrat] = useState(false);
+  const existant = id && contratsCharges ? contratAPoursuivre(contrats, id) : undefined;
 
   const { seances, seancesChargees, bulkCreerSeances } = useAgenda();
   const bilanInitial = participant?.bilans.find(b => b.type === 'initial');
@@ -128,10 +129,6 @@ export default function ContratNouveauPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!participant) return;
-    if (enContinuite.length > 0 && !secondContratConfirme) {
-      toast.error('Ce bénéficiaire a déjà un contrat sur cette période : prolongez-le, ou confirmez la création d\'un second contrat.');
-      return;
-    }
     if (!dateDebut) {
       toast.error('Remplissez tous les champs obligatoires');
       return;
@@ -209,6 +206,49 @@ export default function ContratNouveauPage() {
     return (
       <PageWrapper>
         <div className="text-center py-20 text-gray-400">{chargementParticipants ? 'Chargement…' : 'Participant introuvable'}</div>
+      </PageWrapper>
+    );
+  }
+
+  // Rien avant d'avoir lu les contrats : le formulaire apparaissait, puis laissait place à la question.
+  if (!contratsCharges) return <PageWrapper><div className="text-center py-20 text-gray-500">Chargement…</div></PageWrapper>;
+
+  if (existant && !autreContrat) {
+    const jour = (d: string) => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const enPause = existant.statut === 'suspendu';
+    return (
+      <PageWrapper>
+        <Link to={`/participant/${id}`} className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-primary mb-6 transition-colors">
+          <ArrowLeft size={15} />
+          Retour au profil
+        </Link>
+        <h1 className="font-heading font-bold text-dark text-2xl">{participant.prenom} a déjà un contrat</h1>
+        <p className="text-gray-600 text-sm mt-1 mb-6">
+          {enPause ? 'Il est en pause.'
+            : existant.statut === 'termine' ? `Il s’est terminé le ${jour(existant.dateFin)}.`
+            : existant.statut === 'a_venir' ? `Il commence le ${jour(existant.dateDebut)}.`
+            : existant.dureeIndeterminee ? 'Il est en cours, sans date de fin.' : `Il est en cours, jusqu’au ${jour(existant.dateFin)}.`}
+        </p>
+        <div className="max-w-xl flex flex-col gap-3">
+          <Link to={lienPoursuivreContrat(existant)} className="block rounded-2xl border-2 border-primary bg-white p-5 hover:bg-primary/5 transition-colors">
+            <span className="block font-semibold text-dark">{enPause ? 'Reprendre ce contrat' : 'Continuer ce contrat'}</span>
+            <span className="block text-sm text-gray-600 mt-1">{enPause
+              ? 'Les séances reviennent dans l’agenda à la date de votre choix.'
+              : 'Changez sa date de fin ou son tarif. Les séances s’ajoutent à l’agenda au même rythme, avec une seule facture par mois.'}</span>
+          </Link>
+          {existant.statut === 'actif' && existant.dateFin > aujourdhui() && (
+            <Link to={`${lienPoursuivreContrat(existant)}&jours=1`} className="block rounded-2xl border border-gray-200 bg-white p-5 hover:bg-gray-50 transition-colors">
+              <span className="block font-semibold text-dark">Changer les jours ou les heures</span>
+              <span className="block text-sm text-gray-600 mt-1">À partir d’une date. Le contrat et les séances déjà faites ne bougent pas.</span>
+            </Link>
+          )}
+          <button type="button" onClick={() => setAutreContrat(true)} className="text-left rounded-2xl border border-gray-200 bg-white p-5 hover:bg-gray-50 transition-colors">
+            <span className="block font-semibold text-dark">Créer un autre contrat</span>
+            <span className="block text-sm text-gray-600 mt-1">{existant.statut === 'termine'
+              ? 'Pour repartir sur un nouveau cadre : durée, jours et tarif sont à ressaisir.'
+              : 'Pour une prestation différente. Il aura sa propre facture chaque mois, en plus de celle du premier.'}</span>
+          </button>
+        </div>
       </PageWrapper>
     );
   }
@@ -414,18 +454,6 @@ export default function ContratNouveauPage() {
                 <strong>{new Date(enContinuite[0].dateFin + 'T12:00').toLocaleDateString('fr-FR')}</strong>.
                 Un second contrat sur le même mois donne <strong>deux factures</strong> pour ce mois.
               </p>
-              <p className="text-gray-600 text-xs">
-                Pour continuer le suivi, gardez plutôt le contrat existant : dans l'onglet Contrats, « Prolonger ou raccourcir » change sa durée ou son tarif, « Changer les jours » son rythme.
-              </p>
-              <div className="flex flex-wrap items-center gap-3">
-                <Link to={`/participant/${id}?onglet=contrats`} className="text-xs font-semibold text-primary hover:underline">
-                  Ouvrir le contrat existant
-                </Link>
-                <label className="flex items-center gap-2 text-xs text-gray-700">
-                  <input type="checkbox" checked={secondContratConfirme} onChange={e => setSecondContratConfirme(e.target.checked)} />
-                  Créer quand même un second contrat
-                </label>
-              </div>
             </div>
           )}
 

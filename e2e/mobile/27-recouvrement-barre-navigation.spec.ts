@@ -85,6 +85,12 @@ test.describe('Barre de navigation mobile : aucun recouvrement du contenu (écra
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${participantUrl}/contrat/nouveau`);
     await page.waitForLoadState('networkidle');
+    // Déjà un contrat : la page propose d'abord de le continuer. C'est le formulaire, long, qu'on mesure.
+    const autreContrat = page.getByRole('button', { name: /^Créer un autre contrat/ });
+    const titreFormulaire = page.getByRole('heading', { name: 'Nouveau contrat de suivi' });
+    await expect(autreContrat.or(titreFormulaire)).toBeVisible({ timeout: 15000 });
+    if (await autreContrat.isVisible()) await autreContrat.click();
+    await expect(titreFormulaire).toBeVisible();
 
     const recouvrement = await mesurerRecouvrement(page);
     expect(recouvrement, '/contrat/nouveau ne doit pas passer sous la barre du bas au défilement maximal').toBeLessThanOrEqual(1);

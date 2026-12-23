@@ -11,6 +11,12 @@ test.describe('Création d\'un contrat de suivi', () => {
     const participantId = page.url().match(/\/participant\/([0-9a-fA-F-]+)$/)?.[1] ?? null;
 
     await page.goto(`${page.url()}/contrat/nouveau`);
+    // Le bénéficiaire partagé peut déjà avoir un contrat : la page demande alors d'abord s'il faut le continuer
+    // (23/12/2026). Ici, on en crée bien un autre.
+    const autreContrat = page.getByRole('button', { name: /^Créer un autre contrat/ });
+    const titreFormulaire = page.getByRole('heading', { name: 'Nouveau contrat de suivi' });
+    await expect(autreContrat.or(titreFormulaire)).toBeVisible({ timeout: 15000 });
+    if (await autreContrat.isVisible()) await autreContrat.click();
 
     // Jours de séance OBLIGATOIRES, (validerNouveauContrat) : ils font aussi la fréquence depuis le 23/12/2026.
     // Aucun jour n'est présélectionné : sans cette étape, « Créer le contrat » affiche
@@ -23,12 +29,7 @@ test.describe('Création d\'un contrat de suivi', () => {
     await page.getByTestId('contrat-tarif-seance').fill('45');
 
     try {
-      // Le bénéficiaire partagé peut déjà avoir un contrat sur ce mois : le formulaire avertit alors
-      // (second contrat = deux factures le même mois, 21/12/2026) et demande une confirmation.
-      // Bouton actif = contrats lus : avant, l'avertissement peut encore arriver.
       await expect(page.getByRole('button', { name: /Créer le contrat/ })).toBeEnabled({ timeout: 15000 });
-      const secondContrat = page.getByLabel('Créer quand même un second contrat');
-      if (await secondContrat.isVisible()) await secondContrat.check();
       // Sans les séances : le bénéficiaire est partagé, son agenda sert à d'autres tests. Le placement des
       // séances est vérifié par mobile/26, qui les retire.
       await page.getByLabel(/Placer les séances dans l'agenda/).uncheck();

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { differenceInDays } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns';
 import { FileText, Calendar, Repeat, CalendarRange, Clock } from 'lucide-react';
 import BadgeSeancesRestantes from '../../components/ui/BadgeSeancesRestantes';
 import { calculerStatutSeancesSemaine } from '../../utils/horaires';
@@ -21,15 +21,18 @@ function formatDateCourt(date: string): string {
 
 // ── CarteStats ────────────────────────────────────────────────────────────────
 
-export function CarteStats({ participant, contratActif, prochaineSeance, seances }: {
+export function CarteStats({ participant, contratActif, dernierContrat, prochaineSeance, seances, onPoursuivre }: {
   participant: Participant;
   contratActif: Contrat | null;
+  /** Sans contrat actif : celui à reprendre ou à prolonger, plutôt que d'en créer un autre. */
+  dernierContrat?: Contrat;
   prochaineSeance: Seance | null;
   seances: Seance[];
+  onPoursuivre: (c: Contrat) => void;
 }) {
   const navigate = useNavigate();
   const joursAvantFin = contratActif
-    ? differenceInDays(new Date(contratActif.dateFin), new Date()) : null;
+    ? differenceInCalendarDays(new Date(contratActif.dateFin + 'T12:00'), new Date(aujourdhui() + 'T12:00')) : null;
   const progression = contratActif && progressionContrat(contratActif, seances);
   const suivi = contratActif && suiviContrat(contratActif, seances, aujourdhui());
   const statutSeances = calculerStatutSeancesSemaine(contratActif, seances);
@@ -77,9 +80,10 @@ export function CarteStats({ participant, contratActif, prochaineSeance, seances
             </div>
           )}
 
-          {joursAvantFin !== null && joursAvantFin <= 14 && joursAvantFin >= 0 && (
+          {joursAvantFin !== null && !contratActif.dureeIndeterminee && joursAvantFin <= 14 && joursAvantFin >= 0 && (
             <div className="mt-3 rounded-lg px-3 py-2 text-[12px] font-semibold" style={{ background: '#FFF7E6', color: '#B45309' }}>
               <Clock size={12} className="inline -mt-0.5 mr-1" aria-hidden="true" />Contrat se termine dans {joursAvantFin} jour{joursAvantFin > 1 ? 's' : ''}
+              {' · '}<button type="button" onClick={() => onPoursuivre(contratActif)} className="font-bold underline">Prolonger</button>
             </div>
           )}
         </>
@@ -88,8 +92,17 @@ export function CarteStats({ participant, contratActif, prochaineSeance, seances
           <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center mb-3">
             <FileText size={18} className="text-gray-400" />
           </div>
-          <p className="text-[13px] text-gray-600 font-medium mb-1">Aucun contrat actif</p>
-          <p className="text-[12px] text-gray-400 mb-3">Créez un contrat pour commencer le suivi</p>
+          <p className="text-[13px] text-gray-600 font-medium mb-1">{dernierContrat?.statut === 'suspendu' ? 'Contrat en pause' : dernierContrat?.statut === 'a_venir' ? 'Contrat pas encore commencé' : 'Aucun contrat actif'}</p>
+          <p className="text-[12px] text-gray-500 mb-3">{!dernierContrat ? 'Créez un contrat pour commencer le suivi'
+            : dernierContrat.statut === 'termine' ? `Le dernier s’est terminé le ${formatDateCourt(dernierContrat.dateFin)}`
+            : dernierContrat.statut === 'a_venir' ? `Il commence le ${formatDateCourt(dernierContrat.dateDebut)}` : 'Ses séances reviennent dans l’agenda à la reprise'}</p>
+          {dernierContrat && dernierContrat.statut !== 'a_venir' && (
+            <button type="button" onClick={() => onPoursuivre(dernierContrat)}
+              className="inline-flex items-center gap-1.5 text-[13px] font-semibold px-4 py-2 rounded-lg text-white mb-2" style={{ background: '#147A64' }}>
+              {dernierContrat.statut === 'suspendu' ? 'Reprendre le contrat' : 'Prolonger ce contrat'}
+            </button>
+          )}
+          {!dernierContrat && (
           <button
             onClick={() => navigate(`/participant/${participant.id}/contrat/nouveau`)}
             className="inline-flex items-center gap-1.5 border text-[13px] font-semibold px-4 py-2 rounded-lg transition-colors hover:bg-teal-50"
@@ -97,6 +110,7 @@ export function CarteStats({ participant, contratActif, prochaineSeance, seances
           >
             + Créer un contrat
           </button>
+          )}
         </div>
       )}
     </div>

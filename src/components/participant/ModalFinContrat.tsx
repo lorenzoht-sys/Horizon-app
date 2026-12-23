@@ -51,7 +51,7 @@ export default function ModalFinContrat({ contrat, participant, agenda, creerSea
   );
   const erreur = dateInvalide ? `La fin doit être après le début du contrat (${formatDateCourt(contrat.dateDebut)}).` : plan && 'erreur' in plan ? plan.erreur : null;
   const prolongation = plan && !('erreur' in plan) ? plan : null;
-  const aRetirer = dateInvalide ? [] : agenda.filter(s => s.contratId === contrat.id && s.statut === 'planifiee' && s.date > fin);
+  const aRetirer = dateInvalide || inchange ? [] : agenda.filter(s => s.contratId === contrat.id && s.statut === 'planifiee' && s.date > fin);
   // Un contrat en pause n'a pas de séance : elles reviennent avec « Reprendre ».
   const placement = usePlacement(contrat.statut === 'suspendu' ? [] : prolongation?.seances ?? [], agenda);
 
