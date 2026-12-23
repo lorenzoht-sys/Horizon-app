@@ -13,7 +13,8 @@ test.describe('Rappels automatiques - réglages praticien', () => {
 
     const champDelai = section.locator('input[type="number"]').first();
     const valeurInitiale = await champDelai.inputValue();
-    await champDelai.fill('5');
+    // Une valeur différente de celle en base : le bouton ne s'active que s'il y a quelque chose à enregistrer.
+    await champDelai.fill(valeurInitiale === '5' ? '6' : '5');
 
     await section.getByRole('button', { name: /Enregistrer les rappels/ }).click();
     await expect(page.getByText('Préférences de rappels enregistrées')).toBeVisible();
