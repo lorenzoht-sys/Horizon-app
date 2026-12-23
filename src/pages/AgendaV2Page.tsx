@@ -22,7 +22,6 @@ import PageWrapper from '../components/layout/PageWrapper';
 import ModalNouveauCoursCollectif from '../components/agenda/ModalNouveauCoursCollectif';
 import ModalPresenceCoursCollectif from '../components/agenda/ModalPresenceCoursCollectif';
 import ModalConfirmerCreation from '../components/agenda/ModalConfirmerCreation';
-import ModalChoixSerie from '../components/agenda/ModalChoixSerie';
 import ModalEditSeance from '../components/agenda/ModalEditSeance';
 import ModalNouvelEvenement from '../components/agenda/ModalNouvelEvenement';
 import ModalEvenementAgenda from '../components/agenda/ModalEvenementAgenda';
@@ -32,6 +31,7 @@ import {
   construireEvenementsCalendrier, nomBeneficiaireDe, evenementFantome, styleCreneau, contratDeSeance,
 } from '../lib/agendaV2';
 import { useActionsSeances } from './agenda-v2/useActionsSeances';
+import FenetresActions from './agenda-v2/FenetresActions';
 import ColonneBeneficiaires from './agenda-v2/ColonneBeneficiaires';
 import CalendrierAgenda from './agenda-v2/CalendrierAgenda';
 import type { Seance, Participant, EvenementAgenda, CoursCollectif, StatutCoursCollectif } from '../types';
@@ -143,11 +143,12 @@ export default function AgendaV2Page() {
     [participants],
   );
 
+  const actions = useActionsSeances({ seances, bulkCreerSeances, modifierSeance, supprimerSeance, creerSeance, participantMap });
   const {
-    dropPendant, setDropPendant, choixSerie, setChoixSerie, choixSerieLoading, setChoixSerieLoading,
+    dropPendant, setDropPendant,
     handleConfirmerCreation, handleEventDrop, handleEnregistrerSeance, handleRestaurerSeance,
     handleSupprimerSeance, handleReporterSeance,
-  } = useActionsSeances({ seances, bulkCreerSeances, modifierSeance, supprimerSeance, creerSeance, participantMap });
+  } = actions;
 
   const participantSelectionne = participantSelectionneId ? participantMap.get(participantSelectionneId) ?? null : null;
 
@@ -375,29 +376,7 @@ export default function AgendaV2Page() {
         />
       )}
 
-      {choixSerie && (
-        <ModalChoixSerie
-          titre={choixSerie.titre}
-          futures={choixSerie.futures}
-          seanceRefId={choixSerie.seanceRefId}
-          optionsDisponibles={choixSerie.optionsDisponibles}
-          avertissementSerie={choixSerie.avertissementSerie}
-          loading={choixSerieLoading}
-          onUnique={async () => {
-            setChoixSerieLoading(true);
-            try { await choixSerie.onUnique(); } finally { setChoixSerieLoading(false); setChoixSerie(null); }
-          }}
-          onSerie={async () => {
-            setChoixSerieLoading(true);
-            try { await choixSerie.onSerie(); } finally { setChoixSerieLoading(false); setChoixSerie(null); }
-          }}
-          onSelection={async (ids) => {
-            setChoixSerieLoading(true);
-            try { await choixSerie.onSelection(ids); } finally { setChoixSerieLoading(false); setChoixSerie(null); }
-          }}
-          onCancel={() => setChoixSerie(null)}
-        />
-      )}
+      <FenetresActions actions={actions} />
     </PageWrapper>
   );
 }

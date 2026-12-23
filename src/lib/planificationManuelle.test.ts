@@ -608,3 +608,18 @@ describe('executerOperations : ne compte que les écritures réussies (22/12/202
     expect(await executerOperations([planSupprimerUnique(S1)], modifierSeance, async () => false)).toBe(0);
   });
 });
+
+describe('conflit accepté par le praticien (23/12/2026)', () => {
+  const mienne = fakeSeance({ id: 'a', date: '2026-07-21', heureDebut: '10:00', heureFin: '11:00' });
+  const autre = fakeSeance({ id: 'b', participantId: 'autre', date: '2026-07-23', heureDebut: '14:00', heureFin: '15:00' });
+  it('déplacement : refusé sans accord, fait avec', () => {
+    const action = { type: 'deplacer', dowCible: 4, heureDebut: '14:00' } as const;
+    expect(planActionSurSelection([mienne, autre], ['a'], action).ok).toBe(false);
+    expect(planActionSurSelection([mienne, autre], ['a'], action, true)).toMatchObject({ ok: true, operations: [{ type: 'update', id: 'a', updates: { date: '2026-07-23', heureDebut: '14:00' } }] });
+  });
+  it('édition sans changer le créneau : un chevauchement existant ne bloque plus', () => {
+    const dejaDessus = { ...autre, date: mienne.date, heureDebut: '10:30', heureFin: '11:30' };
+    const updates = { date: mienne.date, heureDebut: '10:00', heureFin: '11:00', dureeMinutes: 60, statut: 'realisee' } as const;
+    expect(planActionSurSelection([mienne, dejaDessus], ['a'], { type: 'editer', dowCible: 2, updates }).ok).toBe(true);
+  });
+});

@@ -33,7 +33,7 @@ export interface MiseAJourSeance {
   contratId?: string;
 }
 
-type OperationSeance =
+export type OperationSeance =
   | { type: 'update'; id: string; updates: Partial<Seance> }
   | { type: 'delete'; id: string };
 
@@ -42,7 +42,7 @@ interface ConflitPlan {
   occupePar: string; // participantId de la séance déjà en place
 }
 
-type PlanSerie =
+export type PlanSerie =
   | { ok: true; operations: OperationSeance[] }
   | { ok: false; conflits: ConflitPlan[] };
 
@@ -73,8 +73,9 @@ export function planDeplacerSerie(
   futures: Seance[],
   dowCible: number,
   heureDebut: string,
+  accepterConflits = false,
 ): PlanSerie {
-  return planActionSurSelection(seances, futures.map(f => f.id), { type: 'deplacer', dowCible, heureDebut });
+  return planActionSurSelection(seances, futures.map(f => f.id), { type: 'deplacer', dowCible, heureDebut }, accepterConflits);
 }
 
 // ── Édition ───────────────────────────────────────────────────────────────────
@@ -91,8 +92,9 @@ export function planEditerSerie(
   futures: Seance[],
   dowCible: number,
   updates: MiseAJourSeance,
+  accepterConflits = false,
 ): PlanSerie {
-  return planActionSurSelection(seances, futures.map(f => f.id), { type: 'editer', dowCible, updates });
+  return planActionSurSelection(seances, futures.map(f => f.id), { type: 'editer', dowCible, updates }, accepterConflits);
 }
 
 // Une édition portée sur une série ne recopie ni les notes ni l'objectif sur les autres séances, mais
@@ -137,6 +139,8 @@ export function planActionSurSelection(
   seances: Seance[],
   idsSelectionnes: string[],
   action: ActionSeance,
+  /** Le praticien a vu les conflits et confirme (23/12/2026) : comme à la création, Horizon avertit, il décide. */
+  accepterConflits = false,
 ): PlanSerie {
   if (action.type === 'supprimer') {
     return { ok: true, operations: idsSelectionnes.map(id => ({ type: 'delete', id })) };
@@ -160,7 +164,7 @@ export function planActionSurSelection(
       .map(c => ({ c, conflit: trouveChevauchement(autresSeances, { date: c.date, heureDebut: c.heureDebut, heureFin: c.heureFin }) }))
       .filter((x): x is { c: typeof cibles[number]; conflit: Seance } => !!x.conflit);
 
-    if (conflits.length > 0) {
+    if (conflits.length > 0 && !accepterConflits) {
       return { ok: false, conflits: conflits.map(({ c, conflit }) => ({ date: c.date, occupePar: conflit.participantId })) };
     }
 
@@ -172,13 +176,18 @@ export function planActionSurSelection(
 
   // action.type === 'editer'
   const { updates } = action;
-  const cibles = selection.map(f => ({ id: f.id, date: dateDansMemeSemaine(f.date, action.dowCible) }));
+  const cibles = selection.map(f => {
+    const date = dateDansMemeSemaine(f.date, action.dowCible);
+    // Créneau inchangé (statut, catégorie…) : un chevauchement déjà accepté ne doit pas redemander.
+    return { id: f.id, date, deplacee: date !== f.date || updates.heureDebut !== f.heureDebut || updates.heureFin !== f.heureFin };
+  });
 
   const conflits = cibles
+    .filter(c => c.deplacee)
     .map(c => ({ c, conflit: trouveChevauchement(autresSeances, { date: c.date, heureDebut: updates.heureDebut, heureFin: updates.heureFin }) }))
     .filter((x): x is { c: typeof cibles[number]; conflit: Seance } => !!x.conflit);
 
-  if (conflits.length > 0) {
+  if (conflits.length > 0 && !accepterConflits) {
     return { ok: false, conflits: conflits.map(({ c, conflit }) => ({ date: c.date, occupePar: conflit.participantId })) };
   }
 

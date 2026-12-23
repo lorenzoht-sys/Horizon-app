@@ -16,7 +16,9 @@ import { ChevauchementError } from '../../utils/horaires';
 import { aujourdhui } from '../../lib/dates';
 import { getAuthHeader } from '../../lib/supabase';
 import { PRESENTATIONS_FACTURE } from '../../lib/profilFacturation';
-import { progressionContrat, ratioProgression } from '../../lib/progressionContrat';
+import { libelleProgression, progressionContrat } from '../../lib/progressionContrat';
+import { agendaIncomplet, suiviContrat } from '../../lib/suiviContrat';
+import ModalPlacerSeances from './ModalPlacerSeances';
 
 const STATUT_BADGE: Record<string, { label: string; class: string }> = {
   actif:    { label: 'Actif',    class: 'bg-green-100 text-green-700' },
@@ -213,9 +215,10 @@ interface Props {
 export default function ContratsTab({ participant }: Props) {
   const participantId = participant.id;
   const { contratsDeParticipant, terminerContrat, mettreEnPause, reprendreContrat, prolongerContrat, modifierDateFin, modifierPresentationFacture, supprimerContrat } = useContrats();
-  const { seances, bulkCreerSeances, retirerPlanifieesLocales } = useAgenda();
+  const { seances, seancesChargees, bulkCreerSeances, retirerPlanifieesLocales } = useAgenda();
   const [modalPDF, setModalPDF] = useState<Contrat | null>(null);
   const [modalProlonger, setModalProlonger] = useState<Contrat | null>(null);
+  const [aPlacer, setAPlacer] = useState<Contrat | null>(null);
   const [modalDateFin, setModalDateFin] = useState<Contrat | null>(null);
   const [modalPause, setModalPause] = useState<Contrat | null>(null);
   const [confirmSuppr, setConfirmSuppr] = useState<{ contratId: string; nbSeances: number } | null>(null);
@@ -550,8 +553,7 @@ export default function ContratsTab({ participant }: Props) {
 
       {contrats.map(contrat => {
         const progression = progressionContrat(contrat, seances);
-        const { realisees, total } = progression;
-        const pct = Math.round(ratioProgression(progression) * 100);
+        const suivi = suiviContrat(contrat, seances, today);
         const badge = STATUT_BADGE[contrat.statut] ?? STATUT_BADGE.actif;
         const prochaine = prochaineSeance(contrat);
 
@@ -588,7 +590,8 @@ export default function ContratsTab({ participant }: Props) {
                 </div>
                 <div className="text-xs text-gray-500 mt-0.5">
                   {labelFrequence(contrat)}
-                  {' · '}{contrat.heureDebut} · {contrat.dureeMinutes} min
+                  {/* Jours et heures réellement pratiqués : l'heure du contrat (souvent 8 h) était celle de la création. */}
+                  {suivi.rythme.creneaux.length > 0 ? ` · ${decrireRythme(suivi.rythme)}` : ` · ${contrat.dureeMinutes} min`}
                 </div>
               </div>
               <button
@@ -605,18 +608,33 @@ export default function ContratsTab({ participant }: Props) {
                 Suivi actif depuis {new Date(contrat.dateDebut + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} · sans date de fin
               </div>
             ) : (
-              /* Barre de progression */
+              /* Temps écoulé, et non séances faites sur séances placées : voir lib/suiviContrat.ts. */
               <div className="mb-2">
-                <div className="flex items-center justify-between text-xs text-gray-400 mb-1">
-                  <span>{realisees} / {total} séances réalisées</span>
-                  <span>{pct}%</span>
+                <div className="flex items-center justify-between text-xs text-gray-500 mb-1">
+                  <span>Contrat écoulé</span>
+                  <span>{suivi.tempsEcoule} %</span>
                 </div>
                 <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
                   <div
                     className="h-full rounded-full transition-all"
-                    style={{ width: `${pct}%`, background: contrat.statut === 'termine' ? '#3B6D11' : '#1A5F9E' }}
+                    style={{ width: `${suivi.tempsEcoule}%`, background: contrat.statut === 'termine' ? '#3B6D11' : '#1A5F9E' }}
                   />
                 </div>
+              </div>
+            )}
+
+            <div className="text-xs text-gray-600 mb-3">
+              {libelleProgression(progression)}
+              {suivi.aConfirmer > 0 && <span className="text-amber-700"> dont {suivi.aConfirmer} passée{suivi.aConfirmer > 1 ? 's' : ''} à confirmer</span>}
+            </div>
+
+            {seancesChargees && agendaIncomplet(suivi) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3 text-xs text-amber-800">
+                <span>
+                  {suivi.derniereSeance ? `Séances placées jusqu’au ${formatDateCourt(suivi.derniereSeance)}` : 'Aucune séance placée'}
+                  {`, contrat jusqu’au ${formatDateCourt(contrat.dateFin)}.`}
+                </span>
+                <button onClick={() => setAPlacer(contrat)} className="font-semibold underline">Placer les {suivi.aPlacer.length} séances manquantes</button>
               </div>
             )}
 
@@ -728,6 +746,16 @@ export default function ContratsTab({ participant }: Props) {
           creerSeances={bulkCreerSeances}
           prolonger={prolongerContrat}
           onClose={() => setModalProlonger(null)}
+        />
+      )}
+
+      {aPlacer && (
+        <ModalPlacerSeances
+          contrat={aPlacer}
+          participant={participant}
+          suivi={suiviContrat(aPlacer, seances, today)}
+          creerSeances={bulkCreerSeances}
+          onClose={() => setAPlacer(null)}
         />
       )}
 

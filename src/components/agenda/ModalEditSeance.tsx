@@ -75,13 +75,15 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
   // bilan : son type reste « seance » pour qu'elle soit facturée comme avant.
   const estUnBilan = seance.type !== 'seance' || categories.some(c => c.estBilan && c.id === seance.categorieId);
 
+  // Un avertissement, pas un blocage (23/12/2026) : deux séances qui se chevauchent déjà ne pouvaient plus être
+  // ni validées, ni annulées, ni annotées. Rien à signaler si le créneau ne change pas ou si on annule.
+  const creneauChange = date !== seance.date || heureDebut !== seance.heureDebut || duree !== seance.dureeMinutes;
   const conflit = useMemo(
-    () => trouveChevauchement(seances, { date, heureDebut, heureFin }, seance.id),
-    [seances, date, heureDebut, heureFin, seance.id],
+    () => !creneauChange || statut === 'annulee' ? null : trouveChevauchement(seances, { date, heureDebut, heureFin }, seance.id),
+    [seances, date, heureDebut, heureFin, seance.id, creneauChange, statut],
   );
 
   function handleEnregistrer() {
-    if (conflit) return;
     // La raison n'a de sens que pour une annulation — jamais transmise pour
     // un autre statut, pour ne pas laisser traîner une ancienne raison si la
     // séance est réannulée plus tard sous un motif différent (ou aucun).
@@ -296,11 +298,10 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
           </div>
 
           {conflit && (
-            <div className="bg-red-light border border-red/20 rounded-xl px-4 py-3">
-              <p className="text-xs font-semibold text-red">
-                Créneau indisponible — chevauche une autre séance ({conflit.heureDebut}–{conflit.heureFin}) le {formatDate(conflit.date)}.
+            <div className="bg-amber-light border border-amber/20 rounded-xl px-4 py-3">
+              <p className="text-xs font-semibold text-amber">
+                Ce créneau chevauche une autre séance ({conflit.heureDebut}–{conflit.heureFin}) le {formatDate(conflit.date)}.
               </p>
-              <p className="text-xs text-red mt-1">Modifiez l'heure, la date ou la durée pour lever le conflit.</p>
             </div>
           )}
         </div>
@@ -332,11 +333,9 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
               className="flex-1 py-2 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 transition-colors">
               Annuler
             </button>
-            <button onClick={handleEnregistrer} disabled={!!conflit}
-              className={`flex-1 py-2 rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 ${
-                conflit ? 'bg-red text-white cursor-not-allowed' : 'bg-primary text-white hover:bg-dark'
-              }`}>
-              {conflit ? 'Créneau occupé' : 'Enregistrer'}
+            <button onClick={handleEnregistrer}
+              className="flex-1 py-2 rounded-xl text-sm font-semibold transition-colors bg-primary text-white hover:bg-dark">
+              {conflit ? 'Enregistrer quand même' : 'Enregistrer'}
             </button>
           </div>
         )}

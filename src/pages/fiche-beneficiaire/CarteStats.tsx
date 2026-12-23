@@ -5,7 +5,13 @@ import BadgeSeancesRestantes from '../../components/ui/BadgeSeancesRestantes';
 import { calculerStatutSeancesSemaine } from '../../utils/horaires';
 import type { Participant, Contrat, Seance } from '../../types';
 import { SectionLabel } from './communs';
-import { libelleProgression, progressionContrat, ratioProgression } from '../../lib/progressionContrat';
+import { progressionContrat } from '../../lib/progressionContrat';
+import { suiviContrat } from '../../lib/suiviContrat';
+import { decrireRythme } from '../../lib/rythmeContrat';
+import { aujourdhui } from '../../lib/dates';
+
+const RAYON = 26;
+const TOUR = 2 * Math.PI * RAYON;
 
 function formatDateCourt(date: string): string {
   return new Date(date + 'T12:00').toLocaleDateString('fr-FR', {
@@ -24,50 +30,41 @@ export function CarteStats({ participant, contratActif, prochaineSeance, seances
   const navigate = useNavigate();
   const joursAvantFin = contratActif
     ? differenceInDays(new Date(contratActif.dateFin), new Date()) : null;
+  const progression = contratActif && progressionContrat(contratActif, seances);
+  const suivi = contratActif && suiviContrat(contratActif, seances, aujourdhui());
   const statutSeances = calculerStatutSeancesSemaine(contratActif, seances);
 
   return (
     <div className="carte-fiche bg-white rounded-[18px] p-4 sm:p-5 shadow-sm" style={{ border: '1px solid #E2EEEE' }}>
       <SectionLabel>Suivi en cours</SectionLabel>
 
-      {contratActif ? (
+      {contratActif && progression && suivi ? (
         <>
-          {contratActif.dureeIndeterminee ? (
-            <div className="text-[13px] text-gray-500 mb-3">
-              Suivi actif depuis {new Date(contratActif.dateDebut + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} · sans date de fin
+          <div className="flex items-center gap-4 mb-3">
+            {/* L'anneau est le temps écoulé. Il montrait « 100 % » dès que tout ce qui était PLACÉ était fait,
+                même neuf mois avant la fin (23/12/2026). Sans date de fin, pas d'anneau. */}
+            {!contratActif.dureeIndeterminee && (
+              <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label={`Contrat écoulé à ${suivi.tempsEcoule} %`}>
+                <circle cx="32" cy="32" r={RAYON} fill="none" stroke="#E6EEF0" strokeWidth="7" />
+                <circle cx="32" cy="32" r={RAYON} fill="none" stroke="var(--color-teal)" strokeWidth="7"
+                  strokeLinecap="round" strokeDasharray={`${(TOUR * suivi.tempsEcoule) / 100} ${TOUR}`} transform="rotate(-90 32 32)" />
+                <text x="32" y="36" textAnchor="middle" fontSize="13" fontWeight="800" fill="#1A2332">{suivi.tempsEcoule}%</text>
+              </svg>
+            )}
+            <div>
+              <div className="text-[20px] font-extrabold text-gray-900 leading-none">
+                {progression.realisees} <span className="text-[13px] font-semibold text-gray-600">{progression.realisees > 1 ? 'séances réalisées' : 'séance réalisée'}</span>
+              </div>
+              <div className="text-[12px] text-gray-500 mt-1.5">
+                {suivi.aVenir} à venir{suivi.aConfirmer > 0 ? ` · ${suivi.aConfirmer} à confirmer` : ''}
+                {contratActif.dureeIndeterminee ? ' · sans date de fin' : ` · contrat écoulé à ${suivi.tempsEcoule} %`}
+              </div>
             </div>
-          ) : (
-            <>
-              {/* Anneau de progression (refonte du 23/11/2026) à la place de la fine barre :
-                  le nombre de séances faites se lit d'un coup d'œil. */}
-              {(() => {
-                const progression = progressionContrat(contratActif, seances);
-                const ratio = ratioProgression(progression);
-                const r = 26, c = 2 * Math.PI * r;
-                return (
-                  <div className="flex items-center gap-4 mb-3">
-                    <svg width="64" height="64" viewBox="0 0 64 64" role="img"
-                      aria-label={libelleProgression(progression)}>
-                      <circle cx="32" cy="32" r={r} fill="none" stroke="#E6EEF0" strokeWidth="7" />
-                      <circle cx="32" cy="32" r={r} fill="none" stroke="var(--color-teal)" strokeWidth="7"
-                        strokeLinecap="round" strokeDasharray={`${c * ratio} ${c}`} transform="rotate(-90 32 32)" />
-                      <text x="32" y="36" textAnchor="middle" fontSize="13" fontWeight="800" fill="#1A2332">{Math.round(ratio * 100)}%</text>
-                    </svg>
-                    <div>
-                      <div className="text-[20px] font-extrabold text-gray-900 leading-none">
-                        {progression.realisees}<span className="text-[14px] text-gray-400 font-bold"> / {progression.total}</span>
-                      </div>
-                      <div className="text-[12px] text-gray-500 mt-1">{progression.total > 1 ? 'séances réalisées' : 'séance réalisée'}</div>
-                    </div>
-                  </div>
-                );
-              })()}
-            </>
-          )}
+          </div>
           <div className="space-y-1 text-[13px] text-gray-500">
             <div className="flex items-center gap-1.5 flex-wrap">
               <Repeat size={13} className="text-gray-400" aria-hidden="true" />
-              <span>{contratActif.nbSeancesSemaine} séance{contratActif.nbSeancesSemaine > 1 ? 's' : ''}/semaine · {contratActif.heureDebut} · {contratActif.dureeMinutes} min</span>
+              <span>{suivi.rythme.creneaux.length > 0 ? decrireRythme(suivi.rythme) : `${contratActif.nbSeancesSemaine} séance${contratActif.nbSeancesSemaine > 1 ? 's' : ''}/semaine · ${contratActif.dureeMinutes} min`}</span>
               <BadgeSeancesRestantes statut={statutSeances} />
             </div>
             <div className="flex items-center gap-1.5"><CalendarRange size={13} className="text-gray-400" aria-hidden="true" />{new Date(contratActif.dateDebut + 'T12:00').toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })} → {new Date(contratActif.dateFin + 'T12:00').toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })}</div>

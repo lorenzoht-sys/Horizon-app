@@ -6,9 +6,10 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { Contrat, Seance, Participant } from '../../types';
 import { useTarifsContrat } from '../../hooks/useTarifsContrat';
-import { ChevauchementError } from '../../utils/horaires';
+import { creerSeancesDuContrat, type ModeConflits } from '../../lib/creationSeancesContrat';
 import { aujourdhui } from '../../lib/dates';
 import { choixDeProlongation, planProlongation } from '../../lib/prolongationContrat';
+import { ChoixConflits } from './ModalPlacerSeances';
 import { decrireRythme, type Rythme } from '../../lib/rythmeContrat';
 
 function formatDateCourt(date: string): string {
@@ -38,12 +39,7 @@ export default function ModalProlongerContrat({ contrat, participant, seancesDuC
     [contrat, seancesDuContrat, dateFin, today],
   );
 
-  const adresse = participant
-    ? [participant.adresseRue, participant.adresseCodePostal, participant.adresseVille].filter(Boolean).join(', ')
-    : '';
-  const coordonnees = participant?.coordonnees ? { lat: participant.coordonnees.lat, lng: participant.coordonnees.lng } : undefined;
-
-  async function prolongerMaintenant(mode: 'normal' | 'ignorer' | 'sans_conflits') {
+  async function prolongerMaintenant(mode: ModeConflits) {
     if ('erreur' in plan) return;
     let t = NaN, f = 0;
     if (changerTarif) {
@@ -55,27 +51,9 @@ export default function ModalProlongerContrat({ contrat, participant, seancesDuC
     try {
       // Ordre volontaire, comme la reprise : séances d'abord, date de fin ensuite. Si la création
       // échoue, le contrat n'est pas prolongé et un nouvel essai repart proprement.
-      let aCreer: Omit<Seance, 'id'>[] = plan.seances.map(s => ({
-        participantId: contrat.participantId, contratId: contrat.id, date: s.date,
-        heureDebut: s.heureDebut, heureFin: s.heureFin, dureeMinutes: s.dureeMinutes,
-        type: 'seance' as const, statut: 'planifiee' as const, adresse, coordonnees,
-      }));
-      let creees = 0;
-      if (aCreer.length > 0) {
-        try {
-          creees = (await creerSeances(aCreer, { ignorerChevauchements: mode === 'ignorer' })).length;
-        } catch (err) {
-          if (!(err instanceof ChevauchementError)) throw err;
-          if (mode === 'sans_conflits') {
-            const enConflit = new Set(err.conflits.map(c => c.creneau.date));
-            aCreer = aCreer.filter(s => !enConflit.has(s.date));
-            creees = aCreer.length > 0 ? (await creerSeances(aCreer)).length : 0;
-          } else {
-            setConflits(err.conflits.length);
-            return;
-          }
-        }
-      }
+      const resultat = await creerSeancesDuContrat({ contrat, participant, seances: plan.seances, mode, creerSeances });
+      if ('conflits' in resultat) { setConflits(resultat.conflits); return; }
+      const { creees } = resultat;
       const ok = await prolonger(contrat.id, plan.fin, plan.rythme);
       if (!ok) return;
       if (changerTarif) {
@@ -163,23 +141,7 @@ export default function ModalProlongerContrat({ contrat, participant, seancesDuC
           )}
         </div>
 
-        {conflits !== null && (
-          <div className="bg-orange-50 border border-orange-200 rounded-xl px-4 py-3 space-y-2">
-            <p className="text-sm text-dark">
-              {conflits} séance{conflits > 1 ? 's tombent' : ' tombe'} sur un créneau déjà occupé dans votre agenda.
-            </p>
-            <div className="flex gap-2">
-              <button onClick={() => prolongerMaintenant('sans_conflits')} disabled={enCours}
-                className="flex-1 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:bg-dark disabled:opacity-50">
-                Sans les dates en conflit
-              </button>
-              <button onClick={() => prolongerMaintenant('ignorer')} disabled={enCours}
-                className="flex-1 py-2 rounded-xl text-xs border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50">
-                Créer quand même
-              </button>
-            </div>
-          </div>
-        )}
+        {conflits !== null && <ChoixConflits nb={conflits} enCours={enCours} onChoisir={mode => void prolongerMaintenant(mode)} />}
 
         <div className="flex gap-3">
           <button onClick={onClose} disabled={enCours} className="flex-1 py-2 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50">
