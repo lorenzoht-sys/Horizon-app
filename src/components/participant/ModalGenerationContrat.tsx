@@ -1,6 +1,10 @@
 import { useState, useMemo } from 'react';
 import { chargerSettingsPraticien } from '../../lib/settingsPraticien';
 import { frequenceContrat } from '../../lib/frequenceContrat';
+import { formaterEuro } from '../../lib/facturesAValider';
+import { trouverTarifApplicable } from '../../lib/tarifsContrats';
+import { useTarifsContrat } from '../../hooks/useTarifsContrat';
+import { aujourdhui } from '../../lib/dates';
 import { validerSiret } from '../../lib/siret';
 import { Link } from 'react-router-dom';
 import { X, Download, Loader } from 'lucide-react';
@@ -32,6 +36,11 @@ interface Props {
 export default function ModalGenerationContrat({ contrat, participant, onClose }: Props) {
   const settings = useMemo(() => chargerSettingsPraticien(), []);
   const [loading, setLoading] = useState(false);
+  // Le tarif imprimé est celui qui sera facturé (23/12/2026). Il venait des Paramètres (45 € l'heure et 0,50 €/km par
+  // défaut) : le contrat signé pouvait annoncer un autre prix que les factures.
+  const { versions, loading: tarifEnLecture } = useTarifsContrat(contrat.id);
+  const jourTarif = contrat.dateDebut > aujourdhui() ? contrat.dateDebut : aujourdhui();
+  const tarif = trouverTarifApplicable(versions, jourTarif);
 
   const adressePraticien = [settings.adresseRue, settings.adresseCodePostal, settings.adresseVille]
     .filter(Boolean).join(', ');
@@ -40,12 +49,10 @@ export default function ModalGenerationContrat({ contrat, participant, onClose }
 
   const [form, setForm] = useState({
     lieu: adressePatient || 'Domicile du participant',
-    tarif: Number(settings.tarifHoraire) || 45,
-    fraisKm: Number(settings.fraisKmDefaut) || 0.5,
     droitImage: '' as 'Oui' | 'Non' | '',
     conditionParticuliere: '',
     villeSignature: settings.adresseVille || settings.villeSignature || '',
-    dateSignature: formatDateFR(new Date().toISOString().split('T')[0]),
+    dateSignature: formatDateFR(aujourdhui()),
   });
 
   // ── Identite du prestataire ───────────────────────────────────────────
@@ -94,6 +101,7 @@ export default function ModalGenerationContrat({ contrat, participant, onClose }
     controleSiret.echec === 'absent' && 'votre numéro SIRET',
   ].filter(Boolean) as string[];
   const identiteComplete = bloquants.length === 0 && !siretInvalide;
+  const tarifManquant = !tarifEnLecture && !tarif;
 
   // Ceux-la n'empechent pas de generer, mais un contrat sans SIRET ni adresse
   // est incomplet : on les montre plutot que de les laisser sortir vides.
@@ -122,12 +130,13 @@ export default function ModalGenerationContrat({ contrat, participant, onClose }
     },
     contrat: {
       dateDebut: formatDateFR(contrat.dateDebut),
+      dateFin: contrat.dureeIndeterminee ? null : formatDateFR(contrat.dateFin),
       duree: formatDuree(contrat.dureeMinutes),
       frequence: frequencePDF(contrat),
       lieu: form.lieu,
     },
-    tarif: form.tarif,
-    fraisKm: form.fraisKm,
+    tarifSeance: tarif?.tarifSeance ?? 0,
+    fraisDeplacement: tarif?.fraisDeplacement ?? 0,
     droitImage: form.droitImage,
     conditionParticuliere: form.conditionParticuliere,
     villeSignature: form.villeSignature,
@@ -135,6 +144,7 @@ export default function ModalGenerationContrat({ contrat, participant, onClose }
   };
 
   async function handleGenerer() {
+    if (!tarif) return;
     if (!identiteComplete) {
       toast.error(
         bloquants.length > 0
@@ -149,7 +159,7 @@ export default function ModalGenerationContrat({ contrat, participant, onClose }
       // utilisateur, sur le contrat de n'importe quel praticien. On prend
       // celle des reglages, ou rien.
       const societe = (settings.societe ?? '').trim().replace(/[^A-Za-z0-9-]+/g, '');
-      const nomFichier = `Contrat_${participant.nom}_${participant.prenom}${societe ? '_' + societe : ''}_${new Date().toISOString().split('T')[0]}.pdf`;
+      const nomFichier = `Contrat_${participant.nom}_${participant.prenom}${societe ? '_' + societe : ''}_${aujourdhui()}.pdf`;
       await exportContratPDF(pdfData, nomFichier);
       toast.success('Contrat PDF téléchargé !');
       onClose();
@@ -229,6 +239,12 @@ export default function ModalGenerationContrat({ contrat, participant, onClose }
               </div>
             )}
 
+            {tarifManquant && (
+              <div role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3.5 text-xs text-red-800">
+                Ce contrat n’a pas de tarif aujourd’hui. Renseignez-le dans la section « Tarif » du contrat, puis revenez ici.
+              </div>
+            )}
+
             {/* Récap données auto */}
             <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3.5">
               <div className="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-2">
@@ -237,6 +253,8 @@ export default function ModalGenerationContrat({ contrat, participant, onClose }
               <div className="text-xs text-blue-800 leading-relaxed space-y-1">
                 <div>📋 Début du contrat : <strong>{formatDateFR(contrat.dateDebut)}</strong></div>
                 <div>⏱ Durée séance : <strong>{formatDuree(contrat.dureeMinutes)}</strong></div>
+                <div>🏁 Fin : <strong>{contrat.dureeIndeterminee ? 'sans date de fin' : formatDateFR(contrat.dateFin)}</strong></div>
+                {tarif && <div>💶 Tarif : <strong>{formaterEuro(tarif.tarifSeance)} par séance{tarif.fraisDeplacement > 0 ? `, plus ${formaterEuro(tarif.fraisDeplacement)} de déplacement` : ''}</strong></div>}
                 <div>📅 Fréquence : <strong>{frequencePDF(contrat)}</strong></div>
                 <div>
                   👤 Prestataire : <strong>{settings.prenom} {settings.nom}</strong> — SIRET{' '}
@@ -256,26 +274,6 @@ export default function ModalGenerationContrat({ contrat, participant, onClose }
               </label>
               <input value={form.lieu} onChange={e => setForm(f => ({ ...f, lieu: e.target.value }))}
                 placeholder="Domicile du participant" className={inputClass} />
-            </div>
-
-            {/* Tarif + km */}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">
-                  Tarif horaire (€)
-                </label>
-                <input type="number" min={0} step={0.5} value={form.tarif}
-                  onChange={e => setForm(f => ({ ...f, tarif: Number(e.target.value) }))}
-                  className={inputClass} />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">
-                  Frais km (€/km)
-                </label>
-                <input type="number" min={0} step={0.01} value={form.fraisKm}
-                  onChange={e => setForm(f => ({ ...f, fraisKm: Number(e.target.value) }))}
-                  className={inputClass} />
-              </div>
             </div>
 
             {/* Droit à l'image */}
@@ -344,7 +342,7 @@ export default function ModalGenerationContrat({ contrat, participant, onClose }
               </button>
               <button
                 onClick={handleGenerer}
-                disabled={loading || !identiteComplete}
+                disabled={loading || !identiteComplete || !tarif}
                 className="flex-1 flex items-center justify-center gap-2 bg-primary text-white rounded-xl py-2.5 font-semibold text-sm hover:bg-dark transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {loading ? <Loader size={16} className="animate-spin" /> : <Download size={16} />}

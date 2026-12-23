@@ -80,7 +80,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
   { fichier: 'components/bilan/BilanStepper.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'borne max du champ date (:238)' },
   { fichier: 'components/bilan/steps/Step1_Identity.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'borne max du champ date (:21)' },
   { fichier: 'components/agenda/ModalNouveauCoursCollectif.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'date initiale du formulaire (:34)' },
-  { fichier: 'components/participant/ModalGenerationContrat.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'date de signature affichée (:49)' },
 
   // ── (c) Correcte : la date est construite en UTC (Date.UTC, suffixe Z) ou
   // à midi local ; la relire en UTC est voulu. À ne pas « corriger ».
@@ -96,7 +95,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
   // date de génération) ou arithmétique dont la correction reste à établir.
   { fichier: 'pages/parametres/SectionDonnees.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'nom du fichier de sauvegarde (:33)' },
   { fichier: 'pages/assistant/exportPdf.ts', categorie: 'd: à vérifier', occurrences: 1, pourquoi: "nom du fichier d'export (:9)" },
-  { fichier: 'components/participant/ModalGenerationContrat.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'nom du fichier PDF du contrat (:153)' },
   { fichier: 'components/structures/GenererCompteRenduModal.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'date du compte rendu généré (:108)' },
   { fichier: 'pages/espace-patient/EcranDocuments.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'date du document généré (:105)' },
   { fichier: 'components/export/DossierPDF.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'date de génération du dossier (:348)' },
@@ -201,7 +199,7 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     expect(aResserrer).toEqual([]);
   });
 
-  it('le total gelé est de 39 occurrences (64 au 2026-12-10)', () => {
+  it('le total gelé est de 37 occurrences (64 au 2026-12-10)', () => {
     // Ce compte ne doit que baisser : le mettre à jour avec la liste blanche.
     // 64 → 56 le 2026-12-14 : le retrait de l'ébauche factures_suivi (#271) a
     // supprimé les 8 occurrences de useFactures, StatsPage et StructureDetail.
@@ -211,6 +209,6 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     // 56 → 47 le 2026-12-20 : dates des contrats et de l'agenda passées par src/lib/dates.ts
     // (horaires, ContratsTab, ContratNouveauPage, agendaCommun, repriseContrat).
     const total = LISTE_BLANCHE.reduce((s, e) => s + e.occurrences, 0);
-    expect(total).toBe(39);
+    expect(total).toBe(37);
   });
 });

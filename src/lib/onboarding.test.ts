@@ -4,7 +4,6 @@ import {
   erreurEtape,
   ligneOnboarding,
   lirePratique,
-  lireMontant,
   bilanOnboarding,
   reponsesDepuisFiche,
   type ReponsesOnboarding,
@@ -22,7 +21,6 @@ const complet: ReponsesOnboarding = {
   telephone: '06 12 34 56 78',
   adresseRue: '3 rue des Lilas', adresseCodePostal: '69003', adresseVille: 'Lyon',
   statut: 'ei', siret: '123 456 789 00015', tva: 'franchise_293B',
-  tarifHoraire: '50', fraisKm: '0,45',
 };
 
 describe('erreurEtape', () => {
@@ -46,18 +44,6 @@ describe('erreurEtape', () => {
     expect(erreurEtape('activite', complet)).toBeNull();
   });
 
-  it('demande des frais kilométriques lisibles seulement à domicile', () => {
-    expect(erreurEtape('activite', { ...complet, fraisKm: 'abc' })).toMatch(/kilométriques/);
-    expect(erreurEtape('activite', { ...complet, lieux: ['cabinet'], fraisKm: 'abc' })).toBeNull();
-  });
-});
-
-describe('lireMontant', () => {
-  it('accepte la virgule et refuse le texte', () => {
-    expect(lireMontant('0,50')).toBe(0.5);
-    expect(lireMontant(' 45 ')).toBe(45);
-    expect(lireMontant('45€')).toBeNull();
-  });
 });
 
 describe('ligneOnboarding', () => {
@@ -65,7 +51,7 @@ describe('ligneOnboarding', () => {
     const l = ligneOnboarding(complet, { id: 'p1', email: 'm@x.fr', existant: null });
     expect(l).toMatchObject({
       siret: SIRET, forme_juridique: 'ei', regime_tva: 'franchise_293B', taux_tva: null,
-      ville_signature: 'Lyon', tarif_horaire: '50', frais_km_defaut: '0.45',
+      ville_signature: 'Lyon',
     });
     // Même contrôle que la validation de facture : rien ne manque.
     expect(profilFacturationManquant({
@@ -124,7 +110,7 @@ describe('pratique dans praticiens.demarrage', () => {
 
 describe('reponsesDepuisFiche', () => {
   it('préremplit depuis une fiche existante', () => {
-    const r = reponsesDepuisFiche({ prenom: 'Marie', forme_juridique: 'societe', regime_tva: 'assujetti', tarif_horaire: '55' });
-    expect(r).toMatchObject({ prenom: 'Marie', statut: 'societe', tva: 'a_voir', tarifHoraire: '55' });
+    const r = reponsesDepuisFiche({ prenom: 'Marie', forme_juridique: 'societe', regime_tva: 'assujetti' });
+    expect(r).toMatchObject({ prenom: 'Marie', statut: 'societe', tva: 'a_voir' });
   });
 });

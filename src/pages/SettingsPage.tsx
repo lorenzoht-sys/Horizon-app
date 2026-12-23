@@ -374,24 +374,6 @@ export default function SettingsPage() {
             </p>
           </section>
 
-          {/* ── Tarification ── */}
-          <section>
-            <SectionTitle title="Tarification" />
-            <div className="grid grid-cols-2 gap-4">
-              <Field label="Tarif horaire (€)" error={errors.tarifHoraire}>
-                <input type="number" min={0} step={0.5} value={form.tarifHoraire}
-                  onChange={e => set('tarifHoraire', e.target.value)}
-                  placeholder="45" className={inputClass(errors.tarifHoraire)} />
-                <p className="text-xs text-gray-400 mt-1">Pré-rempli dans les contrats PDF</p>
-              </Field>
-              <Field label="Frais km par défaut (€/km)" error={errors.fraisKmDefaut}>
-                <input type="number" min={0} step={0.01} value={form.fraisKmDefaut}
-                  onChange={e => set('fraisKmDefaut', e.target.value)}
-                  placeholder="0.50" className={inputClass(errors.fraisKmDefaut)} />
-              </Field>
-            </div>
-          </section>
-
           {/* ── Facturation (étape 4) : les informations sans lesquelles une facture ne peut pas
               être validée (régime de TVA, agrément, IBAN…) vivent sur leur propre écran. Le lien
               est ici, pas dans la barre principale. ── */}

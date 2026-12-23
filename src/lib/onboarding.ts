@@ -71,8 +71,6 @@ export interface ReponsesOnboarding {
   societe: string;
   siret: string;
   tva: ChoixTva;
-  tarifHoraire: string;
-  fraisKm: string;
 }
 
 export const REPONSES_VIDES: ReponsesOnboarding = {
@@ -80,20 +78,12 @@ export const REPONSES_VIDES: ReponsesOnboarding = {
   lieux: [], publics: [],
   telephone: '', adresseRue: '', adresseCodePostal: '', adresseVille: '',
   statut: '', societe: '', siret: '', tva: 'franchise_293B',
-  tarifHoraire: '45', fraisKm: '0.50',
 };
 
 export const ETAPES = ['vous', 'pratique', 'coordonnees', 'activite'] as const;
 export type Etape = typeof ETAPES[number];
 
 const vide = (s: string) => s.trim() === '';
-
-/** Montant saisi à la française (« 0,50 ») → nombre, ou null. */
-export function lireMontant(saisie: string): number | null {
-  const s = saisie.trim().replace(/\s/g, '').replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
-  return Number(s);
-}
 
 /**
  * Premier problème bloquant de l'étape, en phrase, ou null.
@@ -125,12 +115,6 @@ export function erreurEtape(etape: Etape, r: ReponsesOnboarding): string | null 
           return s.echec === 'absent'
             ? 'Renseignez votre numéro SIRET : il figure obligatoirement sur vos contrats et factures.'
             : s.message!;
-        }
-        if (lireMontant(r.tarifHoraire) === null || lireMontant(r.tarifHoraire) === 0) {
-          return 'Indiquez le tarif d’une séance d’une heure, par exemple 45.';
-        }
-        if (r.lieux.includes('domicile') && lireMontant(r.fraisKm) === null) {
-          return 'Indiquez vos frais kilométriques, par exemple 0,50 (ou 0 si vous n’en facturez pas).';
         }
       }
       return null;
@@ -191,8 +175,6 @@ export function ligneOnboarding(
       ligne.regime_tva = 'franchise_293B';
       ligne.taux_tva = null;
     }
-    ligne.tarif_horaire = String(lireMontant(r.tarifHoraire) ?? 45);
-    if (r.lieux.includes('domicile')) ligne.frais_km_defaut = String(lireMontant(r.fraisKm) ?? 0.5);
   }
   return ligne;
 }
@@ -226,7 +208,5 @@ export function reponsesDepuisFiche(ligne: Record<string, unknown> | null, prati
   r.siret = s('siret');
   if (ligne.forme_juridique === 'ei' || ligne.forme_juridique === 'societe') r.statut = ligne.forme_juridique;
   if (ligne.regime_tva === 'assujetti') r.tva = 'a_voir';
-  if (s('tarif_horaire')) r.tarifHoraire = s('tarif_horaire');
-  if (s('frais_km_defaut')) r.fraisKm = s('frais_km_defaut');
   return r;
 }

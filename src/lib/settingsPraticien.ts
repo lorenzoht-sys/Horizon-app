@@ -48,8 +48,6 @@ export interface SettingsPraticien {
   villeSignature: string;
   societe: string;
   logoPraticien: string;
-  tarifHoraire: string;
-  fraisKmDefaut: string;
 }
 
 export const DEFAULTS_SETTINGS: SettingsPraticien = {
@@ -57,7 +55,6 @@ export const DEFAULTS_SETTINGS: SettingsPraticien = {
   email: '', telephone: '', adresseRue: '', adresseCodePostal: '',
   adresseVille: '', siret: '', numeroSAP: '', numeroTVA: '',
   villeSignature: '', societe: '', logoPraticien: '',
-  tarifHoraire: '45', fraisKmDefaut: '0.50',
 };
 
 /** Ligne `praticiens` → réglages. La table porte tous les champs. */
@@ -77,8 +74,6 @@ export function rowToSettings(row: Record<string, unknown>): SettingsPraticien {
     villeSignature:    String(row.ville_signature     ?? ''),
     societe:           String(row.societe             ?? ''),
     logoPraticien:     String(row.logo_praticien      ?? ''),
-    tarifHoraire:      String(row.tarif_horaire       ?? DEFAULTS_SETTINGS.tarifHoraire),
-    fraisKmDefaut:     String(row.frais_km_defaut     ?? DEFAULTS_SETTINGS.fraisKmDefaut),
   };
 }
 
@@ -121,8 +116,6 @@ function settingsToRow(s: SettingsPraticien, id: string): Record<string, unknown
     ville_signature:     s.villeSignature,
     societe:             s.societe || null,
     logo_praticien:      s.logoPraticien || null,
-    tarif_horaire:       s.tarifHoraire,
-    frais_km_defaut:     s.fraisKmDefaut,
   };
 }
 
