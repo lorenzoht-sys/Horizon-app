@@ -49,6 +49,13 @@ export const payerFactureHorizon = (factureId: string, date: string, moyen: stri
 export const confirmerSeance = (id: string, statut: 'realisee' | 'annulee') =>
   supabase.from('seances').update({ statut }).eq('id', id).eq('statut', 'planifiee').select('id');
 
+/** Chaque séance réalisée du mois et son état de facturation (filtré sur le praticien connecté). */
+export const lireSuiviSeances = (mois: string) => supabase.rpc('suivi_facturation_seances', { p_mois: mois });
+
+/** Rattache une séance à un contrat, seulement si elle n'en a toujours pas : le brouillon du mois se recalcule seul. */
+export const rattacherSeance = (id: string, contratId: string) =>
+  supabase.from('seances').update({ contrat_id: contratId }).eq('id', id).is('contrat_id', null).select('id');
+
 export const validerFactureHorizon = (factureId: string) => supabase.rpc('valider_facture', { p_facture_id: factureId });
 
 /** Envoi par lien (facturation-envoi) ; `envoiId` est la clé d'idempotence, tirée à chaque clic. */

@@ -166,7 +166,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
             </button>
           ) : undefined}>
           {termine && lignes.length > 0 && (
-            <EtapesMois faites={[aConfirmer.length === 0 && sansTarif.length === 0 && avant.sansAdresse.length === 0, nbAFacturer === 0, nbAFacturer === 0 && enAttente.length === 0]} />
+            <EtapesMois faites={[aConfirmer.length === 0 && r.horsFacture.length === 0 && sansTarif.length === 0 && avant.sansAdresse.length === 0, nbAFacturer === 0, nbAFacturer === 0 && enAttente.length === 0]} />
           )}
         </Bandeau>
       )}
@@ -179,7 +179,8 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
         </div>
       )}
 
-      <CarteBlocages seances={aConfirmer} sansTarif={sansTarif} sansAdresse={termine ? avant.sansAdresse : []} nomDe={nomDe} enCours={enCours}
+      <CarteBlocages seances={aConfirmer} horsFacture={r.horsFacture} onRattacher={(id, contratId) => void avec(() => r.rattacher(id, contratId), 'Séance rattachée : elle entre dans la facture du mois')}
+        sansTarif={sansTarif} sansAdresse={termine ? avant.sansAdresse : []} nomDe={nomDe} enCours={enCours}
         onConfirmer={(id, statut) => void avec(() => r.confirmer(id, statut), statut === 'realisee' ? 'Séance confirmée' : 'Séance annulée')} />
 
       <TitreSection detail={`${pluriel(t.nbSeances, 'séance')} réalisée${t.nbSeances > 1 ? 's' : ''}`}>En chiffres</TitreSection>

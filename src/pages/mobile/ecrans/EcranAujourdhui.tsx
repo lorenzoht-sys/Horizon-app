@@ -15,6 +15,7 @@ import type { CoursCollectif, Participant, Seance } from '../../../types';
 import { LABEL_TYPE } from '../../../lib/agendaCommun';
 import { getContreIndications } from '../../../lib/anamnese';
 import { URLS_MOBILE } from '../../../lib/routesMobile';
+import { beneficiairesARelancer } from '../../../lib/beneficiairesARelancer';
 import { contratsDesBeneficiairesActifs } from '../../../lib/archivage';
 import { chargerRetoursParBeneficiaire, ressentisPreoccupants } from '../../../lib/suiviBeneficiaire';
 import { separerBrouillons } from '../../../lib/facturesAValider';
@@ -97,6 +98,9 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
   const [ecartees, setEcartees] = useState<ReadonlySet<string>>(new Set());
   const [validationEnCours, setValidationEnCours] = useState<string | null>(null);
   const [toutesAConfirmer, setToutesAConfirmer] = useState(false);
+  const [tousARelancer, setTousARelancer] = useState(false);
+  // Même ligne que l'accueil ordinateur ; le téléphone ne la montrait que dans les statistiques (23/12/2026).
+  const aRelancer = beneficiairesARelancer(participantsActifs, allSeances);
   // Geste en attente de confirmation (retour de Pierre du 23/11/2026).
   const [memoSeance, setMemoSeance] = useState<Seance | null>(null);
   const [aConfirmerGeste, setAConfirmerGeste] = useState<{ seance: Seance; statut: 'realisee' | 'annulee' } | null>(null);
@@ -481,7 +485,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
         )}
 
         {/* ── À SURVEILLER ────────────────────────────────────────── */}
-        {(ressentis.length > 0 || contratsARenouveler.length > 0) && (
+        {(ressentis.length > 0 || contratsARenouveler.length > 0 || aRelancer.length > 0) && (
           <section aria-labelledby="m-surveiller" style={CARTE} className="flex flex-col gap-1">
             <Titre id="m-surveiller">À surveiller</Titre>
             {ressentis.map(p => (
@@ -499,6 +503,17 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
                 </button>
               );
             })}
+            {(tousARelancer ? aRelancer : aRelancer.slice(0, A_CONFIRMER_VISIBLES)).map(p => (
+              <button key={p.id} type="button" onClick={() => onVoirFiche(p.id)} className="min-h-11 flex items-center gap-2 text-left text-[13px]" style={{ color: ENCRE }}>
+                <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: '#9DAFC0' }} aria-hidden="true" />
+                {nomDe(p)} : sans séance depuis 3 semaines
+              </button>
+            ))}
+            {aRelancer.length > A_CONFIRMER_VISIBLES && (
+              <button type="button" aria-expanded={tousARelancer} onClick={() => setTousARelancer(v => !v)} className="self-start h-11 text-[13px] font-bold" style={{ color: VERT_TEXTE }}>
+                {tousARelancer ? 'Réduire' : `Voir les ${aRelancer.length - A_CONFIRMER_VISIBLES} autres sans séance`}
+              </button>
+            )}
           </section>
         )}
 

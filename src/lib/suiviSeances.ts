@@ -6,13 +6,16 @@
 // (anomalie à corriger, avec son motif) et non facturable (voulu : SAP, forfait, bilans non facturés). Les
 // règles vivent en base ; ce fichier ne fait que les nommer et les regrouper.
 
-export type EtatSeance = 'facturee' | 'creditee' | 'en_preparation' | 'a_facturer' | 'non_facturable';
+import type { Contrat } from '../types';
+import { contratSuggere } from './contratSeance';
 
-export type MotifSeance =
+type EtatSeance = 'facturee' | 'creditee' | 'en_preparation' | 'a_facturer' | 'non_facturable';
+
+type MotifSeance =
   | 'beneficiaire_sap' | 'forfait' | 'bilan_initial' | 'bilan_non_facture' | 'reglement_sans_facture'
   | 'sans_contrat' | 'contrat_a_venir' | 'hors_periode_contrat' | 'sans_tarif' | 'mois_deja_facture' | 'en_attente';
 
-export interface LigneSuivi {
+interface LigneSuivi {
   seanceId: string;
   date: string;
   heure: string;
@@ -32,14 +35,6 @@ export interface LigneSuivi {
 
 const ETATS: EtatSeance[] = ['a_facturer', 'en_preparation', 'facturee', 'creditee', 'non_facturable'];
 
-export const LIBELLES_ETAT: Record<EtatSeance, string> = {
-  a_facturer: 'À corriger',
-  en_preparation: 'En préparation',
-  facturee: 'Facturées',
-  creditee: 'Créditées (avoir)',
-  non_facturable: 'Non facturables',
-};
-
 /** Phrase affichée pour chaque motif, avec l'action quand il y en a une. */
 export const LIBELLES_MOTIF: Record<MotifSeance, string> = {
   // Plus renvoyé depuis 20261201100000 (les SAP sont facturés) ; gardé pour les lectures anciennes.
@@ -48,11 +43,11 @@ export const LIBELLES_MOTIF: Record<MotifSeance, string> = {
   reglement_sans_facture: 'Pas de facture Horizon (relevé de la structure, CESU déclaratif ou facturé avec un autre logiciel)',
   bilan_initial: 'Bilan initial sans contrat : non facturé',
   bilan_non_facture: 'Bilan non facturé : cochez « Facturer les bilans » dans le profil de facturation',
-  sans_contrat: 'Séance sans contrat : rattachez-la à un contrat',
+  sans_contrat: 'Sans contrat : elle ne sera pas facturée',
   contrat_a_venir: 'Contrat « à venir » : pas encore facturable',
   hors_periode_contrat: 'Le contrat ne couvre pas ce mois',
   sans_tarif: 'Impossible de préparer la facture : aucun tarif renseigné dans le contrat à cette date',
-  mois_deja_facture: 'Réalisée après la validation de la facture du mois',
+  mois_deja_facture: 'Réalisée après la validation de la facture du mois : ajoutez-la à la main sur la prochaine',
   en_attente: 'En attente : reprise au prochain calcul',
 };
 
@@ -78,16 +73,33 @@ export function lireLigneSuivi(row: Record<string, unknown>): LigneSuivi {
   };
 }
 
-/** Lignes regroupées par état, dans l'ordre d'affichage (à corriger d'abord), chacune par date. */
-export function regrouper(lignes: LigneSuivi[]): { etat: EtatSeance; lignes: LigneSuivi[] }[] {
-  return ETATS.map(etat => ({
-    etat,
-    lignes: lignes.filter(l => l.etat === etat).sort((a, b) => `${a.date}${a.heure}`.localeCompare(`${b.date}${b.heure}`)),
-  }));
+/** Séance réalisée que rien ne facturera si l'on n'agit pas. */
+export interface SeanceHorsFacture {
+  seanceId: string;
+  date: string;
+  heure: string;
+  participantId: string;
+  motif: MotifSeance;
+  /** Contrat auquel la rattacher en un clic, s'il y en a un qui convient. */
+  contrat: Contrat | null;
+  /** Ce contrat a déjà une séance réalisée ce jour-là : la base n'en accepte qu'une par jour, sans doute un doublon. */
+  dejaCeJour: boolean;
 }
 
-/** « 03/09 à 10:00 » */
-export function dateCourte(l: LigneSuivi): string {
-  const [, m, j] = l.date.split('-');
-  return `${j}/${m}${l.heure ? ` à ${l.heure}` : ''}`;
+/**
+ * Réalisées, mais dans aucune facture. « Mon mois » part des contrats : une séance sans contrat n'y apparaissait pas et
+ * n'était visible que dans « Contrôle du mois », un écran à part (23/12/2026). `sans_tarif` a déjà sa ligne par contrat ;
+ * `en_attente` se règle au calcul suivant, ou vient d'une facture que le praticien a supprimée exprès.
+ */
+export function seancesHorsFacture(lignes: readonly LigneSuivi[], contrats: Contrat[]): SeanceHorsFacture[] {
+  return lignes
+    .filter(l => l.etat === 'a_facturer' && l.participantId && l.motif && l.motif !== 'sans_tarif' && l.motif !== 'en_attente')
+    .map(l => {
+      const contrat = l.motif === 'sans_contrat' ? contratSuggere(contrats, l.participantId!, l.date) ?? null : null;
+      return {
+        seanceId: l.seanceId, date: l.date, heure: l.heure, participantId: l.participantId!, motif: l.motif!, contrat,
+        dejaCeJour: contrat !== null && lignes.some(x => x.contratId === contrat.id && x.date === l.date),
+      };
+    })
+    .sort((a, b) => `${a.date}${a.heure}`.localeCompare(`${b.date}${b.heure}`));
 }

@@ -3,12 +3,16 @@ import { utilisateurCourant } from '../lib/session';
 import { ajouterMois } from '../lib/chiffreAffaires';
 import { chargerTarifsContrat } from './useTarifsContrat';
 import {
-  annulerHorsHorizon, annulerReglementHorsHorizon, chargerReleve, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, restaurerBrouillon,
+  annulerHorsHorizon, annulerReglementHorsHorizon, chargerReleve, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, restaurerBrouillon, rattacherSeance, lireSuiviSeances,
   lireReglageBilans, lireSeancesRealisees, modifierHorsHorizon, payerFactureHorizon, reglerHorsHorizon,
   validerFactureHorizon,
 } from '../lib/acces/releveMois';
-import { listerMesSeancesAConfirmer, listerNomsDeMesBeneficiaires } from '../lib/acces/mesDonnees';
+import { listerMesContrats, listerMesSeancesAConfirmer, listerNomsDeMesBeneficiaires } from '../lib/acces/mesDonnees';
 import { messageValidationLisible, validerEnSerie, type BilanValidation } from '../lib/facturesAValider';
+import { messageErreurSeance } from '../utils/horaires';
+import { erreurEcriture } from '../lib/ecritureCiblee';
+import { dbToContrat } from '../lib/mappers';
+import { lireLigneSuivi, seancesHorsFacture, type SeanceHorsFacture } from '../lib/suiviSeances';
 import { dateCivileParis } from '../lib/tarifsContrats';
 import {
   moyenFactureHorizon, texteFactureExterne,
@@ -37,21 +41,25 @@ export function useReleveMois(mois: string) {
   const [erreur, setErreur] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [aConfirmer, setAConfirmer] = useState<SeanceAConfirmer[]>([]);
+  const [horsFacture, setHorsFacture] = useState<SeanceHorsFacture[]>([]);
 
   useEffect(() => {
     let annule = false;
     (async () => {
       setChargement(true);
       const avant = [ajouterMois(mois, 1), dateCivileParis()].sort()[0];
-      const [r, b, c] = await Promise.all([chargerReleve(mois), listerNomsDeMesBeneficiaires(), listerMesSeancesAConfirmer(mois, avant)]);
+      const [r, b, c, s, k] = await Promise.all([
+        chargerReleve(mois), listerNomsDeMesBeneficiaires(), listerMesSeancesAConfirmer(mois, avant), lireSuiviSeances(mois), listerMesContrats(),
+      ]);
       if (annule) return;
-      const echec = r.error ?? b.error ?? c.error;
+      const echec = r.error ?? b.error ?? c.error ?? s.error ?? k.error;
       if (echec) {
         console.error('[useReleveMois] lecture :', echec);
         setErreur(echec.message);
       } else {
         setErreur(null);
         setLignes(r.lignes);
+        setHorsFacture(seancesHorsFacture(((s.data ?? []) as Record<string, unknown>[]).map(lireLigneSuivi), (k.data ?? []).map(dbToContrat)));
         setAConfirmer(((c.data ?? []) as { id: string; date: string; heure_debut: string | null; participant_id: string; type: string }[])
           .map(x => ({ id: x.id, date: x.date, heure: x.heure_debut, participantId: x.participant_id, bilan: x.type !== 'seance' })));
         setNoms(Object.fromEntries(((b.data ?? []) as { id: string; nom: string | null; prenom: string | null }[])
@@ -141,6 +149,11 @@ export function useReleveMois(mois: string) {
     return apres(error);
   }, [apres]);
 
+  const rattacher = useCallback(async (seanceId: string, contratId: string): Promise<Resultat> => {
+    const echec = erreurEcriture(await rattacherSeance(seanceId, contratId));
+    return apres(echec && { message: messageErreurSeance(echec) });
+  }, [apres]);
+
   /** Valide des brouillons Horizon l'un après l'autre (numéros définitifs) ; un refus n'arrête pas les suivants. */
   const validerHorizon = useCallback(async (choix: LigneReleve[]): Promise<BilanValidation> => {
     const ids = choix.flatMap(l => (l.facture?.statut === 'brouillon' ? [l.facture.id] : []));
@@ -175,7 +188,7 @@ export function useReleveMois(mois: string) {
   const nomDe = useMemo(() => (id: string) => noms[id] ?? 'Bénéficiaire', [noms]);
 
   return {
-    lignes, aConfirmer, nomDe, chargement, erreur, recharger, marquerFacture, modifier, annulerFacturation, regler, annulerReglement,
+    lignes, aConfirmer, horsFacture, rattacher, nomDe, chargement, erreur, recharger, marquerFacture, modifier, annulerFacturation, regler, annulerReglement,
     texteAColler, confirmer, validerHorizon, envoyer, restaurer,
   };
 }

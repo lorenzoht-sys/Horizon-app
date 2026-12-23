@@ -6,15 +6,13 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip,
 } from 'recharts';
 import {
-  Edit3, ChevronDown, ChevronUp, CheckCircle, ClipboardList, FileClock,
-  UserRoundX, Target, AlertTriangle, Sparkles,
+  Edit3, ChevronDown, ChevronUp, Target, AlertTriangle, Sparkles,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import PageWrapper from '../components/layout/PageWrapper';
 import { useParticipants } from '../hooks/useParticipants';
-import { contratsDesBeneficiairesActifs, separerParArchivage } from '../lib/archivage';
+import { separerParArchivage } from '../lib/archivage';
 import { useAgenda } from '../hooks/useAgenda';
-import { beneficiairesARelancer } from '../lib/beneficiairesARelancer';
 import { useContextesBilans } from '../hooks/useContextesBilans';
 import { useContrats } from '../hooks/useContrats';
 import { useStatsPro, type StatsPro } from '../hooks/useStatsPro';
@@ -27,7 +25,7 @@ import type { Participant } from '../types';
 import { useTarifsDesContrats } from '../hooks/useTarifsContrat';
 import { dateCivileParis } from '../lib/tarifsContrats';
 import { useCoursCollectifs } from '../hooks/useCoursCollectifs';
-import { bilanAFaire, echeanceBilan, progresDepuisInitial, type Progres } from '../lib/tableauDeBord';
+import { bilanAFaire, progresDepuisInitial, type Progres } from '../lib/tableauDeBord';
 import {
   presenceRecente, activiteMoisADate, semaines as calculerSemaines, assiduiteParBeneficiaire, resultatsParTest,
   caParMois as calculerCaParMois, encaissements, valeurSeances, annulations as calculerAnnulations, sourcesCA,
@@ -39,7 +37,7 @@ import {
 // pour des structures : ce qui rentre (le mois en cours vit dans les brouillons), ce qui reste dû, le
 // temps passé, ce que rapporte une heure, ce que coûtent les annulations, d'où vient le CA, et un
 // tableau par structure. Chiffres de l'ancienne page corrigés (présence, progrès), kilométrage et
-// projection inventés retirés, alertes fusionnées en « À faire » aux règles de l'accueil.
+// projection inventés retirés. Rien « à faire » ici depuis le 23/12/2026 : c'est le rôle de l'accueil.
 // Calculs : lib/statistiques.ts. Aucune table ni migration : seulement des lectures existantes.
 
 const MOIS_COURTS = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
@@ -257,66 +255,6 @@ function JaugeObjectif({ realise, objectif, libelle }: { realise: number; object
         <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: VERT }} />
       </div>
     </div>
-  );
-}
-
-// ─── À faire ─────────────────────────────────────────────────────────────────
-
-interface LigneAFaire { id: string; nom: string; detail: string }
-
-function GroupeAFaire({ icone, titre, lignes, couleur }: {
-  icone: ReactNode;
-  titre: string;
-  lignes: LigneAFaire[];
-  couleur: string;
-}) {
-  const [tout, setTout] = useState(false);
-  const visibles = tout ? lignes : lignes.slice(0, 4);
-  return (
-    <div className="min-w-0">
-      <div className="flex items-center gap-2 mb-2">
-        <span className="flex items-center justify-center w-7 h-7 rounded-lg" style={{ background: `${couleur}1A`, color: couleur }}>{icone}</span>
-        <span className="text-sm font-semibold text-gray-800">{titre}</span>
-        <span className="text-xs font-bold px-1.5 py-0.5 rounded-md" style={{ background: `${couleur}1A`, color: couleur }}>{lignes.length}</span>
-      </div>
-      <ul className="m-0 p-0 list-none">
-        {visibles.map(l => (
-          <li key={l.id}>
-            <Link to={`/participant/${l.id}`} className="flex items-baseline justify-between gap-2 py-1.5 px-2 -mx-2 rounded-lg hover:bg-gray-50 no-underline">
-              <span className="text-sm text-gray-800 truncate">{l.nom}</span>
-              <span className="text-xs text-gray-400 flex-shrink-0">{l.detail}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {lignes.length > 4 && (
-        <button onClick={() => setTout(t => !t)} className="text-xs font-medium text-primary mt-1 hover:underline">
-          {tout ? 'Réduire' : `Voir les ${lignes.length - 4} autres`}
-        </button>
-      )}
-    </div>
-  );
-}
-
-function SectionAFaire({ groupes }: {
-  groupes: { cle: string; icone: ReactNode; titre: string; lignes: LigneAFaire[]; couleur: string }[];
-}) {
-  const nonVides = groupes.filter(g => g.lignes.length > 0);
-  if (nonVides.length === 0) {
-    return (
-      <div className="rounded-2xl border px-5 py-3.5 mb-5 flex items-center gap-3 text-sm font-medium"
-        style={{ background: '#E6F5F1', borderColor: VERT_PALE, color: VERT_FONCE }}>
-        <CheckCircle size={18} />
-        Rien à rattraper : bilans, contrats et séances sont à jour.
-      </div>
-    );
-  }
-  return (
-    <Carte titre="À faire" sousTitre="Bénéficiaires suivis, mêmes règles que l'accueil" className="mb-5">
-      <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
-        {nonVides.map(g => <GroupeAFaire key={g.cle} icone={g.icone} titre={g.titre} lignes={g.lignes} couleur={g.couleur} />)}
-      </div>
-    </Carte>
   );
 }
 
@@ -575,7 +513,7 @@ function BandeauDuMois({ prenom, phrases, progres }: {
   progres: { participant: Participant; progres: Progres }[];
 }) {
   return (
-    <section className="rounded-3xl p-6 mt-5 grid gap-5 lg:grid-cols-5 items-center"
+    <section className="rounded-3xl p-6 mt-5 grid grid-cols-1 gap-5 lg:grid-cols-5 items-center"
       style={{ background: 'linear-gradient(135deg, #E6F5F1 0%, #F3FAF8 60%, #FFFFFF 100%)', border: `1px solid ${VERT_PALE}` }}>
       <div className="lg:col-span-3">
         <div className="flex items-center gap-2 text-sm font-bold" style={{ color: '#147A64' }}>
@@ -591,7 +529,7 @@ function BandeauDuMois({ prenom, phrases, progres }: {
       {progres.length > 0 && (
         <div className="lg:col-span-2">
           <div className="text-xs font-semibold mb-2" style={{ color: ENCRE_2 }}>Ils ont progressé ces 3 derniers mois</div>
-          <ul className="list-none m-0 p-0 grid gap-2">
+          <ul className="list-none m-0 p-0 grid grid-cols-1 gap-2">
             {progres.map(({ participant: p, progres: g }) => (
               <li key={p.id}>
                 <Link to={`/participant/${p.id}/comparaison`} className="flex items-center gap-3 bg-white rounded-2xl px-3.5 py-2.5 no-underline shadow-sm hover:shadow transition-shadow">
@@ -616,10 +554,6 @@ function BandeauDuMois({ prenom, phrases, progres }: {
 
 // ─── Page principale ──────────────────────────────────────────────────────────
 
-function dateCourte(jour: string): string {
-  return new Date(`${jour}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-}
-
 function moisLong(cle: string): string {
   return MOIS_LONGS[Number(cle.slice(5, 7)) - 1].toLowerCase();
 }
@@ -629,7 +563,6 @@ export default function StatsPage() {
   const { seances: rawSeances } = useAgenda();
   const {
     contratActifDeParticipant, contrats: rawContrats,
-    contratsARenouveler: contratsARenouvelerTous,
   } = useContrats();
   const { statsPro, sauvegarder } = useStatsPro();
   const { lignes: lignesCA } = useCaDouzeMois();
@@ -658,7 +591,6 @@ export default function StatsPage() {
   const seancesSuivies = seances.filter(s => idsSuivis.has(s.participantId));
   const parId = new Map(participants.map(p => [p.id, p]));
   const nomDe = (id: string) => parId.get(id) ?? null;
-  const nomComplet = (id: string) => { const p = parId.get(id); return p ? `${p.prenom} ${p.nom}` : '—'; };
 
   // ── Argent
   const douzeMois = derniersMois(aujourdhui, 12);
@@ -714,27 +646,6 @@ export default function StatsPage() {
     progressent: progresRecents.length, arrivees: pf.arrivees,
   });
   const prenomPraticien = (chargerSettingsPraticien().prenom ?? '').trim();
-
-  // ── À faire : mêmes règles que l'accueil (Dashboard.tsx)
-  const contratsARenouveler = contratsDesBeneficiairesActifs(contratsARenouvelerTous, participants);
-  const groupesAFaire = [
-    {
-      cle: 'bilans', titre: 'Bilans à faire', couleur: AMBRE, icone: <ClipboardList size={15} />,
-      lignes: suivis.filter(p => bilanAFaire(p.bilans, aujourdhui, contextesBilans.get(p.id)))
-        .map(p => ({ id: p.id, nom: `${p.prenom} ${p.nom}`, detail: echeanceBilan(p.bilans, aujourdhui, contextesBilans.get(p.id)).libelle })),
-    },
-    {
-      cle: 'renouveler', titre: 'Contrats à renouveler', couleur: AMBRE, icone: <FileClock size={15} />,
-      lignes: contratsARenouveler.map(c => ({ id: c.participantId, nom: nomComplet(c.participantId), detail: c.joursRestants < 0 ? `Terminé le ${dateCourte(c.dateFin)}, pas de contrat en cours` : `Fin le ${dateCourte(c.dateFin)}` })),
-    },
-    {
-      cle: 'relancer', titre: 'Sans séance depuis 3 semaines', couleur: ENCRE_2, icone: <UserRoundX size={15} />,
-      lignes: beneficiairesARelancer(participants, seances).filter(p => idsSuivis.has(p.id)).map(p => {
-        const derniere = seances.filter(s => s.participantId === p.id && s.statut === 'realisee').map(s => s.date).sort().at(-1);
-        return { id: p.id, nom: `${p.prenom} ${p.nom}`, detail: derniere ? `Dernière le ${dateCourte(derniere)}` : 'Aucune séance' };
-      }),
-    },
-  ];
 
   const lignesStructures = structures.length > 0
     ? parStructure({ structures, suivis, seances, cours, lignes: lignesCA, participants, aujourdhui })
@@ -834,10 +745,6 @@ export default function StatsPage() {
             : `En ${moisLong(clePrec)} : ${euros(caMoisPrec.total)} pour ${formaterHeures(minutesMoisPrec)} de séance, trajets non comptés`}
           valeurs={horaireTendance}
         />
-      </div>
-
-      <div className="mt-5">
-        <SectionAFaire groupes={groupesAFaire} />
       </div>
 
       {/* ── Chiffre d'affaires ─────────────────────────────────────── */}

@@ -29,7 +29,6 @@ const StructuresPage    = ecranALaDemande(() => import('./StructuresPage'));
 const StructureDetail    = ecranALaDemande(() => import('./StructureDetail'));
 const FacturesPage       = ecranALaDemande(() => import('./FacturesPage'));
 const ChiffreAffairesPage = ecranALaDemande(() => import('./ChiffreAffairesPage'));
-const SuiviSeancesPage = ecranALaDemande(() => import('./SuiviSeancesPage'));
 const ProfilFacturationPage = ecranALaDemande(() => import('./ProfilFacturationPage'));
 const FacturationPage    = ecranALaDemande(() => import('./FacturationPage'));
 const ComparaisonPage    = ecranALaDemande(() => import('./ComparaisonPage'));
@@ -103,8 +102,8 @@ function DesktopContent({ onLogout }: { onLogout: () => void }) {
             <Route path="/factures" element={<PageTransition><Suspense fallback={<Chargement />}><FacturesPage /></Suspense></PageTransition>} />
             {/* Suivi du chiffre d'affaires mensuel : CA facturé (HT) + CA externe saisi. */}
             <Route path="/factures/ca" element={<PageTransition><Suspense fallback={<Chargement />}><ChiffreAffairesPage /></Suspense></PageTransition>} />
-            {/* Suivi de la facturation des séances du mois (PR 6) : facturées, en préparation, à corriger. */}
-            <Route path="/factures/seances" element={<PageTransition><Suspense fallback={<Chargement />}><SuiviSeancesPage /></Suspense></PageTransition>} />
+            {/* « Contrôle du mois » absorbé par « Mon mois » le 23/12/2026 : anciens liens. */}
+            <Route path="/factures/seances" element={<Navigate to="/factures/mois" replace />} />
             <Route path="/structures" element={<PageTransition><Suspense fallback={<Chargement />}><StructuresPage /></Suspense></PageTransition>} />
             <Route path="/structures/:id" element={<PageTransition><Suspense fallback={<Chargement />}><StructureDetail /></Suspense></PageTransition>} />
             <Route path="/settings" element={<PageTransition><Suspense fallback={<Chargement />}><SettingsPage /></Suspense></PageTransition>} />

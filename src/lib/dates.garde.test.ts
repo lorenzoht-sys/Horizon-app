@@ -88,7 +88,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
   { fichier: 'lib/statistiques.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'ajouterJours sur Date.UTC (:32)' },
   { fichier: 'lib/tarifsContrats.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'jourPrecedent sur Date.UTC (:58)' },
   { fichier: 'lib/obligations.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'fin de mois sur Date.UTC (:111)' },
-  { fichier: 'lib/controleFacturation.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 2, pourquoi: 'fin de mois et veille sur Date.UTC (:123, :125)' },
   { fichier: 'lib/tableauDeBord.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'échéance sur Date.UTC (:69)' },
   { fichier: 'components/participant/SectionSuiviBilans.tsx', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'dansUnMois sur Date.UTC à partir de dateCivileParis (:23)' },
   { fichier: 'utils/excelImport.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'numéro de série Excel, instant UTC (:55)' },
@@ -202,7 +201,7 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     expect(aResserrer).toEqual([]);
   });
 
-  it('le total gelé est de 41 occurrences (64 au 2026-12-10)', () => {
+  it('le total gelé est de 39 occurrences (64 au 2026-12-10)', () => {
     // Ce compte ne doit que baisser : le mettre à jour avec la liste blanche.
     // 64 → 56 le 2026-12-14 : le retrait de l'ébauche factures_suivi (#271) a
     // supprimé les 8 occurrences de useFactures, StatsPage et StructureDetail.
@@ -212,6 +211,6 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     // 56 → 47 le 2026-12-20 : dates des contrats et de l'agenda passées par src/lib/dates.ts
     // (horaires, ContratsTab, ContratNouveauPage, agendaCommun, repriseContrat).
     const total = LISTE_BLANCHE.reduce((s, e) => s + e.occurrences, 0);
-    expect(total).toBe(41);
+    expect(total).toBe(39);
   });
 });
