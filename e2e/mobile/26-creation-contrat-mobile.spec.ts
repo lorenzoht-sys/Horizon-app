@@ -61,8 +61,8 @@ test.describe('Création d\'un contrat sur mobile (route fusionnée /contrat/nou
       await expect(page.getByRole('heading', { name: 'Nouveau contrat de suivi' })).toBeVisible();
       await expect(page.getByText('Bientôt en version mobile')).toHaveCount(0);
 
-      // ── Jours de séance : obligatoires, en nombre égal à la fréquence ───
-      // Fréquence par défaut = 2 séances/semaine, aucun jour présélectionné.
+      // ── Jours de séance : obligatoires, ils font la fréquence ───
+      // Aucun jour présélectionné.
       // Sans cette étape, validerNouveauContrat refuse la création.
       const jours = page.getByText('Jours de séance *').locator('..');
       await jours.getByRole('button', { name: 'Lun', exact: true }).click();

@@ -12,9 +12,8 @@ test.describe('Création d\'un contrat de suivi', () => {
 
     await page.goto(`${page.url()}/contrat/nouveau`);
 
-    // Jours de séance OBLIGATOIRES, en nombre égal à la fréquence (validerNouveauContrat,
-    // règle « jours_fixe obligatoire »). La fréquence par défaut est de 2 séances/semaine
-    // et aucun jour n'est présélectionné : sans cette étape, « Créer le contrat » affiche
+    // Jours de séance OBLIGATOIRES, (validerNouveauContrat) : ils font aussi la fréquence depuis le 23/12/2026.
+    // Aucun jour n'est présélectionné : sans cette étape, « Créer le contrat » affiche
     // « Sélectionnez au moins un jour de séance. » et ne crée rien.
     const jours = page.getByText('Jours de séance *').locator('..');
     await jours.getByRole('button', { name: 'Lun', exact: true }).click();
