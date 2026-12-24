@@ -44,6 +44,8 @@ interface SeanceAEnregistrer {
   dateSeance: string;
   statut: 'terminee' | 'partielle' | 'en_cours' | 'non_realisee';
   raison?: RaisonSeance;
+  /** Combientième fois ce jour-là. */
+  passage: number;
   commentairePatient?: string | null;
   dureeMinutes?: number;
   exercices: { id: string; realise: boolean; commentaire?: string; raison?: RaisonExercice }[];

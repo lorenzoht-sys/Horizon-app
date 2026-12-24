@@ -31,8 +31,9 @@ export function labelBorgPraticien(v: number): string { return BORG_LABEL_PRATIC
 function dateOnly(s: string): string { return s.slice(0, 10); }
 
 /** Ressenti saisi le même jour que la séance, s'il existe. */
-export function retourDuJour(retours: readonly RetourSeance[], dateSeance: string): RetourSeance | undefined {
-  return retours.find(r => dateOnly(r.date) === dateOnly(dateSeance));
+export function retourDeLaSeance(retours: readonly RetourSeance[], seance: { id: string; dateSeance: string }): RetourSeance | undefined {
+  return retours.find(r => r.seancePatientId === seance.id)
+    ?? retours.find(r => !r.seancePatientId && dateOnly(r.date) === dateOnly(seance.dateSeance));
 }
 
 /** Vert à partir de 70 %, orange à partir de 50 %, rouge en dessous (ou sans taux). */

@@ -143,7 +143,7 @@ describe('patchs de l’étape 2', () => {
   });
 
   it('supprimer un bloc libère ses jours planifiés', () => {
-    expect(patchSupprimerSeance(data, 0)).toEqual({ seances: [s2], planning: { lundi: null, mardi: 't2', mercredi: null } });
+    expect(patchSupprimerSeance(data, 0)).toEqual({ seances: [s2], planning: { mardi: ['t2'] } });
     expect(data.planning).toEqual({ lundi: 't1', mardi: 't2', mercredi: 't1' });
   });
 
@@ -243,7 +243,7 @@ describe('ajouter un modèle à un programme (23/12/2026)', () => {
     expect(apres.seances[1].exercices.map(e => [e.nom, e.mode, e.dureeSecondes])).toEqual([['Marche rapide', 'duree', 120], ['Retour au calme', 'total', 60]]);
   });
   it('ne prend que les jours libres', () => {
-    expect(apres.planning).toEqual({ lundi: 's1', mercredi: null, mardi: apres.seances[1].tempId });
+    expect(apres.planning).toEqual({ lundi: ['s1'], mardi: [apres.seances[1].tempId] });
   });
   it('crée des copies : jamais les identifiants du modèle, même ajouté deux fois', () => {
     const deux = { ...apres, ...patchAjouterModele(apres, versSeancesModele(modele)) };

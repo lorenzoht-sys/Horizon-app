@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { RetourSeance, SeancePatientStat } from './suiviBeneficiaire';
 import {
-  labelBorg, labelBienEtre, labelBorgPraticien, retourDuJour, couleurTaux, statsAssiduite,
+  labelBorg, labelBienEtre, labelBorgPraticien, retourDeLaSeance, couleurTaux, statsAssiduite,
 } from './assiduiteBeneficiaire';
 
 const NOW = new Date('2026-12-14T12:00:00Z');
@@ -29,11 +29,15 @@ describe('libellés', () => {
   });
 });
 
-describe('retourDuJour', () => {
+describe('retourDeLaSeance', () => {
   it('rapproche une date seule et un horodatage du même jour', () => {
     const r = retour('2026-12-10', 6, 2);
-    expect(retourDuJour([retour('2026-12-09', 2, 1), r], '2026-12-10T08:30:00+00:00')).toBe(r);
-    expect(retourDuJour([r], '2026-12-11')).toBeUndefined();
+    expect(retourDeLaSeance([retour('2026-12-09', 2, 1), r], { id: 's', dateSeance: '2026-12-10T08:30:00+00:00' })).toBe(r);
+    expect(retourDeLaSeance([r], { id: 's', dateSeance: '2026-12-11' })).toBeUndefined();
+    // Deux fois la même séance dans la journée : chacune son ressenti.
+    const [un, deux] = ['s1', 's2'].map(id => ({ ...r, id: `r-${id}`, seancePatientId: id }));
+    expect(retourDeLaSeance([deux, un], { id: 's1', dateSeance: '2026-12-10' })).toBe(un);
+    expect(retourDeLaSeance([un], { id: 's2', dateSeance: '2026-12-10' })).toBeUndefined();
   });
 });
 

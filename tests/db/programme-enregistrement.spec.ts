@@ -152,6 +152,40 @@ decrire('Enregistrement atomique d\'un programme (enregistrer_programme)', () =>
     expect(await retires(r)).toEqual([]);
   });
 
+  it('plusieurs séances un même jour, dans l\'ordre ; charge, récupération, bibliothèque et niveau gardés', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    const payload = payloadInchange(r);
+    payload.planning = { lundi: [r.sB, r.sA, r.sB], mardi: r.sA, jeudi: null };
+    Object.assign(payload.seances[0].exercices[0], { charge: ' 2 kg ', recuperationSecondes: 45, exerciceId: 'eq-unipodal', niveau: '2' });
+
+    expect(await enregistrer(p, r.id, payload)).toEqual({ ok: true });
+    const lu = await pg(async c => ({
+      planning: (await c.query(`SELECT jour, ordre, seance_id FROM public.programme_planning WHERE programme_id = $1 ORDER BY jour, ordre`, [r.id])).rows,
+      exercice: (await c.query(`SELECT charge, recuperation_secondes, bibliotheque_id, niveau FROM public.programme_exercices WHERE id = $1`, [r.eA1])).rows[0],
+    }));
+    expect(lu.planning).toEqual([
+      { jour: 'lundi', ordre: 1, seance_id: r.sB }, { jour: 'lundi', ordre: 2, seance_id: r.sA }, { jour: 'lundi', ordre: 3, seance_id: r.sB },
+      { jour: 'mardi', ordre: 1, seance_id: r.sA },
+    ]);
+    expect(lu.exercice).toEqual({ charge: '2 kg', recuperation_secondes: 45, bibliotheque_id: 'eq-unipodal', niveau: '2' });
+  });
+
+  it('refaire une séance le même jour : un passage de plus, jamais deux fois le même', async () => {
+    const p = await pro();
+    const r = await programmeAvecHistorique(p);
+    const faire = (passage: number) => pg(async c => {
+      try {
+        await c.query(`INSERT INTO public.seances_patient (participant_id, programme_id, seance_id, date_seance, statut, passage) VALUES ($1, $2, $3, '2099-03-01', 'terminee', $4)`, [r.participantId, r.id, r.sB, passage]);
+        return 'ok';
+      } catch (e) { return (e as { constraint?: string }).constraint; }
+    });
+    expect(await faire(1)).toBe('ok');
+    expect(await faire(1)).toBe('seances_patient_passage_unique_idx');
+    expect(await faire(2)).toBe('ok');
+    expect(await faire(11)).toBe('seances_patient_passage_valide');
+  });
+
   it('raison : seulement pour un exercice passé ou une séance non faite', async () => {
     const p = await pro();
     const r = await programmeAvecHistorique(p);

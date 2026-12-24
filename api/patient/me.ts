@@ -275,7 +275,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   if (programmeIds.length > 0) {
     const [seancesV2Res, planningRes] = await Promise.all([
       supabase.from('programme_seances').select('*').in('programme_id', programmeIds).is('retire_le', null).order('ordre'),
-      supabase.from('programme_planning').select('*').in('programme_id', programmeIds),
+      supabase.from('programme_planning').select('*').in('programme_id', programmeIds).order('ordre'),
     ]);
     programmeSeances = seancesV2Res.data ?? [];
     programmePlanning = planningRes.data ?? [];
@@ -294,7 +294,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
 
   const spRes = await supabase
     .from('seances_patient')
-    .select('id, programme_id, seance_id, date_seance, statut, commentaire_patient, duree_minutes')
+    .select('id, programme_id, seance_id, date_seance, passage, statut, commentaire_patient, duree_minutes')
     .eq('participant_id', participantId)
     .order('date_seance', { ascending: false })
     .limit(15);

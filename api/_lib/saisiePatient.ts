@@ -19,6 +19,9 @@ export const DUREE_SEANCE_MAX_MINUTES = 24 * 60;
 
 const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Une même séance refaite dans la journée : borne de la contrainte seances_patient_passage_valide. */
+export const PASSAGES_MAX = 10;
+
 // Mêmes valeurs que src/lib/raisonsPatient.ts et que les contraintes de la migration 20261230100000.
 const RAISONS_EXERCICE: readonly unknown[] = ['douleur', 'trop_difficile', 'pas_le_temps'];
 const RAISONS_SEANCE: readonly unknown[] = ['douleur', 'fatigue', 'pas_le_temps', 'autre'];

@@ -27,6 +27,7 @@ export interface SeancePatientRecord {
   programmeId: string;
   seanceId: string;
   dateSeance: string;
+  passage?: number;
   statut: 'terminee' | 'partielle' | 'en_cours' | 'non_realisee';
   commentairePatient: string | null;
   dureeMinutes: number | null;

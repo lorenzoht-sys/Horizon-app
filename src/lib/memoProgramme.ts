@@ -8,6 +8,7 @@ import { parleDeDouleur } from './douleurSignalee';
 import { aidesMobiliteDepuis, sansEmoji } from './formulaireBeneficiaire';
 import { resumeActivites } from './profilSanteActivites';
 import type { RetourSeance, SeancePatientStat } from './suiviBeneficiaire';
+import { LIBELLE_RAISON, seanceFaite } from './raisonsPatient';
 import { TESTS_TABLEAU } from './testsFonctionnels';
 
 export interface LigneMemo {
@@ -65,9 +66,12 @@ export function memoProgramme(
   // Ses retours
   const lignesRetours = (seances ?? []).slice(0, NB_SEANCES_RETOUR).flatMap((s): LigneMemo[] => [
     ...s.remarques.map(r => ({
-      terme: jour(s.dateSeance), texte: `${r.exercice}${r.realise ? '' : ' (passé)'} : «\u00a0${r.texte}\u00a0»`,
-      ...(parleDeDouleur(r.texte) ? { ton: 'alerte' as const } : {}),
+      terme: jour(s.dateSeance), texte: `${r.exercice}${r.realise ? '' : r.raison ? ` (passé, ${LIBELLE_RAISON[r.raison]})` : ' (passé)'}${r.texte ? ` : «\u00a0${r.texte}\u00a0»` : ''}`,
+      ...(r.raison === 'douleur' || parleDeDouleur(r.texte) ? { ton: 'alerte' as const } : {}),
     })),
+    ...(seanceFaite(s) ? [] : [{
+      terme: jour(s.dateSeance), texte: `séance pas faite${s.raison ? `, ${LIBELLE_RAISON[s.raison]}` : ''}`, ...(s.raison === 'douleur' ? { ton: 'alerte' as const } : {}),
+    }]),
     ...(rempli(s.commentairePatient) ? [{
       terme: jour(s.dateSeance), texte: `«\u00a0${s.commentairePatient}\u00a0»`, ...(parleDeDouleur(s.commentairePatient) ? { ton: 'alerte' as const } : {}),
     }] : []),

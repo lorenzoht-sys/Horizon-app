@@ -24,6 +24,10 @@ function rowToExercice(row: Record<string, unknown>): ProgrammeExerciceV2 {
     series: (row.series as number | null) ?? undefined,
     repetitions: (row.repetitions as number | null) ?? undefined,
     dureeSecondes: (row.duree_secondes as number | null) ?? undefined,
+    charge: (row.charge as string | null) ?? undefined,
+    recuperationSecondes: (row.recuperation_secondes as number | null) ?? undefined,
+    exerciceId: (row.bibliotheque_id as string | null) ?? undefined,
+    niveau: (row.niveau as '1' | '2' | '3' | null) ?? undefined,
     ordre: (row.ordre as number) ?? 0,
   };
 }
@@ -118,7 +122,7 @@ export function useProgrammeV2(participantId: string) {
     // Load seances + planning for all programmes in parallel
     const [seancesRes, planningRes] = await Promise.all([
       supabase.from('programme_seances').select('*').in('programme_id', progRows.map(p => p.id)).is('retire_le', null).order('ordre'),
-      supabase.from('programme_planning').select('*').in('programme_id', progRows.map(p => p.id)),
+      supabase.from('programme_planning').select('*').in('programme_id', progRows.map(p => p.id)).order('ordre'),
     ]);
 
     const erreurContenu = seancesRes.error ?? planningRes.error;

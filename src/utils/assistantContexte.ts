@@ -2,6 +2,7 @@
 // (src/pages/AssistantPage.tsx). Extraites pour être testables sans monter
 // le composant React (pas de jsdom/RTL dans ce projet — voir vitest.config.ts).
 
+import { reglagesExercice } from '../lib/reglagesExercice';
 import type {
   Contrat, StatutContrat, StatutSeance, TypeStructure,
 } from '../types';
@@ -42,13 +43,14 @@ export interface ProgrammeResume {
 }
 
 export function formatExerciceLigne(
-  ex: { nom: string; series?: number; repetitions?: number; dureeSecondes?: number },
+  ex: { nom: string; series?: number; repetitions?: number; dureeSecondes?: number; charge?: string; recuperationSecondes?: number },
   joursSeance: string[],
 ): string {
   const detail: string[] = [];
   if (ex.series != null) detail.push(`${ex.series} séries`);
   if (ex.repetitions != null) detail.push(`${ex.repetitions} rép.`);
   if (ex.dureeSecondes != null) detail.push(`${ex.dureeSecondes}s`);
+  detail.push(...reglagesExercice(ex));
   if (joursSeance.length > 0) detail.push(joursSeance.join('/'));
   return detail.length > 0 ? `${ex.nom} — ${detail.join(', ')}` : ex.nom;
 }

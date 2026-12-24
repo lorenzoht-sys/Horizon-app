@@ -15,6 +15,8 @@ import { douleurDeLaSeance, type DouleurSignalee, type RemarqueExercice } from '
 export interface RetourSeance {
   id: string;
   date: string;
+  /** Séance dont il parle ; absente des anciens ressentis. */
+  seancePatientId?: string | null;
   borgRpe: number;
   bienEtre: number;
 }
@@ -99,14 +101,15 @@ export async function chargerRetoursParBeneficiaire(
 export async function chargerRetoursSeance(participantId: string): Promise<RetourSeance[] | null> {
   const { data } = await supabase
     .from('retours_seance')
-    .select('id, date, borg_rpe, bien_etre')
+    .select('id, date, seance_id, borg_rpe, bien_etre')
     .eq('participant_id', participantId)
     .order('date', { ascending: false })
     .limit(30);
   if (!data) return null;
-  return (data as unknown as { id: string; date: string; borg_rpe: number; bien_etre: number }[]).map(r => ({
+  return (data as unknown as { id: string; date: string; seance_id: string | null; borg_rpe: number; bien_etre: number }[]).map(r => ({
     id: r.id,
     date: r.date,
+    seancePatientId: r.seance_id,
     borgRpe: r.borg_rpe,
     bienEtre: r.bien_etre,
   }));

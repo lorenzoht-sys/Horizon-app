@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import type { RetourSeance, SeancePatientStat } from '../../lib/suiviBeneficiaire';
 import { LIBELLE_RAISON } from '../../lib/raisonsPatient';
-import { labelBorg, labelBienEtre, labelBorgPraticien, retourDuJour, couleurTaux, statsAssiduite } from '../../lib/assiduiteBeneficiaire';
+import { labelBorg, labelBienEtre, labelBorgPraticien, retourDeLaSeance, couleurTaux, statsAssiduite } from '../../lib/assiduiteBeneficiaire';
 
 // Onglet « Assiduité » : séances faites par le bénéficiaire dans son espace et ressentis après séance.
 export function OngletAssiduite({ seancesStats, retours, lienProgramme }: {
@@ -180,7 +180,7 @@ export function OngletAssiduite({ seancesStats, retours, lienProgramme }: {
             const dateLabel = new Date(sp.dateSeance + 'T12:00').toLocaleDateString('fr-FR', {
               weekday: 'short', day: 'numeric', month: 'short',
             });
-            const retour = retourDuJour(retours, sp.dateSeance);
+            const retour = retourDeLaSeance(retours, sp);
             return (
               <div key={sp.id} className="flex items-start gap-2.5 rounded-lg border border-gray-100 px-3 py-2.5">
                 <span className="text-sm flex-shrink-0 mt-0.5">{emoji}</span>

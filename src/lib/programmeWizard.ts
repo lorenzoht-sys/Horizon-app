@@ -1,6 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
-import type { TypeProgramme, JourProgramme, Participant, Bilan, Exercice, NiveauConfig, CategorieExercice, ProgrammeModele } from '../types';
+import type { TypeProgramme, Participant, Bilan, Exercice, NiveauConfig, CategorieExercice, ProgrammeModele } from '../types';
 import { JOURS_PROGRAMME as JP } from '../types';
+import { planningDepuisLignes, refsDuJour, transformerPlanning, type PlanningSemaine } from './planningSemaine';
+import { reglagesExercice } from './reglagesExercice';
 
 // Logique pure du wizard de programme (ProgrammeWizard.tsx), sortie du
 // composant en décembre 2026 (lots Q-11/Q-71) pour être testée : copie exacte
@@ -16,6 +18,8 @@ export interface FormExercice {
   series: number;
   repetitions: number;
   dureeSecondes: number;
+  charge?: string;
+  recuperationSecondes?: number;
   exerciceId?: string;
   niveau?: '1' | '2' | '3';
 }
@@ -33,7 +37,7 @@ export interface WizardData {
   objectifSeancesAutonomes: string;
   messageMotivation: string;
   seances: FormSeance[];
-  planning: Partial<Record<JourProgramme, string | null>>;
+  planning: PlanningSemaine;
 }
 
 export const EMPTY_WIZARD: WizardData = {
@@ -171,10 +175,7 @@ export function patchAjouterSeance(data: WizardData): Partial<WizardData> {
 export function patchSupprimerSeance(data: WizardData, idx: number): Partial<WizardData> {
   const seances = data.seances.filter((_, i) => i !== idx);
   const removedTempId = data.seances[idx].tempId;
-  const planning = { ...data.planning };
-  for (const jour of JP) {
-    if (planning[jour] === removedTempId) planning[jour] = null;
-  }
+  const planning = transformerPlanning(data.planning, refs => refs.filter(r => r !== removedTempId));
   return { seances, planning };
 }
 
@@ -262,8 +263,8 @@ export function modeDepuisQuantites(ex: { series?: number | null; dureeSecondes?
 
 /** Forme commune à « Mes modèles » (versSeancesModele) et aux modèles Horizon (versDonneesModele). */
 export interface SeancesModele {
-  seances: { tempId: string; nom: string; exercices: { nom: string; categorie?: string; description?: string; conseilSecurite?: string; series?: number; repetitions?: number; dureeSecondes?: number }[] }[];
-  planning: Partial<Record<JourProgramme, string | null>>;
+  seances: { tempId: string; nom: string; exercices: { nom: string; categorie?: string; description?: string; conseilSecurite?: string; series?: number; repetitions?: number; dureeSecondes?: number; charge?: string; recuperationSecondes?: number; exerciceId?: string; niveau?: '1' | '2' | '3' }[] }[];
+  planning: PlanningSemaine;
 }
 
 /** Un modèle enregistré, séances et exercices dans l'ordre. */
@@ -271,7 +272,7 @@ export function versSeancesModele(modele: ProgrammeModele): SeancesModele {
   const ordonner = <T extends { ordre: number }>(l: readonly T[]) => [...l].sort((a, b) => a.ordre - b.ordre);
   return {
     seances: ordonner(modele.seances).map(s => ({ tempId: s.id, nom: s.nom, exercices: ordonner(s.exercices) })),
-    planning: Object.fromEntries(modele.planning.map(p => [p.jour, p.seanceId])),
+    planning: planningDepuisLignes(modele.planning),
   };
 }
 
@@ -285,6 +286,10 @@ const versFormExercice = (ex: SeancesModele['seances'][number]['exercices'][numb
   series: ex.series ?? 3,
   repetitions: ex.repetitions ?? 10,
   dureeSecondes: ex.dureeSecondes ?? 30,
+  charge: ex.charge,
+  recuperationSecondes: ex.recuperationSecondes,
+  exerciceId: ex.exerciceId,
+  niveau: ex.niveau,
 });
 
 /**
@@ -293,17 +298,14 @@ const versFormExercice = (ex: SeancesModele['seances'][number]['exercices'][numb
  */
 export function patchAjouterModele(data: WizardData, modele: SeancesModele): Partial<WizardData> {
   const nouvelles = new Map(modele.seances.map(s => [s.tempId, { tempId: uuidv4(), nom: s.nom, exercices: s.exercices.map(versFormExercice) }]));
-  const planning = { ...data.planning };
-  for (const jour of JP) {
-    const cible = nouvelles.get(modele.planning[jour] ?? '');
-    if (cible && !planning[jour]) planning[jour] = cible.tempId;
-  }
+  const planning = transformerPlanning(data.planning, (refs, jour) => refs.length > 0 ? refs
+    : refsDuJour(modele.planning, jour).flatMap(r => nouvelles.get(r)?.tempId ?? []));
   return { seances: [...data.seances, ...nouvelles.values()], planning };
 }
 
 /** Séances placées sur aucun jour : le bénéficiaire ne les voit jamais dans « Aujourd'hui ». */
 export const seancesSansJour = (data: Pick<WizardData, 'seances' | 'planning'>): FormSeance[] =>
-  data.seances.filter(s => !JP.some(j => data.planning[j] === s.tempId));
+  data.seances.filter(s => !JP.some(j => refsDuJour(data.planning, j).includes(s.tempId)));
 
 // ── Navigation et récapitulatif ───────────────────────────────────────────────
 
@@ -327,8 +329,9 @@ export function premiereErreur(data: WizardData, estModele?: boolean): { step: n
   return null;
 }
 
-export function libelleQuantite(ex: Pick<FormExercice, 'mode' | 'series' | 'repetitions' | 'dureeSecondes'>): string {
-  return ex.mode === 'reps' ? `${ex.series} × ${ex.repetitions} rép.` :
+export function libelleQuantite(ex: Pick<FormExercice, 'mode' | 'series' | 'repetitions' | 'dureeSecondes' | 'charge' | 'recuperationSecondes'>): string {
+  const quantite = ex.mode === 'reps' ? `${ex.series} × ${ex.repetitions} rép.` :
     ex.mode === 'duree' ? `${ex.series} × ${ex.dureeSecondes}s` :
     `${ex.dureeSecondes}s`;
+  return [quantite, ...reglagesExercice(ex)].join(' · ');
 }

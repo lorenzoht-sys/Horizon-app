@@ -13,8 +13,8 @@
 // -------------------------
 // `e2e/07-seance-coche-exercice.spec.ts` fait réaliser au patient de démo sa
 // séance du jour et l'enregistre. Il existe un index unique
-// `seances_patient_no_double_validation_idx` sur
-// (participant_id, seance_id, date_seance) : la ligne créée par un run
+// `seances_patient_passage_unique_idx` sur
+// (participant_id, seance_id, date_seance, passage) : la ligne créée par un run
 // occupe donc la journée, et le run SUIVANT reçoit un 23505, converti en
 // 409 « Vous avez déjà validé cette séance aujourd'hui »
 // (api/patient/seance.ts). Le test passait une fois, puis échouait à chaque

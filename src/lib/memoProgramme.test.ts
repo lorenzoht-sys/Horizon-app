@@ -40,11 +40,12 @@ describe('memoProgramme', () => {
 
   it('ses retours : la douleur ressort', () => {
     const m = memoProgramme(personne(), [{
-      id: 's', seanceId: 'x', programmeId: 'y', dateSeance: '2026-12-20', statut: 'partielle', commentairePatient: 'Bien', dureeMinutes: null, nbRealises: 1, nbTotal: 2,
-      remarques: [{ exercice: 'Squat', realise: false, texte: 'mal au genou' }],
+      id: 's', seanceId: 'x', programmeId: 'y', dateSeance: '2026-12-20', statut: 'partielle', raison: null, commentairePatient: 'Bien', dureeMinutes: null, nbRealises: 1, nbTotal: 2,
+      remarques: [{ exercice: 'Squat', realise: false, raison: null, texte: 'mal au genou' }, { exercice: 'Marche', realise: false, raison: 'trop_difficile', texte: '' }],
     }], [{ date: '2026-12-20', borgRpe: 9, bienEtre: 3, commentaire: null } as never]);
     expect(rubrique(m, 'Ses derniers')).toEqual([
       { terme: '20 déc.', texte: 'Squat (passé) : «\u00a0mal au genou\u00a0»', ton: 'alerte' },
+      { terme: '20 déc.', texte: 'Marche (passé, trop difficile)' },
       { terme: '20 déc.', texte: '«\u00a0Bien\u00a0»' },
       { terme: 'Dernier effort ressenti', texte: '9/10, le 20 déc.', ton: 'alerte' },
     ]);

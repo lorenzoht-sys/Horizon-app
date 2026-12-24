@@ -3,6 +3,7 @@ import type { ProgrammeSeanceV2 } from '../../types';
 import { patientSauvegarderSeance } from '../../lib/patientApi';
 import { dateCivileParis } from '../../lib/tarifsContrats';
 import { CONSIGNE_DOULEUR, RAISONS_SEANCE, type RaisonSeance } from '../../lib/raisonsPatient';
+import type { CarteDuJour } from '../../lib/seancesDuJour';
 import { C } from './communs';
 
 const BOUTON_DISCRET: React.CSSProperties = {
@@ -13,14 +14,14 @@ const BOUTON_DISCRET: React.CSSProperties = {
  * Séance prévue aujourd'hui : la faire, ou dire simplement qu'on ne la fera pas. Avant le 23/12/2026, une séance
  * sautée ne se distinguait pas d'une séance oubliée, et la carte proposait de recommencer une séance déjà faite.
  */
-export function SeanceDuJour({ seance, token, etat, onCommencer, onVoir, onNonFaite }: {
-  seance: ProgrammeSeanceV2 & { progId: string; progNom: string };
+export function SeanceDuJour({ carte, token, onCommencer, onVoir, onNonFaite }: {
+  carte: CarteDuJour<ProgrammeSeanceV2 & { progId: string; progNom: string }>;
   token: string;
-  etat: 'faite' | 'non_realisee' | null;
-  onCommencer: () => void;
+  onCommencer: (passage: number) => void;
   onVoir: () => void;
   onNonFaite: () => void;
 }) {
+  const { seance, passage, prevues, etat, refaire, nbFaites } = carte;
   const [demande, setDemande] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -30,7 +31,7 @@ export function SeanceDuJour({ seance, token, etat, onCommencer, onVoir, onNonFa
     setEnvoi(true);
     setErreur(null);
     const r = await patientSauvegarderSeance(token, {
-      programmeId: seance.progId, seanceId: seance.id, dateSeance: dateCivileParis(new Date()),
+      programmeId: seance.progId, seanceId: seance.id, dateSeance: dateCivileParis(new Date()), passage,
       statut: 'non_realisee', raison, exercices: [],
     });
     setEnvoi(false);
@@ -47,13 +48,13 @@ export function SeanceDuJour({ seance, token, etat, onCommencer, onVoir, onNonFa
         <span style={{ fontSize: 22 }}>🏋️</span>
         <div>
           <div style={{ fontSize: 15, fontWeight: 700, color: C.dark }}>{seance.nom} · {seance.progNom}</div>
-          <div style={{ fontSize: 13, color: '#4A6080', marginTop: 2 }}>{n} exercice{n > 1 ? 's' : ''} · ~{n * 5} min</div>
+          <div style={{ fontSize: 13, color: '#4A6080', marginTop: 2 }}>{prevues > 1 && `${passage} sur ${prevues} aujourd’hui · `}{n} exercice{n > 1 ? 's' : ''} · ~{n * 5} min</div>
         </div>
       </div>
 
       {etat === 'faite' && (
         <div role="status" style={{ background: '#E8F8F8', borderRadius: 14, padding: '14px', fontSize: 15, fontWeight: 700, color: C.dark, textAlign: 'center', marginBottom: 10 }}>
-          ✅ Séance faite aujourd’hui, bravo !
+          ✅ Séance faite {refaire !== null && nbFaites > 1 ? `${nbFaites} fois ` : ''}aujourd’hui, bravo&nbsp;!
         </div>
       )}
       {etat === 'non_realisee' && (
@@ -79,9 +80,16 @@ export function SeanceDuJour({ seance, token, etat, onCommencer, onVoir, onNonFa
       ) : (
         <>
           {etat !== 'faite' && (
-            <button onClick={onCommencer}
+            <button onClick={() => onCommencer(passage)}
               style={{ width: '100%', padding: '16px', background: C.teal, color: 'white', border: 'none', borderRadius: 14, fontSize: 15, fontWeight: 800, cursor: 'pointer', marginBottom: 10 }}>
               {etat === 'non_realisee' ? 'La faire finalement' : '▶️ COMMENCER LA SÉANCE'}
+            </button>
+          )}
+          {/* Refaire est un choix, pas une invitation : bouton discret (Pierre, 24/12/2026). */}
+          {refaire !== null && (
+            <button onClick={() => onCommencer(refaire)}
+              style={{ width: '100%', minHeight: 48, marginBottom: 8, background: 'white', border: `1.5px solid ${C.teal}`, borderRadius: 12, fontSize: 15, fontWeight: 700, color: C.dark, cursor: 'pointer' }}>
+              Refaire cette séance
             </button>
           )}
           <button onClick={onVoir}

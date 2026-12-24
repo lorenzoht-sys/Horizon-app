@@ -1,3 +1,4 @@
+import { reglagesExercice } from '../../lib/reglagesExercice';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import type { ProgrammeSeanceV2 } from '../../types';
@@ -12,6 +13,8 @@ export interface SeanceActive {
   seance: ProgrammeSeanceV2;
   progId: string;
   progNom: string;
+  /** 1 la première fois ce jour-là, 2 quand on la refait. */
+  passage: number;
 }
 
 interface ExState {
@@ -89,6 +92,7 @@ export function ModeSeance({
         programmeId: progId,
         seanceId: seance.id,
         dateSeance: dateCivileParis(new Date()),
+        passage: seanceActive.passage,
         statut,
         commentairePatient: commentaireGlobal.trim() || null,
         dureeMinutes: dureeMins,
@@ -382,6 +386,10 @@ export function ModeSeance({
                 </div>
               )}
             </div>
+          )}
+
+          {reglagesExercice(ex).length > 0 && (
+            <div style={{ fontSize: 16, fontWeight: 700, color: C.dark, marginBottom: 12 }}>{reglagesExercice(ex).join(' · ')}</div>
           )}
 
           {ex.description && (

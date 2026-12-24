@@ -27,6 +27,8 @@ const modele: ModeleAEnregistrer = {
   planning: { lundi: 'seance-1', jeudi: 'seance-2', mardi: null },
 };
 
+const SANS_REGLAGE = { charge: null, recuperation_secondes: null, bibliotheque_id: null, niveau: null };
+
 describe('enregistrerModele', () => {
   it('envoie un seul appel à enregistrer_modele, champs absents à null', async () => {
     const { client, appels } = fauxClient({ data: 'id-cree', error: null });
@@ -39,10 +41,10 @@ describe('enregistrerModele', () => {
           nom: 'Équilibre', objectif: null, objectif_seances_autonomes: 3, message_motivation: null, type: 'domicile',
           seances: [
             { ref: 'seance-1', nom: 'Séance 1', description: null, exercices: [
-              { nom: 'Squat', categorie: null, description: null, conseil_securite: null, series: 3, repetitions: 10, duree_secondes: null },
+              { nom: 'Squat', categorie: null, description: null, conseil_securite: null, series: 3, repetitions: 10, duree_secondes: null, ...SANS_REGLAGE },
             ] },
             { ref: 'seance-2', nom: 'Séance 2', description: 'Calme', exercices: [
-              { nom: 'Marche', categorie: 'Endurance', description: null, conseil_securite: null, series: null, repetitions: null, duree_secondes: 600 },
+              { nom: 'Marche', categorie: 'Endurance', description: null, conseil_securite: null, series: null, repetitions: null, duree_secondes: 600, ...SANS_REGLAGE },
             ] },
           ],
           planning: { lundi: 'seance-1', jeudi: 'seance-2', mardi: null },

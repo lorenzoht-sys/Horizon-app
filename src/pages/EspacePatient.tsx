@@ -153,6 +153,10 @@ export default function EspacePatient() {
                   series: (e.series as number | null) ?? undefined,
                   repetitions: (e.repetitions as number | null) ?? undefined,
                   dureeSecondes: (e.duree_secondes as number | null) ?? undefined,
+                  charge: (e.charge as string | null) ?? undefined,
+                  recuperationSecondes: (e.recuperation_secondes as number | null) ?? undefined,
+                  exerciceId: (e.bibliotheque_id as string | null) ?? undefined,
+                  niveau: (e.niveau as '1' | '2' | '3' | null) ?? undefined,
                   ordre: (e.ordre as number) ?? 0,
                 })),
             })) as ProgrammeSeanceV2[];
@@ -210,6 +214,7 @@ export default function EspacePatient() {
           programmeId: sp.programme_id as string,
           seanceId: sp.seance_id as string,
           dateSeance: sp.date_seance as string,
+          passage: (sp.passage as number | null) ?? 1,
           statut: (sp.statut as SeancePatientRecord['statut']) ?? 'en_cours',
           commentairePatient: (sp.commentaire_patient as string | null) ?? null,
           dureeMinutes: (sp.duree_minutes as number | null) ?? null,

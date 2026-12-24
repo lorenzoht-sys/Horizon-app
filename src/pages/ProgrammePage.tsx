@@ -1,3 +1,4 @@
+import { planningDepuisLignes } from '../lib/planningSemaine';
 import { dePrenom } from '../lib/elision';
 import AppliquerModeleModal from '../components/programme/AppliquerModeleModal';
 import { useState, useMemo, useEffect } from 'react';
@@ -15,7 +16,7 @@ import { useProgrammeWizard } from '../hooks/useProgrammeWizard';
 import { useProgrammeIA } from '../hooks/useProgrammeIA';
 import PageWrapper from '../components/layout/PageWrapper';
 import { toast } from 'sonner';
-import type { JourProgramme, ProgrammeV2, Participant, Bilan } from '../types';
+import type { ProgrammeV2, Participant, Bilan } from '../types';
 import { loadExercicesPraticien } from '../lib/bibliothequeExercices';
 import { TESTS_ETALONS } from '../data/testsEtalons';
 import type { Exercice } from '../types';
@@ -52,15 +53,14 @@ function progV2ToWizard(prog: ProgrammeV2): WizardData {
           series: ex.series ?? 3,
           repetitions: ex.repetitions ?? 10,
           dureeSecondes: ex.dureeSecondes ?? 30,
+          charge: ex.charge,
+          recuperationSecondes: ex.recuperationSecondes,
           exerciceId: ex.exerciceId,
           niveau: ex.niveau,
         })),
     }));
 
-  const planning: Partial<Record<JourProgramme, string | null>> = {};
-  for (const p of prog.planning) {
-    planning[p.jour] = p.seanceId;
-  }
+  const planning = planningDepuisLignes(prog.planning);
 
   return {
     nom: prog.nom,

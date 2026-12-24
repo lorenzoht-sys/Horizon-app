@@ -26,7 +26,8 @@
 // à partir des identifiants qu'elle connaît, sous verrou. Il envoie le
 // formulaire tel quel ; `ref` est l'identifiant en base d'un élément existant
 // (progV2ToWizard, ProgrammePage.tsx) ou un identifiant provisoire pour un ajout.
-import type { JourProgramme, TypeProgramme } from '../../types';
+import type { TypeProgramme } from '../../types';
+import type { PlanningSemaine } from '../planningSemaine';
 
 interface ExerciceAEnregistrer {
   /** Identifiant en base pour un exercice existant (voir progV2ToWizard). */
@@ -38,6 +39,10 @@ interface ExerciceAEnregistrer {
   series?: number;
   repetitions?: number;
   dureeSecondes?: number;
+  charge?: string;
+  recuperationSecondes?: number;
+  exerciceId?: string;
+  niveau?: '1' | '2' | '3';
 }
 
 interface SeanceAEnregistrer {
@@ -54,7 +59,7 @@ export interface ProgrammeAEnregistrer {
   messageMotivation?: string;
   type: TypeProgramme;
   seances: SeanceAEnregistrer[];
-  planning: Partial<Record<JourProgramme, string | null>>;
+  planning: PlanningSemaine;
 }
 
 // Sous-ensemble du client Supabase utilisé ici. Le faux client des tests
@@ -98,6 +103,10 @@ function contenuPourLaBase(data: ProgrammeAEnregistrer) {
         series: ex.series ?? null,
         repetitions: ex.repetitions ?? null,
         duree_secondes: ex.dureeSecondes ?? null,
+        charge: ex.charge ?? null,
+        recuperation_secondes: ex.recuperationSecondes ?? null,
+        bibliotheque_id: ex.exerciceId ?? null,
+        niveau: ex.niveau ?? null,
       })),
     })),
     planning: data.planning,

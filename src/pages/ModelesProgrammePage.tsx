@@ -1,3 +1,4 @@
+import { planningDepuisLignes } from '../lib/planningSemaine';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Plus, Trash2, Activity } from 'lucide-react';
@@ -8,7 +9,7 @@ import { ChoixBeneficiaire } from '../components/tableau-de-bord/ChoixBeneficiai
 import PageWrapper from '../components/layout/PageWrapper';
 import { useProgrammesModeles, type ProgrammeModeleFormData } from '../hooks/useProgrammesModeles';
 import { useProgrammeWizard } from '../hooks/useProgrammeWizard';
-import type { Participant, ProgrammeModele, JourProgramme } from '../types';
+import type { Participant, ProgrammeModele } from '../types';
 import { JOURS_PROGRAMME as JP } from '../types';
 import CatalogueModelesMouvApa from '../components/programme/CatalogueModelesMouvApa';
 import { MODELES_MOUVAPA, versDonneesModele } from '../data/modelesMouvApa';
@@ -18,9 +19,8 @@ import { JOUR_COURT, btnPrimary } from '../components/programme/wizard/communs';
 import { modeDepuisQuantites, type WizardData, type FormSeance } from '../lib/programmeWizard';
 
 // Miroir de progV2ToWizard (ProgrammePage.tsx) — même wizard partagé, source
-// différente. ModeleExercice n'a pas de exerciceId/niveau (absents de
-// programmes_modeles.contenu) : laissés vides,
-// le wizard les traite comme des exercices saisis manuellement.
+// différente. Un modèle enregistré avant le 24/12/2026 n'a ni exerciceId ni niveau : ses exercices sont traités
+// comme saisis à la main.
 function progModeleToWizard(modele: ProgrammeModele): WizardData {
   const seances: FormSeance[] = modele.seances
     .sort((a, b) => a.ordre - b.ordre)
@@ -39,13 +39,14 @@ function progModeleToWizard(modele: ProgrammeModele): WizardData {
           series: ex.series ?? 3,
           repetitions: ex.repetitions ?? 10,
           dureeSecondes: ex.dureeSecondes ?? 30,
+          charge: ex.charge,
+          recuperationSecondes: ex.recuperationSecondes,
+          exerciceId: ex.exerciceId,
+          niveau: ex.niveau,
         })),
     }));
 
-  const planning: Partial<Record<JourProgramme, string | null>> = {};
-  for (const p of modele.planning) {
-    planning[p.jour] = p.seanceId;
-  }
+  const planning = planningDepuisLignes(modele.planning);
 
   return {
     nom: modele.nom,
@@ -79,6 +80,10 @@ function wizardToFormData(data: WizardData): ProgrammeModeleFormData {
         series: ex.mode !== 'total' ? ex.series : undefined,
         repetitions: ex.mode === 'reps' ? ex.repetitions : undefined,
         dureeSecondes: (ex.mode === 'duree' || ex.mode === 'total') ? ex.dureeSecondes : undefined,
+        charge: ex.charge?.trim() || undefined,
+        recuperationSecondes: ex.recuperationSecondes || undefined,
+        exerciceId: ex.exerciceId || undefined,
+        niveau: ex.niveau || undefined,
       })),
     })),
     planning: data.planning,

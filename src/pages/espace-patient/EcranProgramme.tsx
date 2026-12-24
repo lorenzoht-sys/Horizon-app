@@ -5,6 +5,8 @@ import { JOURS_PROGRAMME } from '../../types';
 import { loadExercices } from '../../lib/bibliothequeExercices';
 import { exportProgrammePDF } from '../../components/export/pdfALaDemande';
 import { ModeSeance, type SeanceActive } from './ModeSeance';
+import { cartesDuJour, clePassage, etatsDuJour, type EtatsDuJour } from '../../lib/seancesDuJour';
+import { reglagesExercice } from '../../lib/reglagesExercice';
 import { SeanceDuJour } from './SeanceDuJour';
 import { dateCivileParis } from '../../lib/tarifsContrats';
 import { C, type SeancePatientRecord, loadPraticien } from './communs';
@@ -27,21 +29,15 @@ function getTodayJour(): JourProgramme {
   return JOURS_JS_TO_FR[new Date().getDay()];
 }
 
+/** Dans l'ordre du planning ; une séance prévue deux fois y est deux fois. */
 function getSeancesAujourdHuiV2(prog: ProgrammeV2): ProgrammeSeanceV2[] {
   const today = getTodayJour();
-  const seanceIds = prog.planning.filter(p => p.jour === today).map(p => p.seanceId);
-  return prog.seances.filter(s => seanceIds.includes(s.id));
+  return prog.planning.filter(p => p.jour === today).flatMap(p => prog.seances.find(s => s.id === p.seanceId) ?? []);
 }
 
 function getJoursActifsV2(prog: ProgrammeV2): JourProgramme[] {
   const active = new Set(prog.planning.map(p => p.jour));
   return JOURS_PROGRAMME.filter(j => active.has(j));
-}
-
-// Même jour que celui envoyé à l'enregistrement (heure de Paris).
-function etatDuJour(historique: SeancePatientRecord[], seanceId: string): 'faite' | 'non_realisee' | null {
-  const ligne = historique.find(h => h.seanceId === seanceId && h.dateSeance.slice(0, 10) === dateCivileParis(new Date()));
-  return !ligne ? null : ligne.statut === 'non_realisee' ? 'non_realisee' : 'faite';
 }
 
 // ── Carte exercice patient ────────────────────────────────────────────────────
@@ -90,6 +86,9 @@ function CarteExercicePatient({ ex, index }: { ex: ProgrammeV2['seances'][0]['ex
             </div>
           )}
         </div>
+        {reglagesExercice(ex).length > 0 && (
+            <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 12 }}>{reglagesExercice(ex).join(' · ')}</div>
+          )}
         {ex.description && (
           <div style={{ fontSize: 13, color: '#4A6080', lineHeight: 1.7, marginBottom: 8 }}>{ex.description}</div>
         )}
@@ -115,7 +114,7 @@ export function EcranProgramme({ participant, programmesV2, historiqueSeances, s
   const [selectedProgId, setSelectedProgId] = useState<string | null>(null);
   const [modeSeance, setModeSeance] = useState<SeanceActive | null>(null);
   // Ce qui vient d'être enregistré : l'historique du serveur n'est relu qu'à l'ouverture suivante.
-  const [faitesIci, setFaitesIci] = useState<Record<string, 'faite' | 'non_realisee'>>({});
+  const [faitesIci, setFaitesIci] = useState<EtatsDuJour>({});
   const [pdfLoading, setPdfLoading] = useState(false);
   const praticien = loadPraticien();
   const exercicesCatalog = loadExercices();
@@ -128,6 +127,9 @@ export function EcranProgramme({ participant, programmesV2, historiqueSeances, s
   const seancesAujourdHui = progsV2Actifs.flatMap(prog =>
     getSeancesAujourdHuiV2(prog).map(s => ({ ...s, progNom: prog.nom, progId: prog.id }))
   );
+
+  // Même jour que celui envoyé à l'enregistrement (heure de Paris).
+  const cartes = cartesDuJour(seancesAujourdHui, { ...etatsDuJour(historiqueSeances, dateCivileParis(new Date())), ...faitesIci });
 
   // Programme sélectionné pour le détail
   const selectedProg = selectedProgId ? progsV2Actifs.find(p => p.id === selectedProgId) : null;
@@ -155,7 +157,7 @@ export function EcranProgramme({ participant, programmesV2, historiqueSeances, s
         objectifSeancesAutonomes={progActif?.objectifSeancesAutonomes}
         seancesAutonomesRealisees={seancesAutonomesCount[modeSeance.progId] ?? 0}
         onTermine={enregistree => {
-          if (enregistree) setFaitesIci(f => ({ ...f, [modeSeance.seance.id]: 'faite' }));
+          if (enregistree) setFaitesIci(f => ({ ...f, [clePassage(modeSeance.seance.id, modeSeance.passage)]: 'faite' }));
           setModeSeance(null);
         }}
       />
@@ -178,7 +180,7 @@ export function EcranProgramme({ participant, programmesV2, historiqueSeances, s
 
   // Vue détail d'un programme V2
   if (selectedProg) {
-    const seancesAujourdHuiDetail = getSeancesAujourdHuiV2(selectedProg);
+    const seancesAujourdHuiDetail = getSeancesAujourdHuiV2(selectedProg).filter((s, i, toutes) => toutes.indexOf(s) === i);
     const joursActifs = getJoursActifsV2(selectedProg);
 
     return (
@@ -313,12 +315,11 @@ export function EcranProgramme({ participant, programmesV2, historiqueSeances, s
             <div style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 16, padding: '20px', textAlign: 'center', color: C.muted, fontSize: 14 }}>
               😌 Repos aujourd'hui
             </div>
-          ) : seancesAujourdHui.map(s => (
-            <SeanceDuJour key={s.id} seance={s} token={token}
-              etat={faitesIci[s.id] ?? etatDuJour(historiqueSeances, s.id)}
-              onCommencer={() => setModeSeance({ seance: s, progId: s.progId, progNom: s.progNom })}
-              onVoir={() => setSelectedProgId(s.progId)}
-              onNonFaite={() => setFaitesIci(f => ({ ...f, [s.id]: 'non_realisee' }))} />
+          ) : cartes.map(c => (
+            <SeanceDuJour key={clePassage(c.seance.id, c.passage)} carte={c} token={token}
+              onCommencer={passage => setModeSeance({ seance: c.seance, progId: c.seance.progId, progNom: c.seance.progNom, passage })}
+              onVoir={() => setSelectedProgId(c.seance.progId)}
+              onNonFaite={() => setFaitesIci(f => ({ ...f, [clePassage(c.seance.id, c.passage)]: 'non_realisee' }))} />
           ))}
         </div>
       )}
