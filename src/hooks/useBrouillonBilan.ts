@@ -126,7 +126,7 @@ export async function loadBrouillonFromSupabase(
       .select('*')
       .eq('participant_id', participantId)
       .eq('praticien_id', praticienId)
-      .single();
+      .maybeSingle();
     if (error || !data || !bilanEntame(data.donnees as Partial<BilanForm>)) return null;
     return {
       id:                  data.id,
