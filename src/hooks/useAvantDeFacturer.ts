@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { adresseBeneficiaireManquante, estValidable, profilFacturationManquant } from '../lib/facturesAValider';
+import { adresseBeneficiaireExigee, adresseBeneficiaireManquante, estValidable, profilFacturationManquant } from '../lib/facturesAValider';
 import { dateCivileParis } from '../lib/tarifsContrats';
 import { useFacturesAValider } from './useFacturesAValider';
 
@@ -13,7 +13,7 @@ export function useAvantDeFacturer(mois: string) {
     for (const f of validables) if (f.periode !== mois) autres.set(f.periode, (autres.get(f.periode) ?? 0) + 1);
     return {
       profilManquant: chargement ? [] : profilFacturationManquant(profil),
-      sansAdresse: validables.filter(f => f.periode === mois).flatMap(f => {
+      sansAdresse: validables.filter(f => f.periode === mois && adresseBeneficiaireExigee(f)).flatMap(f => {
         const manque = adresseBeneficiaireManquante(f.beneficiaire);
         return manque.length > 0 ? [{ id: f.id, participantId: f.participantId, manque }] : [];
       }).filter((a, i, tous) => tous.findIndex(b => b.participantId === a.participantId) === i), // une adresse, une ligne

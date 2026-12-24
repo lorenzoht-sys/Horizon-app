@@ -5,7 +5,7 @@ Aucune route `/api`, aucune interface : uniquement la base et ses garanties.
 
 ## Décisions de cadrage
 
-- Le payeur est le bénéficiaire ou un proche, jamais une structure.
+- Le payeur est le bénéficiaire, un proche, ou une structure depuis le 2026-12-23 (voir « Une structure paie »).
 - **Un contrat peut être réglé sans facture Horizon** (2026-12-01, voir « Règlement d'un contrat »).
 - Seules les séances au statut `realisee` sont facturées. Annulées, reportées, planifiées :
   jamais. Pas de statut « absent », pas de règle d'annulation.
@@ -49,7 +49,7 @@ erDiagram
         bool facturer_bilans "défaut false, sans écran, voir Bilans"
         bool eligible_credit_impot "défaut false, voir Crédit d'impôt"
         numeric montant_forfait "requis si forfait"
-        text payeur_type "beneficiaire | proche"
+        text payeur_type "beneficiaire | proche | structure"
         text payeur_nom "requis si proche"
         text payeur_adresse "requis si proche"
         text payeur_email "requis si proche"
@@ -328,7 +328,7 @@ contrat dans la section « Règlement » de l'onglet Contrats : `contrats.reglem
 
 | Valeur | Sens | Facture Horizon |
 |---|---|---|
-| `facture` (défaut) | une facture au payeur du contrat (bénéficiaire ou proche) | oui |
+| `facture` (défaut) | une facture au payeur du contrat (bénéficiaire, proche ou structure) | oui |
 | `releve_structure` | une structure paie l'enseignant sur relevé ou pointage | non |
 | `cesu_declaratif` | le bénéficiaire emploie l'enseignant, salaire déclaré au Cesu | non |
 | `facture_externe` | facturé avec un autre logiciel, en général celui de l'avance immédiate Urssaf (2026-12-03, `20261203110000`) | non |
@@ -495,6 +495,22 @@ Pour que ça ne se reproduise pas (aucun changement de base) :
   participant), avec un détail à copier dans l'autre logiciel. Aucun montant : le cours ne porte pas de prix. Le texte
   destiné à une structure ne contient aucun nom de bénéficiaire.
 
+## Une structure paie (2026-12-23)
+
+Migration `20261228100000_structure_payeuse.sql`. Le contrat reste le seul accord : `payeur_type = 'structure'` et
+`payeur_structure_id`. Une facture par contrat, par bénéficiaire et par mois, comme avant.
+
+- **Un choix, jamais une déduction** : être rattaché à une structure ne la rend pas payeuse. Elle est seulement proposée.
+- **Une seule saisie** : adresse, e-mail, SIRET, délai et rappels sont sur la fiche de la structure
+  (`src/lib/facturationStructure.ts`), repris par tous ses contrats et figés dans chaque facture à la validation.
+- **Moins de données personnelles** : la facture porte le nom du bénéficiaire, pas son adresse privée.
+- **Le bénéficiaire ne voit pas ces factures** dans son espace, et elles n'ouvrent pas de crédit d'impôt.
+- **PDF** : pénalités de retard, indemnité de 40 € et escompte (art. L. 441-9 du code de commerce).
+- **Avoir** : adressé à celui qui a reçu la facture, même si le payeur du contrat a changé depuis.
+- **TVA « exonere »** : régime déclaré par le praticien pour toutes ses factures, jamais déduit.
+- **À déployer ensemble** : la migration d'abord, puis les Edge Functions `facturation-pdf` et `facturation-envoi`, puis
+  l'application. Sans `facturation-pdf` à jour, le PDF n'aurait ni le nom du bénéficiaire ni ces mentions.
+
 ## Génération et écrans praticien (étapes 3 et 4)
 
 - **Génération** : voir « Facture progressive » ci-dessous. La tâche `facturation` de `/api/cron/rappels`
@@ -551,7 +567,7 @@ valider_facture()  ->  trigger AFTER UPDATE (brouillon -> validee)
   échéance, virement et IBAN. Un avoir est titré « Avoir » et cite la facture d'origine (structure
   seulement : la création d'avoirs n'est pas dans l'étape 5).
 - **Volontairement absent** : toute répartition client / URSSAF (V1 : 100 % au payeur, circuit URSSAF
-  hors périmètre) ; les pénalités de retard (payeurs particuliers uniquement, aucune facture B2B) ; la
+  hors périmètre) ; les pénalités de retard quand un particulier paie (elles figurent quand une structure paie) ; la
   phrase sur l'avantage fiscal, tant que l'expert-comptable n'a pas confirmé l'éligibilité des activités
   (voir « Crédit d'impôt »).
 - **Stockage** : bucket `factures` privé, PDF seul, 5 Mo. Lecture par RLS sur `storage.objects` : le

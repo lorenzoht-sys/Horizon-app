@@ -30,7 +30,7 @@ interface ContratRegroupable {
 
 /** Réglages de facturation d'une ligne brute de `contrats` ; deux contrats ne se regroupent que s'ils sont égaux. */
 export const empreinteFacturation = (c: Record<string, unknown>) =>
-  JSON.stringify([c.payeur_type, c.payeur_nom, c.payeur_adresse, c.payeur_email, c.eligible_credit_impot, c.facturer_bilans].map(v => v || null));
+  JSON.stringify([c.payeur_type, c.payeur_nom, c.payeur_adresse, c.payeur_email, c.payeur_structure_id, c.eligible_credit_impot, c.facturer_bilans].map(v => v || null));
 
 export type PlanRegroupement =
   | { erreur: string }

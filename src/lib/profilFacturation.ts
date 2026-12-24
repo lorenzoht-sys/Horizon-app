@@ -12,8 +12,8 @@
 // (/settings) : cet écran les affiche en lecture et renvoie vers Paramètres, il ne les réécrit pas.
 //
 // ── Contraintes de la base reproduites ici (praticiens_*, migrations 20261006100000 et 20261009100000)
-// régime ∈ {franchise_293B, assujetti} ; assujetti ⇒ taux 10, ou 5,5 SI agrément SAP ;
-// franchise ⇒ pas de taux (NULL ou 0) ; délai de paiement 0 à 60 jours ; IBAN
+// régime ∈ {franchise_293B, exonere (20261228100000), assujetti} ; assujetti ⇒ taux 10, ou 5,5 SI agrément SAP ;
+// franchise ou exonéré ⇒ pas de taux (NULL ou 0) ; délai de paiement 0 à 60 jours ; IBAN
 // ^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$ (normalisé en majuscules sans espaces par un trigger) ;
 // mode d'intervention ∈ {prestataire, mandataire} ; présentation ∈ {detaillee, globale} (20261028100000).
 // La base reste seule juge : ces contrôles
@@ -22,7 +22,7 @@
 import { profilFacturationManquant, type ProfilFacturation } from './facturesAValider';
 import { validerSiret } from './siret';
 
-export type RegimeTva = '' | 'franchise_293B' | 'assujetti';
+export type RegimeTva = '' | 'franchise_293B' | 'exonere' | 'assujetti';
 export type ModeIntervention = '' | 'prestataire' | 'mandataire';
 /** 'ei' : entrepreneur individuel (micro-entrepreneur compris), « EI » imprimé à côté du nom. */
 export type FormeJuridique = '' | 'ei' | 'societe';
@@ -122,7 +122,7 @@ function tauxEnTexte(v: unknown): string {
 
 export function lireFormulaire(row: Brut | null): FormulaireFacturation {
   if (!row) return { ...FORMULAIRE_VIDE };
-  const regime = row.regime_tva === 'franchise_293B' || row.regime_tva === 'assujetti' ? row.regime_tva : '';
+  const regime = row.regime_tva === 'franchise_293B' || row.regime_tva === 'exonere' || row.regime_tva === 'assujetti' ? row.regime_tva : '';
   const mode = row.mode_intervention === 'prestataire' || row.mode_intervention === 'mandataire' ? row.mode_intervention : '';
   return {
     formeJuridique: row.forme_juridique === 'ei' || row.forme_juridique === 'societe' ? row.forme_juridique : '',

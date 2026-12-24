@@ -11,7 +11,6 @@ export default function ModalCreationStructure({ onClose, onCreer }: {
   const [form, setForm] = useState({
     nom: '', type: '' as Structure['type'] | '',
     adresse: '', contactNom: '', contactEmail: '', contactTelephone: '',
-    tarifSeance: 45, frequenceFacturation: 'mensuelle' as Structure['frequenceFacturation'],
   });
   const [loading, setLoading] = useState(false);
   const CLS = 'w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-primary';
@@ -28,8 +27,6 @@ export default function ModalCreationStructure({ onClose, onCreer }: {
         contactNom: form.contactNom || undefined,
         contactEmail: form.contactEmail.trim(),
         contactTelephone: form.contactTelephone || undefined,
-        tarifSeance: form.tarifSeance,
-        frequenceFacturation: form.frequenceFacturation,
       });
       onClose();
     } finally {
@@ -76,23 +73,6 @@ export default function ModalCreationStructure({ onClose, onCreer }: {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Téléphone</label>
                 <input className={CLS} value={form.contactTelephone} onChange={e => setForm(f => ({ ...f, contactTelephone: e.target.value }))} placeholder="02 40 XX XX XX" />
-              </div>
-            </div>
-          </div>
-          <div className="border-t border-gray-100 pt-4">
-            <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Facturation</p>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Tarif séance (€) *</label>
-                <input type="number" className={CLS} value={form.tarifSeance} min={0} onChange={e => setForm(f => ({ ...f, tarifSeance: Number(e.target.value) }))} />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Fréquence</label>
-                <select className={CLS} value={form.frequenceFacturation} onChange={e => setForm(f => ({ ...f, frequenceFacturation: e.target.value as Structure['frequenceFacturation'] }))}>
-                  <option value="mensuelle">Mensuelle</option>
-                  <option value="bimensuelle">Bimensuelle</option>
-                  <option value="a_la_seance">À la séance</option>
-                </select>
               </div>
             </div>
           </div>

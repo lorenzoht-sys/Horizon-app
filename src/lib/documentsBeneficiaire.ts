@@ -4,7 +4,8 @@
 // Visibilité côté bénéficiaire : MÊME règle que la fonction SQL documents_du_beneficiaire
 // (migration 20261030100000), qui servira à l'espace patient (D2). Une facture émise est visible si elle
 // est adressée au bénéficiaire, ou, quand un proche paie (payeur FIGÉ dans la facture), si le praticien
-// a laissé le réglage « factures_proche_visibles » (oui par défaut). tests/db/documents-beneficiaire.spec.ts
+// a laissé le réglage « factures_proche_visibles » (oui par défaut). Jamais si une structure paie (tarif convenu
+// avec elle, 20261228100000). tests/db/documents-beneficiaire.spec.ts
 // vérifie que les deux règles donnent le même résultat. Un compte rendu partagé est toujours visible :
 // l'espace patient les affiche tous (api/patient/me.ts).
 
@@ -26,6 +27,8 @@ export interface FactureDocument {
   pdfPath: string | null;
   /** Payeur figé à la validation : un proche (et non le bénéficiaire). */
   payeurProche: boolean;
+  /** Payeur figé : une structure. */
+  payeurStructure: boolean;
 }
 
 export interface CompteRendu {
@@ -51,6 +54,7 @@ export function lireFactureDocument(row: Brut): FactureDocument {
     statut: texte(row.statut),
     pdfPath: texte(row.pdf_path) || null,
     payeurProche: dest.role === 'proche',
+    payeurStructure: dest.role === 'structure',
   };
 }
 
@@ -66,9 +70,9 @@ export function lireCompteRendu(row: Brut): CompteRendu {
 /** Règle de documents_du_beneficiaire : factures affichées dans l'espace (réglage du praticien, 20261203110000),
  *  émise, et adressée au bénéficiaire ou réglage « proche » laissé à oui. */
 export function visibleParBeneficiaire(
-  f: Pick<FactureDocument, 'statut' | 'numero' | 'payeurProche'>, facturesProcheVisibles: boolean, facturesVisibles = true,
+  f: Pick<FactureDocument, 'statut' | 'numero' | 'payeurProche' | 'payeurStructure'>, facturesProcheVisibles: boolean, facturesVisibles = true,
 ): boolean {
-  if (!facturesVisibles) return false;
+  if (!facturesVisibles || f.payeurStructure) return false;
   if (f.statut === 'brouillon' || !f.numero) return false;
   return !f.payeurProche || facturesProcheVisibles;
 }

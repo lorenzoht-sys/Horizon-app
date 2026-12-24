@@ -42,6 +42,8 @@ export interface EmetteurPdf {
   telephone?: string | null;
   regime_tva?: string | null;
   iban?: string | null;
+  /** Imprimées pour une structure seulement (obligation entre professionnels). */
+  penalites_retard?: string | null;
   date_declaration_sap?: string | null;
   mode_intervention?: string | null;
   adresse_intervention?: string | null;
@@ -49,12 +51,15 @@ export interface EmetteurPdf {
   forme_juridique?: string | null;
 }
 
-/** Forme du `snapshot_destinataire` : le proche payeur s'il y en a un, sinon le bénéficiaire. */
+/** Forme du `snapshot_destinataire` : le proche ou la structure qui paie s'il y en a un, sinon le bénéficiaire. */
 export interface DestinatairePdf {
   role?: string | null;
   nom?: string | null;
   prenom?: string | null;
   adresse?: AdressePdf | string | null;
+  /** Structure (2026-12-23) : SIRET et rappels demandés (bon de commande, convention…). */
+  siret?: string | null;
+  mentions?: string | null;
   beneficiaire?: { nom?: string | null; prenom?: string | null; adresse?: AdressePdf | null } | null;
 }
 
@@ -208,7 +213,8 @@ interface BlocsFacture {
 /** Construit le texte de chaque bloc. Séparé du dessin pour pouvoir tester les mentions. */
 export function construireBlocs(f: FacturePdf): BlocsFacture {
   const e = f.emetteur;
-  const franchise = e.regime_tva === 'franchise_293B';
+  // Sans TVA : franchise en base, ou exonération déclarée par le praticien (2026-12-23). Même présentation, autre mention.
+  const franchise = e.regime_tva === 'franchise_293B' || e.regime_tva === 'exonere';
   const identite = texte(e.societe) || nomComplet(e.prenom, e.nom);
   // Entrepreneur individuel : « EI » à côté du NOM de la personne (obligation depuis le 15 mai 2022), sur
   // la ligne du nom, qu'elle soit la première ou suive un nom commercial. Absent du snapshot (factures
@@ -240,10 +246,11 @@ export function construireBlocs(f: FacturePdf): BlocsFacture {
   if (texte(e.adresse_intervention)) sap.push(`Adresse d'intervention : ${texte(e.adresse_intervention)}`);
 
   const d = f.destinataire;
-  const destinataire = [nomComplet(d.prenom, d.nom), ...lignesAdresse(d.adresse)].filter(Boolean);
+  const structure = d.role === 'structure';
+  const destinataire = [nomComplet(d.prenom, d.nom), ...lignesAdresse(d.adresse), structure && texte(d.siret) ? `SIRET : ${texte(d.siret)}` : ''].filter(Boolean);
   const b = d.beneficiaire;
   // Le bénéficiaire n'est rappelé que si quelqu'un d'autre paie.
-  const beneficiaire = d.role === 'proche' && b
+  const beneficiaire = (d.role === 'proche' || structure) && b
     ? [`Bénéficiaire de la prestation : ${nomComplet(b.prenom, b.nom)}`, ...lignesAdresse(b.adresse)].filter(Boolean)
     : [];
 
@@ -252,12 +259,19 @@ export function construireBlocs(f: FacturePdf): BlocsFacture {
     `Période : ${formaterPeriode(f.periode)}`,
     f.type === 'avoir' && f.numeroOrigine ? `Avoir sur la facture n° ${f.numeroOrigine}` : '',
     f.type === 'avoir' && texte(f.motif) ? `Motif : ${texte(f.motif)}` : '',
+    ...(structure ? (d.mentions ?? '').split(/\r?\n/).map(texte) : []),
   ].filter(Boolean);
 
   const paiement = [
     f.type === 'avoir' ? '' : `Échéance de paiement : ${formaterDate(f.echeance)}`,
     f.type === 'avoir' ? '' : 'Mode de règlement : virement bancaire',
     f.type !== 'avoir' && e.iban ? `IBAN : ${formaterIban(e.iban)}` : '',
+    // Client professionnel : mentions de l'art. L. 441-9 du code de commerce. À un particulier, elles ne s'appliquent pas.
+    ...(structure && f.type !== 'avoir' ? [
+      `Pénalités de retard : ${texte(e.penalites_retard) || "trois fois le taux d'intérêt légal"}`,
+      'Indemnité forfaitaire pour frais de recouvrement en cas de retard : 40 €',
+      'Escompte pour paiement anticipé : néant',
+    ] : []),
   ].filter(Boolean);
 
   return {
@@ -267,7 +281,7 @@ export function construireBlocs(f: FacturePdf): BlocsFacture {
     destinataire,
     beneficiaire,
     references,
-    tva: { franchise, mention: franchise ? 'TVA non applicable, art. 293 B du CGI' : null },
+    tva: { franchise, mention: !franchise ? null : e.regime_tva === 'exonere' ? 'Exonération de TVA, art. 261, 4, 1° du CGI' : 'TVA non applicable, art. 293 B du CGI' },
     paiement,
   };
 }

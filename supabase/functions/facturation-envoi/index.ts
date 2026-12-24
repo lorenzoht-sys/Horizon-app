@@ -13,7 +13,7 @@
 //   envoi_id          UUID tiré par l'écran à chaque clic : clé d'idempotence Resend (une reprise du même
 //                     clic n'envoie pas deux e-mails ; « Renvoyer » tire un nouvel identifiant)
 //   email             adresse saisie au moment de l'envoi, prioritaire sur celle figée à la validation
-//   enregistrer_email l'écrire aussi dans la fiche : e-mail du proche payeur (contrat) ou du bénéficiaire
+//   enregistrer_email l'écrire aussi dans la fiche : e-mail du proche payeur (contrat), de la structure ou du bénéficiaire
 //                     (décision du 2026-10-22, case décochée par défaut). La facture validée, elle, ne
 //                     change pas : son snapshot est inaltérable ; le journal garde l'adresse utilisée.
 // Réponses : 200 { ok, destinataire, statut, enregistree } (enregistree : l'adresse a bien été écrite dans la
@@ -145,7 +145,13 @@ Deno.serve(async (req) => {
   // Enregistrer l'adresse saisie dans la fiche (case cochée) : filtre explicite sur le praticien.
   let enregistree = false;
   if (saisie && corps.enregistrer_email === true) {
-    const maj = dest.role === "proche"
+    const { data: ct } = dest.role === "structure"
+      ? await admin.from("contrats").select("payeur_structure_id").eq("id", f.contrat_id).eq("praticien_id", praticienId).maybeSingle()
+      : { data: null };
+    const maj = dest.role === "structure"
+      // Payeur changé depuis : aucune structure à mettre à jour, la requête ne touche rien.
+      ? admin.from("structures").update({ facturation_email: cible.email }).eq("id", ct?.payeur_structure_id ?? "00000000-0000-0000-0000-000000000000").eq("praticien_id", praticienId).select("id")
+      : dest.role === "proche"
       ? admin.from("contrats").update({ payeur_email: cible.email }).eq("id", f.contrat_id).eq("praticien_id", praticienId).select("id")
       : admin.from("participants").update({ email: cible.email }).eq("id", f.participant_id).eq("praticien_id", praticienId).select("id");
     const { data: lignes, error: errM } = await maj;

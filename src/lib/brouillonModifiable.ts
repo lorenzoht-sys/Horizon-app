@@ -127,9 +127,9 @@ export function quandModifiee(horodatage: string): string {
   return `le ${jour} à ${heure}`;
 }
 
-/** Destinataire imprimé sur la facture : le proche payeur s'il y en a un, sinon le bénéficiaire. */
+/** Destinataire imprimé sur la facture : le proche ou la structure qui paie s'il y en a un, sinon le bénéficiaire. */
 export function destinataireApercu(f: Pick<FactureBrouillon, 'beneficiaire' | 'payeur'>): { nom: string; adresse: string[] } {
-  if (f.payeur?.type === 'proche' && f.payeur.nom.trim()) {
+  if (f.payeur && f.payeur.type !== 'beneficiaire' && f.payeur.nom.trim()) {
     return { nom: f.payeur.nom.trim(), adresse: f.payeur.adresse.split('\n').map(x => x.trim()).filter(Boolean) };
   }
   const b = f.beneficiaire;

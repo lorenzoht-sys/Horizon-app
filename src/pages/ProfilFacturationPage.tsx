@@ -193,11 +193,15 @@ function Formulaire({ identite, initial, enregistrer }: {
                 onChange={e => maj('regimeTva', e.target.value as FormulaireFacturation['regimeTva'])} className={classeChamp(erreurs.regimeTva)}>
                 <option value="">— Choisir —</option>
                 <option value="franchise_293B">Franchise en base de TVA (art. 293 B du CGI)</option>
+                <option value="exonere">Exonéré de TVA (soins à la personne, art. 261 du CGI)</option>
                 <option value="assujetti">Assujetti à la TVA</option>
               </select>
             </Champ>
             {f.regimeTva === 'franchise_293B' && (
               <p className="text-xs text-gray-500">Aucune TVA n'est facturée : la mention « TVA non applicable, art. 293 B du CGI » figure sur vos factures.</p>
+            )}
+            {f.regimeTva === 'exonere' && (
+              <p className="text-xs text-gray-500">À choisir seulement si votre comptable ou votre service des impôts l'a confirmé pour votre situation. La mention « Exonération de TVA, art. 261, 4, 1° du CGI » figure sur toutes vos factures.</p>
             )}
             {assujetti && (
               <Champ etiquette="Taux de TVA" requis erreur={erreurs.tauxTva}

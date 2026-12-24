@@ -49,8 +49,9 @@ export interface FactureBrouillon {
   seancesChangeesLe?: string | null;
   /** Brouillon supprimé par le praticien (20261205110000) : ni recalculé, ni validable, rétablissable. */
   ecarteeLe?: string | null;
-  /** Payeur du contrat (E1) : un proche figure comme destinataire sur la facture. */
-  payeur?: { type: 'beneficiaire' | 'proche'; nom: string; adresse: string };
+  /** Payeur du contrat (E1) : un proche ou une structure figure comme destinataire sur la facture. Nom et adresse
+   *  de la structure : lus par la fenêtre d'aperçu seulement (SELECT_BROUILLON_EDITION). */
+  payeur?: { type: 'beneficiaire' | 'proche' | 'structure'; nom: string; adresse: string };
 }
 
 export interface FactureValidee {
@@ -115,7 +116,7 @@ export const SELECT_BROUILLON =
  * SELECT_BROUILLON, lu sur tous les écrans (compteur de la navigation) : une base pas encore migrée ne
  * doit casser que la fenêtre, jamais la liste (e2e du 2026-12-05 sur staging).
  */
-export const SELECT_BROUILLON_EDITION = `${SELECT_BROUILLON}, modifiee_le, seances_changees_le, ecartee_le`;
+export const SELECT_BROUILLON_EDITION = `${SELECT_BROUILLON.replace('payeur_adresse', 'payeur_adresse, structures(nom, raison_sociale, facturation_rue, facturation_code_postal, facturation_ville)')}, modifiee_le, seances_changees_le, ecartee_le`;
 
 export const SELECT_PROFIL =
   'nom, siret, regime_tva, taux_tva, adresse_rue, adresse_code_postal, adresse_ville, ' +
@@ -250,11 +251,17 @@ export function messageValidationLisible(message: string): string {
   return `${m[1]} : ${elements.join(', ')}`;
 }
 
+/** Une structure paie : la facture ne porte pas l'adresse du bénéficiaire, elle n'est donc pas exigée (valider_facture). */
+export function adresseBeneficiaireExigee(f: Pick<FactureBrouillon, 'payeur'>): boolean {
+  return f.payeur?.type !== 'structure';
+}
+
 /** Libellé du taux de TVA affiché sur un brouillon, d'après le régime du praticien. */
 export function libelleTva(profil: ProfilFacturation | null, montantTva: number): string {
   if (profil?.regimeTva === 'assujetti' && profil.tauxTva != null) {
     return `TVA (${String(profil.tauxTva).replace('.', ',')} %)`;
   }
+  if (profil?.regimeTva === 'exonere') return 'Exonéré de TVA';
   if (profil?.regimeTva === 'franchise_293B' || montantTva === 0) return 'TVA non applicable';
   return 'TVA';
 }
@@ -315,6 +322,11 @@ export function lireBrouillon(row: Brut): FactureBrouillon {
     ecarteeLe: row.ecartee_le ?? null,
     payeur: (() => {
       const c = un<Brut>(row.contrats);
+      if (c?.payeur_type === 'structure') {
+        const s = un<Brut>(c.structures) ?? {};
+        const ville = [s.facturation_code_postal, s.facturation_ville].filter(Boolean).join(' ');
+        return { type: 'structure' as const, nom: String(s.raison_sociale || s.nom || ''), adresse: [s.facturation_rue, ville].filter(Boolean).join('\n') };
+      }
       return c?.payeur_type === 'proche'
         ? { type: 'proche' as const, nom: String(c.payeur_nom ?? ''), adresse: String(c.payeur_adresse ?? '') }
         : { type: 'beneficiaire' as const, nom: '', adresse: '' };

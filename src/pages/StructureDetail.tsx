@@ -8,6 +8,7 @@ import { getAppHost } from '../lib/config';
 import { dbToStructure } from '../lib/mappers';
 import PageWrapper from '../components/layout/PageWrapper';
 import ParticipantCard from '../components/participant/ParticipantCard';
+import CarteFacturationStructure from '../components/structures/CarteFacturationStructure';
 import { toast } from 'sonner';
 import type { Participant, Structure } from '../types';
 
@@ -40,7 +41,6 @@ export default function StructureDetail() {
   const [editMode, setEditMode] = useState(false);
   const [editForm, setEditForm] = useState({
     nom: '', contactNom: '', contactEmail: '', contactTelephone: '', adresse: '',
-    tarifSeance: 45, frequenceFacturation: 'mensuelle' as Structure['frequenceFacturation'],
   });
   const [crPatient, setCrPatient] = useState<Participant | null>(null);
 
@@ -115,8 +115,6 @@ export default function StructureDetail() {
                       contactEmail: structure.contactEmail,
                       contactTelephone: structure.contactTelephone ?? '',
                       adresse: structure.adresse ?? '',
-                      tarifSeance: structure.tarifSeance,
-                      frequenceFacturation: structure.frequenceFacturation,
                     });
                     setEditMode(true);
                   }}
@@ -146,22 +144,6 @@ export default function StructureDetail() {
                     />
                   </div>
                 ))}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Tarif (€)</label>
-                    <input type="number" className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary"
-                      value={editForm.tarifSeance} onChange={e => setEditForm(f => ({ ...f, tarifSeance: Number(e.target.value) }))} min={0} />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Fréquence</label>
-                    <select className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary"
-                      value={editForm.frequenceFacturation} onChange={e => setEditForm(f => ({ ...f, frequenceFacturation: e.target.value as Structure['frequenceFacturation'] }))}>
-                      <option value="mensuelle">Mensuelle</option>
-                      <option value="bimensuelle">Bimensuelle</option>
-                      <option value="a_la_seance">À la séance</option>
-                    </select>
-                  </div>
-                </div>
                 <div className="flex gap-2">
                   <button
                     onClick={async () => {
@@ -171,8 +153,6 @@ export default function StructureDetail() {
                         contactEmail: editForm.contactEmail,
                         contactTelephone: editForm.contactTelephone || undefined,
                         adresse: editForm.adresse || undefined,
-                        tarifSeance: editForm.tarifSeance,
-                        frequenceFacturation: editForm.frequenceFacturation,
                       });
                       if (!ok) return;
                       toast.success('Structure mise à jour');
@@ -190,8 +170,6 @@ export default function StructureDetail() {
                 {structure.contactEmail && <div><span className="text-gray-400">Email : </span><span>{structure.contactEmail}</span></div>}
                 {structure.contactTelephone && <div><span className="text-gray-400">Tél : </span><span>{structure.contactTelephone}</span></div>}
                 {structure.adresse && <div><span className="text-gray-400">Adresse : </span><span>{structure.adresse}</span></div>}
-                <div><span className="text-gray-400">Tarif : </span><span className="font-medium">{structure.tarifSeance}€/séance</span></div>
-                <div><span className="text-gray-400">Facturation : </span><span className="font-medium">{structure.frequenceFacturation}</span></div>
               </div>
             )}
 
@@ -209,7 +187,7 @@ export default function StructureDetail() {
                 </button>
                 <button
                   onClick={() => {
-                    const body = encodeURIComponent(`Bonjour,\n\nVoici votre accès au portail de suivi APA :\n${portalUrl}\n\nVous y trouverez les progrès, séances et factures de vos patients.\n\nCordialement`);
+                    const body = encodeURIComponent(`Bonjour,\n\nVoici votre accès au portail de suivi APA :\n${portalUrl}\n\nVous y trouverez les progrès et les séances de vos patients.\n\nCordialement`);
                     window.open(`mailto:${structure.contactEmail}?subject=${encodeURIComponent('Votre accès portail APA')}&body=${body}`);
                   }}
                   className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50"
@@ -231,6 +209,8 @@ export default function StructureDetail() {
               <div className="text-xs text-gray-400">⚠️ Accès lecture seule</div>
             </div>
           </div>
+
+          <CarteFacturationStructure structureId={structure.id} />
 
           {/* Danger zone */}
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">

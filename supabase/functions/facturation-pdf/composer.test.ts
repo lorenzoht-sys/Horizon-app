@@ -121,7 +121,7 @@ describe('mentions du PDF', () => {
     expect(b.beneficiaire).toEqual(['Bénéficiaire de la prestation : Camille Dupont', '2 avenue Fictive', '69000 Lyon-Test']);
   });
 
-  it('conditions de paiement : échéance, virement, IBAN regroupé ; jamais de pénalités de retard', () => {
+  it('conditions de paiement : échéance, virement, IBAN regroupé ; jamais de pénalités de retard à un particulier', () => {
     const b = construireBlocs(facture({ emetteur: { ...facture().emetteur, penalites_retard: 'Pénalité de 3 fois le taux légal' } as never }));
     expect(b.paiement).toEqual([
       'Échéance de paiement : 31/10/2026',
@@ -129,6 +129,29 @@ describe('mentions du PDF', () => {
       'IBAN : FR76 3000 6000 0112 3456 7890 189',
     ]);
     expect(JSON.stringify(b)).not.toMatch(/nalit/);
+  });
+
+  it('structure payeuse : SIRET, rappels, mentions entre professionnels ; nom du bénéficiaire sans son adresse', () => {
+    const destinataire = {
+      role: 'structure', nom: 'Association Test', siret: '73282932000074', mentions: 'Bon de commande 12\nConvention 2026',
+      adresse: { rue: '1 rue Fictive', code_postal: '00000', ville: 'Villetest' }, beneficiaire: { prenom: 'Camille', nom: 'Dupont' },
+    };
+    const b = construireBlocs(facture({ destinataire }));
+    expect(b.destinataire).toEqual(['Association Test', '1 rue Fictive', '00000 Villetest', 'SIRET : 73282932000074']);
+    expect(b.beneficiaire).toEqual(['Bénéficiaire de la prestation : Camille Dupont']);
+    expect(b.references.slice(-2)).toEqual(['Bon de commande 12', 'Convention 2026']);
+    expect(b.paiement.slice(-3)).toEqual([
+      "Pénalités de retard : trois fois le taux d'intérêt légal",
+      'Indemnité forfaitaire pour frais de recouvrement en cas de retard : 40 €',
+      'Escompte pour paiement anticipé : néant',
+    ]);
+    expect(construireBlocs(facture({ destinataire, type: 'avoir', numeroOrigine: '2026-0007' })).paiement).toEqual([]);
+  });
+
+  it('exonéré : aucune TVA, sa propre mention, pas de numéro de TVA', () => {
+    const b = construireBlocs(facture({ emetteur: { ...facture().emetteur, regime_tva: 'exonere' } }));
+    expect(b.tva).toEqual({ franchise: true, mention: 'Exonération de TVA, art. 261, 4, 1° du CGI' });
+    expect(b.emetteur.join('\n')).not.toMatch(/TVA intracommunautaire/);
   });
 
   it("n'affiche aucune répartition client / URSSAF, même si le circuit est URSSAF en base", () => {
