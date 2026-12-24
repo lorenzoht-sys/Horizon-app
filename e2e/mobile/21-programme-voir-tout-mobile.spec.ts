@@ -58,7 +58,7 @@ test.describe('Programme — "Voir tout" depuis la fiche mobile (390×844)', () 
     for (let i = 0; i < 5; i++) {
       await page.getByRole('button', { name: '+ Ajouter' }).first().click();
     }
-    await page.getByRole('button', { name: /Fermer/ }).click();
+    await page.getByRole('button', { name: /^Fermer \(/ }).click();
 
     // Noms réellement ajoutés : lus depuis les champs du formulaire de
     // chaque exercice (Step2, ExerciceForm — <input placeholder="Nom de
