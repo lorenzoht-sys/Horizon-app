@@ -114,5 +114,5 @@ la main par le responsable du projet (`CHECKLIST_RELEASE.md`).
   frontière, pas encore une abstraction. Suffisant pour une migration qui
   garde PostgREST.
 - Plusieurs bibliothèques PDF coexistent (`@react-pdf/renderer`, `pdfmake`,
-  `pdf-lib`).
+  `pdf-lib`). `pako` est déclaré pour la première, qui l'importe sans le dire.
 - ESLint n'est pas dans la CI (erreurs préexistantes).
