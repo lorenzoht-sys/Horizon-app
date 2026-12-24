@@ -87,14 +87,14 @@ export async function loginPraticien(page: Page): Promise<void> {
 
   await page.getByRole('button', { name: 'Se connecter' }).click();
   const reponse = await decisionOnboarding;
-  const praticien = reponse
-    ? await (reponse.json() as Promise<{ titre?: string | null } | null>).catch(() => null)
-    : null;
+  // Une liste depuis le 24/12/2026 (`maybeSingle`) : vide quand la ligne n'existe pas.
+  type Ligne = { titre?: string | null };
+  const corps = reponse?.ok() ? await (reponse.json() as Promise<Ligne[] | Ligne | null>).catch(() => null) : undefined;
+  const praticien = Array.isArray(corps) ? corps[0] : corps;
 
-  // `praticien` nul = réponse illisible ou absente : on ne conclut rien ici, le
-  // contrôle positif ci-dessous tranchera. Ligne absente (`.single()` en erreur)
-  // ou titre vide : les deux envoient vers /onboarding.
-  if (reponse && (!praticien || !praticien.titre)) {
+  // Réponse absente ou en erreur : on ne conclut rien ici, le contrôle positif
+  // ci-dessous tranchera. Ligne absente ou titre vide : les deux envoient vers /onboarding.
+  if (corps !== undefined && !praticien?.titre) {
     throw new Error(
       `Connexion partie sur /onboarding : le compte ${env.praticienEmail} n'a pas de ` +
         '`titre` dans `praticiens` (needsOnboarding, App.tsx). Renseigner le titre du ' +
