@@ -109,11 +109,12 @@ export default function ExerciceForm({ ex, onChange, onDelete, libExercice }: {
           )}
         </div>
       )}
-      <input
+      <textarea
         value={ex.description}
         onChange={e => onChange({ description: e.target.value })}
         placeholder="Description (comment faire)"
-        style={{ ...inputStyle, marginBottom: 6 }}
+        rows={2}
+        style={{ ...inputStyle, marginBottom: 6, resize: 'vertical' }}
       />
       <input
         value={ex.conseilSecurite}

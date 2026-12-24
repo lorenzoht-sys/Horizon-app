@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Plus, X, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -27,11 +27,16 @@ export default function ExercicePickerModal({
   onAddManual,
   onClose,
   participant,
+  remplace,
+  memo,
 }: {
   onAdd: (ex: FormExercice) => void;
   onAddManual: (ex: FormExercice, saveToLib: boolean) => void;
   onClose: () => void;
   participant?: Participant;
+  /** Nom de l'exercice remplacé : un seul choix, puis la fenêtre se ferme. */
+  remplace?: string;
+  memo?: ReactNode;
 }) {
   const [tab, setTab] = useState<'biblio' | 'manual'>('biblio');
   const [search, setSearch] = useState('');
@@ -67,12 +72,12 @@ export default function ExercicePickerModal({
   });
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '24px 16px', overflowY: 'auto' }}>
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', gap: 16, padding: '24px 16px', overflowY: 'auto' }}>
       <div style={{ background: 'white', borderRadius: 20, width: '100%', maxWidth: 560, boxShadow: '0 24px 60px rgba(0,0,0,0.25)', display: 'flex', flexDirection: 'column', maxHeight: '88vh' }}>
 
         {/* Header */}
         <div style={{ padding: '16px 20px', borderBottom: '1px solid #E0EEEE', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 700, color: '#0D2B2B' }}>Ajouter un exercice</div>
+          <div style={{ fontSize: 16, fontWeight: 700, color: '#0D2B2B' }}>{remplace ? `Remplacer « ${remplace} »` : 'Ajouter un exercice'}</div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}>
             <X size={18} color="#94A3B8" />
           </button>
@@ -186,7 +191,7 @@ export default function ExercicePickerModal({
                         color: wasAdded ? '#166534' : 'white',
                       }}
                     >
-                      {wasAdded ? '✓ Ajouté' : '+ Ajouter'}
+                      {remplace ? 'Choisir' : wasAdded ? '✓ Ajouté' : '+ Ajouter'}
                     </button>
                   </div>
                 );
@@ -223,11 +228,12 @@ export default function ExercicePickerModal({
               }}
               style={{ ...btnPrimary, justifyContent: 'center' }}
             >
-              <Plus size={14} /> Ajouter au bloc
+              <Plus size={14} /> {remplace ? 'Mettre à la place' : 'Ajouter au bloc'}
             </button>
           </div>
         )}
       </div>
+      {memo && <aside className="hidden lg:block" style={{ width: 340, flexShrink: 0, background: 'white', borderRadius: 20, maxHeight: '88vh', overflowY: 'auto' }}>{memo}</aside>}
     </div>
   );
 }

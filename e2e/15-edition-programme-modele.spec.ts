@@ -33,17 +33,18 @@ test.describe('Édition programme et modèle (wizard partagé)', () => {
       await expect(page.getByRole('button', { name: '✏️ Modifier' }).first()).toBeVisible();
       await page.getByRole('button', { name: '✏️ Modifier' }).first().click();
 
+      // Modification (24/12/2026) : ouverte sur les séances, étapes en onglets, enregistrement depuis n'importe laquelle.
       const objectifModifie = `Objectif modifié ${Date.now()}`;
+      await page.getByRole('button', { name: 'Informations', exact: true }).click();
       await page.getByPlaceholder("ex: Améliorer l'équilibre et réduire le risque de chute").fill(objectifModifie);
-      for (let i = 0; i < 3; i++) {
-        await page.getByRole('button', { name: /Suivant/ }).click();
-      }
       await page.getByRole('button', { name: '✅ Enregistrer les modifications' }).click();
       await expect(page.getByText('Programme mis à jour !')).toBeVisible();
       // Relu depuis la base (22/12/2026). Chercher l'objectif à l'écran réussissait même quand l'enregistrement
       // échouait : il est déjà affiché dans le récapitulatif, et la page ne le montre nulle part ailleurs.
       await page.reload();
       await page.getByRole('button', { name: '✏️ Modifier' }).first().click();
+      await expect(page.getByTestId('memo-beneficiaire'), 'à savoir, à côté du programme').toBeVisible();
+      await page.getByRole('button', { name: 'Informations', exact: true }).click();
       await expect(page.getByPlaceholder("ex: Améliorer l'équilibre et réduire le risque de chute")).toHaveValue(objectifModifie);
     } finally {
       const admin = clientAdminTest();
@@ -75,11 +76,10 @@ test.describe('Édition programme et modèle (wizard partagé)', () => {
       await expect(page.getByRole('button', { name: '✏️ Modifier' }).first()).toBeVisible();
       await page.getByRole('button', { name: '✏️ Modifier' }).first().click();
 
+      // Modification (24/12/2026) : ouverte sur les séances, étapes en onglets, enregistrement depuis n'importe laquelle.
       const objectifModifie = `Objectif modifié ${Date.now()}`;
+      await page.getByRole('button', { name: 'Informations', exact: true }).click();
       await page.getByPlaceholder("ex: Améliorer l'équilibre et réduire le risque de chute").fill(objectifModifie);
-      for (let i = 0; i < 3; i++) {
-        await page.getByRole('button', { name: /Suivant/ }).click();
-      }
       await page.getByRole('button', { name: '✅ Enregistrer les modifications' }).click();
       await expect(page.getByText('Modèle mis à jour !')).toBeVisible();
       await expect(page.getByText(objectifModifie)).toBeVisible();

@@ -201,16 +201,55 @@ export function patchSupprimerExercice(data: WizardData, seanceIdx: number, exId
   return { seances };
 }
 
-/** Monte (-1) ou descend (+1) un exercice dans son bloc. Sans effet au bord de la liste. */
+/**
+ * Monte (-1) ou descend (+1) un exercice. Au bord de son bloc, il passe dans le bloc voisin : les mêmes flèches
+ * suffisent pour changer de bloc (Pierre, 24/12/2026). Sans effet tout en haut et tout en bas.
+ */
 export function patchDeplacerExercice(data: WizardData, seanceIdx: number, exIdx: number, sens: -1 | 1): Partial<WizardData> {
-  const seances = data.seances.map((s, i) => {
-    const cible = exIdx + sens;
-    if (i !== seanceIdx || cible < 0 || cible >= s.exercices.length) return s;
-    const exercices = [...s.exercices];
-    [exercices[exIdx], exercices[cible]] = [exercices[cible], exercices[exIdx]];
-    return { ...s, exercices };
-  });
+  const seances = data.seances.map(s => ({ ...s, exercices: [...s.exercices] }));
+  const bloc = seances[seanceIdx].exercices;
+  const cible = exIdx + sens;
+  if (cible >= 0 && cible < bloc.length) {
+    [bloc[exIdx], bloc[cible]] = [bloc[cible], bloc[exIdx]];
+    return { seances };
+  }
+  const voisin = seances[seanceIdx + sens]?.exercices;
+  if (!voisin) return {};
+  const [ex] = bloc.splice(exIdx, 1);
+  if (sens === 1) voisin.unshift(ex); else voisin.push(ex);
   return { seances };
+}
+
+/** Copie un exercice juste après lui, réglages compris. */
+export function patchDupliquerExercice(data: WizardData, seanceIdx: number, exIdx: number): Partial<WizardData> {
+  return {
+    seances: data.seances.map((s, i) => i !== seanceIdx ? s : {
+      ...s, exercices: s.exercices.flatMap((e, j) => j === exIdx ? [e, { ...e, tempId: uuidv4() }] : [e]),
+    }),
+  };
+}
+
+/** Met un autre exercice à la même place. Nouvel identifiant : l'historique de l'ancien ne passe pas au nouveau. */
+export function patchRemplacerExercice(data: WizardData, seanceIdx: number, exIdx: number, ex: FormExercice): Partial<WizardData> {
+  return {
+    seances: data.seances.map((s, i) => i !== seanceIdx ? s : { ...s, exercices: s.exercices.map((e, j) => j === exIdx ? ex : e) }),
+  };
+}
+
+/** Monte (-1) ou descend (+1) un bloc entier. Les jours prévus le suivent. */
+export function patchDeplacerSeance(data: WizardData, idx: number, sens: -1 | 1): Partial<WizardData> {
+  const cible = idx + sens;
+  if (cible < 0 || cible >= data.seances.length) return {};
+  const seances = [...data.seances];
+  [seances[idx], seances[cible]] = [seances[cible], seances[idx]];
+  return { seances };
+}
+
+/** Copie un bloc et ses exercices juste après lui. Ses jours restent à choisir. */
+export function patchDupliquerSeance(data: WizardData, idx: number): Partial<WizardData> {
+  const s = data.seances[idx];
+  const copie: FormSeance = { tempId: uuidv4(), nom: `${s.nom} (copie)`, exercices: s.exercices.map(e => ({ ...e, tempId: uuidv4() })) };
+  return { seances: [...data.seances.slice(0, idx + 1), copie, ...data.seances.slice(idx + 1)] };
 }
 
 // ── Séances reprises d'un modèle ──────────────────────────────────────────────
@@ -275,6 +314,15 @@ export function erreurEtape(step: number, data: WizardData, estModele?: boolean)
   }
   if (step === 2 && data.seances.some(s => !s.nom.trim())) {
     return 'Donnez un nom à chaque bloc de séance';
+  }
+  return null;
+}
+
+/** Première étape à corriger avant d'enregistrer, ou null. On peut enregistrer depuis n'importe quelle étape. */
+export function premiereErreur(data: WizardData, estModele?: boolean): { step: number; message: string } | null {
+  for (const step of [1, 2, 3]) {
+    const message = erreurEtape(step, data, estModele);
+    if (message) return { step, message };
   }
   return null;
 }
