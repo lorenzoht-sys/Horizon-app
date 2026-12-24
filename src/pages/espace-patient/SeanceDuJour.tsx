@@ -16,9 +16,11 @@ const BOUTON_DISCRET: React.CSSProperties = {
  * Séance prévue aujourd'hui : la faire, ou dire simplement qu'on ne la fera pas. Avant le 23/12/2026, une séance
  * sautée ne se distinguait pas d'une séance oubliée, et la carte proposait de recommencer une séance déjà faite.
  */
-export function SeanceDuJour({ carte, token, plusTard, montrerProgramme, onCommencer, onNonFaite }: {
+export function SeanceDuJour({ carte, token, aReprendre, plusTard, montrerProgramme, onCommencer, onNonFaite }: {
   carte: CarteDuJour<ProgrammeSeanceV2 & { progId: string; progNom: string }>;
   token: string;
+  /** Commencée plus tôt aujourd'hui et interrompue. */
+  aReprendre: boolean;
   onCommencer: (passage: number) => void;
   /** Deuxième fois de la journée, la première n'étant pas faite : une ligne suffit. */
   plusTard: boolean;
@@ -92,14 +94,14 @@ export function SeanceDuJour({ carte, token, plusTard, montrerProgramme, onComme
           {etat !== 'faite' && (
             <button onClick={() => onCommencer(passage)}
               style={{ width: '100%', minHeight: 56, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: C.action, color: 'white', border: 'none', borderRadius: 14, fontSize: 17, fontWeight: 800, cursor: 'pointer', marginBottom: 6, fontFamily: 'inherit' }}>
-              <Play aria-hidden size={20} fill="currentColor" /> {etat === 'non_realisee' ? 'La faire finalement' : 'Commencer la séance'}
+              <Play aria-hidden size={20} fill="currentColor" /> {aReprendre ? 'Reprendre la séance' : etat === 'non_realisee' ? 'La faire finalement' : 'Commencer la séance'}
             </button>
           )}
           {/* Refaire est un choix, pas une invitation : bouton discret (Pierre, 24/12/2026). */}
           {refaire !== null && (
             <button onClick={() => onCommencer(refaire)}
               style={{ width: '100%', minHeight: 48, marginBottom: 8, background: 'white', border: `1.5px solid ${C.action}`, borderRadius: 12, fontSize: 15, fontWeight: 700, color: C.dark, cursor: 'pointer' }}>
-              Refaire cette séance
+              {aReprendre ? 'Reprendre la séance' : 'Refaire cette séance'}
             </button>
           )}
           <button onClick={() => setListe(l => !l)} aria-expanded={liste}

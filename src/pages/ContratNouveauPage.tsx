@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useDossier, useParticipants } from '../hooks/useParticipants';
 import { useContrats } from '../hooks/useContrats';
@@ -67,6 +68,7 @@ export default function ContratNouveauPage() {
   // Séances placées dans l'agenda avec le contrat. Se décoche pour les placer soi-même.
   const [placerSeances, setPlacerSeances] = useState(true);
   const [enCours, setEnCours] = useState(false);
+  const [contratId] = useState(() => uuidv4());
   // Rien ne se crée avant d'avoir lu l'agenda et les contrats : sur une connexion lente, un second contrat passait
   // sans l'avertissement (deux factures le même mois), et une séance pouvait en recouvrir une autre (22/12/2026).
   const pret = seancesChargees && contratsCharges;
@@ -161,6 +163,7 @@ export default function ContratNouveauPage() {
     try {
       const horaires = jours.map(horaireDe);
       const contrat = await creerContrat({
+        id: contratId,
         participantId: participant.id,
         dateDebut,
         dateFin: dateFinEffective,

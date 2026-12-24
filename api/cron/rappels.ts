@@ -219,22 +219,31 @@ async function traiterRenouvellementContrats(supabase: SupabaseClient, maintenan
   };
 }
 
+/**
+ * Lecture ratée : la tâche échoue et sera reprise à l'heure suivante (24/12/2026). L'erreur était ignorée : des
+ * préférences illisibles valaient « réglage par défaut », et un bénéficiaire qui avait coupé ses rappels en recevait.
+ */
+function lu<T>({ data, error }: { data: T; error: { message: string } | null }, quoi: string): T {
+  if (error) throw new Error(`Lecture impossible (${quoi}) : ${error.message}`);
+  return data;
+}
+
 async function chargerPrefsGlobales(supabase: SupabaseClient, praticienIds: string[]): Promise<Map<string, RowPrefs>> {
   if (praticienIds.length === 0) return new Map();
-  const { data } = await supabase
+  const data = lu(await supabase
     .from('rappel_preferences')
     .select('*')
     .is('participant_id', null)
-    .in('praticien_id', praticienIds);
+    .in('praticien_id', praticienIds), 'préférences de rappel');
   return new Map((data ?? []).map((r: any) => [r.praticien_id as string, r as RowPrefs]));
 }
 
 async function chargerPrefsParticipants(supabase: SupabaseClient, participantIds: string[]): Promise<Map<string, RowPrefs>> {
   if (participantIds.length === 0) return new Map();
-  const { data } = await supabase
+  const data = lu(await supabase
     .from('rappel_preferences')
     .select('*')
-    .in('participant_id', participantIds);
+    .in('participant_id', participantIds), 'préférences de rappel');
   return new Map((data ?? []).map((r: any) => [r.participant_id as string, r as RowPrefs]));
 }
 
@@ -259,13 +268,13 @@ export async function traiterRappelsSeance(
   // précise (qui dépend des préférences) : aujourd'hui ou demain (UTC)
   // couvre toujours la fenêtre de rappel (max 48h) avec la marge du
   // décalage horaire Europe/Paris.
-  const { data: seances, error } = await supabase
+  const seances = lu(await supabase
     .from('seances')
     .select('id, participant_id, praticien_id, date, heure_debut')
     .eq('statut', 'planifiee')
-    .in('date', [aujourdhui, demain]);
+    .in('date', [aujourdhui, demain]), 'séances à rappeler');
 
-  if (error || !seances || seances.length === 0) return { examinees: 0, envoyes: 0, ignoreesArchivees: 0 };
+  if (!seances || seances.length === 0) return { examinees: 0, envoyes: 0, ignoreesArchivees: 0 };
 
   const lignes = seances as LigneSeanceRappel[];
   const archives = await chargerIdsParticipantsArchives(supabase, lignes.map(s => s.participant_id));
@@ -287,13 +296,14 @@ export async function traiterRappelsSeance(
     const dateHeure = dateHeureParisVersUTC(seance.date, seance.heure_debut);
     if (!seanceDansLaFenetreDeRappel(maintenant, dateHeure, prefs)) continue;
 
-    const { data: dejaEnvoye } = await supabase
+    const dejaEnvoye = lu(await supabase
       .from('rappels_envoyes')
       .select('id')
       .eq('participant_id', seance.participant_id)
       .eq('type', 'rappel_seance')
       .eq('reference_id', seance.id)
-      .maybeSingle();
+      .limit(1)
+      .maybeSingle(), 'rappels déjà envoyés');
     if (dejaEnvoye) continue;
 
     await envoyerRappel(supabase, seance.participant_id, MESSAGE_RAPPEL_SEANCE);
@@ -322,13 +332,13 @@ export async function traiterRappelsVeilleSeance(
   // seul rappel par jour, quel que soit le nombre de séances le lendemain —
   // pas de fenêtre horaire à calculer par séance ici, contrairement à
   // rappel_seance.
-  const { data: seances, error } = await supabase
+  const seances = lu(await supabase
     .from('seances')
     .select('participant_id, praticien_id')
     .eq('statut', 'planifiee')
-    .eq('date', demain);
+    .eq('date', demain), 'séances de demain');
 
-  if (error || !seances || seances.length === 0) return { examines: 0, envoyes: 0, ignoreesArchivees: 0 };
+  if (!seances || seances.length === 0) return { examines: 0, envoyes: 0, ignoreesArchivees: 0 };
 
   const lignes = seances as LigneSeanceVeille[];
   const archives = await chargerIdsParticipantsArchives(supabase, lignes.map(s => s.participant_id));
@@ -353,12 +363,12 @@ export async function traiterRappelsVeilleSeance(
   // Dernier rappel "veille de séance" déjà envoyé par patient (au plus un
   // par jour). Le type en base reste 'rappel_jour_seance' (journal
   // rappels_envoyes inchangé) — seule la logique de déclenchement change.
-  const { data: derniersRappels } = await supabase
+  const derniersRappels = lu(await supabase
     .from('rappels_envoyes')
     .select('participant_id, envoye_le')
     .eq('type', 'rappel_jour_seance')
     .in('participant_id', participantIds)
-    .order('envoye_le', { ascending: false });
+    .order('envoye_le', { ascending: false }), 'rappels déjà envoyés');
 
   const dernierEnvoiParPatient = new Map<string, string>();
   for (const r of (derniersRappels ?? []) as any[]) {

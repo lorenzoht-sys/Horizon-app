@@ -2,7 +2,7 @@
 // lors de son découpage (lots Q-11 / Q-71, 2026-12) pour être testés sans
 // rendu. Les règles sont reprises telles quelles : toute évolution se fait ici.
 import { reglagesExercice } from './reglagesExercice';
-import type { JourProgramme, Participant, ProgrammeV2, Seance } from '../types';
+import type { JourProgramme, Participant, ProgrammeV2 } from '../types';
 import { JOURS_PROGRAMME } from '../types';
 
 type OngletFiche = 'bilans' | 'contrats' | 'cours' | 'assiduite' | 'documents' | 'rappels';
@@ -53,15 +53,6 @@ export function couleurAvatar(id: string): string {
 export function calculerImc(taille: number | undefined, poids: number | undefined): number | null {
   return taille && poids
     ? Math.round((poids / ((taille / 100) ** 2)) * 10) / 10 : null;
-}
-
-/** Prochaine séance planifiée du bénéficiaire, à partir d'aujourd'hui (date AAAA-MM-JJ). */
-export function prochaineSeanceDe<S extends Pick<Seance, 'participantId' | 'statut' | 'date'>>(
-  seances: readonly S[], participantId: string, today: string,
-): S | null {
-  return seances
-    .filter(s => s.participantId === participantId && s.statut === 'planifiee' && s.date >= today)
-    .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
 }
 
 export function formatDateLongue(date: string): string {

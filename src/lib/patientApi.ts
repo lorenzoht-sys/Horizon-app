@@ -39,6 +39,8 @@ interface PatientMeResponse {
 }
 
 interface SeanceAEnregistrer {
+  /** Le même à chaque essai : le serveur remplace l'essai précédent au lieu de refuser (api/_lib/seanceFaite.ts). */
+  id?: string;
   programmeId: string;
   seanceId: string;
   dateSeance: string;
@@ -261,12 +263,14 @@ type ResultatSignalementAbsence =
 export async function patientSignalerAbsence(
   token: string,
   signale: boolean,
+  /** Séance affichée : le serveur choisit la prochaine lui-même et refuse si ce n'est pas celle-là. */
+  seanceAffichee: string,
 ): Promise<ResultatSignalementAbsence> {
   try {
     const res = await fetch('/api/patient/activite', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ type: 'seance-absence', signale }),
+      body: JSON.stringify({ type: 'seance-absence', signale, seanceAffichee }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return { ok: false, status: res.status, code: data?.code, error: data?.error };

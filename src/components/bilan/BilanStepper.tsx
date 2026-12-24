@@ -4,8 +4,8 @@ import { toast } from 'sonner';
 import type { Bilan, Participant, TestKey } from '../../types';
 import { generateClientMessage } from '../../utils/generateClientMessage';
 import {
-  sauvegarderBrouillon, supprimerBrouillon, getBrouillon, brouillonSupprimeDepuis,
-  syncBrouillonToSupabase, deleteBrouillonFromSupabase,
+  sauvegarderBrouillon, getBrouillon, brouillonSupprimeDepuis,
+  syncBrouillonToSupabase, oublierBrouillon,
   type BrouillonBilan,
 } from '../../hooks/useBrouillonBilan';
 import { utilisateurCourant } from '../../lib/session';
@@ -23,12 +23,13 @@ import { EtapesFormulaire } from '../ui/EtapesFormulaire';
 import { BTN_PRINCIPAL, BTN_SECONDAIRE } from '../ui/boutonsFormulaire';
 import { remonterEnHaut } from '../../utils/remonterEnHaut';
 import { libelleAge } from '../../lib/age';
+import { aujourdhui } from '../../lib/dates';
 
 type BilanForm = Omit<Bilan, 'id'>;
 
-function emptyBilan(trimestre: number): BilanForm {
+function emptyBilan(trimestre: number, date: string): BilanForm {
   return {
-    date: new Date().toISOString().slice(0, 10),
+    date,
     type: trimestre === 0 ? 'initial' : 'trimestriel',
     trimestre,
     equilibre: { droite: null, gauche: null },
@@ -72,11 +73,15 @@ interface Props {
   onSave: (bilan: BilanForm) => Promise<void>;
   onCancel: () => void;
   brouillon?: BrouillonBilan | null;
+  /** Modification d'un bilan enregistré : aucun brouillon, il écraserait celui d'un bilan en cours (24/12/2026). */
+  edition?: boolean;
+  /** Jour de la séance dont on saisit les résultats ; aujourd'hui sinon. */
+  dateInitiale?: string | null;
   /** Enregistre la sélection habituelle du bénéficiaire (« Reproposer ces tests aux prochains bilans »). */
   onTestsHabituels: (tests: TestKey[]) => Promise<void>;
 }
 
-export default function BilanStepper({ participant, onSave, onCancel, brouillon, onTestsHabituels }: Props) {
+export default function BilanStepper({ participant, onSave, onCancel, brouillon, edition = false, dateInitiale, onTestsHabituels }: Props) {
   const nextTrimestre = participant.bilans.length;
   const isInitial     = nextTrimestre === 0;
 
@@ -92,7 +97,7 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
     remonterEnHaut(hautRef.current);
   }, [step]);
   const [form, setForm] = useState<BilanForm>(() => {
-    const empty = emptyBilan(nextTrimestre);
+    const empty = emptyBilan(nextTrimestre, dateInitiale || aujourdhui());
     return brouillon?.data ? mergerBrouillon(empty, brouillon.data) : empty;
   });
 
@@ -114,7 +119,7 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
 
   // ── États de sauvegarde ───────────────────────────────────────────────────
   type SaveStatus = 'idle' | 'saving' | 'saved_local' | 'saved_cloud' | 'error';
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>(brouillon ? 'saved_cloud' : 'idle');
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>(brouillon && !edition ? 'saved_cloud' : 'idle');
   const [lastSaveTime, setLastSaveTime] = useState<Date | null>(
     brouillon ? new Date(brouillon.dateDerniereModif) : null
   );
@@ -136,20 +141,22 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
 
   useEffect(() => {
     if (isFirstRender.current) { isFirstRender.current = false; return; }
+    if (edition) return;
     clearTimeout(debounceRef.current);
     enAttenteRef.current = true;
     debounceRef.current = setTimeout(() => {
       enAttenteRef.current = false;
       sauvegarderBrouillon(participant.id, step, form);
+      if (!getBrouillon(participant.id)) return;   // rien de saisi, rien de gardé
       setLastSaveTime(new Date());
       setSaveStatus('saved_local');
     }, 800);
     return () => clearTimeout(debounceRef.current);
-  }, [form, step, participant.id]);
+  }, [form, step, participant.id, edition]);
 
   // Sync Supabase toutes les 30 secondes
   useEffect(() => {
-    if (!praticienId) return;
+    if (!praticienId || edition) return;
     const interval = setInterval(async () => {
       const current = getBrouillon(participant.id);
       if (!current) return;
@@ -159,7 +166,7 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
       if (ok) setLastSaveTime(new Date());
     }, 30_000);
     return () => clearInterval(interval);
-  }, [praticienId, participant.id]);
+  }, [praticienId, participant.id, edition]);
 
   // Sauvegarde synchrone avant fermeture de page (localStorage)
   const stepRef = useRef(step);
@@ -167,10 +174,11 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
   useEffect(() => { stepRef.current = step; }, [step]);
   useEffect(() => { formRef.current = form; }, [form]);
   useEffect(() => {
+    if (edition) return;
     const handler = () => sauvegarderBrouillon(participant.id, stepRef.current, formRef.current);
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [participant.id]);
+  }, [participant.id, edition]);
 
   // Démontage SANS fermeture de page — rotation du téléphone, qui remplace
   // l'interface mobile par la desktop (App.tsx). `beforeunload` ne se
@@ -178,6 +186,7 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
   // attente : les dernières 800 ms de saisie étaient perdues. On l'écrit, sauf
   // si le brouillon a été supprimé volontairement depuis l'ouverture.
   useEffect(() => {
+    if (edition) return;
     const ouverture = Date.now();
     const enAttente = enAttenteRef;
     const derniereEtape = stepRef;
@@ -187,7 +196,7 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
         sauvegarderBrouillon(participant.id, derniereEtape.current, dernierForm.current);
       }
     };
-  }, [participant.id]);
+  }, [participant.id, edition]);
 
   function update(patch: Partial<BilanForm>) {
     setForm(f => ({ ...f, ...patch }));
@@ -212,13 +221,12 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
       await onSave(form);
       // Le brouillon n'est nettoyé qu'APRÈS confirmation que la sauvegarde a réussi —
       // sinon une erreur d'enregistrement entraînerait aussi la perte du brouillon.
-      supprimerBrouillon(participant.id);
-      if (praticienId) {
-        void deleteBrouillonFromSupabase(participant.id, praticienId);
-      }
+      if (!edition) void oublierBrouillon(participant.id);
     } catch (err) {
       console.error('Erreur enregistrement bilan:', err);
-      setFinalSaveError('Erreur lors de l\'enregistrement, réessayez — vos données sont conservées en brouillon.');
+      setFinalSaveError(edition
+        ? 'Les modifications n’ont pas pu être enregistrées. Gardez cette page ouverte et réessayez.'
+        : 'Erreur lors de l\'enregistrement, réessayez — vos données sont conservées en brouillon.');
     } finally {
       setIsFinalSaving(false);
     }
@@ -226,6 +234,7 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
 
   // Sync immédiate à chaque changement d'étape
   async function handleNextStep() {
+    if (edition) { setStep(s => s + 1); return; }
     sauvegarderBrouillon(participant.id, step + 1, form);
     if (praticienId) {
       setSaveStatus('saving');
@@ -263,7 +272,7 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
             <input
               type="date"
               value={form.date}
-              max={new Date().toISOString().split('T')[0]}
+              max={aujourdhui()}
               onChange={e => update({ date: e.target.value })}
               className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
             />
@@ -288,7 +297,6 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
             </div>
           </div>
           <FormulaireBilanInitial
-            participantId={participant.id}
             onFlat={handleFlat}
             initialFlat={form.bilanInitialData?.formulaireFlat}
           />
@@ -302,7 +310,7 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
 
   function renderTrimestrielStep() {
     switch (step) {
-      case 0: return <Step1_Identity form={form} update={update} nextTrimestre={nextTrimestre} />;
+      case 0: return <Step1_Identity form={form} update={update} nextTrimestre={edition ? form.trimestre : nextTrimestre} />;
       case 1: return etapeTests();
       case 2: return <Step_ResultsIA form={form} update={update} participant={participant} previous={previous} />;
       case 3: return <Step4_Notes form={form} update={update} onGenerateMessage={autoGenerateMessage} />;

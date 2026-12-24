@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import {
-  validerCorpsSeanceAbsence, evaluerAbsence, MESSAGES_REFUS_ABSENCE,
+  validerCorpsSeanceAbsence, evaluerAbsence, prochaineAPrevenir, MESSAGES_REFUS_ABSENCE,
   messageAbsenceSignaleePraticien, MESSAGE_ABSENCE_SIGNALEE_PRATICIEN_NEUTRE, urlNotificationAbsencePraticien,
 } from './absenceSignalee.js';
 
@@ -11,8 +11,8 @@ const dossierApi = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 
 describe('validerCorpsSeanceAbsence', () => {
   it('accepte { signale: true } et { signale: false }', () => {
-    expect(validerCorpsSeanceAbsence({ signale: true })).toEqual({ ok: true, signale: true });
-    expect(validerCorpsSeanceAbsence({ signale: false })).toEqual({ ok: true, signale: false });
+    expect(validerCorpsSeanceAbsence({ signale: true })).toEqual({ ok: true, signale: true, seanceAffichee: null });
+    expect(validerCorpsSeanceAbsence({ signale: false })).toEqual({ ok: true, signale: false, seanceAffichee: null });
   });
 
   it("refuse tout ce qui n'est pas exactement un booléen", () => {
@@ -29,8 +29,35 @@ describe('validerCorpsSeanceAbsence', () => {
 
   it("ignore un seanceId fourni dans le corps : il n'existe pas dans le résultat — l'action ne porte jamais sur un id choisi par le client", () => {
     const r = validerCorpsSeanceAbsence({ signale: true, seanceId: 'autre', participantId: 'autre' });
-    expect(r).toEqual({ ok: true, signale: true });
-    expect(Object.keys(r).join()).not.toMatch(/seance|participant/i);
+    expect(r).toEqual({ ok: true, signale: true, seanceAffichee: null });
+    expect(Object.keys(r).join()).not.toMatch(/seanceId|participant/i);
+  });
+
+  it('garde la séance affichée, pour la comparer au choix du serveur ; tout autre type est ignoré', () => {
+    expect(validerCorpsSeanceAbsence({ signale: true, seanceAffichee: 's1' })).toEqual({ ok: true, signale: true, seanceAffichee: 's1' });
+    expect(validerCorpsSeanceAbsence({ signale: true, seanceAffichee: { a: 1 } })).toEqual({ ok: true, signale: true, seanceAffichee: null });
+  });
+});
+
+describe('prochaineAPrevenir', () => {
+  const liste = [
+    { id: 'matin', date: '2026-07-15', heure_debut: '10:00:00', statut: 'planifiee' },
+    { id: 'soir', date: '2026-07-15', heure_debut: '18:00:00', statut: 'planifiee' },
+    { id: 'demain', date: '2026-07-16', heure_debut: '10:00:00', statut: 'planifiee' },
+  ];
+  const a = (iso: string) => prochaineAPrevenir(liste, new Date(iso))?.id;
+
+  it('la séance du matin passée ne bloque plus la suivante (heure de Paris)', () => {
+    expect(a('2026-07-15T07:30:00Z')).toBe('matin');
+    expect(a('2026-07-15T08:30:00Z')).toBe('soir');
+    expect(a('2026-07-15T16:30:00Z')).toBe('demain');
+  });
+
+  it('s’il ne reste que des séances commencées, la première est rendue pour que le refus soit expliqué', () => {
+    const s = prochaineAPrevenir(liste.slice(0, 1), new Date('2026-07-15T09:00:00Z'));
+    expect(s?.id).toBe('matin');
+    expect(evaluerAbsence(s!, new Date('2026-07-15T09:00:00Z'))).toEqual({ ok: false, refus: 'deja_commencee' });
+    expect(prochaineAPrevenir([], new Date('2026-07-15T09:00:00Z'))).toBeNull();
   });
 });
 
@@ -172,6 +199,6 @@ describe('api/patient/activite.ts — action « seance-absence » (lecture de la
   });
 
   it('le calcul de « aujourd\'hui » est en Europe/Paris, jamais le fuseau du serveur', () => {
-    expect(bloc).toMatch(/dateParisCivile\(new Date\(\)\)/);
+    expect(bloc).toMatch(/dateParisCivile\(maintenant\)/);
   });
 });

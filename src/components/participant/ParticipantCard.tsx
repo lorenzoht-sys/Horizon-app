@@ -4,6 +4,7 @@ import type { Participant } from '../../types';
 import { Building2, CalendarDays, MoreHorizontal, Archive } from 'lucide-react';
 import { libelleAge } from '../../lib/age';
 import { echeanceBilan, resultatsCles, LIBELLE_NIVEAU, type Niveau, type EtatEcheance, type ContexteBilan } from '../../lib/tableauDeBord';
+import { aujourdhui as dateDuJour } from '../../lib/dates';
 
 // Carte d'un bénéficiaire (tableau de bord, archives, fiche structure).
 // Refonte du 23/11/2026 (maquette validée par Lorenzo) : en plus de l'identité, la carte montre
@@ -58,7 +59,7 @@ function couleursAssiduite(taux: number): { barre: string; texte: string } {
 
 export default function ParticipantCard({ participant, contexteBilan, structureNom, assiduite, prochainRendezVous, objectif, onArchiver }: Props) {
   const [menuOuvert, setMenuOuvert] = useState(false);
-  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const aujourdhui = dateDuJour();
   const dernierBilan = [...participant.bilans].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
   const resultats = resultatsCles(dernierBilan);
   // Un archivé n'a plus d'échéance, même sans contexte fourni (page des archives, structures).

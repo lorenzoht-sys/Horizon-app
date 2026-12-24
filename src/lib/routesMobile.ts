@@ -69,7 +69,7 @@ export const URLS_MOBILE = {
   modifierBeneficiaire: (id: string) => `/participants/${encodeURIComponent(id)}/modifier`,
   nouveauBilan: (id: string) => `/participant/${encodeURIComponent(id)}/bilan/new`,
   // Bilan lancé depuis une séance de l'agenda : l'enregistrement du bilan valide cette séance.
-  nouveauBilanDeSeance: (id: string, seanceId: string) => `/participant/${encodeURIComponent(id)}/bilan/new?seance=${encodeURIComponent(seanceId)}`,
+  nouveauBilanDeSeance: (id: string, seance: { id: string; date: string }) => `/participant/${encodeURIComponent(id)}/bilan/new?seance=${encodeURIComponent(seance.id)}&date=${encodeURIComponent(seance.date)}`,
   assistantAvec: (id: string) => `/assistant?beneficiaire=${encodeURIComponent(id)}`,
 } as const;
 

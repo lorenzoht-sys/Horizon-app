@@ -5,7 +5,7 @@ import type { Participant, ProgrammeV2, ProgrammeSeanceV2 } from '../../types';
 import { JOURS_PROGRAMME } from '../../types';
 import { loadExercices } from '../../lib/bibliothequeExercices';
 import { exportProgrammePDF } from '../../components/export/pdfALaDemande';
-import { passageSuivant, type EtatsDuJour } from '../../lib/seancesDuJour';
+import { clePassage, passageSuivant, type EtatsDuJour } from '../../lib/seancesDuJour';
 import { ListeExercices, TitreSection } from './Elements';
 import type { SeanceActive } from './ModeSeance';
 import { C, loadPraticien } from './communs';
@@ -17,8 +17,8 @@ import { C, loadPraticien } from './communs';
 
 const enClair = (jours: string[]) => jours.length === 7 ? 'tous les jours' : jours.join(', ');
 
-function CarteSeance({ prog, seance, etats, onCommencer }: {
-  prog: ProgrammeV2; seance: ProgrammeSeanceV2; etats: EtatsDuJour; onCommencer: (s: SeanceActive) => void;
+function CarteSeance({ prog, seance, etats, enCours, onCommencer }: {
+  prog: ProgrammeV2; seance: ProgrammeSeanceV2; etats: EtatsDuJour; enCours: string | null; onCommencer: (s: SeanceActive) => void;
 }) {
   const [ouvert, setOuvert] = useState(false);
   const jours = JOURS_PROGRAMME.filter(j => prog.planning.some(p => p.jour === j && p.seanceId === seance.id));
@@ -42,18 +42,20 @@ function CarteSeance({ prog, seance, etats, onCommencer }: {
       {n > 0 && passage !== null && (
         <button type="button" onClick={() => onCommencer({ seance, progId: prog.id, progNom: prog.nom, passage })}
           style={{ width: '100%', minHeight: 50, marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: 'white', border: `2px solid ${C.action}`, borderRadius: 14, fontSize: 16, fontWeight: 700, color: C.action, cursor: 'pointer', fontFamily: 'inherit' }}>
-          <Play aria-hidden size={18} /> {dejaFaite ? 'Refaire cette séance' : 'Faire cette séance'}
+          <Play aria-hidden size={18} /> {passage !== null && enCours === clePassage(seance.id, passage) ? 'Reprendre la séance' : dejaFaite ? 'Refaire cette séance' : 'Faire cette séance'}
         </button>
       )}
     </section>
   );
 }
 
-export function EcranProgramme({ participant, programmes, etats, seancesAutonomesCount, praticienPrenom, onCommencer }: {
+export function EcranProgramme({ participant, programmes, etats, enCours, seancesAutonomesCount, praticienPrenom, onCommencer }: {
   participant: Participant;
   /** Programmes en cours seulement. */
   programmes: ProgrammeV2[];
   etats: EtatsDuJour;
+  /** Séance interrompue plus tôt aujourd'hui (clePassage), ou null. */
+  enCours: string | null;
   seancesAutonomesCount: Record<string, number>;
   praticienPrenom: string | null;
   onCommencer: (s: SeanceActive) => void;
@@ -133,7 +135,7 @@ export function EcranProgramme({ participant, programmes, etats, seancesAutonome
         ) : null}
       </div>
 
-      {[...prog.seances].sort((a, b) => a.ordre - b.ordre).map(s => <CarteSeance key={s.id} prog={prog} seance={s} etats={etats} onCommencer={onCommencer} />)}
+      {[...prog.seances].sort((a, b) => a.ordre - b.ordre).map(s => <CarteSeance key={s.id} prog={prog} seance={s} etats={etats} enCours={enCours} onCommencer={onCommencer} />)}
 
       <button type="button" onClick={() => telecharger(prog)} disabled={pdfEnCours}
         style={{ width: '100%', minHeight: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: 'none', border: 'none', fontSize: 15, fontWeight: 700, color: C.action, cursor: pdfEnCours ? 'not-allowed' : 'pointer', fontFamily: 'inherit' }}>

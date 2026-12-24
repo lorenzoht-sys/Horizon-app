@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ProgrammeV2 } from '../types';
 import {
-  ongletFicheInitial, vueFicheInitiale, lienItineraire, couleurAvatar, calculerImc, prochaineSeanceDe, formatDateLongue,
+  ongletFicheInitial, vueFicheInitiale, lienItineraire, couleurAvatar, calculerImc, formatDateLongue,
   exercicesAffichesProgramme, joursDuProgramme, programmesEnCours, detailExercice, pourcentageObjectif,
 } from './ficheBeneficiaire';
 
@@ -56,21 +56,6 @@ describe('calculerImc', () => {
     expect(calculerImc(undefined, 65)).toBeNull();
     expect(calculerImc(170, undefined)).toBeNull();
     expect(calculerImc(0, 65)).toBeNull();
-  });
-});
-
-describe('prochaineSeanceDe', () => {
-  const s = (id: string, participantId: string, date: string, statut: 'planifiee' | 'realisee' = 'planifiee') =>
-    ({ id, participantId, date, statut });
-  it('prend la plus proche séance planifiée du bénéficiaire, aujourd’hui compris', () => {
-    const seances = [
-      s('1', 'p1', '2026-12-20'), s('2', 'p1', '2026-12-14'), s('3', 'p2', '2026-12-15'),
-      s('4', 'p1', '2026-12-13'), s('5', 'p1', '2026-12-15', 'realisee'),
-    ];
-    expect(prochaineSeanceDe(seances, 'p1', '2026-12-14')?.id).toBe('2');
-  });
-  it('vaut null sans séance à venir', () => {
-    expect(prochaineSeanceDe([s('1', 'p1', '2026-12-01')], 'p1', '2026-12-14')).toBeNull();
   });
 });
 

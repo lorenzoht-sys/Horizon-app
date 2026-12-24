@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import type { Participant, TagPatient } from '../types';
 import { consentementDepuisCellule, rgpdDeclareAImport } from '../lib/consentementRgpd';
+import { aujourdhui as dateDuJour } from '../lib/dates';
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -162,7 +163,7 @@ export function parseExcelRows(
           .filter(t => VALID_TAGS.includes(t as TagPatient)) as TagPatient[])
       : [];
 
-    const aujourdhui = new Date().toISOString().slice(0, 10);
+    const aujourdhui = dateDuJour();
     result.succes.push({
       nom,
       prenom,
@@ -297,6 +298,6 @@ export function construireClasseurExport(participants: Participant[]): XLSX.Work
 }
 
 export function exportPatientsExcel(participants: Participant[]): void {
-  const date = new Date().toISOString().slice(0, 10);
+  const date = dateDuJour();
   XLSX.writeFile(construireClasseurExport(participants), `Patients_${date}.xlsx`);
 }

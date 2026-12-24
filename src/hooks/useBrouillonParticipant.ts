@@ -1,33 +1,36 @@
-// Brouillon (localStorage) pour le formulaire participant en plusieurs étapes
-// (page "Nouveau participant" / "Modifier le participant")
-
-interface BrouillonParticipant {
-  step: number;
-  data: Record<string, unknown>;
-  timestamp: number;
-}
+// Saisie en cours du formulaire bénéficiaire, gardée sur l'appareil pendant 24 h : rotation du téléphone, page fermée
+// par erreur. Ce qui est gardé et ce qui est repris : src/lib/brouillonFiche.ts.
+import { changementsFiche, reprendreFiche, type ContenuBrouillonFiche, type RepriseFiche } from '../lib/brouillonFiche';
+import type { Participant } from '../types';
 
 const PREFIX = 'participant_brouillon_';
+const DUREE_MS = 86_400_000;
 
 function cle(draftKey: string): string {
   return `${PREFIX}${draftKey}`;
 }
 
-export function getBrouillonParticipant(draftKey: string): BrouillonParticipant | null {
+/** Saisie à reprendre sur cette fiche ({} pour une création), ou null. */
+export function lireRepriseFiche(draftKey: string, fiche: Partial<Participant>): RepriseFiche | null {
   try {
-    const raw = localStorage.getItem(cle(draftKey));
-    if (!raw) return null;
-    const b: BrouillonParticipant = JSON.parse(raw);
-    if (Date.now() - b.timestamp > 86_400_000) return null;
-    return b;
+    const brut = localStorage.getItem(cle(draftKey));
+    if (!brut) return null;
+    const b = JSON.parse(brut) as ContenuBrouillonFiche & { timestamp: number };
+    const reprise = Date.now() - b.timestamp > DUREE_MS ? null : reprendreFiche({ data: b.data, base: b.base ?? {} }, { ...fiche });
+    // Périmée ou dépassée : des données de santé n'ont rien à faire là.
+    if (!reprise) localStorage.removeItem(cle(draftKey));
+    return reprise;
   } catch {
     return null;
   }
 }
 
-export function sauvegarderBrouillonParticipant(draftKey: string, step: number, data: Record<string, unknown>): void {
+/** Garde les champs changés depuis l'ouverture. Rien de changé : rien n'est gardé. */
+export function garderFiche(draftKey: string, depart: Record<string, unknown>, actuel: Record<string, unknown>, fiche: Partial<Participant>, dejaRepris: readonly string[]): void {
+  const contenu = changementsFiche(depart, actuel, { ...fiche }, dejaRepris);
   try {
-    localStorage.setItem(cle(draftKey), JSON.stringify({ step, data, timestamp: Date.now() }));
+    if (contenu) localStorage.setItem(cle(draftKey), JSON.stringify({ ...contenu, timestamp: Date.now() }));
+    else localStorage.removeItem(cle(draftKey));
   } catch {
     // quota dépassé : non bloquant
   }

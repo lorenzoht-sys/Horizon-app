@@ -1,9 +1,11 @@
-import { useState, useEffect, useMemo, useRef, forwardRef, useImperativeHandle } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
 import { chargerSettingsPraticien } from '../../lib/settingsPraticien';
 import { toast } from 'sonner';
 import type { Participant, TagPatient, TestKey, RgpdConsent, TraitementPatient, AntecedentMedical, AnamneseData, SedentariteReponses } from '../../types';
 import { useStructures } from '../../hooks/useStructures';
-import { brouillonParticipantSupprimeDepuis, getBrouillonParticipant, sauvegarderBrouillonParticipant } from '../../hooks/useBrouillonParticipant';
+import { brouillonParticipantSupprimeDepuis, garderFiche } from '../../hooks/useBrouillonParticipant';
+import type { RepriseFiche } from '../../lib/brouillonFiche';
+import { aujourdhui } from '../../lib/dates';
 import { avecConsentement, erreurConsentementCreation, normaliserRgpd } from '../../lib/consentementRgpd';
 import { formaterDateNaissanceAffichage, masquerSaisieDateNaissance, messageErreurDateNaissance, parserDateNaissanceSaisie } from '../../utils/dateNaissance';
 import { OPTIONS_FREQUENCE } from '../../lib/anamnese';
@@ -82,8 +84,10 @@ interface Props {
   initial?: Partial<Participant>;
   /** Étape affichée (1 à 5). Si non fourni, le formulaire complet est affiché (usage modale). */
   step?: 1 | 2 | 3 | 4 | 5;
-  /** Clé de brouillon localStorage (ex : "nouveau" ou l'id du participant). */
-  draftKey?: string;
+  /** Clé sous laquelle la saisie en cours est gardée ("nouveau" ou l'id du bénéficiaire). */
+  draftKey: string;
+  /** Saisie non enregistrée à reprendre par-dessus la fiche. */
+  reprise: RepriseFiche | null;
   /** Appelé à chaque changement, avec le nombre de champs remplis / total. */
   onCompletionChange?: (filled: number, total: number) => void;
 }
@@ -101,7 +105,7 @@ export interface ParticipantFormHandle {
 }
 
 const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function ParticipantForm(
-  { onSubmit, onCancel, initial, step, draftKey, onCompletionChange }, ref
+  { onSubmit, onCancel, initial, step, draftKey, reprise, onCompletionChange }, ref
 ) {
   const { structures } = useStructures();
 
@@ -111,9 +115,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
   // fiches déjà créées, ne jamais bloquer la sauvegarde pour ce champ.
   const enModification = Boolean(initial?.id);
 
-  // ── Brouillon localStorage (page Nouveau participant / Modifier) ─
-  const brouillon = draftKey ? getBrouillonParticipant(draftKey) : null;
-  const seed: Partial<Participant> = brouillon?.data ? { ...initial, ...brouillon.data } : (initial ?? {});
+  const seed: Partial<Participant> = { ...initial, ...reprise?.valeurs };
 
   // ── Rattachement structure ──────────────────────────────────────
   const [structureId, setStructureId] = useState<string | undefined>(seed.structureId);
@@ -184,7 +186,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
     nom:               seed.nom               ?? '',
     prenom:            seed.prenom            ?? '',
     dateNaissance:     seed.dateNaissance     ?? '',
-    dateCreation:      seed.dateCreation      ?? new Date().toISOString().slice(0, 10),
+    dateCreation:      seed.dateCreation      ?? aujourdhui(),
     email:             seed.email             ?? '',
     telephone:         seed.telephone         ?? '',
     contexteClinic:    seed.contexteClinic    ?? '',
@@ -382,23 +384,24 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
     objectifsPatient:        profilActivite.objectifsPatient,
   }), [form, anamnese, traitements, antecedents, rgpd, droitImage, beneficiaireSap, structureId, profilActivite, pathologieBrouillon]);
 
+  // Le formulaire et la fiche à l'ouverture : seul ce qui en diffère est gardé (src/lib/brouillonFiche.ts).
+  const [ouverture] = useState(() => ({ donnees: donneesBrouillon, fiche: initial ?? {}, reprises: reprise?.cles ?? [], le: Date.now() }));
+  const garder = useCallback((donnees: typeof donneesBrouillon) => {
+    garderFiche(draftKey, ouverture.donnees, donnees, ouverture.fiche, ouverture.reprises);
+  }, [draftKey, ouverture]);
+
   const enAttenteRef = useRef(false);
-  const derniereEtapeRef = useRef(step ?? 0);
   const dernieresDonneesRef = useRef(donneesBrouillon);
-  useEffect(() => {
-    derniereEtapeRef.current = step ?? 0;
-    dernieresDonneesRef.current = donneesBrouillon;
-  }, [step, donneesBrouillon]);
+  useEffect(() => { dernieresDonneesRef.current = donneesBrouillon; }, [donneesBrouillon]);
 
   useEffect(() => {
-    if (!draftKey) return;
     enAttenteRef.current = true;
     const t = setTimeout(() => {
       enAttenteRef.current = false;
-      sauvegarderBrouillonParticipant(draftKey, step ?? 0, donneesBrouillon);
+      garder(donneesBrouillon);
     }, 800);
     return () => clearTimeout(t);
-  }, [draftKey, step, donneesBrouillon]);
+  }, [garder, donneesBrouillon]);
 
   // Démontage sans fermeture de page — rotation du téléphone, qui remplace le
   // formulaire complet par le formulaire mobile (App.tsx). Le nettoyage du
@@ -406,17 +409,14 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
   // brouillon a été supprimé volontairement depuis l'ouverture (fiche créée,
   // « Annuler »).
   useEffect(() => {
-    if (!draftKey) return;
-    const ouverture = Date.now();
     const enAttente = enAttenteRef;
-    const etape = derniereEtapeRef;
     const donnees = dernieresDonneesRef;
     return () => {
-      if (enAttente.current && !brouillonParticipantSupprimeDepuis(draftKey, ouverture)) {
-        sauvegarderBrouillonParticipant(draftKey, etape.current, donnees.current);
+      if (enAttente.current && !brouillonParticipantSupprimeDepuis(draftKey, ouverture.le)) {
+        garder(donnees.current);
       }
     };
-  }, [draftKey]);
+  }, [draftKey, garder, ouverture]);
 
   // ── Indicateur de complétion ─────────────────────────────────────
   useEffect(() => {
@@ -1284,7 +1284,7 @@ const ParticipantForm = forwardRef<ParticipantFormHandle, Props>(function Partic
                   const coche = e.target.checked;
                   // La date de recueil suit la case du consentement.
                   setRgpd(r => key === 'consentementObtenu'
-                    ? avecConsentement(r, coche, new Date().toISOString().slice(0, 10))
+                    ? avecConsentement(r, coche, aujourdhui())
                     : { ...r, [key]: coche });
                 }} />
               {label}

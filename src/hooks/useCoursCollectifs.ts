@@ -8,6 +8,7 @@ import {
   dbToCoursCollectif, coursCollectifToDb,
   dbToParticipationCoursCollectif, participationCoursCollectifToDb,
 } from '../lib/mappers';
+import { erreurEcriture } from '../lib/ecritureCiblee';
 import { listerMesCours, listerPresencesDeMesCours } from '../lib/acces/mesDonnees';
 
 interface CreerCoursCollectifData {
@@ -95,7 +96,7 @@ export function useCoursCollectifs() {
   }
 
   async function modifierStatutCours(coursId: string, statut: StatutCoursCollectif): Promise<boolean> {
-    const { error } = await supabase.from('cours_collectifs').update({ statut }).eq('id', coursId);
+    const error = erreurEcriture(await supabase.from('cours_collectifs').update({ statut }).eq('id', coursId).select('id'));
     if (error) {
       console.error('Erreur modification statut cours collectif:', error);
       toast.error('Erreur : ' + error.message);
@@ -111,12 +112,12 @@ export function useCoursCollectifs() {
    * sont pas modifiables ici : ils engagent les inscriptions et la facturation.
    */
   async function modifierCours(coursId: string, patch: ModificationCours): Promise<boolean> {
-    const { error } = await supabase.from('cours_collectifs').update({
+    const error = erreurEcriture(await supabase.from('cours_collectifs').update({
       titre: patch.titre,
       date: patch.date,
       heure_debut: patch.heureDebut,
       duree_minutes: patch.dureeMinutes,
-    }).eq('id', coursId);
+    }).eq('id', coursId).select('id'));
     if (error) {
       console.error('Erreur modification cours collectif:', error);
       toast.error('Erreur : ' + error.message);
@@ -136,7 +137,7 @@ export function useCoursCollectifs() {
     if (patch.ressentiBienetre !== undefined) dbPatch.ressenti_bienetre = patch.ressentiBienetre;
     if (patch.notes !== undefined) dbPatch.notes = patch.notes;
 
-    const { error } = await supabase.from('participations_cours_collectifs').update(dbPatch).eq('id', participationId);
+    const error = erreurEcriture(await supabase.from('participations_cours_collectifs').update(dbPatch).eq('id', participationId).select('id'));
     if (error) {
       console.error('Erreur mise à jour participation cours collectif:', error);
       toast.error('Erreur : ' + error.message);

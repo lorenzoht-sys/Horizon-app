@@ -15,6 +15,9 @@ import SectionBilansAuto from '../components/participant/SectionBilansAuto';
 import SectionSuiviBilans from '../components/participant/SectionSuiviBilans';
 import { useCompteRenduSeance } from '../hooks/useCompteRenduSeance';
 import { getBrouillon } from '../hooks/useBrouillonBilan';
+import { brouillonDejaEnregistre } from '../lib/brouillonBilan';
+import { prochaineSeance as prochaineSeanceDe } from '../lib/tableauDeBord';
+import { aujourdhui, heureActuelle } from '../lib/dates';
 import PageWrapper from '../components/layout/PageWrapper';
 import ContratsTab from '../components/participant/ContratsTab';
 import CoursCollectifsTab from '../components/participant/CoursCollectifsTab';
@@ -42,7 +45,7 @@ import { TabsSection } from './fiche-beneficiaire/TabsSection';
 import { type TabId } from './fiche-beneficiaire/communs';
 import { progressionContrat } from '../lib/progressionContrat';
 import { contratAPoursuivre } from '../lib/prolongationContrat';
-import { programmesEnCours, ongletFicheInitial, vueFicheInitiale, type VueFiche, couleurAvatar, calculerImc, prochaineSeanceDe } from '../lib/ficheBeneficiaire';
+import { programmesEnCours, ongletFicheInitial, vueFicheInitiale, type VueFiche, couleurAvatar, calculerImc } from '../lib/ficheBeneficiaire';
 import { OngletAssiduite } from './fiche-beneficiaire/OngletAssiduite';
 import { OngletBilans } from './fiche-beneficiaire/OngletBilans';
 import { CarteProgramme } from './fiche-beneficiaire/CarteProgramme';
@@ -124,7 +127,7 @@ export default function ParticipantProfile() {
   // archivage), calculée avant le retour anticipé (règle des hooks).
   const seulBeneficiaire = useMemo(() => (participant ? [participant] : []), [participant]);
   const [versionSuiviBilans, setVersionSuiviBilans] = useState(0);
-  const contextesBilans = useContextesBilans(seulBeneficiaire, seances, new Date().toISOString().slice(0, 10), versionSuiviBilans);
+  const contextesBilans = useContextesBilans(seulBeneficiaire, seances, aujourdhui(), versionSuiviBilans);
 
   // Fiche UNIQUE depuis le 2026-09-13 : servie telle quelle sous 768 px
   // (App.tsx, estRouteInterfaceUnique). ParticipantProfileMobile, montée ici
@@ -146,11 +149,12 @@ export default function ParticipantProfile() {
   const contratsCount  = contrats.filter(c => c.participantId === participant.id).length;
   const color          = couleurAvatar(participant.id);
   const age            = libelleAge(participant.dateNaissance);
-  const today          = new Date().toISOString().slice(0, 10);
+  const today          = aujourdhui();
   const imc            = calculerImc(participant.taille, participant.poids);
-  const prochaineSeance = prochaineSeanceDe(seances, participant.id, today);
+  const prochaineSeance = prochaineSeanceDe(seances, participant.id, today, heureActuelle());
   const hasAddress     = Boolean(participant.adresseRue?.trim() && participant.adresseVille?.trim());
-  const brouillon      = getBrouillon(participant.id);
+  const brouillonLu    = getBrouillon(participant.id);
+  const brouillon      = brouillonLu && !brouillonDejaEnregistre(brouillonLu.data, participant.bilans) ? brouillonLu : null;
 
   function handleAction(action: string) {
     setMenuOuvert(false);

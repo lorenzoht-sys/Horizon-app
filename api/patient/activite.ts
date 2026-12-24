@@ -27,7 +27,7 @@ import {
   validerCorpsCoursPresence, evaluerReponse, rendezVousVisibles, reponseValide, MESSAGES_REFUS,
 } from '../_lib/presenceAnnoncee.js';
 import {
-  validerCorpsSeanceAbsence, evaluerAbsence, MESSAGES_REFUS_ABSENCE,
+  validerCorpsSeanceAbsence, evaluerAbsence, prochaineAPrevenir, MESSAGES_REFUS_ABSENCE, type Evaluation,
   messageAbsenceSignaleePraticien, urlNotificationAbsencePraticien,
 } from '../_lib/absenceSignalee.js';
 import { consommerActivite } from '../_lib/activiteRateLimit.js';
@@ -134,7 +134,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       type: 'test',
       reference: testId,
       valeur,
-      date: dateTest ?? new Date().toISOString().split('T')[0],
+      date: dateTest ?? dateParisCivile(new Date()),
     });
 
     if (insErr) {
@@ -229,7 +229,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   if (type === 'seance-absence') {
     const corps = validerCorpsSeanceAbsence(body);
     if (!corps.ok) return res.status(400).json({ error: corps.erreur });
-    const { signale } = corps;
+    const { signale, seanceAffichee } = corps;
     const ip = getClientIp(req);
 
     // Même garde que cours-presence : rendez-vous masqués (réglage du
@@ -245,33 +245,36 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       return res.status(404).json({ error: 'Aucune séance à venir' });
     }
 
-    // La « prochaine séance » exactement comme l'écran du bénéficiaire la
-    // calcule (EspacePatient.tsx : date >= aujourd'hui, statut 'planifiee',
-    // triée par date, la première) — même définition, jamais un id envoyé
-    // par le client. `aujourdHui` en Europe/Paris, pas le fuseau du serveur
+    // La « prochaine séance », choisie ici et comparée à celle affichée (src/lib/prochaineSeance.ts, même
+    // règle que l'écran). `aujourdHui` en Europe/Paris, pas le fuseau du serveur
     // (UTC en production) : une séance ce soir ne doit pas sortir de la
     // fenêtre parce qu'il est déjà minuit passé en UTC.
-    const aujourdHui = dateParisCivile(new Date());
-    const { data: seance, error: lecErr } = await supabase
+    const maintenant = new Date();
+    const aujourdHui = dateParisCivile(maintenant);
+    const { data: planifiees, error: lecErr } = await supabase
       .from('seances')
       .select('id, date, heure_debut, statut, absence_signalee_par_patient_le, praticien_id')
       .eq('participant_id', participantId)
       .eq('statut', 'planifiee')
       .gte('date', aujourdHui)
       .order('date', { ascending: true })
-      .limit(1)
-      .maybeSingle();
+      .order('heure_debut', { ascending: true })
+      .limit(20);
     if (lecErr) {
       console.error('[activite/seance-absence] lecture impossible:', lecErr.code, lecErr.message);
       await logAuditEvent(supabase, 'patient_seance_absence_submit', participantId, ip, false, { motif: 'lecture' });
       return res.status(500).json({ error: 'Erreur serveur' });
     }
+    const seance = prochaineAPrevenir(planifiees ?? [], maintenant);
     if (!seance) {
       await logAuditEvent(supabase, 'patient_seance_absence_submit', participantId, ip, false, { motif: 'aucune_seance' });
       return res.status(404).json({ error: 'Aucune séance à venir' });
     }
 
-    const evaluation = evaluerAbsence(seance, new Date());
+    // Page restée ouverte pendant qu'une séance commençait : sans ce contrôle, l'absence partirait pour la suivante.
+    const evaluation: Evaluation = seanceAffichee && seanceAffichee !== seance.id
+      ? { ok: false, refus: 'autre_seance' }
+      : evaluerAbsence(seance, maintenant);
     if (!evaluation.ok) {
       await logAuditEvent(supabase, 'patient_seance_absence_submit', participantId, ip, false, { seanceId: seance.id, motif: evaluation.refus });
       return res.status(409).json({ error: MESSAGES_REFUS_ABSENCE[evaluation.refus], code: evaluation.refus });
@@ -365,7 +368,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   const { error: enregistrementErr } = await enregistrerValidationExercice(supabase, {
     participant_id: participantId,
     reference: exerciceId,
-    date: typeof date === 'string' ? date : new Date().toISOString().split('T')[0],
+    date: typeof date === 'string' ? date : dateParisCivile(new Date()),
     fait: fait ?? true,
     note: typeof note === 'string' && note.trim() ? note.trim() : null,
   });

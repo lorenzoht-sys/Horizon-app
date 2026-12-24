@@ -16,9 +16,11 @@
 // facturation).
 
 import { instantDebutCours } from './presenceAnnoncee.js';
+import { dateParisCivile, heureParisCivile } from './rappels.js';
+import { seancesAVenir } from '../../src/lib/prochaineSeance.js';
 
 export type CorpsSeanceAbsence =
-  | { ok: true; signale: boolean }
+  | { ok: true; signale: boolean; seanceAffichee: string | null }
   | { ok: false; erreur: string };
 
 /**
@@ -34,16 +36,18 @@ export function validerCorpsSeanceAbsence(body: unknown): CorpsSeanceAbsence {
   if (typeof b.signale !== 'boolean') {
     return { ok: false, erreur: 'signale invalide : booléen requis' };
   }
-  return { ok: true, signale: b.signale };
+  // Comparée au choix du serveur, jamais utilisée pour chercher : aucun accès à une séance par ce biais.
+  return { ok: true, signale: b.signale, seanceAffichee: typeof b.seanceAffichee === 'string' ? b.seanceAffichee : null };
 }
 
-export type RefusAbsence = 'seance_realisee' | 'seance_annulee' | 'seance_reportee' | 'seance_invalide' | 'deja_commencee';
+export type RefusAbsence = 'seance_realisee' | 'seance_annulee' | 'seance_reportee' | 'seance_invalide' | 'deja_commencee' | 'autre_seance';
 
 export const MESSAGES_REFUS_ABSENCE: Record<RefusAbsence, string> = {
   seance_realisee: 'Cette séance a déjà eu lieu.',
   seance_annulee: 'Cette séance est annulée.',
   seance_reportee: 'Cette séance a été reportée.',
   seance_invalide: 'Cette séance ne peut pas recevoir de signalement.',
+  autre_seance: 'Votre prochain rendez-vous a changé : rouvrez votre espace pour voir le bon.',
   deja_commencee: 'Cette séance a déjà commencé : vous ne pouvez plus modifier votre signalement.',
 };
 
@@ -107,6 +111,16 @@ export function urlNotificationAbsencePraticien(date: unknown): string {
   return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
     ? `${URL_NOTIFICATION_ABSENCE_PRATICIEN}?date=${date}`
     : URL_NOTIFICATION_ABSENCE_PRATICIEN;
+}
+
+/**
+ * La prochaine séance : la première qui n'a pas commencé. Le serveur prenait la première du jour, même passée : après
+ * une séance le matin, impossible de prévenir pour celle du lendemain (24/12/2026). S'il ne reste que des séances
+ * commencées, la première est rendue, et evaluerAbsence dit pourquoi c'est trop tard.
+ */
+export function prochaineAPrevenir<S extends { date: string; heure_debut: string | null; statut: string }>(seances: readonly S[], maintenant: Date): S | null {
+  const parHeure = seances.map(s => ({ s, date: s.date, heureDebut: s.heure_debut ?? '', statut: s.statut }));
+  return seancesAVenir(parHeure, dateParisCivile(maintenant), heureParisCivile(maintenant))[0]?.s ?? seances[0] ?? null;
 }
 
 export type Evaluation = { ok: true } | { ok: false; refus: RefusAbsence };

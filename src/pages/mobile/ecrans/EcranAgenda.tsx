@@ -356,7 +356,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
                   categorie={categorieDe(s)}
                   onOuvrir={() => setSeanceEditee(s)} onValider={() => void validerSeance(s)}
                   onFiche={() => navigate(URLS_MOBILE.fiche(s.participantId))}
-                  onBilan={() => navigate(URLS_MOBILE.nouveauBilanDeSeance(s.participantId, s.id))} />
+                  onBilan={() => navigate(URLS_MOBILE.nouveauBilanDeSeance(s.participantId, s))} />
               ))}
               {listeSeances.length > nbListe && (
                 <button onClick={() => setNbListe(n => n + 30)}
@@ -489,7 +489,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
               categorie={categorieDe(s)}
               onOuvrir={() => setSeanceEditee(s)} onValider={() => void validerSeance(s)}
               onFiche={() => navigate(URLS_MOBILE.fiche(s.participantId))}
-              onBilan={() => navigate(URLS_MOBILE.nouveauBilanDeSeance(s.participantId, s.id))} />
+              onBilan={() => navigate(URLS_MOBILE.nouveauBilanDeSeance(s.participantId, s))} />
           );
         })}
       </div>
@@ -527,7 +527,7 @@ export function EcranAgenda({ dateInitiale, seanceInitialeId = null, creationIni
             categories={categories}
             onGererCategories={() => setCategoriesOuvert(true)}
             onOuvrirFiche={() => navigate(URLS_MOBILE.fiche(seanceEditee.participantId))}
-            onOuvrirBilan={() => navigate(URLS_MOBILE.nouveauBilanDeSeance(seanceEditee.participantId, seanceEditee.id))}
+            onOuvrirBilan={() => navigate(URLS_MOBILE.nouveauBilanDeSeance(seanceEditee.participantId, seanceEditee))}
           />
         );
       })()}

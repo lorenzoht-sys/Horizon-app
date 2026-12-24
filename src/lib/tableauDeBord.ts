@@ -4,6 +4,7 @@ import { calculerNote, NORMES_SCORING } from '../data/norms';
 import { resultatTm6 } from './tm6';
 import { libelleEcheanceContrat } from './contratsARenouveler';
 import { lienPoursuivreContrat } from './prolongationContrat';
+import { seancesAVenir } from './prochaineSeance';
 
 /**
  * Calculs du tableau de bord praticien (refonte du 23/11/2026, maquette validée par Lorenzo).
@@ -253,10 +254,7 @@ export function prochaineSeance(
   aujourdhui: string,
   maintenant: string,
 ): Seance | null {
-  return seances
-    .filter(s => s.participantId === participantId && s.statut === 'planifiee'
-      && (s.date > aujourdhui || (s.date === aujourdhui && s.heureDebut.slice(0, 5) >= maintenant)))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.heureDebut.localeCompare(b.heureDebut))[0] ?? null;
+  return seancesAVenir(seances.filter(s => s.participantId === participantId), aujourdhui, maintenant)[0] ?? null;
 }
 
 const JOURS_COURTS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
@@ -377,10 +375,7 @@ export function delaiRendezVous(s: Pick<Seance, 'date' | 'heureDebut'>, aujourdh
 
 /** Prochain rendez-vous individuel, tous bénéficiaires confondus (séance ou bilan planifié). */
 export function prochainRendezVous(seances: readonly Seance[], aujourdhui: string, maintenant: string): Seance | null {
-  return seances
-    .filter(s => s.statut === 'planifiee' && !!s.participantId
-      && (s.date > aujourdhui || (s.date === aujourdhui && s.heureDebut.slice(0, 5) >= maintenant)))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.heureDebut.localeCompare(b.heureDebut))[0] ?? null;
+  return seancesAVenir(seances.filter(s => !!s.participantId), aujourdhui, maintenant)[0] ?? null;
 }
 
 /**

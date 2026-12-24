@@ -20,7 +20,8 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
   contrat: Contrat | null;
   // Contrats du praticien : servent à rattacher une séance restée sans contrat (voir plus bas).
   contrats?: Contrat[];
-  onSave: (updates: MiseAJourSeance) => void;
+  /** Faux si rien n'a été enregistré : la fenêtre reste ouverte et la saisie n'est pas perdue. */
+  onSave: (updates: MiseAJourSeance) => Promise<boolean>;
   onDelete: () => void;
   onRestaurer: () => void;
   // Toujours "cette occurrence seule", jamais de choix série (voir
@@ -65,6 +66,7 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
   const [etapeReport] = useState(false);
   const [dateReport, setDateReport] = useState(() => ajouterJoursCalendaires(seance.date, 7));
   const [loadingReport, setLoadingReport] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
 
   const heureFin = addMinutes(heureDebut, duree);
 
@@ -84,13 +86,14 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
     [seances, date, heureDebut, heureFin, seance.id, creneauChange, statut],
   );
 
-  function handleEnregistrer() {
+  async function handleEnregistrer() {
     // La raison n'a de sens que pour une annulation — jamais transmise pour
     // un autre statut, pour ne pas laisser traîner une ancienne raison si la
     // séance est réannulée plus tard sous un motif différent (ou aucun).
     const motifAnnulation = statut === 'annulee' && raisonAnnulation ? raisonAnnulation : undefined;
     const motifAnnulationDetail = motifAnnulation === 'autre' ? raisonAnnulationDetail.trim() || undefined : undefined;
-    onSave({
+    setEnvoi(true);
+    const ok = await onSave({
       date, heureDebut, heureFin, dureeMinutes: duree, statut, motifAnnulation, motifAnnulationDetail,
       // Si la catégorie a été supprimée entre-temps, on n'écrit pas un identifiant orphelin.
       categorieId: categories.length === 0 ? seance.categorieId : (categories.some(c => c.id === categorieId) ? categorieId : undefined),
@@ -99,7 +102,8 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
       // Clé présente seulement quand on rattache : absente, le contrat n'est pas touché.
       ...(contratsRattachables.some(c => c.id === contratRattache) ? { contratId: contratRattache } : {}),
     });
-    onClose();
+    setEnvoi(false);
+    if (ok) onClose();
   }
 
   function handleSupprimer() {
@@ -336,9 +340,9 @@ export default function ModalEditSeance({ seance, nomBeneficiaire, seances, cont
               className="flex-1 py-2 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 transition-colors">
               Annuler
             </button>
-            <button onClick={handleEnregistrer}
-              className="flex-1 py-2 rounded-xl text-sm font-semibold transition-colors bg-primary text-white hover:bg-dark">
-              {conflit ? 'Enregistrer quand même' : 'Enregistrer'}
+            <button onClick={handleEnregistrer} disabled={envoi}
+              className="flex-1 py-2 rounded-xl text-sm font-semibold transition-colors bg-primary text-white hover:bg-dark disabled:opacity-60">
+              {envoi ? 'Enregistrement…' : conflit ? 'Enregistrer quand même' : 'Enregistrer'}
             </button>
           </div>
         )}

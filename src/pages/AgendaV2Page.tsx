@@ -264,7 +264,7 @@ export default function AgendaV2Page() {
             categories={categories}
             onGererCategories={() => setCategoriesOuvert(true)}
             onOuvrirFiche={() => navigate(URLS_MOBILE.fiche(seanceEditee.participantId))}
-            onOuvrirBilan={() => navigate(URLS_MOBILE.nouveauBilanDeSeance(seanceEditee.participantId, seanceEditee.id))}
+            onOuvrirBilan={() => navigate(URLS_MOBILE.nouveauBilanDeSeance(seanceEditee.participantId, seanceEditee))}
           />
         );
       })()}

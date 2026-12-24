@@ -9,6 +9,7 @@ import { ecrireEtatSession, effacerEtatSession, lireEtatSession } from '../lib/e
 import { supabase } from '../lib/supabase';
 import { toast } from 'sonner';
 import { IconMicrophone } from '@tabler/icons-react';
+import { aujourdhui } from '../lib/dates';
 
 interface Props {
   participant: Participant;
@@ -61,7 +62,7 @@ interface RepriseDictee {
 
 function emptyForm(): FormCR {
   return {
-    dateSeance: new Date().toISOString().slice(0, 10),
+    dateSeance: aujourdhui(),
     dureeMinutes: '',
     exercicesRealises: [],
     observations: '',
@@ -84,7 +85,7 @@ function allFalse(): AiFilledFields {
 function aiToFormData(ai: Record<string, unknown>): FormCR {
   const exercices = (ai.exercices_realises as any[] | undefined) ?? [];
   return {
-    dateSeance: (ai.date_seance as string) ?? new Date().toISOString().slice(0, 10),
+    dateSeance: (ai.date_seance as string) ?? aujourdhui(),
     dureeMinutes: ai.duree_minutes != null ? String(ai.duree_minutes) : '',
     exercicesRealises: exercices.map((e: any) => ({
       nom: e.nom ?? '',
@@ -197,7 +198,7 @@ export default function DicteePostSeance({ participant, onClose: fermerParent, o
           transcription,
           pathologie: participant.pathologie ?? null,
           objectifProgramme: programmeActif?.objectif ?? null,
-          dateAujourdhui: new Date().toISOString().slice(0, 10),
+          dateAujourdhui: aujourdhui(),
         },
       });
 

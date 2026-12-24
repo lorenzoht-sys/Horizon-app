@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { patientEnregistrerTestEtalon, patientMarquerExerciceLibre } from '../../lib/patientApi';
 import { TESTS_ETALONS, getTestEtalon } from '../../data/testsEtalons';
 import { C, type ExerciceLibreActifRecord, type ExerciceLibreValidationRecord, type TestEtalonResultatRecord, fmtCourt } from './communs';
+import { aujourdhui } from '../../lib/dates';
 
 // ── ÉCRAN — Activités hors programme (tests étalons & exercices libres) ────
 // Complément ponctuel au programme structuré, jamais un remplacement. Rien
@@ -22,7 +23,7 @@ export function EcranActivites({
 }) {
   const [testEnCours, setTestEnCours] = useState<string | null>(null);
   const [marquageEnCours, setMarquageEnCours] = useState<string | null>(null);
-  const today = new Date().toISOString().split('T')[0];
+  const today = aujourdhui();
 
   const testsActifsCatalog = TESTS_ETALONS.filter(t => testsActifs.includes(t.id));
 
@@ -164,7 +165,7 @@ function TestEtalonModal({ token, test, dernierResultat, onAnnuler, onEnregistre
       setErreur(result.error ?? "L'enregistrement a échoué. Réessayez.");
       return;
     }
-    onEnregistre({ id: `local-${Date.now()}`, testId: test.id, valeur, dateTest: new Date().toISOString().split('T')[0] });
+    onEnregistre({ id: `local-${Date.now()}`, testId: test.id, valeur, dateTest: aujourdhui() });
   }
 
   return (

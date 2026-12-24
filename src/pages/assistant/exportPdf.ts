@@ -1,12 +1,13 @@
 import { toast } from 'sonner';
 import { pdfMake, mdToPdfMake } from '../../utils/markdownToPdf';
 import { type ActionType } from '../../utils/promptAssistant';
+import { aujourdhui } from '../../lib/dates';
 
 // ── PDF export ────────────────────────────────────────────────────────────────
 
 export function downloadPDF(patientNom: string, type: ActionType, markdownContent: string) {
   try {
-  const date    = new Date().toISOString().split('T')[0];
+  const date    = aujourdhui();
   const dateStr = new Date().toLocaleDateString('fr-FR');
   const label   = type === 'compte_rendu' ? 'CR-medecin' : 'CR-famille';
   const filename = `${label}_${patientNom.replace(/ /g, '-')}_${date}.pdf`;

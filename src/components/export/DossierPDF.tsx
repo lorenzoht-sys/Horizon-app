@@ -24,6 +24,7 @@ import { presenceConstatee, syntheseCoursRealises, libelleSyntheseCours, type En
 import { niveauEffort, niveauBienEtre } from '../../lib/ressentiCours';
 import { cleanTextPdfMultiligne } from '../../utils/pdfText';
 import { libelleProgression, type ProgressionContrat } from '../../lib/progressionContrat';
+import { aujourdhui } from '../../lib/dates';
 
 // ── Palette « Horizon » ────────────────────────────────────────────────────────
 
@@ -333,7 +334,7 @@ export default function DossierPDF({
   const autonomie = participant.anamnese?.autonomie;
 
   const praticienNom = `${settings.prenom} ${settings.nom}`.trim() || settings.societe || 'Horizon';
-  const dateGeneration = fmtDate(new Date().toISOString().slice(0, 10));
+  const dateGeneration = fmtDate(aujourdhui());
 
   const bioline = [
     libelleAge(participant.dateNaissance),

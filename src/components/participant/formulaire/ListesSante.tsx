@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { TraitementPatient, AntecedentMedical, TypeAntecedent, MomentPrise } from '../../../types';
 import { TYPES_ANTECEDENT_LABELS, MOMENTS_PRISE_LABELS } from '../../../types';
 import { CLS_CELL, genId } from './communs';
+import { aujourdhui } from '../../../lib/dates';
 
 const FREQUENCES_TRAITEMENT = ['1x/jour', '2x/jour', '3x/jour', 'À la demande', 'Autre'];
 const MOMENTS_PRISE: MomentPrise[] = ['matin', 'midi', 'soir', 'nuit', 'avant_repas', 'apres_repas'];
@@ -27,7 +28,7 @@ export function ListeTraitementsForm({
     onChange(items.map(i => (i.id === id ? { ...i, ...patch } : i)));
 
   const confirmerArret = (id: string) => {
-    const date = stopDate || new Date().toISOString().split('T')[0];
+    const date = stopDate || aujourdhui();
     upd(id, { date_fin: date });
     setStoppingId(null);
     setStopDate('');

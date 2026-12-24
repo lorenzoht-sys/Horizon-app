@@ -6,7 +6,7 @@ import { remonterEnHaut } from '../../utils/remonterEnHaut';
 import { toast } from 'sonner';
 import type { Participant } from '../../types';
 import ParticipantForm, { type ParticipantFormHandle } from './ParticipantForm';
-import { supprimerBrouillonParticipant } from '../../hooks/useBrouillonParticipant';
+import { lireRepriseFiche, supprimerBrouillonParticipant } from '../../hooks/useBrouillonParticipant';
 
 const STEPS = [
   'Identité & Coordonnées',
@@ -31,6 +31,9 @@ export default function ParticipantFormStepper({ initial, draftKey, onSave, onCa
   // Création rapide (22/12/2026) : reprend ce que permettait l'ancien formulaire du téléphone, créer la
   // fiche en visite avec l'essentiel. Retenue jusqu'à la création : le consentement est à la dernière étape.
   const [rapide, setRapide] = useState(false);
+  // Saisie non enregistrée, reprise en le disant (24/12/2026) : sans ce rappel, « Nouveau bénéficiaire » s'ouvrait avec
+  // l'identité d'une autre personne. `essai` change pour remonter le formulaire à neuf.
+  const [{ reprise, essai }, setReprise] = useState(() => ({ reprise: lireRepriseFiche(draftKey, initial ?? {}), essai: 0 }));
   const formRef = useRef<ParticipantFormHandle>(null);
   const hautRef = useRef<HTMLDivElement>(null);
   const premierRendu = useRef(true);
@@ -76,11 +79,30 @@ export default function ParticipantFormStepper({ initial, draftKey, onSave, onCa
     onCancel();
   }
 
+  function handleOublierReprise() {
+    supprimerBrouillonParticipant(draftKey);
+    setReprise(r => ({ reprise: null, essai: r.essai + 1 }));
+    setStep(0);
+  }
+
   const pct = completion.total > 0 ? Math.round((completion.filled / completion.total) * 100) : 0;
 
   return (
     <div ref={hautRef} className="max-w-2xl mx-auto charte-formulaire">
       <EtapesFormulaire etapes={STEPS} courante={step} onAller={setStep} />
+
+      {reprise && (
+        <div role="status" data-testid="saisie-reprise" className="mb-5 rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-3 flex-wrap"
+          style={{ background: 'var(--surface-douce)', color: 'var(--encre)' }}>
+          <span className="min-w-0">
+            Votre saisie non enregistrée a été reprise.
+            {reprise.ecartes > 0 && ' Ce qui a été modifié ailleurs entre-temps est gardé tel quel.'}
+          </span>
+          <button type="button" onClick={handleOublierReprise} className="min-h-[44px] font-semibold underline underline-offset-2">
+            {isEdition ? 'Repartir de la fiche' : 'Repartir de zéro'}
+          </button>
+        </div>
+      )}
 
       {/* Complétion : information, pas une note — discrète, en vert de marque. */}
       <div className="mb-5 flex items-center gap-3">
@@ -93,10 +115,12 @@ export default function ParticipantFormStepper({ initial, draftKey, onSave, onCa
       {/* Plus de grand cadre blanc : chaque rubrique est une Carte (25/11/2026). */}
       <div className="mb-6">
         <ParticipantForm
+          key={essai}
           ref={formRef}
           step={(step + 1) as 1 | 2 | 3 | 4 | 5}
           initial={initial}
           draftKey={draftKey}
+          reprise={reprise}
           onCompletionChange={handleCompletionChange}
           onSubmit={handleSubmit}
           onCancel={onCancel}

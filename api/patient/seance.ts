@@ -4,6 +4,7 @@
 // jamais du corps de la requête.
 
 import { getServiceClient, lireJetonPatient, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
+import { enregistrerSeanceFaite, identifiantSeance } from '../_lib/seanceFaite.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import {
@@ -43,7 +44,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   const participantId = jeton.participantId;
 
   const body = req.body ?? {};
-  const { programmeId, seanceId, dateSeance, statut, commentairePatient, dureeMinutes, exercices, raison, passage = 1 } = body;
+  const { id, programmeId, seanceId, dateSeance, statut, commentairePatient, dureeMinutes, exercices, raison, passage = 1 } = body;
 
   if (
     !programmeId || typeof programmeId !== 'string' ||
@@ -155,47 +156,33 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     if (retraitErr) console.error('[seance] note « non faite » non retirée:', retraitErr.message);
   }
 
-  const { data: sp, error: spErr } = await supabase
-    .from('seances_patient')
-    .insert({
-      participant_id: participantId,
-      programme_id: programmeId,
-      seance_id: seanceId,
-      date_seance: dateSeance,
-      passage,
-      statut,
-      ...(statut === 'non_realisee' ? { raison: raisonSeance(statut, raison) } : {}),
-      commentaire_patient: typeof commentairePatient === 'string' && commentairePatient.trim() ? commentairePatient.trim() : null,
-      // Hors bornes ou non entier : ignoré plutôt que refusé, la durée est une
-      // information d'appoint et ne doit pas faire perdre la séance validée.
-      duree_minutes: typeof dureeMinutes === 'number' && Number.isInteger(dureeMinutes) && dureeMinutes >= 0 && dureeMinutes <= DUREE_SEANCE_MAX_MINUTES ? dureeMinutes : null,
-    })
-    .select()
-    .single();
+  const resultat = await enregistrerSeanceFaite(supabase, {
+    ...(identifiantSeance(id) ? { id: identifiantSeance(id) } : {}),
+    participant_id: participantId,
+    programme_id: programmeId,
+    seance_id: seanceId,
+    date_seance: dateSeance,
+    passage,
+    statut: statut as string,
+    ...(statut === 'non_realisee' ? { raison: raisonSeance(statut, raison) } : {}),
+    commentaire_patient: typeof commentairePatient === 'string' && commentairePatient.trim() ? commentairePatient.trim() : null,
+    // Hors bornes ou non entier : ignoré plutôt que refusé, la durée est une
+    // information d'appoint et ne doit pas faire perdre la séance validée.
+    duree_minutes: typeof dureeMinutes === 'number' && Number.isInteger(dureeMinutes) && dureeMinutes >= 0 && dureeMinutes <= DUREE_SEANCE_MAX_MINUTES ? dureeMinutes : null,
+  }, exercices.filter((ex: { id?: unknown } | null | undefined) => ex && typeof ex.id === 'string').map((ex: { id: string; realise?: unknown; commentaire?: unknown }) => ({
+    exercice_id: ex.id,
+    realise: ex.realise === true,
+    raison: raisonExercice(ex),
+    commentaire: typeof ex.commentaire === 'string' && ex.commentaire.trim() ? ex.commentaire.trim() : null,
+  })));
 
-  if (spErr || !sp) {
+  if (!resultat.ok) {
     await logAuditEvent(supabase, 'patient_seance_submit', participantId, getClientIp(req), false);
-    if (spErr?.code === '23505') {
-      return res.status(409).json({ error: 'Vous avez déjà validé cette séance aujourd\'hui.' });
-    }
-    return res.status(500).json({ error: 'Erreur enregistrement séance' });
-  }
-
-  for (const ex of exercices) {
-    if (!ex || typeof ex.id !== 'string') continue;
-    const { error: exErr } = await supabase.from('exercices_realises').insert({
-      seance_patient_id: sp.id,
-      exercice_id: ex.id,
-      realise: ex.realise === true,
-      raison: raisonExercice(ex),
-      commentaire: typeof ex.commentaire === 'string' && ex.commentaire.trim() ? ex.commentaire.trim() : null,
-    });
-    if (exErr) {
-      await logAuditEvent(supabase, 'patient_seance_submit', participantId, getClientIp(req), false);
-      return res.status(500).json({ error: 'Erreur enregistrement exercice' });
-    }
+    return resultat.motif === 'deja_validee'
+      ? res.status(409).json({ error: 'Vous avez déjà validé cette séance aujourd\'hui.' })
+      : res.status(500).json({ error: 'Erreur enregistrement séance' });
   }
 
   await logAuditEvent(supabase, 'patient_seance_submit', participantId, getClientIp(req), true);
-  return res.status(200).json({ ok: true, seancePatientId: sp.id });
+  return res.status(200).json({ ok: true, seancePatientId: resultat.id });
 });

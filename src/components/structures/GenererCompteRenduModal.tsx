@@ -11,6 +11,7 @@ import { identiteDe, reinsererIdentiteDans } from '../../utils/pseudonymiserIA';
 import { remplirEtTelechargerPdf } from '../../utils/remplirFormulairePdf';
 import { getAuthHeader } from '../../lib/supabase';
 import { useProgressionContrat } from '../../hooks/useProgressionContrat';
+import { aujourdhui } from '../../lib/dates';
 
 interface Props {
   patient: Participant;
@@ -101,7 +102,7 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
   }
 
   function nomFichier(ext: string): string {
-    const date = new Date().toISOString().split('T')[0];
+    const date = aujourdhui();
     return `CR-${structure.nom}_${patient.nom}-${patient.prenom}_${date}.${ext}`.replace(/\s+/g, '-');
   }
 

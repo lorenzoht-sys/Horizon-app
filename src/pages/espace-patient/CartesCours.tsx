@@ -148,7 +148,7 @@ export function BoutonSignalementAbsence({ seance, token, maintenantMs, praticie
     setErreur(null);
     setEnregistre(false);
     onSignalement(seance.id, nouvelleValeur); // mise à jour immédiate
-    const r = await patientSignalerAbsence(token, !signale);
+    const r = await patientSignalerAbsence(token, !signale, seance.id);
     setEnvoi(false);
     if (r.ok) { setEnregistre(true); return; }
     onSignalement(seance.id, precedent); // retour en arrière : ce qui est affiché doit être ce qui est enregistré

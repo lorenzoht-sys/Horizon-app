@@ -15,6 +15,7 @@
 import { supabase } from '../supabase';
 import { utilisateurCourant } from '../session';
 import { lecturePartagee } from '../lecturePartagee';
+import { avecSignalement } from '../lectureRatee';
 import { lireToutesLesPages } from './pagination';
 
 type Lecture<T> = { data: T[]; error: null } | { data: null; error: { message: string } };
@@ -26,10 +27,13 @@ type Lecture<T> = { data: T[]; error: null } | { data: null; error: { message: s
  */
 export const lignesDe = (praticienId: string) => `praticien_id.eq.${praticienId},praticien_id.is.null`;
 
-/** Lance la lecture avec l'identité du praticien. Sans session, il n'y a rien à lire. */
+/**
+ * Lance la lecture avec l'identité du praticien. Un échec est signalé à l'écran (src/lib/lectureRatee.ts). L'espace
+ * praticien n'est ouvert que connecté : une identité illisible (jeton expiré, réseau coupé) est donc un échec aussi.
+ */
 async function pourMoi<T>(lire: (moi: string) => PromiseLike<Lecture<T>>): Promise<Lecture<T>> {
   const moi = await utilisateurCourant();
-  return moi ? lire(moi.id) : { data: [], error: null };
+  return avecSignalement<Lecture<T>>(moi ? await lire(moi.id) : { data: null, error: { message: 'Session illisible' } });
 }
 
 /**

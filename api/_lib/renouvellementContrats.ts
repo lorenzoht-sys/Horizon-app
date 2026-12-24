@@ -180,8 +180,9 @@ export async function chargerContratsEligibles(supabase: SupabaseClient, seuilDa
     .eq('statut', 'actif')
     .lte('date_fin', seuilDateFin);
 
-  if (error || !data) return [];
-  const contrats = data as ContratEligible[];
+  // Rendait une liste vide : « rien à renouveler », et des contrats s'arrêtaient sans que personne le sache.
+  if (error) throw new Error(`Contrats à renouveler illisibles : ${error.message}`);
+  const contrats = (data ?? []) as ContratEligible[];
   if (contrats.length === 0) return [];
 
   const archives = await chargerIdsParticipantsArchives(supabase, contrats.map(c => c.participant_id));

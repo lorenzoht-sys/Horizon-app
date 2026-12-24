@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
 import type { Contrat, StatutContrat, PeriodiciteContrat, JourSemaine } from '../types';
 import { supabase } from '../lib/supabase';
@@ -12,6 +11,8 @@ import { colonnesDuRythme, type Rythme } from '../lib/rythmeContrat';
 import { erreurEcriture } from '../lib/ecritureCiblee';
 
 interface CreerContratData {
+  /** Choisi à l'ouverture du formulaire : un nouvel essai porte le même, et ne crée pas un second contrat. */
+  id: string;
   participantId: string;
   dateDebut: string;
   dateFin: string;
@@ -55,7 +56,7 @@ export function useContrats() {
     const praticienId = user?.id;
 
     const contrat: Contrat = {
-      id: uuidv4(),
+      id: data.id,
       participantId: data.participantId,
       praticienId,
       dateDebut: data.dateDebut,
@@ -70,19 +71,25 @@ export function useContrats() {
       statut: data.statut ?? 'actif',
       notes: data.notes,
       dureeIndeterminee: data.dureeIndeterminee,
-      dateCreation: new Date().toISOString().split('T')[0],
+      dateCreation: dateCivileParis(),
       seancesRealiseesHistorique: 0,
     };
 
     // Le statut est recalculé par la base d'après les dates (contrats_statut_dates, 20261201120000) :
     // on garde celui qu'elle a écrit.
-    const { data: ecrit, error } = await supabase.from('contrats').insert(contratToDb(contrat)).select('statut').single();
+    const ligne = contratToDb(contrat);
+    let { data: ecrit, error } = await supabase.from('contrats').insert(ligne).select('statut').single();
+    // Déjà là : le premier essai avait abouti, seule la réponse s'était perdue. Le praticien recommençait et se
+    // retrouvait avec deux contrats, donc deux factures (24/12/2026). Le formulaire a pu changer : on réécrit.
+    if (error?.code === '23505') {
+      ({ data: ecrit, error } = await supabase.from('contrats').update(ligne).eq('id', contrat.id).select('statut').single());
+    }
     if (error) {
       console.error('Erreur création contrat:', error);
       throw new Error(error.message);
     }
     const cree: Contrat = { ...contrat, statut: (ecrit?.statut as StatutContrat | undefined) ?? contrat.statut };
-    setContrats(prev => [...prev, cree]);
+    setContrats(prev => [...prev.filter(c => c.id !== cree.id), cree]);
     return cree;
   }
 
