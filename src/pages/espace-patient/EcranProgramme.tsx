@@ -1,423 +1,144 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import type { Participant, ProgrammeV2, ProgrammeSeanceV2, JourProgramme } from '../../types';
+import { ChevronRight, ChevronDown, FileDown, Play } from 'lucide-react';
+import type { Participant, ProgrammeV2, ProgrammeSeanceV2 } from '../../types';
 import { JOURS_PROGRAMME } from '../../types';
 import { loadExercices } from '../../lib/bibliothequeExercices';
 import { exportProgrammePDF } from '../../components/export/pdfALaDemande';
-import { ModeSeance, type SeanceActive } from './ModeSeance';
-import { cartesDuJour, clePassage, etatsDuJour, type EtatsDuJour } from '../../lib/seancesDuJour';
-import { reglagesExercice } from '../../lib/reglagesExercice';
-import { SeanceDuJour } from './SeanceDuJour';
-import { dateCivileParis } from '../../lib/tarifsContrats';
-import { C, type SeancePatientRecord, loadPraticien } from './communs';
-
-function fmtHistoDate(iso: string): string {
-  return new Date(iso + 'T12:00').toLocaleDateString('fr-FR', {
-    weekday: 'short', day: 'numeric', month: 'short',
-  });
-}
-
-// ── Helpers planning V2 ───────────────────────────────────────────────────────
-
-const JOURS_JS_TO_FR: JourProgramme[] = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-const JOUR_COURT_FR: Record<JourProgramme, string> = {
-  lundi: 'Lun', mardi: 'Mar', mercredi: 'Mer', jeudi: 'Jeu',
-  vendredi: 'Ven', samedi: 'Sam', dimanche: 'Dim',
-};
-
-function getTodayJour(): JourProgramme {
-  return JOURS_JS_TO_FR[new Date().getDay()];
-}
-
-/** Dans l'ordre du planning ; une séance prévue deux fois y est deux fois. */
-function getSeancesAujourdHuiV2(prog: ProgrammeV2): ProgrammeSeanceV2[] {
-  const today = getTodayJour();
-  return prog.planning.filter(p => p.jour === today).flatMap(p => prog.seances.find(s => s.id === p.seanceId) ?? []);
-}
-
-function getJoursActifsV2(prog: ProgrammeV2): JourProgramme[] {
-  const active = new Set(prog.planning.map(p => p.jour));
-  return JOURS_PROGRAMME.filter(j => active.has(j));
-}
-
-// ── Carte exercice patient ────────────────────────────────────────────────────
-
-function CarteExercicePatient({ ex, index }: { ex: ProgrammeV2['seances'][0]['exercices'][0]; index: number }) {
-  return (
-    <div style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 16, overflow: 'hidden', marginBottom: 12 }}>
-      <div style={{
-        background: C.bg, padding: '12px 16px',
-        display: 'flex', alignItems: 'center', gap: 12,
-        borderBottom: `1px solid ${C.border}`,
-      }}>
-        <div style={{
-          width: 30, height: 30, borderRadius: '50%', background: C.teal,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 13, fontWeight: 700, color: 'white', flexShrink: 0,
-        }}>
-          {index + 1}
-        </div>
-        <div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: C.dark }}>{ex.nom}</div>
-          {ex.categorie && (
-            <div style={{ fontSize: 12, color: C.teal, fontWeight: 600, marginTop: 1 }}>{ex.categorie}</div>
-          )}
-        </div>
-      </div>
-      <div style={{ padding: '14px 16px' }}>
-        {/* Compteurs */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-          {ex.series != null && ex.series > 0 && (
-            <div style={{ background: '#E8F8F8', borderRadius: 10, padding: '8px 12px', textAlign: 'center', flex: 1, minWidth: 60 }}>
-              <div style={{ fontSize: 20, fontWeight: 700, color: C.teal }}>{ex.series}</div>
-              <div style={{ fontSize: 11, color: C.muted }}>série{ex.series > 1 ? 's' : ''}</div>
-            </div>
-          )}
-          {ex.repetitions != null && (
-            <div style={{ background: '#E8F8F8', borderRadius: 10, padding: '8px 12px', textAlign: 'center', flex: 1, minWidth: 60 }}>
-              <div style={{ fontSize: 20, fontWeight: 700, color: C.teal }}>{ex.repetitions}</div>
-              <div style={{ fontSize: 11, color: C.muted }}>répétitions</div>
-            </div>
-          )}
-          {ex.dureeSecondes != null && (
-            <div style={{ background: '#E8F8F8', borderRadius: 10, padding: '8px 12px', textAlign: 'center', flex: 1, minWidth: 60 }}>
-              <div style={{ fontSize: 20, fontWeight: 700, color: C.teal }}>{ex.dureeSecondes}</div>
-              <div style={{ fontSize: 11, color: C.muted }}>secondes</div>
-            </div>
-          )}
-        </div>
-        {reglagesExercice(ex).length > 0 && (
-            <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 12 }}>{reglagesExercice(ex).join(' · ')}</div>
-          )}
-        {ex.description && (
-          <div style={{ fontSize: 13, color: '#4A6080', lineHeight: 1.7, marginBottom: 8 }}>{ex.description}</div>
-        )}
-        {ex.conseilSecurite && (
-          <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#92400E', lineHeight: 1.5 }}>
-            💡 {ex.conseilSecurite}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+import { passageSuivant, type EtatsDuJour } from '../../lib/seancesDuJour';
+import { ListeExercices, TitreSection } from './Elements';
+import type { SeanceActive } from './ModeSeance';
+import { C, loadPraticien } from './communs';
 
 // ── ÉCRAN 3 — Programme ───────────────────────────────────────────────────────
+// Refait le 24/12/2026. L'accueil dit quoi faire aujourd'hui ; ici, on retrouve tout le programme, et on peut faire
+// n'importe quelle séance quand on veut (rattraper le lundi un mardi). Avant, seule la séance du jour se lançait, et les
+// exercices du jour étaient écrits deux fois sur la même page.
 
-export function EcranProgramme({ participant, programmesV2, historiqueSeances, seancesAutonomesCount, token }: {
-  participant: Participant;
-  programmesV2: ProgrammeV2[];
-  historiqueSeances: SeancePatientRecord[];
-  seancesAutonomesCount: Record<string, number>;
-  token: string;
+const enClair = (jours: string[]) => jours.length === 7 ? 'tous les jours' : jours.join(', ');
+
+function CarteSeance({ prog, seance, etats, onCommencer }: {
+  prog: ProgrammeV2; seance: ProgrammeSeanceV2; etats: EtatsDuJour; onCommencer: (s: SeanceActive) => void;
 }) {
-  const [selectedProgId, setSelectedProgId] = useState<string | null>(null);
-  const [modeSeance, setModeSeance] = useState<SeanceActive | null>(null);
-  // Ce qui vient d'être enregistré : l'historique du serveur n'est relu qu'à l'ouverture suivante.
-  const [faitesIci, setFaitesIci] = useState<EtatsDuJour>({});
-  const [pdfLoading, setPdfLoading] = useState(false);
-  const praticien = loadPraticien();
-  const exercicesCatalog = loadExercices();
-
-  const progsV2Actifs = programmesV2.filter(p => p.actif);
-  const today = getTodayJour();
-  const todayFR = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-
-  // Séances du jour (V2)
-  const seancesAujourdHui = progsV2Actifs.flatMap(prog =>
-    getSeancesAujourdHuiV2(prog).map(s => ({ ...s, progNom: prog.nom, progId: prog.id }))
+  const [ouvert, setOuvert] = useState(false);
+  const jours = JOURS_PROGRAMME.filter(j => prog.planning.some(p => p.jour === j && p.seanceId === seance.id));
+  const n = seance.exercices.length;
+  const passage = passageSuivant(seance.id, etats);
+  const dejaFaite = passage !== 1;
+  return (
+    <section style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 18, padding: 16 }}>
+      <h3 style={{ fontSize: 17, fontWeight: 700, color: C.dark, margin: 0 }}>{seance.nom}</h3>
+      <div style={{ fontSize: 14, color: C.muted, marginTop: 3, lineHeight: 1.5 }}>
+        {n} exercice{n > 1 ? 's' : ''} · {jours.length > 0 ? enClair(jours) : 'quand vous voulez'}
+        {dejaFaite && <strong style={{ color: C.action }}> · faite aujourd’hui</strong>}
+      </div>
+      {seance.description && <p style={{ fontSize: 15, color: C.text, lineHeight: 1.6, margin: '10px 0 0' }}>{seance.description}</p>}
+      <button type="button" onClick={() => setOuvert(o => !o)} aria-expanded={ouvert}
+        style={{ width: '100%', minHeight: 48, marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'none', border: 'none', padding: 0, fontSize: 15, fontWeight: 700, color: C.action, cursor: 'pointer', fontFamily: 'inherit' }}>
+        {ouvert ? 'Masquer les exercices' : 'Voir les exercices'}
+        <ChevronDown aria-hidden size={20} style={{ transform: ouvert ? 'rotate(180deg)' : undefined }} />
+      </button>
+      {ouvert && <ListeExercices exercices={seance.exercices} />}
+      {n > 0 && passage !== null && (
+        <button type="button" onClick={() => onCommencer({ seance, progId: prog.id, progNom: prog.nom, passage })}
+          style={{ width: '100%', minHeight: 50, marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: 'white', border: `2px solid ${C.action}`, borderRadius: 14, fontSize: 16, fontWeight: 700, color: C.action, cursor: 'pointer', fontFamily: 'inherit' }}>
+          <Play aria-hidden size={18} /> {dejaFaite ? 'Refaire cette séance' : 'Faire cette séance'}
+        </button>
+      )}
+    </section>
   );
+}
 
-  // Même jour que celui envoyé à l'enregistrement (heure de Paris).
-  const cartes = cartesDuJour(seancesAujourdHui, { ...etatsDuJour(historiqueSeances, dateCivileParis(new Date())), ...faitesIci });
+export function EcranProgramme({ participant, programmes, etats, seancesAutonomesCount, praticienPrenom, onCommencer }: {
+  participant: Participant;
+  /** Programmes en cours seulement. */
+  programmes: ProgrammeV2[];
+  etats: EtatsDuJour;
+  seancesAutonomesCount: Record<string, number>;
+  praticienPrenom: string | null;
+  onCommencer: (s: SeanceActive) => void;
+}) {
+  const [choisi, setChoisi] = useState<string | null>(null);
+  const [pdfEnCours, setPdfEnCours] = useState(false);
+  const praticien = loadPraticien(praticienPrenom);
 
-  // Programme sélectionné pour le détail
-  const selectedProg = selectedProgId ? progsV2Actifs.find(p => p.id === selectedProgId) : null;
-
-  async function telechargerProgrammePDF(programme: ProgrammeV2) {
-    setPdfLoading(true);
+  async function telecharger(programme: ProgrammeV2) {
+    setPdfEnCours(true);
     try {
       await exportProgrammePDF(
-        { programme, exercices: exercicesCatalog, participant, settings: { prenom: praticien.nom, nom: '', email: '', telephone: '', societe: praticien.societe } },
+        { programme, exercices: loadExercices(), participant, settings: { prenom: praticien.nom, nom: '', email: '', telephone: '', societe: praticien.societe } },
         `programme-${participant.prenom.toLowerCase()}.pdf`
       );
     } catch (err) {
       console.error('Erreur export PDF programme:', err);
       toast.error('Impossible de générer le PDF du programme. Réessayez.');
-    } finally { setPdfLoading(false); }
+    } finally { setPdfEnCours(false); }
   }
 
-  // Mode séance plein écran
-  if (modeSeance) {
-    const progActif = programmesV2.find(p => p.id === modeSeance.progId);
+  if (programmes.length === 0) {
     return (
-      <ModeSeance
-        seanceActive={modeSeance}
-        token={token}
-        objectifSeancesAutonomes={progActif?.objectifSeancesAutonomes}
-        seancesAutonomesRealisees={seancesAutonomesCount[modeSeance.progId] ?? 0}
-        onTermine={enregistree => {
-          if (enregistree) setFaitesIci(f => ({ ...f, [clePassage(modeSeance.seance.id, modeSeance.passage)]: 'faite' }));
-          setModeSeance(null);
-        }}
-      />
-    );
-  }
-
-  if (progsV2Actifs.length === 0) {
-    return (
-      <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-        <div style={{ fontSize: 48, marginBottom: 16 }}>🏋️</div>
-        <div style={{ fontSize: 16, fontWeight: 700, color: C.dark, marginBottom: 8 }}>Programme à venir</div>
-        <div style={{ fontSize: 14, color: C.muted, lineHeight: 1.7 }}>
-          Votre programme d'exercices sera bientôt<br />
-          disponible ici. {praticien.nom.split(' ')[0]} le préparera<br />
-          lors de votre prochaine séance.
+      <div style={{ textAlign: 'center', padding: '40px 20px' }}>
+        <div style={{ fontSize: 18, fontWeight: 700, color: C.dark, marginBottom: 8 }}>Votre programme arrive bientôt</div>
+        <div style={{ fontSize: 15, color: C.muted, lineHeight: 1.6 }}>
+          Vous retrouverez ici vos exercices à faire à la maison, dès que {praticien.prenom} les aura préparés.
         </div>
       </div>
     );
   }
 
-  // Vue détail d'un programme V2
-  if (selectedProg) {
-    const seancesAujourdHuiDetail = getSeancesAujourdHuiV2(selectedProg).filter((s, i, toutes) => toutes.indexOf(s) === i);
-    const joursActifs = getJoursActifsV2(selectedProg);
+  // Un seul programme, le cas courant : on l'ouvre directement.
+  const prog = programmes.length === 1 ? programmes[0] : programmes.find(p => p.id === choisi);
 
+  if (!prog) {
     return (
       <div>
-        <button
-          onClick={() => setSelectedProgId(null)}
-          style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: C.muted, marginBottom: 14, padding: 0 }}
-        >
-          ← Tous les programmes
-        </button>
-
-        {/* En-tête */}
-        <div style={{ background: C.dark, borderRadius: 18, padding: '18px 16px', marginBottom: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.teal, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>Votre programme</div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: 'white', marginBottom: 4 }}>🏋️ {selectedProg.nom}</div>
-          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>
-            Établi par {praticien.nom.split(' ')[0]}
-          </div>
-          {selectedProg.objectif && (
-            <div style={{ marginTop: 10, background: 'rgba(43,191,191,0.15)', border: '1px solid rgba(43,191,191,0.3)', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: 'rgba(255,255,255,0.8)', fontStyle: 'italic' }}>
-              🎯 {selectedProg.objectif}
-            </div>
-          )}
-          {selectedProg.messageMotivation && (
-            <div style={{ marginTop: 8, background: 'rgba(255,255,255,0.07)', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: 'rgba(255,255,255,0.65)', fontStyle: 'italic' }}>
-              💬 "{selectedProg.messageMotivation}"
-            </div>
-          )}
-          {selectedProg.objectifSeancesAutonomes && (() => {
-            const nb = seancesAutonomesCount[selectedProg.id] ?? 0;
-            const pct = Math.min(100, Math.round((nb / selectedProg.objectifSeancesAutonomes) * 100));
-            return (
-              <div style={{ marginTop: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'rgba(255,255,255,0.7)', marginBottom: 6 }}>
-                  <span>🏃 Séances autonomes</span>
-                  <span style={{ fontWeight: 700, color: C.teal }}>{nb} / {selectedProg.objectifSeancesAutonomes}</span>
-                </div>
-                <div style={{ height: 6, background: 'rgba(255,255,255,0.15)', borderRadius: 6, overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: `${pct}%`, background: C.teal, borderRadius: 6, transition: 'width 0.5s ease' }} />
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-
-        {/* Planning semaine */}
-        {joursActifs.length > 0 && (
-          <div style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 16, padding: '14px 16px', marginBottom: 14 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>Planning</div>
-            <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
-              {JOURS_PROGRAMME.map(jour => {
-                const actif = joursActifs.includes(jour);
-                const isToday = jour === today;
-                return (
-                  <div key={jour} style={{ textAlign: 'center', flex: 1 }}>
-                    <div style={{ fontSize: 10, color: isToday ? C.teal : C.muted, marginBottom: 4, fontWeight: isToday ? 700 : 400 }}>
-                      {JOUR_COURT_FR[jour]}
-                    </div>
-                    <div style={{
-                      width: 28, height: 28, borderRadius: '50%', margin: '0 auto',
-                      background: actif ? (isToday ? C.teal : C.dark) : C.bg,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: 12,
-                    }}>
-                      {actif ? '●' : '○'}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Séances du jour ou repos */}
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
-            Séance d'aujourd'hui — {todayFR}
-          </div>
-          {seancesAujourdHuiDetail.length === 0 ? (
-            <div style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 16, padding: '20px', textAlign: 'center', color: C.muted, fontSize: 14 }}>
-              😌 Repos aujourd'hui
-            </div>
-          ) : seancesAujourdHuiDetail.map(seance => (
-            <div key={seance.id} style={{ marginBottom: 12 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 8 }}>{seance.nom}</div>
-              {seance.exercices.sort((a, b) => a.ordre - b.ordre).map((ex, i) => (
-                <CarteExercicePatient key={ex.id} ex={ex} index={i} />
-              ))}
-            </div>
-          ))}
-        </div>
-
-        {/* Toutes les séances */}
-        {selectedProg.seances.length > 0 && (
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
-              Tous les exercices
-            </div>
-            {selectedProg.seances.map(seance => (
-              <div key={seance.id} style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span>{seance.nom}</span>
-                  <span style={{ fontSize: 11, color: C.muted, fontWeight: 400 }}>
-                    {seance.exercices.length} exercice{seance.exercices.length > 1 ? 's' : ''}
-                  </span>
-                </div>
-                {seance.exercices.sort((a, b) => a.ordre - b.ordre).map((ex, i) => (
-                  <CarteExercicePatient key={ex.id} ex={ex} index={i} />
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
-
-        <button onClick={() => telechargerProgrammePDF(selectedProg)} disabled={pdfLoading} style={{ width: '100%', marginTop: 14, padding: '16px', background: pdfLoading ? C.muted : C.dark, color: 'white', border: 'none', borderRadius: 14, fontSize: 15, fontWeight: 700, cursor: pdfLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52 }}>
-          {pdfLoading ? '⏳ Génération…' : '📄 Télécharger ce programme en PDF'}
-        </button>
+        <TitreSection>Mes programmes</TitreSection>
+        {programmes.map(p => (
+          <button key={p.id} type="button" onClick={() => setChoisi(p.id)}
+            style={{ width: '100%', minHeight: 64, marginBottom: 10, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, background: 'white', border: `1px solid ${C.border}`, borderRadius: 18, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
+            <span>
+              <span style={{ display: 'block', fontSize: 16, fontWeight: 700, color: C.dark }}>{p.nom}</span>
+              <span style={{ display: 'block', fontSize: 14, color: C.muted, marginTop: 2 }}>{p.seances.length} séance{p.seances.length > 1 ? 's' : ''}</span>
+            </span>
+            <ChevronRight aria-hidden size={20} color="var(--encre-2)" />
+          </button>
+        ))}
       </div>
     );
   }
 
-  // Vue liste de tous les programmes
+  const nb = seancesAutonomesCount[prog.id] ?? 0;
   return (
-    <div>
-      {/* Aujourd'hui — V2 */}
-      {progsV2Actifs.length > 0 && (
-        <div style={{ marginBottom: 20 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
-            Aujourd'hui — {todayFR}
-          </div>
-          {seancesAujourdHui.length === 0 ? (
-            <div style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 16, padding: '20px', textAlign: 'center', color: C.muted, fontSize: 14 }}>
-              😌 Repos aujourd'hui
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {programmes.length > 1 && (
+        <button type="button" onClick={() => setChoisi(null)} style={{ alignSelf: 'flex-start', minHeight: 44, background: 'none', border: 'none', padding: 0, fontSize: 15, fontWeight: 600, color: C.muted, cursor: 'pointer', fontFamily: 'inherit' }}>
+          ← Tous mes programmes
+        </button>
+      )}
+      <div style={{ background: C.dark, borderRadius: 18, padding: '18px 16px', color: 'white' }}>
+        <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>{prog.nom}</h2>
+        <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.75)', marginTop: 4 }}>Préparé par {praticien.prenom}</div>
+        {prog.objectif && <p style={{ fontSize: 15, lineHeight: 1.5, margin: '12px 0 0' }}><strong>Objectif :</strong> {prog.objectif}</p>}
+        {prog.messageMotivation && <p style={{ fontSize: 15, lineHeight: 1.5, fontStyle: 'italic', color: 'rgba(255,255,255,0.85)', margin: '10px 0 0' }}>« {prog.messageMotivation} »</p>}
+        {prog.objectifSeancesAutonomes ? (
+          <div style={{ marginTop: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 6 }}>
+              <span>Séances faites à la maison</span>
+              <strong>{nb} sur {prog.objectifSeancesAutonomes}</strong>
             </div>
-          ) : cartes.map(c => (
-            <SeanceDuJour key={clePassage(c.seance.id, c.passage)} carte={c} token={token}
-              onCommencer={passage => setModeSeance({ seance: c.seance, progId: c.seance.progId, progNom: c.seance.progNom, passage })}
-              onVoir={() => setSelectedProgId(c.seance.progId)}
-              onNonFaite={() => setFaitesIci(f => ({ ...f, [clePassage(c.seance.id, c.passage)]: 'non_realisee' }))} />
-          ))}
-        </div>
-      )}
+            <div aria-hidden style={{ height: 8, background: 'rgba(255,255,255,0.2)', borderRadius: 8, overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${Math.min(100, Math.round((nb / prog.objectifSeancesAutonomes) * 100))}%`, background: C.teal, borderRadius: 8 }} />
+            </div>
+          </div>
+        ) : null}
+      </div>
 
-      {/* Dernières séances */}
-      {historiqueSeances.length > 0 && (
-        <div style={{ marginBottom: 20 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
-            Vos dernières séances
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {historiqueSeances.map(sp => {
-              const prog = programmesV2.find(p => p.id === sp.programmeId);
-              const seance = prog?.seances.find(s => s.id === sp.seanceId);
-              const emoji = sp.statut === 'terminee' ? '✅' : sp.statut === 'partielle' ? '⚠️' : sp.statut === 'non_realisee' ? '⏸️' : '🔄';
-              return (
-                <div key={sp.id} style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 14, padding: '12px 14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                    <span style={{ fontSize: 14, flexShrink: 0, marginTop: 1 }}>{emoji}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: C.dark }}>
-                        {fmtHistoDate(sp.dateSeance)}
-                        {seance && <span style={{ fontWeight: 400, color: C.muted, marginLeft: 6 }}>· {seance.nom}</span>}
-                        {sp.statut === 'non_realisee' && <span style={{ fontWeight: 400, color: C.muted, marginLeft: 6 }}>· pas faite</span>}
-                        {sp.nbTotal > 0 && (
-                          <span style={{ fontWeight: 600, color: sp.nbRealises === sp.nbTotal ? C.green : C.orange, marginLeft: 6 }}>
-                            · {sp.nbRealises}/{sp.nbTotal}
-                          </span>
-                        )}
-                      </div>
-                      {sp.commentairePatient && (
-                        <div style={{ fontSize: 12, color: C.muted, fontStyle: 'italic', marginTop: 3 }}>
-                          "{sp.commentairePatient}"
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {[...prog.seances].sort((a, b) => a.ordre - b.ordre).map(s => <CarteSeance key={s.id} prog={prog} seance={s} etats={etats} onCommencer={onCommencer} />)}
 
-      {/* Planning semaine — V2 */}
-      {progsV2Actifs.length > 0 && (
-        <div style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 16, padding: '14px 16px', marginBottom: 20 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>Cette semaine</div>
-          <div style={{ display: 'flex', gap: 4, justifyContent: 'space-between' }}>
-            {JOURS_PROGRAMME.map(jour => {
-              const actif = progsV2Actifs.some(p => p.planning.some(pl => pl.jour === jour));
-              const isToday = jour === today;
-              return (
-                <div key={jour} style={{ textAlign: 'center', flex: 1 }}>
-                  <div style={{ fontSize: 10, color: isToday ? C.teal : C.muted, marginBottom: 3, fontWeight: isToday ? 700 : 400 }}>
-                    {JOUR_COURT_FR[jour]}
-                  </div>
-                  <div style={{
-                    fontSize: 16, color: actif ? C.teal : C.border,
-                    fontWeight: 700,
-                  }}>
-                    {actif ? '●' : '○'}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Tous vos programmes — V2 */}
-      {progsV2Actifs.length > 0 && (
-        <div style={{ marginBottom: 20 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
-            Tous vos programmes
-          </div>
-          {progsV2Actifs.map(prog => {
-            const joursActifs = getJoursActifsV2(prog);
-            const totalEx = prog.seances.reduce((sum, s) => sum + s.exercices.length, 0);
-            return (
-              <div
-                key={prog.id}
-                onClick={() => setSelectedProgId(prog.id)}
-                style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 16, padding: '14px 16px', marginBottom: 10, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-              >
-                <div>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: C.dark }}>🏋️ {prog.nom}</div>
-                  <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>
-                    {joursActifs.length > 0 ? joursActifs.map(j => JOUR_COURT_FR[j]).join(' · ') : 'Pas de planning'}
-                    {totalEx > 0 && ` · ${totalEx} exercice${totalEx > 1 ? 's' : ''}`}
-                  </div>
-                </div>
-                <span style={{ fontSize: 16, color: C.muted }}>›</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <button type="button" onClick={() => telecharger(prog)} disabled={pdfEnCours}
+        style={{ width: '100%', minHeight: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: 'none', border: 'none', fontSize: 15, fontWeight: 700, color: C.action, cursor: pdfEnCours ? 'not-allowed' : 'pointer', fontFamily: 'inherit' }}>
+        <FileDown aria-hidden size={20} /> {pdfEnCours ? 'Préparation du PDF…' : 'Télécharger pour imprimer (PDF)'}
+      </button>
     </div>
   );
 }

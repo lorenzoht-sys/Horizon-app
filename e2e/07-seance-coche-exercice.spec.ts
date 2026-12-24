@@ -15,19 +15,19 @@ test.describe('Séance du jour — coche d\'exercice', () => {
     const participantId = page.url().match(/\/patient\/([0-9a-fA-F-]+)$/)?.[1] ?? null;
 
     try {
-      await page.getByRole('button', { name: /Programme/ }).click();
-      await page.getByRole('button', { name: '▶️ COMMENCER LA SÉANCE' }).first().click();
+      // Depuis le 24/12/2026, la séance du jour se lance de l'accueil.
+      await page.getByRole('button', { name: 'Commencer la séance' }).first().click();
 
       // Coche chaque exercice jusqu'à l'écran de fin (le nombre d'exercices
       // dépend de la séance planifiée, donc boucle bornée plutôt qu'un nombre fixe).
       for (let i = 0; i < 10; i++) {
         if (await page.getByText('Séance terminée !').isVisible()) break;
-        await page.getByRole('button', { name: "✅ J'ai fait cet exercice" }).click();
+        await page.getByRole('button', { name: 'J’ai fait cet exercice' }).click();
       }
 
       await expect(page.getByText('Séance terminée !')).toBeVisible();
 
-      await page.getByRole('button', { name: '💾 Valider et enregistrer' }).click();
+      await page.getByRole('button', { name: 'Enregistrer ma séance' }).click();
 
       await expect(page.getByText('Séance terminée !')).not.toBeVisible();
     } finally {

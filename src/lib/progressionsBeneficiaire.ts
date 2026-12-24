@@ -17,9 +17,27 @@ export type ProgItem = {
   val1: number;
   unite: string;
   lowerBetter: boolean;
+  /** Ce que ce test veut dire pour la vie de tous les jours (24/12/2026, textes à relire par Pierre). */
+  aQuoiCaSert?: string;
 };
 
 type Mesure = { label: string; emoji: string; unite: string; lowerBetter: boolean; valeur: (b: Bilan) => number | null };
+
+// Pas de texte pour la mémoire : un raccourci y serait vite inquiétant.
+const A_QUOI_CA_SERT: Partial<Record<ClePartage, string>> = {
+  equilibre: 'Un bon équilibre aide à éviter les chutes.',
+  force: 'Des jambes fortes aident à se lever d’une chaise et à monter les escaliers.',
+  handGrip: 'Des mains fortes aident à porter, à ouvrir et à se tenir.',
+  mobilite: 'Se lever, marcher et se rasseoir : plus le temps est court, mieux c’est.',
+  endurance: 'La distance parcourue en marchant : plus elle est longue, plus vous tenez l’effort.',
+  souplesse: 'Être souple aide à se pencher et à mettre ses chaussures.',
+  marche10m: 'Plus le temps est court, plus vous marchez facilement.',
+  berg: 'Des gestes du quotidien qui font travailler l’équilibre.',
+  tinetti: 'Votre équilibre et votre façon de marcher.',
+  apley: 'Des épaules souples aident à s’habiller et à attraper en hauteur.',
+  adl: 'Ce que vous faites sans aide au quotidien.',
+  eva: 'Votre douleur, notée sur 10 : plus la note est basse, mieux c’est.',
+};
 
 function arrondi(v: number | null | undefined, decimales = 1): number | null {
   if (typeof v !== 'number' || !Number.isFinite(v)) return null;
@@ -86,7 +104,7 @@ export function calculerProgressions(bilanInitial: Bilan, dernierBilan: Bilan): 
     const m = MESURES[key];
     const [val0, val1] = valeursComparees(key, bilanInitial, dernierBilan);
     if (val0 == null || val1 == null) continue;
-    items.push({ key, label: m.label, emoji: m.emoji, val0, val1, unite: m.unite, lowerBetter: m.lowerBetter });
+    items.push({ key, aQuoiCaSert: A_QUOI_CA_SERT[key], label: m.label, emoji: m.emoji, val0, val1, unite: m.unite, lowerBetter: m.lowerBetter });
   }
   return items;
 }

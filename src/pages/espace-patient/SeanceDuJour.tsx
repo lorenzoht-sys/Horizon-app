@@ -4,24 +4,30 @@ import { patientSauvegarderSeance } from '../../lib/patientApi';
 import { dateCivileParis } from '../../lib/tarifsContrats';
 import { CONSIGNE_DOULEUR, RAISONS_SEANCE, type RaisonSeance } from '../../lib/raisonsPatient';
 import type { CarteDuJour } from '../../lib/seancesDuJour';
+import { ChevronDown, Play } from 'lucide-react';
+import { ListeExercices } from './Elements';
 import { C } from './communs';
 
 const BOUTON_DISCRET: React.CSSProperties = {
-  width: '100%', minHeight: 44, background: 'none', border: 'none', fontSize: 15, color: '#4A6080', cursor: 'pointer',
+  width: '100%', minHeight: 44, background: 'none', border: 'none', fontSize: 15, color: C.muted, cursor: 'pointer',
 };
 
 /**
  * Séance prévue aujourd'hui : la faire, ou dire simplement qu'on ne la fera pas. Avant le 23/12/2026, une séance
  * sautée ne se distinguait pas d'une séance oubliée, et la carte proposait de recommencer une séance déjà faite.
  */
-export function SeanceDuJour({ carte, token, onCommencer, onVoir, onNonFaite }: {
+export function SeanceDuJour({ carte, token, plusTard, montrerProgramme, onCommencer, onNonFaite }: {
   carte: CarteDuJour<ProgrammeSeanceV2 & { progId: string; progNom: string }>;
   token: string;
   onCommencer: (passage: number) => void;
-  onVoir: () => void;
-  onNonFaite: () => void;
+  /** Deuxième fois de la journée, la première n'étant pas faite : une ligne suffit. */
+  plusTard: boolean;
+  /** Nom du programme : utile seulement quand il y en a plusieurs. */
+  montrerProgramme: boolean;
+  onNonFaite: (raison: RaisonSeance) => void;
 }) {
   const { seance, passage, prevues, etat, refaire, nbFaites } = carte;
+  const [liste, setListe] = useState(false);
   const [demande, setDemande] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -38,18 +44,22 @@ export function SeanceDuJour({ carte, token, onCommencer, onVoir, onNonFaite }: 
     if (!r.ok) { setErreur(r.error ?? 'L’enregistrement a échoué. Vérifiez votre connexion et réessayez.'); return; }
     setDouleur(raison === 'douleur');
     setDemande(false);
-    onNonFaite();
+    onNonFaite(raison);
   }
 
   const n = seance.exercices.length;
+  if (plusTard) {
+    return (
+      <div style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 18, padding: '12px 16px', fontSize: 15, color: C.muted }}>
+        <strong style={{ color: C.dark }}>{seance.nom}</strong> · à refaire plus tard dans la journée ({passage}e fois sur {prevues})
+      </div>
+    );
+  }
   return (
-    <div style={{ background: 'white', border: '2px solid rgba(43,191,191,0.35)', borderRadius: 18, padding: '18px 16px', marginBottom: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-        <span style={{ fontSize: 22 }}>🏋️</span>
-        <div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: C.dark }}>{seance.nom} · {seance.progNom}</div>
-          <div style={{ fontSize: 13, color: '#4A6080', marginTop: 2 }}>{prevues > 1 && `${passage} sur ${prevues} aujourd’hui · `}{n} exercice{n > 1 ? 's' : ''} · ~{n * 5} min</div>
-        </div>
+    <div style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 18, padding: 16 }}>
+      <div style={{ marginBottom: 14 }}>
+        <h3 style={{ fontSize: 18, fontWeight: 800, color: C.dark, margin: 0 }}>{seance.nom}</h3>
+        <div style={{ fontSize: 14, color: C.muted, marginTop: 3 }}>{prevues > 1 && `${passage === 1 ? '1re' : `${passage}e`} fois sur ${prevues} · `}{n} exercice{n > 1 ? 's' : ''} · environ {n * 5} min{montrerProgramme && ` · ${seance.progNom}`}</div>
       </div>
 
       {etat === 'faite' && (
@@ -81,21 +91,22 @@ export function SeanceDuJour({ carte, token, onCommencer, onVoir, onNonFaite }: 
         <>
           {etat !== 'faite' && (
             <button onClick={() => onCommencer(passage)}
-              style={{ width: '100%', padding: '16px', background: C.teal, color: 'white', border: 'none', borderRadius: 14, fontSize: 15, fontWeight: 800, cursor: 'pointer', marginBottom: 10 }}>
-              {etat === 'non_realisee' ? 'La faire finalement' : '▶️ COMMENCER LA SÉANCE'}
+              style={{ width: '100%', minHeight: 56, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: C.action, color: 'white', border: 'none', borderRadius: 14, fontSize: 17, fontWeight: 800, cursor: 'pointer', marginBottom: 6, fontFamily: 'inherit' }}>
+              <Play aria-hidden size={20} fill="currentColor" /> {etat === 'non_realisee' ? 'La faire finalement' : 'Commencer la séance'}
             </button>
           )}
           {/* Refaire est un choix, pas une invitation : bouton discret (Pierre, 24/12/2026). */}
           {refaire !== null && (
             <button onClick={() => onCommencer(refaire)}
-              style={{ width: '100%', minHeight: 48, marginBottom: 8, background: 'white', border: `1.5px solid ${C.teal}`, borderRadius: 12, fontSize: 15, fontWeight: 700, color: C.dark, cursor: 'pointer' }}>
+              style={{ width: '100%', minHeight: 48, marginBottom: 8, background: 'white', border: `1.5px solid ${C.action}`, borderRadius: 12, fontSize: 15, fontWeight: 700, color: C.dark, cursor: 'pointer' }}>
               Refaire cette séance
             </button>
           )}
-          <button onClick={onVoir}
-            style={{ width: '100%', minHeight: 44, background: 'none', border: `1px solid ${C.border}`, borderRadius: 12, fontSize: 15, color: '#4A6080', cursor: 'pointer' }}>
-            Voir les exercices
+          <button onClick={() => setListe(l => !l)} aria-expanded={liste}
+            style={{ width: '100%', minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, background: 'none', border: 'none', fontSize: 15, fontWeight: 700, color: C.action, cursor: 'pointer', fontFamily: 'inherit' }}>
+            {liste ? 'Masquer les exercices' : 'Voir les exercices'} <ChevronDown aria-hidden size={18} style={{ transform: liste ? 'rotate(180deg)' : undefined }} />
           </button>
+          {liste && <ListeExercices exercices={seance.exercices} />}
           {etat === null && <button onClick={() => setDemande(true)} style={BOUTON_DISCRET}>Je ne la ferai pas aujourd’hui</button>}
         </>
       )}

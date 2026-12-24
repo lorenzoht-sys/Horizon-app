@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cartesDuJour, etatsDuJour } from './seancesDuJour';
+import { cartesDuJour, etatsDuJour, passageSuivant } from './seancesDuJour';
 
 const A = { id: 'a' }, B = { id: 'b' };
 const resume = (prevues: { id: string }[], etats: Parameters<typeof cartesDuJour>[1]) =>
@@ -24,5 +24,14 @@ describe('séances du jour', () => {
   it('pas faite : rien à refaire ; borne de la base', () => {
     expect(resume([A], { 'a:1': 'non_realisee' })).toEqual([['a', 1, 'non_realisee', null, 0]]);
     expect(resume([A], Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`a:${i + 1}`, 'faite' as const])))[0][3]).toBeNull();
+  });
+});
+
+describe('passageSuivant', () => {
+  it('le premier passage pas encore fait ; une séance notée « pas faite » se reprend', () => {
+    expect(passageSuivant('a', {})).toBe(1);
+    expect(passageSuivant('a', { 'a:1': 'faite', 'b:2': 'faite' })).toBe(2);
+    expect(passageSuivant('a', { 'a:1': 'non_realisee' })).toBe(1);
+    expect(passageSuivant('a', Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`a:${i + 1}`, 'faite' as const])))).toBeNull();
   });
 });

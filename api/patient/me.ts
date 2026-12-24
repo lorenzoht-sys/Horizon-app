@@ -297,7 +297,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     .select('id, programme_id, seance_id, date_seance, passage, statut, commentaire_patient, duree_minutes')
     .eq('participant_id', participantId)
     .order('date_seance', { ascending: false })
-    .limit(15);
+    .limit(40);   // une semaine complète, même avec plusieurs séances par jour
 
   const seancesPatient = spRes.data ?? [];
   let exercicesRealises: { seance_patient_id: string | null; realise: boolean | null }[] = [];
@@ -311,7 +311,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   }
 
   // Décompte total des séances autonomes validées par programme (non limité
-  // à 15, contrairement à l'historique ci-dessus) — alimente la progression
+  // à 40, contrairement à l'historique ci-dessus) — alimente la progression
   // "X / objectif" affichée au patient, distincte des séances ENCADRÉES.
   const allSpRes = await supabase
     .from('seances_patient')

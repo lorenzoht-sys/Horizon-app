@@ -66,13 +66,19 @@ export interface ExerciceLibreValidationRecord {
 // valeurs par defaut du module partage (un titre professionnel, notamment)
 // affirmeraient ici quelque chose qu'on ne sait pas : mieux vaut le repli
 // explicite « votre enseignant APA » que l'identite supposee d'un praticien.
-export function loadPraticien() {
-  try {
-    const s = JSON.parse(localStorage.getItem('settings_praticien') ?? '{}');
-    const nom = [s.prenom, s.nom].filter(Boolean).join(' ') || 'votre enseignant APA';
-    const societe = s.societe || '';
-    return { nom, societe };
-  } catch { return { nom: 'votre enseignant APA', societe: '' }; }
+//
+// Le prénom, lui, vient du serveur (praticienPrenom). Avant le 24/12/2026 il n'était pas repris ici, et l'écran
+// affichait « Partagé par votre », premier mot de « votre enseignant APA ».
+export function loadPraticien(prenomServeur?: string | null) {
+  const INCONNU = 'votre enseignant APA';
+  let s: { prenom?: string; nom?: string; societe?: string } = {};
+  try { s = JSON.parse(localStorage.getItem('settings_praticien') ?? '{}') ?? {}; } catch { /* réglages illisibles : repli */ }
+  const prenom = prenomServeur?.trim() || s.prenom?.trim() || '';
+  return {
+    nom: [prenom, s.nom].filter(Boolean).join(' ') || INCONNU,
+    prenom: prenom || INCONNU,
+    societe: s.societe || '',
+  };
 }
 
 // ── Couleurs ──────────────────────────────────────────────────────────────────
@@ -80,9 +86,11 @@ export function loadPraticien() {
 export const C = {
   dark:    'var(--color-ink)',
   teal:    'var(--color-teal)',
+  /** Boutons et textes verts sur fond clair : le vert du logo n'y est pas assez lisible (2,5:1, minimum 4,5:1). */
+  action:  'var(--vert-action)',
   bg:      'var(--color-bg)',
   border:  '#E0EEEE',
-  muted:   '#8FA8A8',
+  muted:   'var(--encre-2)',
   text:    '#1A3A3A',
   white:   'white',
   green:   '#16A34A',

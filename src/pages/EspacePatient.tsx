@@ -1,5 +1,6 @@
 import { dePrenom } from '../lib/elision';
 import { useState, useEffect } from 'react';
+import { Dumbbell, FileText, Home, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useParams, useSearchParams, Navigate } from 'react-router-dom';
 import type { Participant, Seance, Bilan, ProgrammeV2, ProgrammeSeanceV2, JourProgramme } from '../types';
 import { dbToParticipant, dbToBilan, dbToSeance } from '../lib/mappers';
@@ -12,14 +13,19 @@ import { EcranAccueil } from './espace-patient/EcranAccueil';
 import { EcranActivites } from './espace-patient/EcranActivites';
 import { EcranDocuments } from './espace-patient/EcranDocuments';
 import { EcranProgramme } from './espace-patient/EcranProgramme';
-import { EcranProgres } from './espace-patient/EcranProgres';
+import { EcranProgres, VotreSuivi } from './espace-patient/EcranProgres';
+import { CarteMesCours } from './espace-patient/CartesCours';
+import { DernieresSeances } from './espace-patient/DernieresSeances';
+import { ModeSeance, type SeanceActive } from './espace-patient/ModeSeance';
+import { etatsDuJour } from '../lib/seancesDuJour';
+import { dateCivileParis } from '../lib/tarifsContrats';
 import { C, type ExerciceLibreActifRecord, type ExerciceLibreValidationRecord, type SeancePatientRecord, type Tab, type TestEtalonResultatRecord } from './espace-patient/communs';
 
-const TABS_CONFIG: { id: Tab; emoji: string; label: string }[] = [
-  { id: 'accueil',    emoji: '🏠', label: 'Accueil' },
-  { id: 'progres',   emoji: '📊', label: 'Progrès' },
-  { id: 'programme', emoji: '🏋️', label: 'Programme & Activités' },
-  { id: 'documents', emoji: '📋', label: 'Documents' },
+const TABS_CONFIG: { id: Tab; Icone: LucideIcon; label: string }[] = [
+  { id: 'accueil',   Icone: Home,       label: 'Accueil' },
+  { id: 'programme', Icone: Dumbbell,   label: 'Programme' },
+  { id: 'progres',   Icone: TrendingUp, label: 'Progrès' },
+  { id: 'documents', Icone: FileText,   label: 'Documents' },
 ];
 
 // ── Page principale ───────────────────────────────────────────────────────────
@@ -72,6 +78,15 @@ export default function EspacePatient() {
   const [exercicesLibresActifs, setExercicesLibresActifs] = useState<ExerciceLibreActifRecord[]>([]);
   const [exercicesLibresValidations, setExercicesLibresValidations] = useState<ExerciceLibreValidationRecord[]>([]);
   const [tab, setTab]                   = useState<Tab>('accueil');
+  const [seanceOuverte, setSeanceOuverte] = useState<SeanceActive | null>(null);
+  // Une séance enregistrée rejoint l'historique tout de suite : accueil, semaine et progrès disent la même chose.
+  function noterSeance(s: Omit<SeanceActive, 'progNom'>, r: Pick<SeancePatientRecord, 'id' | 'dateSeance' | 'statut' | 'commentairePatient' | 'nbRealises' | 'nbTotal'>) {
+    setSeancesPatient(prev => [
+      { ...r, programmeId: s.progId, seanceId: s.seance.id, passage: s.passage, dureeMinutes: null },
+      ...prev.filter(p => !(p.seanceId === s.seance.id && p.dateSeance.slice(0, 10) === r.dateSeance && (p.passage ?? 1) === s.passage)),
+    ]);
+    if (r.statut !== 'non_realisee') setSeancesAutonomesCount(prev => ({ ...prev, [s.progId]: (prev[s.progId] ?? 0) + 1 }));
+  }
 
   useEffect(() => {
     if (!id) { setAccessDenied(true); setLoading(false); return; }
@@ -281,6 +296,25 @@ export default function EspacePatient() {
 
   if (!participant || !token) return <Navigate to="/patient" replace />;
 
+  const programmesVisibles = participant.visibiliteBeneficiaire?.programme !== false ? programmesV2.filter(p => p.actif) : [];
+  // Même jour que celui envoyé à l'enregistrement (heure de Paris).
+  const etats = etatsDuJour(seancesPatient, dateCivileParis(new Date()));
+
+  if (seanceOuverte) {
+    return (
+      <ModeSeance
+        seanceActive={seanceOuverte}
+        token={token}
+        objectifSeancesAutonomes={programmesV2.find(p => p.id === seanceOuverte.progId)?.objectifSeancesAutonomes}
+        seancesAutonomesRealisees={seancesAutonomesCount[seanceOuverte.progId] ?? 0}
+        onTermine={r => {
+          if (r) noterSeance(seanceOuverte, { ...r, commentairePatient: r.commentaire });
+          setSeanceOuverte(null);
+        }}
+      />
+    );
+  }
+
   return (
     <div style={{
       maxWidth: 600, margin: '0 auto',
@@ -288,7 +322,7 @@ export default function EspacePatient() {
       background: C.bg,
       fontFamily: "var(--font-sans)",
       fontSize: 14,
-      paddingBottom: 72, // espace pour la nav bas
+      paddingBottom: 'calc(84px + env(safe-area-inset-bottom))', // espace pour la nav bas
     }}>
 
       {/* HEADER COMPACT */}
@@ -308,7 +342,7 @@ export default function EspacePatient() {
           <div style={{ fontSize: 15, fontWeight: 800, color: 'white', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {participant.prenom} {participant.nom}
           </div>
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 1 }}>
+          <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', marginTop: 1 }}>
             Espace personnel · Horizon
           </div>
         </div>
@@ -339,18 +373,27 @@ export default function EspacePatient() {
             onAnnonce={majAnnonce}
             onSignalementAbsence={majSignalementAbsence}
             bilans={bilans}
-            programmesV2={programmesV2}
+            programmes={programmesVisibles}
+            historique={seancesPatient}
+            etats={etats}
             token={token}
+            onCommencer={setSeanceOuverte}
+            onNonFaite={s => noterSeance(s, { id: `${s.seance.id}-${s.passage}`, dateSeance: dateCivileParis(new Date()), statut: 'non_realisee', commentairePatient: null, nbRealises: 0, nbTotal: 0 })}
           />
         )}
-        {tab === 'progres' && <EcranProgres participant={participant} bilans={bilans} />}
+        {tab === 'progres' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <EcranProgres participant={participant} bilans={bilans} />
+            <DernieresSeances historique={seancesPatient} programmes={programmesV2} />
+            {/* Cours collectifs passés : présence, effort perçu, bien-être */}
+            <CarteMesCours cours={coursCollectifs} />
+            <VotreSuivi seances={seances} bilans={bilans} />
+          </div>
+        )}
         {tab === 'programme' && (
           <>
-            <EcranProgramme participant={participant} programmesV2={programmesV2} historiqueSeances={seancesPatient} seancesAutonomesCount={seancesAutonomesCount} token={token} />
-            <div style={{ marginTop: 28 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12 }}>
-                Activités complémentaires
-              </div>
+            <EcranProgramme participant={participant} programmes={programmesVisibles} etats={etats} seancesAutonomesCount={seancesAutonomesCount} praticienPrenom={praticienPrenom} onCommencer={setSeanceOuverte} />
+            <div style={{ marginTop: 20 }}>
               <EcranActivites
                 token={token}
                 testsActifs={testsEtalonsActifs}
@@ -366,14 +409,14 @@ export default function EspacePatient() {
           </>
         )}
         {tab === 'documents' && (
-          <EcranDocuments bilans={bilans} participant={participant} programmes={programmesV2.filter(p => p.actif)} documentsPatient={documentsPatient} factures={factures} token={token} />
+          <EcranDocuments bilans={bilans} participant={participant} programmes={programmesV2.filter(p => p.actif)} documentsPatient={documentsPatient} factures={factures} token={token} praticienPrenom={praticienPrenom} />
         )}
       </div>
 
       {/* NAVIGATION BAS DE PAGE */}
       <nav style={{
         position: 'fixed',
-        bottom: 0, left: '50%',
+        bottom: 0, left: '50%', paddingBottom: 'env(safe-area-inset-bottom)',
         transform: 'translateX(-50%)',
         width: '100%', maxWidth: 600,
         background: 'white',
@@ -393,23 +436,23 @@ export default function EspacePatient() {
         }).map(t => (
           <button
             key={t.id}
-            onClick={() => setTab(t.id)}
+            onClick={() => { setTab(t.id); window.scrollTo(0, 0); }}
+            aria-current={tab === t.id ? 'page' : undefined}
             style={{
               flex: 1,
               padding: '10px 4px 12px',
               background: 'none', border: 'none',
-              borderTop: tab === t.id ? `2px solid ${C.teal}` : '2px solid transparent',
+              borderTop: tab === t.id ? `3px solid ${C.action}` : '3px solid transparent',
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
               cursor: 'pointer',
               transition: 'border-color 0.15s',
               minHeight: 60,
             }}
           >
-            <span style={{ fontSize: 20 }}>{t.emoji}</span>
+            <t.Icone aria-hidden size={24} strokeWidth={tab === t.id ? 2.4 : 1.8} color={tab === t.id ? 'var(--vert-action)' : 'var(--encre-2)'} />
             <span style={{
-              fontSize: 10, fontWeight: tab === t.id ? 700 : 500,
-              color: tab === t.id ? C.teal : C.muted,
-              letterSpacing: '0.01em',
+              fontSize: 13, fontWeight: tab === t.id ? 700 : 500,
+              color: tab === t.id ? C.action : C.muted,
             }}>
               {t.label}
             </span>

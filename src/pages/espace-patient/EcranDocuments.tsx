@@ -28,7 +28,7 @@ function SectionFactures({ factures, token, avecMarge }: { factures: FacturePati
   }
   return (
     <>
-      <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', paddingLeft: 2, marginTop: avecMarge ? 8 : 0 }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', paddingLeft: 2, marginTop: avecMarge ? 8 : 0 }}>
         Vos factures ({factures.length})
       </div>
       {trierFacturesPatient(factures).map(f => {
@@ -43,10 +43,10 @@ function SectionFactures({ factures, token, avecMarge }: { factures: FacturePati
               <div style={{ fontSize: 14, fontWeight: 700, color: C.dark }}>
                 🧾 {f.type === 'avoir' ? 'Avoir' : 'Facture'} · {fmtMoisAnnee(f.periode)}
               </div>
-              <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
+              <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
                 N° {f.numero} · {fmtCourt(f.dateEmission)} · {fmtEuro(f.total)}
               </div>
-              <span style={{ display: 'inline-block', marginTop: 6, fontSize: 10, fontWeight: 700, color: couleur, background: `${couleur}1A`, padding: '3px 8px', borderRadius: 20 }}>
+              <span style={{ display: 'inline-block', marginTop: 6, fontSize: 13, fontWeight: 700, color: couleur, background: `${couleur}1A`, padding: '3px 8px', borderRadius: 20 }}>
                 {etat.libelle}
               </span>
             </div>
@@ -56,7 +56,7 @@ function SectionFactures({ factures, token, avecMarge }: { factures: FacturePati
                 onClick={() => void ouvrir(f)}
                 disabled={enCours === f.id}
                 style={{
-                  flexShrink: 0, background: 'var(--color-teal)', color: 'white', border: 'none', borderRadius: 12,
+                  flexShrink: 0, background: C.action, color: 'white', border: 'none', borderRadius: 12,
                   padding: '9px 14px', fontSize: 13, fontWeight: 600, cursor: enCours === f.id ? 'not-allowed' : 'pointer',
                   opacity: enCours === f.id ? 0.6 : 1,
                 }}
@@ -64,7 +64,7 @@ function SectionFactures({ factures, token, avecMarge }: { factures: FacturePati
                 {enCours === f.id ? '…' : 'PDF'}
               </button>
             ) : (
-              <span style={{ flexShrink: 0, fontSize: 11, color: C.muted }}>PDF en préparation</span>
+              <span style={{ flexShrink: 0, fontSize: 13, color: C.muted }}>PDF en préparation</span>
             )}
           </div>
         );
@@ -73,18 +73,19 @@ function SectionFactures({ factures, token, avecMarge }: { factures: FacturePati
   );
 }
 
-export function EcranDocuments({ bilans, participant, programmes, documentsPatient, factures, token }: {
+export function EcranDocuments({ bilans, participant, programmes, documentsPatient, factures, token, praticienPrenom }: {
   bilans: Bilan[];
   participant: Participant;
   programmes: ProgrammeV2[];
   documentsPatient: { id: string; titre: string; contenu: string; date_creation: string }[];
   factures: FacturePatient[];
   token: string;
+  praticienPrenom: string | null;
 }) {
   const navigate = useNavigate();
   const [genPDF, setGenPDF] = useState(false);
   const [documentsDeplies, setDocumentsDeplies] = useState<Set<string>>(new Set());
-  const praticien = loadPraticien();
+  const praticien = loadPraticien(praticienPrenom);
   const sortedBilans = [...bilans].sort((a, b) => b.date.localeCompare(a.date));
   const carteSanteAutorisee = participant.visibiliteBeneficiaire?.carteSante !== false;
   const hasContent = documentsPatient.length > 0 || factures.length > 0 || sortedBilans.length > 0 || carteSanteAutorisee;
@@ -131,7 +132,7 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
               <div style={{ fontSize: 15, fontWeight: 700, color: C.dark, marginBottom: 2 }}>
                 📄 Ma carte de santé
               </div>
-              <div style={{ fontSize: 12, color: C.muted }}>
+              <div style={{ fontSize: 13, color: C.muted }}>
                 Identité · bilans · profil de santé — à partager avec un médecin
               </div>
             </div>
@@ -139,7 +140,7 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
               onClick={handleExportCarteSante}
               disabled={genPDF}
               style={{
-                background: 'var(--color-teal)', color: 'white',
+                background: C.action, color: 'white',
                 border: 'none', borderRadius: 12, padding: '9px 16px',
                 fontSize: 13, fontWeight: 600, cursor: genPDF ? 'not-allowed' : 'pointer',
                 opacity: genPDF ? 0.6 : 1,
@@ -154,8 +155,8 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
       {/* Documents partagés explicitement par le praticien */}
       {documentsPatient.length > 0 && (
         <>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', paddingLeft: 2 }}>
-            Partagé par {praticien.nom.split(' ')[0]} ({documentsPatient.length})
+          <div style={{ fontSize: 13, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', paddingLeft: 2 }}>
+            Partagé par {praticien.prenom} ({documentsPatient.length})
           </div>
           {documentsPatient.map(doc => {
             const deplie = documentsDeplies.has(doc.id);
@@ -170,11 +171,11 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
                     <div style={{ fontSize: 15, fontWeight: 700, color: C.dark }}>
                       📝 {doc.titre}
                     </div>
-                    <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
-                      {fmtCourt(doc.date_creation?.slice(0, 10) ?? '')} · {praticien.nom.split(' ')[0]}
+                    <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
+                      {fmtCourt(doc.date_creation?.slice(0, 10) ?? '')} · {praticien.prenom}
                     </div>
                   </div>
-                  <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(43,191,191,0.1)', color: C.teal, padding: '3px 8px', borderRadius: 20 }}>
+                  <span style={{ fontSize: 13, fontWeight: 700, background: 'rgba(43,191,191,0.1)', color: C.action, padding: '3px 8px', borderRadius: 20 }}>
                     Partagé
                   </span>
                 </div>
@@ -200,7 +201,7 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
                     })}
                     style={{
                       marginTop: 6, background: 'none', border: 'none', padding: 0,
-                      fontSize: 12, fontWeight: 700, color: C.teal, cursor: 'pointer',
+                      fontSize: 13, fontWeight: 700, color: C.action, cursor: 'pointer',
                     }}
                   >
                     {deplie ? 'Voir moins ▲' : 'Voir plus ▾'}
@@ -218,7 +219,7 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
       {/* Bilans — résumé en langage patient */}
       {sortedBilans.length > 0 && (
         <>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', paddingLeft: 2, marginTop: documentsPatient.length > 0 || factures.length > 0 ? 8 : 0 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', paddingLeft: 2, marginTop: documentsPatient.length > 0 || factures.length > 0 ? 8 : 0 }}>
             Vos bilans ({sortedBilans.length})
           </div>
           {sortedBilans.map((bilan, i) => {
@@ -233,12 +234,12 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
                     <div style={{ fontSize: 15, fontWeight: 700, color: C.dark }}>
                       📊 {isInitial ? 'Bilan initial' : `Bilan de suivi n°${sortedBilans.length - i}`}
                     </div>
-                    <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
-                      {fmtCourt(bilan.date)} · Évaluation par {praticien.nom.split(' ')[0]}
+                    <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
+                      {fmtCourt(bilan.date)} · Évaluation par {praticien.prenom}
                     </div>
                   </div>
                   {i === 0 && (
-                    <span style={{ fontSize: 10, fontWeight: 700, background: '#E8F8F8', color: C.teal, padding: '3px 8px', borderRadius: 20 }}>
+                    <span style={{ fontSize: 13, fontWeight: 700, background: '#E8F8F8', color: C.action, padding: '3px 8px', borderRadius: 20 }}>
                       Le plus récent
                     </span>
                   )}
@@ -252,7 +253,7 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
                     resultatTm6(bilan.tm6).valeur != null && `Endurance : ${resultatTm6(bilan.tm6).texte}`,
                   ].filter(Boolean).map((line, j) => (
                     <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ color: C.teal }}>·</span> {String(line)}
+                      <span style={{ color: C.action }}>·</span> {String(line)}
                     </div>
                   ))}
                 </div>
@@ -274,7 +275,7 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
             Pas encore de documents
           </div>
           <div style={{ fontSize: 14, color: C.muted, lineHeight: 1.6 }}>
-            Les documents que {praticien.nom.split(' ')[0]} partage avec vous<br />apparaîtront ici.
+            Les documents que {praticien.prenom} partage avec vous<br />apparaîtront ici.
           </div>
         </div>
       )}

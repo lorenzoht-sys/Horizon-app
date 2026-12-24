@@ -39,15 +39,7 @@ export function EcranActivites({
   }
 
   if (testsActifsCatalog.length === 0 && exercicesActifs.length === 0) {
-    return (
-      <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-        <div style={{ fontSize: 48, marginBottom: 16 }}>🎯</div>
-        <div style={{ fontSize: 16, fontWeight: 700, color: C.dark, marginBottom: 8 }}>Aucune activité complémentaire</div>
-        <div style={{ fontSize: 14, color: C.muted, lineHeight: 1.7 }}>
-          Si votre praticien active un test ou un exercice<br />complémentaire, il apparaîtra ici.
-        </div>
-      </div>
-    );
+    return null;   // rien d'activé : rien à dire (24/12/2026, un grand encart vide occupait la moitié de la page)
   }
 
   if (testEnCours) {
@@ -69,8 +61,8 @@ export function EcranActivites({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       {testsActifsCatalog.length > 0 && (
         <div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
-            Tests étalons
+          <div style={{ fontSize: 13, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
+            Mes petits tests
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {testsActifsCatalog.map(test => {
@@ -79,12 +71,12 @@ export function EcranActivites({
               return (
                 <div key={test.id} style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 16, padding: '14px 16px' }}>
                   <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 2 }}>{test.nom}</div>
-                  <div style={{ fontSize: 12, color: C.muted, marginBottom: 10 }}>
+                  <div style={{ fontSize: 13, color: C.muted, marginBottom: 10 }}>
                     {dernier ? `Dernier résultat : ${dernier.valeur} ${test.unite} (${fmtCourt(dernier.dateTest)})` : 'Aucun résultat encore'}
                   </div>
                   <button
                     onClick={() => setTestEnCours(test.id)}
-                    style={{ width: '100%', padding: '11px', background: C.teal, color: 'white', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
+                    style={{ width: '100%', padding: '11px', background: C.action, color: 'white', border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
                   >
                     ▶ Faire ce test
                   </button>
@@ -97,8 +89,8 @@ export function EcranActivites({
 
       {exercicesActifs.length > 0 && (
         <div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
-            Activités complémentaires
+          <div style={{ fontSize: 13, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
+            Mes activités en plus
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {exercicesActifs.map(ex => {
@@ -108,14 +100,14 @@ export function EcranActivites({
                 <div key={ex.id} style={{ background: 'white', border: `1px solid ${fait ? 'rgba(43,191,191,0.35)' : C.border}`, borderRadius: 16, padding: '14px 16px' }}>
                   <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 2 }}>{ex.nom}</div>
                   {ex.description && (
-                    <div style={{ fontSize: 12, color: C.muted, marginBottom: 10, lineHeight: 1.5 }}>{ex.description}</div>
+                    <div style={{ fontSize: 13, color: C.muted, marginBottom: 10, lineHeight: 1.5 }}>{ex.description}</div>
                   )}
                   <button
                     onClick={() => marquerFait(ex, !fait)}
                     disabled={marquageEnCours === ex.exerciceId}
                     style={{
                       width: '100%', padding: '11px',
-                      background: fait ? '#DCFCE7' : C.teal,
+                      background: fait ? '#DCFCE7' : C.action,
                       color: fait ? '#166534' : 'white',
                       border: 'none', borderRadius: 12, fontSize: 14, fontWeight: 700,
                       cursor: marquageEnCours === ex.exerciceId ? 'not-allowed' : 'pointer',
@@ -196,7 +188,7 @@ function TestEtalonModal({ token, test, dernierResultat, onAnnuler, onEnregistre
               La dernière fois : <strong style={{ color: C.dark }}>{dernierResultat.valeur} {test.unite}</strong>
             </div>
           )}
-          <button onClick={() => setEtape('chrono')} style={{ width: '100%', padding: '18px', background: C.teal, color: 'white', border: 'none', borderRadius: 16, fontSize: 16, fontWeight: 800, cursor: 'pointer', marginBottom: 12 }}>
+          <button onClick={() => setEtape('chrono')} style={{ width: '100%', padding: '18px', background: C.action, color: 'white', border: 'none', borderRadius: 16, fontSize: 16, fontWeight: 800, cursor: 'pointer', marginBottom: 12 }}>
             ▶ Démarrer
           </button>
           <button onClick={onAnnuler} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: C.muted, padding: 8 }}>
@@ -244,7 +236,7 @@ function TestEtalonModal({ token, test, dernierResultat, onAnnuler, onEnregistre
               😕 {erreur}
             </div>
           )}
-          <button onClick={valider} disabled={saving} style={{ width: '100%', padding: '18px', background: saving ? C.muted : C.teal, color: 'white', border: 'none', borderRadius: 16, fontSize: 16, fontWeight: 800, cursor: saving ? 'not-allowed' : 'pointer', marginBottom: 12 }}>
+          <button onClick={valider} disabled={saving} style={{ width: '100%', padding: '18px', background: saving ? C.muted : C.action, color: 'white', border: 'none', borderRadius: 16, fontSize: 16, fontWeight: 800, cursor: saving ? 'not-allowed' : 'pointer', marginBottom: 12 }}>
             {saving ? 'Enregistrement…' : '💾 Valider'}
           </button>
           <button onClick={onAnnuler} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: C.muted, padding: 8 }}>

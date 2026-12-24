@@ -17,6 +17,12 @@ export function etatsDuJour(historique: readonly { seanceId: string; dateSeance:
     .map(h => [clePassage(h.seanceId, h.passage ?? 1), h.statut === 'non_realisee' ? 'non_realisee' : 'faite']));
 }
 
+/** Passage à envoyer pour faire cette séance maintenant : le premier qui n'est pas déjà fait. null au-delà du maximum. */
+export function passageSuivant(seanceId: string, etats: EtatsDuJour): number | null {
+  for (let p = 1; p <= PASSAGES_MAX; p++) if (etats[clePassage(seanceId, p)] !== 'faite') return p;
+  return null;
+}
+
 export interface CarteDuJour<S> {
   seance: S;
   passage: number;
