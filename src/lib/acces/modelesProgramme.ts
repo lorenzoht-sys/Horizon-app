@@ -6,7 +6,8 @@
 // vérifier les erreurs : une coupure en cours de route laissait un modèle vidé, et l'écran annonçait quand
 // même « Modèle mis à jour ! ». Création et modification passent désormais par la fonction SQL
 // enregistrer_modele (migration 20261216100000), en une transaction : tout est écrit, ou rien.
-import type { JourProgramme, TypeProgramme } from '../../types';
+import type { TypeProgramme } from '../../types';
+import type { PlanningSemaine } from '../planningSemaine';
 
 export interface ModeleAEnregistrer {
   nom: string;
@@ -27,9 +28,13 @@ export interface ModeleAEnregistrer {
       series?: number;
       repetitions?: number;
       dureeSecondes?: number;
+      charge?: string;
+      recuperationSecondes?: number;
+      exerciceId?: string;
+      niveau?: '1' | '2' | '3';
     }>;
   }>;
-  planning: Partial<Record<JourProgramme, string | null>>;
+  planning: PlanningSemaine;
 }
 
 // Sous-ensemble du client Supabase utilisé ici (le client réel est relayé dans useProgrammesModeles.ts).
@@ -58,6 +63,10 @@ function contenuModelePourLaBase(data: ModeleAEnregistrer) {
         series: ex.series ?? null,
         repetitions: ex.repetitions ?? null,
         duree_secondes: ex.dureeSecondes ?? null,
+        charge: ex.charge ?? null,
+        recuperation_secondes: ex.recuperationSecondes ?? null,
+        bibliotheque_id: ex.exerciceId ?? null,
+        niveau: ex.niveau ?? null,
       })),
     })),
     planning: data.planning,

@@ -1,6 +1,7 @@
 // Calculs de la fiche bénéficiaire (ParticipantProfile.tsx), sortis de la page
 // lors de son découpage (lots Q-11 / Q-71, 2026-12) pour être testés sans
 // rendu. Les règles sont reprises telles quelles : toute évolution se fait ici.
+import { reglagesExercice } from './reglagesExercice';
 import type { JourProgramme, Participant, ProgrammeV2, Seance } from '../types';
 import { JOURS_PROGRAMME } from '../types';
 
@@ -71,7 +72,7 @@ export function formatDateLongue(date: string): string {
 
 interface ExerciceAffiche {
   id: string; nom: string; series?: number; repetitions?: number;
-  dureeSecondes?: number; notes?: string; seanceNom?: string;
+  dureeSecondes?: number; charge?: string; recuperationSecondes?: number; notes?: string; seanceNom?: string;
 }
 
 /**
@@ -102,6 +103,8 @@ export function exercicesAffichesProgramme(programme: ProgrammeV2): ExerciceAffi
         series: e.series,
         repetitions: e.repetitions,
         dureeSecondes: e.dureeSecondes,
+        charge: e.charge,
+        recuperationSecondes: e.recuperationSecondes,
         notes: e.description || e.conseilSecurite || undefined,
         // Affiché seulement s'il y a plusieurs séances (« Séance A », « Séance B »).
         seanceNom: programme.seances.length > 1 ? s.nom : undefined,
@@ -109,11 +112,12 @@ export function exercicesAffichesProgramme(programme: ProgrammeV2): ExerciceAffi
 }
 
 /** « 3 × 10 », « 3 × 30s » ou « 30s » ; chaîne vide si rien à afficher. */
-export function detailExercice(ex: Pick<ExerciceAffiche, 'series' | 'repetitions' | 'dureeSecondes'>): string {
+export function detailExercice(ex: Pick<ExerciceAffiche, 'series' | 'repetitions' | 'dureeSecondes' | 'charge' | 'recuperationSecondes'>): string {
   return [
     ex.series != null && ex.repetitions != null ? `${ex.series} × ${ex.repetitions}` : null,
     ex.series != null && ex.repetitions == null && ex.dureeSecondes != null ? `${ex.series} × ${ex.dureeSecondes}s` : null,
     ex.series == null && ex.dureeSecondes != null ? `${ex.dureeSecondes}s` : null,
+    ...reglagesExercice(ex),
   ].filter(Boolean).join(' · ');
 }
 

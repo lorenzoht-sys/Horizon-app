@@ -6,6 +6,8 @@ import type { JourProgramme, ProgrammeModele, TypeProgramme } from '../types';
 interface ExerciceStocke {
   id: string; nom: string; categorie: string | null; description: string | null; conseil_securite: string | null;
   series: number | null; repetitions: number | null; duree_secondes: number | null;
+  // Absents des modèles enregistrés avant le 24/12/2026.
+  charge?: string | null; recuperation_secondes?: number | null; bibliotheque_id?: string | null; niveau?: '1' | '2' | '3' | null;
 }
 interface ContenuStocke {
   seances: { id: string; nom: string; description: string | null; exercices: ExerciceStocke[] }[];
@@ -40,9 +42,13 @@ export function rowToProgrammeModele(row: Record<string, unknown>): ProgrammeMod
         series: e.series ?? undefined,
         repetitions: e.repetitions ?? undefined,
         dureeSecondes: e.duree_secondes ?? undefined,
+        charge: e.charge ?? undefined,
+        recuperationSecondes: e.recuperation_secondes ?? undefined,
+        exerciceId: e.bibliotheque_id ?? undefined,
+        niveau: e.niveau ?? undefined,
         ordre: j + 1,
       })),
     })),
-    planning: contenu.planning.map(p => ({ id: `${p.jour}:${p.seance_id}`, modeleId: id, seanceId: p.seance_id, jour: p.jour })),
+    planning: contenu.planning.map((p, i) => ({ id: `${p.jour}:${p.seance_id}:${i}`, modeleId: id, seanceId: p.seance_id, jour: p.jour })),
   };
 }

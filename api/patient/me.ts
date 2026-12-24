@@ -274,8 +274,8 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
 
   if (programmeIds.length > 0) {
     const [seancesV2Res, planningRes] = await Promise.all([
-      supabase.from('programme_seances').select('*').in('programme_id', programmeIds).order('ordre'),
-      supabase.from('programme_planning').select('*').in('programme_id', programmeIds),
+      supabase.from('programme_seances').select('*').in('programme_id', programmeIds).is('retire_le', null).order('ordre'),
+      supabase.from('programme_planning').select('*').in('programme_id', programmeIds).order('ordre'),
     ]);
     programmeSeances = seancesV2Res.data ?? [];
     programmePlanning = planningRes.data ?? [];
@@ -286,6 +286,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
         .from('programme_exercices')
         .select('*')
         .in('seance_id', seanceIds)
+        .is('retire_le', null)
         .order('ordre');
       programmeExercices = exRes.data ?? [];
     }
@@ -293,10 +294,10 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
 
   const spRes = await supabase
     .from('seances_patient')
-    .select('id, programme_id, seance_id, date_seance, statut, commentaire_patient, duree_minutes')
+    .select('id, programme_id, seance_id, date_seance, passage, statut, commentaire_patient, duree_minutes')
     .eq('participant_id', participantId)
     .order('date_seance', { ascending: false })
-    .limit(15);
+    .limit(40);   // une semaine complète, même avec plusieurs séances par jour
 
   const seancesPatient = spRes.data ?? [];
   let exercicesRealises: { seance_patient_id: string | null; realise: boolean | null }[] = [];
@@ -310,15 +311,16 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   }
 
   // Décompte total des séances autonomes validées par programme (non limité
-  // à 15, contrairement à l'historique ci-dessus) — alimente la progression
+  // à 40, contrairement à l'historique ci-dessus) — alimente la progression
   // "X / objectif" affichée au patient, distincte des séances ENCADRÉES.
   const allSpRes = await supabase
     .from('seances_patient')
-    .select('programme_id')
+    .select('programme_id, statut')
     .eq('participant_id', participantId);
 
   const seancesAutonomesCount: Record<string, number> = {};
   for (const row of allSpRes.data ?? []) {
+    if (row.statut === 'non_realisee') continue;   // notée « pas faite » par le bénéficiaire
     const progId = (row as { programme_id: string | null }).programme_id as string;
     seancesAutonomesCount[progId] = (seancesAutonomesCount[progId] ?? 0) + 1;
   }

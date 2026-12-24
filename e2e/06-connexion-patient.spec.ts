@@ -12,7 +12,9 @@ test.describe('Connexion patient', () => {
   test('un patient peut se connecter avec son code et voir son espace', async ({ page }) => {
     await connecterPatient(page);
     await expect(page.getByText(`Bonjour ${env.patientPrenom}`)).toBeVisible();
-    await expect(page.getByText('📊 Dernier bilan')).toBeVisible();
-    await expect(page.getByText('Vos programmes')).toBeVisible();
+    // Accueil refait le 24/12/2026 : la séance du jour d'abord, le suivi dans « Progrès ».
+    await expect(page.getByRole('heading', { name: /^(Ma séance|Mes séances) du jour$/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Progrès', exact: true }).click();
+    await expect(page.getByText('Dernier bilan', { exact: true })).toBeVisible();
   });
 });

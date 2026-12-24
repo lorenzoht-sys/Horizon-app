@@ -1,9 +1,10 @@
-import type { Participant, Bilan } from '../../types';
+import type { Participant, Bilan, Seance } from '../../types';
 import { getTestsAutonomie } from '../../lib/anamnese';
 import { libelleSedentariteBeneficiaire, libelleFatigueBeneficiaire } from '../../lib/formulationBienveillante';
 import { etatSedentarite, etatFatigue, getSedProfil, getFSSProfil } from '../../lib/scoresAutonomie';
 import { etatProgresBeneficiaire } from '../../lib/partageBeneficiaire';
 import { calculerProgressions, type ProgItem } from '../../lib/progressionsBeneficiaire';
+import { TitreSection } from './Elements';
 import { C, fmtCourt, fmtMoisAnnee } from './communs';
 
 // ── ÉCRAN 2 — Mes progrès ─────────────────────────────────────────────────────
@@ -15,13 +16,6 @@ function CarteProgression({ item }: { item: ProgItem }) {
   const improved = delta > 0;
   const stable = Math.abs(delta) < 0.1;
   const regression = delta < -0.1;
-
-  // Barre de progression : représente l'amélioration relative
-  const ref = Math.max(Math.abs(item.val0), 0.1);
-  const rawPct = Math.min(Math.abs(delta) / ref * 100, 100);
-  const barPct = improved ? rawPct : stable ? 50 : rawPct;
-
-  const barColor = improved ? C.green : stable ? C.gray : C.orange;
 
   const deltaAbs = Math.abs(+delta.toFixed(1));
   const message = improved
@@ -48,7 +42,7 @@ function CarteProgression({ item }: { item: ProgItem }) {
           <span style={{ fontSize: 15, fontWeight: 700, color: C.dark }}>{item.label}</span>
         </div>
         <span style={{
-          fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 20,
+          fontSize: 13, fontWeight: 700, padding: '3px 8px', borderRadius: 20,
           background: improved ? '#DCFCE7' : stable ? '#F1F5F9' : '#FEF3C7',
           color: improved ? C.green : stable ? C.gray : C.orange,
         }}>
@@ -60,29 +54,20 @@ function CarteProgression({ item }: { item: ProgItem }) {
         {/* Valeurs */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
           <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 11, color: C.muted, marginBottom: 2 }}>Départ</div>
+            <div style={{ fontSize: 13, color: C.muted, marginBottom: 2 }}>Départ</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: '#94A3B8' }}>{item.val0}{item.unite}</div>
           </div>
           <div style={{ flex: 1, textAlign: 'center', fontSize: 16, color: C.muted }}>→</div>
           <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 11, color: C.muted, marginBottom: 2 }}>Aujourd'hui</div>
+            <div style={{ fontSize: 13, color: C.muted, marginBottom: 2 }}>Aujourd'hui</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: C.dark }}>{item.val1}{item.unite}</div>
           </div>
-        </div>
-        {/* Barre */}
-        <div style={{ height: 8, background: C.bg, borderRadius: 4, overflow: 'hidden', marginBottom: 10 }}>
-          <div style={{
-            height: '100%',
-            width: `${Math.max(barPct, 4)}%`,
-            background: barColor,
-            borderRadius: 4,
-            transition: 'width 0.8s ease',
-          }} />
         </div>
         {/* Message */}
         <div style={{ fontSize: 13, color: improved ? C.green : regression ? C.orange : C.muted }}>
           {message}
         </div>
+        {item.aQuoiCaSert && <div style={{ fontSize: 14, color: C.muted, lineHeight: 1.5, marginTop: 6 }}>{item.aQuoiCaSert}</div>}
       </div>
     </div>
   );
@@ -112,8 +97,8 @@ function LigneQuestionnaireIncomplet({ libelle }: { libelle: string }) {
  *  mais ne veulent pas dire la même chose. */
 function EtatVideProgres({ emoji, titre, texte }: { emoji: string; titre: string; texte: React.ReactNode }) {
   return (
-    <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-      <div style={{ fontSize: 48, marginBottom: 16 }}>{emoji}</div>
+    <div style={{ textAlign: 'center', padding: '24px 16px', background: 'white', border: `1px solid ${C.border}`, borderRadius: 18 }}>
+      <div aria-hidden style={{ fontSize: 32, marginBottom: 8 }}>{emoji}</div>
       <div style={{ fontSize: 16, fontWeight: 700, color: C.dark, marginBottom: 8 }}>
         {titre}
       </div>
@@ -280,7 +265,7 @@ export function EcranProgres({ participant, bilans }: { participant: Participant
             </div>
           )}
           {fssIncomplet && <LigneQuestionnaireIncomplet libelle="Votre fatigue" />}
-          <p style={{ fontSize: 12, color: C.muted, marginTop: 8, lineHeight: 1.5 }}>
+          <p style={{ fontSize: 13, color: C.muted, marginTop: 8, lineHeight: 1.5 }}>
             {sedIncomplet || fssIncomplet
               ? 'Votre praticien complétera ce questionnaire avec vous lors d\'une prochaine séance.'
               : 'Votre praticien adapte vos séances en conséquence.'}
@@ -313,5 +298,26 @@ export function EcranProgres({ participant, bilans }: { participant: Participant
         </div>
       )}
     </div>
+  );
+}
+
+/** Le chemin parcouru, visible même quand aucun résultat de bilan n'est partagé. */
+export function VotreSuivi({ seances, bilans }: { seances: Seance[]; bilans: Bilan[] }) {
+  const dates = bilans.map(b => b.date).sort();
+  const realisees = seances.filter(s => s.statut === 'realisee').length;
+  const lignes = [
+    ...(dates.length > 0 ? [['Suivi depuis', fmtMoisAnnee(dates[0])]] : []),
+    ['Séances avec votre enseignant', String(realisees)],
+    ...(dates.length > 0 ? [['Dernier bilan', fmtCourt(dates[dates.length - 1])]] : []),
+  ];
+  return (
+    <section style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 18, padding: 16 }}>
+      <TitreSection>Mon suivi</TitreSection>
+      {lignes.map(([nom, valeur]) => (
+        <div key={nom} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '5px 0', fontSize: 15 }}>
+          <span style={{ color: C.muted }}>{nom}</span><strong style={{ color: C.dark, textAlign: 'right' }}>{valeur}</strong>
+        </div>
+      ))}
+    </section>
   );
 }

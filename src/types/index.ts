@@ -1100,6 +1100,9 @@ export interface ProgrammeExerciceV2 {
   series?: number;
   repetitions?: number;
   dureeSecondes?: number;
+  /** Texte libre : « 2 kg », « élastique rouge ». */
+  charge?: string;
+  recuperationSecondes?: number;
   ordre: number;
   exerciceId?: string;
   niveau?: '1' | '2' | '3';
@@ -1149,6 +1152,11 @@ interface ModeleExercice {
   series?: number;
   repetitions?: number;
   dureeSecondes?: number;
+  /** Texte libre : « 2 kg », « élastique rouge ». */
+  charge?: string;
+  recuperationSecondes?: number;
+  exerciceId?: string;
+  niveau?: '1' | '2' | '3';
   ordre: number;
 }
 

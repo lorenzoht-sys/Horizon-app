@@ -62,7 +62,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
   { fichier: 'components/participant/ParticipantForm.tsx', categorie: 'a: date écrite en base', occurrences: 2, pourquoi: 'dateCreation (:258) et date du consentement RGPD (:1317)' },
   { fichier: 'components/participant/formulaire/ListesSante.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: "date d'arrêt par défaut (:30)" },
   { fichier: 'components/DicteePostSeance.tsx', categorie: 'a: date écrite en base', occurrences: 3, pourquoi: 'dateSeance et date du jour envoyée à la dictée (:64, :87, :200)' },
-  { fichier: 'pages/espace-patient/ModeSeance.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'séance autonome du patient (:85)' },
   { fichier: 'pages/espace-patient/EcranActivites.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'dateTest saisi par le patient (:175)' },
   { fichier: 'utils/excelImport.ts', categorie: 'a: date écrite en base', occurrences: 2, pourquoi: "dates par défaut de l'import Excel (:165, :300)" },
   { fichier: 'components/bilan/BilanStepper.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'date du bilan par défaut (:27)' },
@@ -72,7 +71,6 @@ const LISTE_BLANCHE: EntreeListeBlanche[] = [
   { fichier: 'pages/ParticipantProfile.tsx', categorie: 'b: affichage ou décision', occurrences: 2, pourquoi: 'contexte des bilans et « today » (:196, :218)' },
   { fichier: 'components/participant/ParticipantCard.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'aujourdhui (:60)' },
   { fichier: 'components/map/MapView.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'bilanAFaire (:58)' },
-  { fichier: 'pages/espace-patient/EcranAccueil.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'PWA patient, today (:43)' },
   { fichier: 'pages/espace-patient/EcranActivites.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'PWA patient, today (:25)' },
   { fichier: 'utils/assistantContexte.ts', categorie: 'b: affichage ou décision', occurrences: 2, pourquoi: 'fenêtre du planning réel (:129-130)' },
   { fichier: 'pages/AssistantPage.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'seuil du planning (:224)' },
@@ -197,7 +195,7 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     expect(aResserrer).toEqual([]);
   });
 
-  it('le total gelé est de 35 occurrences (64 au 2026-12-10)', () => {
+  it('le total gelé est de 33 occurrences (64 au 2026-12-10)', () => {
     // Ce compte ne doit que baisser : le mettre à jour avec la liste blanche.
     // 64 → 56 le 2026-12-14 : le retrait de l'ébauche factures_suivi (#271) a
     // supprimé les 8 occurrences de useFactures, StatsPage et StructureDetail.
@@ -207,6 +205,6 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     // 56 → 47 le 2026-12-20 : dates des contrats et de l'agenda passées par src/lib/dates.ts
     // (horaires, ContratsTab, ContratNouveauPage, agendaCommun, repriseContrat).
     const total = LISTE_BLANCHE.reduce((s, e) => s + e.occurrences, 0);
-    expect(total).toBe(35);
+    expect(total).toBe(33);
   });
 });

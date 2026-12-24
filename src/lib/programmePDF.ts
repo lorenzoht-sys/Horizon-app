@@ -17,6 +17,8 @@ export interface ExercicePourPDF {
   series?: number;
   repetitions?: number;
   dureeSecondes?: number;
+  charge?: string;
+  recuperationSecondes?: number;
   /** Texte affichable (« Niveau 2 : … »). */
   niveauLabel?: string;
   adaptationTexte?: string;
@@ -67,6 +69,8 @@ function resoudreExerciceV2(
     series: ep.series,
     repetitions: ep.repetitions,
     dureeSecondes: ep.dureeSecondes,
+    charge: ep.charge,
+    recuperationSecondes: ep.recuperationSecondes,
     niveauLabel: ep.niveau ? (niveauTexte ? `Niveau ${ep.niveau} : ${niveauTexte}` : `Niveau ${ep.niveau}`) : undefined,
     adaptationTexte: profilHandicap ? ex?.adaptations?.[profilHandicap] : undefined,
     videoYoutubeId: ex?.videoYoutubeId,
@@ -95,6 +99,7 @@ export function normaliserProgrammeV2(
       const joursActifs = programme.planning
         .filter(p => p.seanceId === s.id)
         .map(p => JOUR_NUM[p.jour])
+        .filter((j, i, tous) => tous.indexOf(j) === i)   // prévue deux fois le même jour : le jour une seule fois
         .sort((a, b) => a - b);
       const exercices = [...s.exercices]
         .sort((a, b) => a.ordre - b.ordre)

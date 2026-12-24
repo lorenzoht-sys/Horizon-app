@@ -109,11 +109,12 @@ export default function ExerciceForm({ ex, onChange, onDelete, libExercice }: {
           )}
         </div>
       )}
-      <input
+      <textarea
         value={ex.description}
         onChange={e => onChange({ description: e.target.value })}
         placeholder="Description (comment faire)"
-        style={{ ...inputStyle, marginBottom: 6 }}
+        rows={2}
+        style={{ ...inputStyle, marginBottom: 6, resize: 'vertical' }}
       />
       <input
         value={ex.conseilSecurite}
@@ -130,7 +131,7 @@ export default function ExerciceForm({ ex, onChange, onDelete, libExercice }: {
           </label>
         ))}
       </div>
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {ex.mode !== 'total' && (
           <label style={qtyLabelStyle}>
             <span style={qtySpanStyle}>Séries</span>
@@ -149,6 +150,15 @@ export default function ExerciceForm({ ex, onChange, onDelete, libExercice }: {
             <input type="number" min={1} value={ex.dureeSecondes} onChange={e => onChange({ dureeSecondes: +e.target.value })} style={qtyInputStyle} />
           </label>
         )}
+        <label style={{ ...qtyLabelStyle, flex: '1 1 120px' }}>
+          <span style={qtySpanStyle}>Charge (facultatif)</span>
+          <input value={ex.charge ?? ''} maxLength={60} placeholder="2 kg, élastique rouge" onChange={e => onChange({ charge: e.target.value })} style={{ ...qtyInputStyle, width: '100%', boxSizing: 'border-box', textAlign: 'left' }} />
+        </label>
+        <label style={qtyLabelStyle}>
+          <span style={qtySpanStyle}>Repos (sec)</span>
+          <input type="number" min={0} max={3600} step={5} value={ex.recuperationSecondes ?? ''} placeholder="—"
+            onChange={e => onChange({ recuperationSecondes: e.target.value ? Math.min(3600, Math.max(0, Math.round(+e.target.value))) : undefined })} style={qtyInputStyle} />
+        </label>
       </div>
     </div>
   );

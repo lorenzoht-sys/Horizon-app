@@ -8,11 +8,11 @@ import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import {
   dateCivileValide, texteDansLaBorne, MESSAGE_TEXTE_TROP_LONG,
-  EXERCICES_PAR_SEANCE_MAX, DUREE_SEANCE_MAX_MINUTES,
+  EXERCICES_PAR_SEANCE_MAX, DUREE_SEANCE_MAX_MINUTES, PASSAGES_MAX, raisonExercice, raisonSeance,
 } from '../_lib/saisiePatient.js';
 
 // Typée `unknown[]` parce qu'on y cherche une valeur du corps non encore validée.
-const STATUTS_VALIDES: readonly unknown[] = ['terminee', 'partielle', 'en_cours'];
+const STATUTS_VALIDES: readonly unknown[] = ['terminee', 'partielle', 'en_cours', 'non_realisee'];
 
 // Comparaison d'ENSEMBLES, pas de cardinalités — règle de méthode de
 // docs/archive/PLAN-BETA.md (« un contrôle compare un ensemble exact »). Compter les
@@ -43,15 +43,20 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   const participantId = jeton.participantId;
 
   const body = req.body ?? {};
-  const { programmeId, seanceId, dateSeance, statut, commentairePatient, dureeMinutes, exercices } = body;
+  const { programmeId, seanceId, dateSeance, statut, commentairePatient, dureeMinutes, exercices, raison, passage = 1 } = body;
 
   if (
     !programmeId || typeof programmeId !== 'string' ||
     !seanceId || typeof seanceId !== 'string' ||
     !dateCivileValide(dateSeance) ||
     !STATUTS_VALIDES.includes(statut) ||
+    typeof passage !== 'number' || !Number.isInteger(passage) || passage < 1 || passage > PASSAGES_MAX ||
     !Array.isArray(exercices) || exercices.length > EXERCICES_PAR_SEANCE_MAX
   ) {
+    return res.status(400).json({ error: 'Paramètres invalides' });
+  }
+  // Une séance « non faite » n'a pas d'exercice : sinon elle pèserait sur le taux de réalisation.
+  if (statut === 'non_realisee' && exercices.length > 0) {
     return res.status(400).json({ error: 'Paramètres invalides' });
   }
   // Bornes des saisies libres : voir api/_lib/saisiePatient.ts.
@@ -136,6 +141,20 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     }
   }
 
+  // « Pas faite » ce matin, faite cet après-midi : la vraie séance remplace la note. Une seule ligne par séance, jour
+  // et passage en base ; sans ce retrait, le bénéficiaire lisait « déjà validée ». Jamais l'inverse.
+  if (statut !== 'non_realisee') {
+    const { error: retraitErr } = await supabase
+      .from('seances_patient')
+      .delete()
+      .eq('participant_id', participantId)
+      .eq('seance_id', seanceId)
+      .eq('date_seance', dateSeance)
+      .eq('passage', passage)
+      .eq('statut', 'non_realisee');
+    if (retraitErr) console.error('[seance] note « non faite » non retirée:', retraitErr.message);
+  }
+
   const { data: sp, error: spErr } = await supabase
     .from('seances_patient')
     .insert({
@@ -143,7 +162,9 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       programme_id: programmeId,
       seance_id: seanceId,
       date_seance: dateSeance,
+      passage,
       statut,
+      ...(statut === 'non_realisee' ? { raison: raisonSeance(statut, raison) } : {}),
       commentaire_patient: typeof commentairePatient === 'string' && commentairePatient.trim() ? commentairePatient.trim() : null,
       // Hors bornes ou non entier : ignoré plutôt que refusé, la durée est une
       // information d'appoint et ne doit pas faire perdre la séance validée.
@@ -166,6 +187,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       seance_patient_id: sp.id,
       exercice_id: ex.id,
       realise: ex.realise === true,
+      raison: raisonExercice(ex),
       commentaire: typeof ex.commentaire === 'string' && ex.commentaire.trim() ? ex.commentaire.trim() : null,
     });
     if (exErr) {

@@ -1,3 +1,5 @@
+import { raisonExercice, raisonSeance } from './saisiePatient.js';
+import { RAISONS_EXERCICE, RAISONS_SEANCE } from '../../src/lib/raisonsPatient.js';
 import { describe, it, expect } from 'vitest';
 import { dateCivileValide, texteDansLaBorne, TEXTE_PATIENT_MAX } from './saisiePatient.js';
 
@@ -21,5 +23,21 @@ describe('texteDansLaBorne', () => {
     expect(texteDansLaBorne('x'.repeat(TEXTE_PATIENT_MAX + 1))).toBe(false);
     expect(texteDansLaBorne(42)).toBe(false);
     expect(texteDansLaBorne({ length: 1 })).toBe(false);
+  });
+});
+
+describe('raisons (exercice passé, séance non faite)', () => {
+  it('gardée seulement si elle est connue et a un sens', () => {
+    expect(raisonExercice({ realise: false, raison: 'douleur' })).toBe('douleur');
+    expect(raisonExercice({ realise: true, raison: 'douleur' })).toBeNull();
+    expect(raisonExercice({ realise: false, raison: 'fatigue' })).toBeNull();
+    expect(raisonExercice({ realise: false })).toBeNull();
+    expect(raisonSeance('non_realisee', 'fatigue')).toBe('fatigue');
+    expect(raisonSeance('terminee', 'fatigue')).toBeNull();
+    expect(raisonSeance('non_realisee', { a: 1 })).toBeNull();
+  });
+  it('mêmes valeurs que les boutons du bénéficiaire', () => {
+    for (const r of RAISONS_EXERCICE) expect(raisonExercice({ realise: false, raison: r.valeur })).toBe(r.valeur);
+    for (const r of RAISONS_SEANCE) expect(raisonSeance('non_realisee', r.valeur)).toBe(r.valeur);
   });
 });

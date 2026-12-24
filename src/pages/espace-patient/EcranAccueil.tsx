@@ -2,9 +2,15 @@ import { useState, useEffect } from 'react';
 import type { Participant, Seance, Bilan, ProgrammeV2 } from '../../types';
 import { prochainsCours, jourLocal, type CoursPatientRecord, type ReponseAnnonceeCours } from '../../lib/coursPatient';
 import { BannierePWA } from './BannierePWA';
-import { BoutonSignalementAbsence, CarteAutresCoursAVenir, CarteMesCours, CarteProchainCours } from './CartesCours';
+import { BoutonSignalementAbsence, CarteAutresCoursAVenir, CarteProchainCours } from './CartesCours';
+import { MaSemaine, TitreSection } from './Elements';
+import type { SeanceActive } from './ModeSeance';
+import { SeanceDuJour } from './SeanceDuJour';
 import { SectionRappels } from './SectionRappels';
-import { C, fmt, fmtCourt, fmtHeure, fmtMoisAnnee, loadPraticien } from './communs';
+import { cartesDuJour, clePassage, type EtatsDuJour } from '../../lib/seancesDuJour';
+import { jourDe, prochainJour, semainePatient } from '../../lib/semainePatient';
+import { dateCivileParis } from '../../lib/tarifsContrats';
+import { C, fmt, fmtHeure, loadPraticien, type SeancePatientRecord } from './communs';
 
 // ── Cours collectifs (lecture seule) ──────────────────────────────────────────
 // Les données arrivent de /api/patient/me, déjà filtrées côté serveur : jamais de note du
@@ -24,7 +30,7 @@ function useMaintenant(pasMs: number = 30_000): number {
 // ── ÉCRAN 1 — Accueil ─────────────────────────────────────────────────────────
 
 export function EcranAccueil({
-  participant, praticienPrenom, seances, coursCollectifs, onAnnonce, onSignalementAbsence, bilans, programmesV2, token,
+  participant, praticienPrenom, seances, coursCollectifs, onAnnonce, onSignalementAbsence, bilans, programmes, historique, etats, token, onCommencer, onNonFaite,
 }: {
   participant: Participant;
   praticienPrenom: string | null;
@@ -35,24 +41,37 @@ export function EcranAccueil({
   /** Met à jour absenceSignaleeLe d'une séance (null : retour en arrière après un échec). */
   onSignalementAbsence: (seanceId: string, valeur: string | null) => void;
   bilans: Bilan[];
-  programmesV2: ProgrammeV2[];
+  /** Programmes en cours et visibles par le bénéficiaire. */
+  programmes: ProgrammeV2[];
+  historique: SeancePatientRecord[];
+  etats: EtatsDuJour;
   token: string;
+  onCommencer: (s: SeanceActive) => void;
+  onNonFaite: (s: Omit<SeanceActive, 'progNom'>) => void;
 }) {
-  const praticien = loadPraticien();
-  const today = new Date().toISOString().split('T')[0];
+  const praticien = loadPraticien(praticienPrenom);
+  const today = dateCivileParis(new Date());
 
   const maintenant = useMaintenant();
 
-  const realisees = seances.filter(s => s.statut === 'realisee');
   const prochaine = seances
     .filter(s => s.date >= today && s.statut === 'planifiee')
     .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
 
   const sortedBilans = [...bilans].sort((a, b) => a.date.localeCompare(b.date));
-  const premierBilan = sortedBilans[0] ?? null;
   const dernierBilan = sortedBilans[sortedBilans.length - 1] ?? null;
 
-  const progsV2Actifs = programmesV2.filter(p => p.actif);
+  // Dans l'ordre du planning ; une séance prévue deux fois y est deux fois.
+  const jour = jourDe(today);
+  const cartes = cartesDuJour(
+    programmes.flatMap(prog => prog.planning.filter(p => p.jour === jour)
+      .flatMap(p => prog.seances.find(s => s.id === p.seanceId) ?? [])
+      .map(s => ({ ...s, progNom: prog.nom, progId: prog.id }))),
+    etats,
+  );
+  const joursPrevus = new Set(programmes.flatMap(p => p.planning.map(pl => pl.jour)));
+  const suivant = prochainJour(joursPrevus, jour);
+  const faiteEnPlus = cartes.length === 0 && Object.values(etats).includes('faite');
 
   // Message personnalisé = messageClient du dernier bilan
   const messagePraticien = dernierBilan?.messageClient;
@@ -66,62 +85,48 @@ export function EcranAccueil({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
 
-      {/* Header de bienvenue */}
-      <div style={{
-        background: C.dark,
-        borderRadius: 18,
-        padding: '20px 18px',
-      }}>
-        <div style={{ fontSize: 22, fontWeight: 800, color: 'white', marginBottom: 4 }}>
-          Bonjour {participant.prenom} 👋
-        </div>
-        <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', lineHeight: 1.5 }}>
-          Suivi par {praticien.nom}{praticien.societe ? ` · ${praticien.societe}` : ''}
+      <div style={{ padding: '4px 2px 0' }}>
+        <h1 style={{ fontSize: 26, fontWeight: 800, color: C.dark, margin: 0 }}>Bonjour {participant.prenom}</h1>
+        <div style={{ fontSize: 15, color: C.muted, marginTop: 2 }}>
+          {fmt(today).replace(/^./, l => l.toUpperCase())} · suivi par {praticien.nom}
         </div>
       </div>
 
-      {/* Stats de suivi */}
-      <div style={{
-        background: 'white', border: `1px solid ${C.border}`,
-        borderRadius: 18, padding: '18px 16px',
-      }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 14 }}>
-          Votre suivi
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {premierBilan && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 14, color: C.text }}>📅 Suivi depuis</span>
-              <span style={{ fontSize: 14, fontWeight: 700, color: C.dark }}>
-                {fmtMoisAnnee(premierBilan.date)}
-              </span>
+      {/* Ce qu'il y a à faire aujourd'hui, en premier : c'est pour cela qu'on ouvre l'application (24/12/2026). */}
+      {programmes.length > 0 && (
+        <section>
+          <TitreSection>{cartes.length > 1 ? 'Mes séances du jour' : 'Ma séance du jour'}</TitreSection>
+          {cartes.length === 0 ? (
+            <div style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 18, padding: 16, fontSize: 16, color: C.dark, lineHeight: 1.5 }}>
+              <strong>{faiteEnPlus ? 'Séance faite aujourd’hui, bravo !' : 'Pas de séance prévue aujourd’hui.'}</strong>
+              <div style={{ fontSize: 15, color: C.muted, marginTop: 2 }}>
+                {suivant ? `Prochaine séance : ${suivant}.` : 'Vous choisissez vos jours : vos séances sont dans « Programme ».'}
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {cartes.map(c => (
+                <SeanceDuJour key={clePassage(c.seance.id, c.passage)} carte={c}
+                  plusTard={c.passage > 1 && c.etat === null && etats[clePassage(c.seance.id, c.passage - 1)] === undefined}
+                  token={token} montrerProgramme={programmes.length > 1}
+                  onCommencer={passage => onCommencer({ seance: c.seance, progId: c.seance.progId, progNom: c.seance.progNom, passage })}
+                  onNonFaite={() => onNonFaite({ seance: c.seance, progId: c.seance.progId, passage: c.passage })} />
+              ))}
             </div>
           )}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 14, color: C.text }}>🏃 Séances réalisées</span>
-            <span style={{ fontSize: 14, fontWeight: 700, color: C.teal }}>{realisees.length}</span>
-          </div>
-          {dernierBilan && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 14, color: C.text }}>📊 Dernier bilan</span>
-              <span style={{ fontSize: 14, fontWeight: 700, color: C.dark }}>
-                {fmtCourt(dernierBilan.date)}
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
+        </section>
+      )}
 
       {/* Prochain RDV */}
       {prochaine && (
         <div style={{
           background: C.dark, borderRadius: 18, padding: '18px 16px',
         }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.teal, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: C.teal, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
             Votre prochain rendez-vous
           </div>
           <div style={{ fontSize: 18, fontWeight: 700, color: 'white', textTransform: 'capitalize', marginBottom: 4 }}>
-            📅 {fmt(prochaine.date)}
+            {fmt(prochaine.date)}
           </div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>
             {fmtHeure(prochaine.heureDebut)} · {prochaine.dureeMinutes} min avec {praticien.nom}
@@ -142,37 +147,6 @@ export function EcranAccueil({
         );
       })()}
 
-      {/* Historique des cours collectifs : présence, effort perçu, bien-être */}
-      <CarteMesCours cours={coursCollectifs} />
-
-      {/* Programmes en cours — V2 */}
-      {progsV2Actifs.length > 0 && (
-        <div style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 18, padding: '18px 16px' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12 }}>
-            Vos programmes
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {progsV2Actifs.map(prog => {
-              const totalEx = prog.seances.reduce((sum, s) => sum + s.exercices.length, 0);
-              const joursActifs = [...new Set(prog.planning.map(p => p.jour))];
-              return (
-                <div key={prog.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: C.dark }}>🏋️ {prog.nom}</div>
-                    {joursActifs.length > 0 && (
-                      <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
-                        {joursActifs.length} jour{joursActifs.length > 1 ? 's' : ''}/semaine · {totalEx} exercice{totalEx > 1 ? 's' : ''}
-                      </div>
-                    )}
-                  </div>
-                  <span style={{ fontSize: 11, background: 'rgba(43,191,191,0.12)', color: C.teal, fontWeight: 700, padding: '3px 8px', borderRadius: 8 }}>Actif</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* Message du praticien */}
       {messagePraticien && messageAutorise && (
         <div style={{
@@ -180,17 +154,19 @@ export function EcranAccueil({
           border: '1px solid rgba(43,191,191,0.25)',
           borderRadius: 18, padding: '16px',
         }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: C.teal, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 8 }}>
-            Message de {praticien.nom.split(' ')[0]}
+          <div style={{ fontSize: 13, fontWeight: 700, color: C.teal, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 8 }}>
+            Message de {praticien.prenom}
           </div>
           <div style={{ fontSize: 14, color: C.text, lineHeight: 1.7, fontStyle: 'italic' }}>
-            💬 "{messagePraticien}"
+            « {messagePraticien} »
           </div>
         </div>
       )}
 
+      {(joursPrevus.size > 0 || historique.length > 0) && <MaSemaine jours={semainePatient(joursPrevus, historique, today)} />}
+
       {/* État vide */}
-      {realisees.length === 0 && bilans.length === 0 && (
+      {programmes.length === 0 && bilans.length === 0 && !prochaine && coursCollectifs.length === 0 && (
         <div style={{
           textAlign: 'center', padding: '40px 20px',
           background: 'white', borderRadius: 18, border: `1px solid ${C.border}`,

@@ -13,13 +13,18 @@ describe('parleDeDouleur', () => {
 });
 
 describe('douleurDeLaSeance', () => {
-  const s = { dateSeance: '2026-12-20', commentairePatient: null, remarques: [] };
+  const s = { dateSeance: '2026-12-20', raison: null, commentairePatient: null, remarques: [] };
   it('rien à signaler', () => expect(douleurDeLaSeance({ ...s, commentairePatient: 'Bien' })).toBeNull());
   it('nomme l’exercice, puis le mot de la séance', () => {
     expect(douleurDeLaSeance({
       ...s, commentairePatient: 'Mal au dos ensuite',
-      remarques: [{ exercice: 'Lever de chaise', realise: false, texte: 'douleur genou' }, { exercice: 'Marche', realise: true, texte: 'facile' }],
+      remarques: [{ exercice: 'Lever de chaise', realise: false, raison: null, texte: 'douleur genou' }, { exercice: 'Marche', realise: true, raison: null, texte: 'facile' }],
     })).toEqual({ date: '2026-12-20', texte: 'Lever de chaise : «\u00a0douleur genou\u00a0» · «\u00a0Mal au dos ensuite\u00a0»' });
+  });
+  it('« J’ai mal » en passant un exercice suffit, sans un mot écrit', () => {
+    expect(douleurDeLaSeance({ ...s, remarques: [
+      { exercice: 'Squat', realise: false, raison: 'douleur', texte: '' }, { exercice: 'Marche', realise: false, raison: 'pas_le_temps', texte: '' },
+    ] })?.texte).toBe('Squat : passé à cause d’une douleur');
   });
 });
 
