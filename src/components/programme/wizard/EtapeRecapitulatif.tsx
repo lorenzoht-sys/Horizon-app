@@ -1,9 +1,10 @@
 import { TYPE_PROGRAMME_LABELS as TPL, JOURS_PROGRAMME as JP } from '../../../types';
 import { libelleQuantite, type WizardData } from '../../../lib/programmeWizard';
+import { refsDuJour } from '../../../lib/planningSemaine';
 import { NIVEAU_STYLE } from './communs';
 
 export default function EtapeRecapitulatif({ data }: { data: WizardData }) {
-  const jourActifs = JP.filter(j => data.planning[j]);
+  const jourActifs = JP.filter(j => refsDuJour(data.planning, j).length > 0);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Infos */}
@@ -18,12 +19,11 @@ export default function EtapeRecapitulatif({ data }: { data: WizardData }) {
         <div style={{ background: 'white', border: '1px solid #E0EEEE', borderRadius: 14, padding: '14px 16px' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>Planning</div>
           {jourActifs.map(jour => {
-            const seanceId = data.planning[jour];
-            const seance = data.seances.find(s => s.tempId === seanceId);
+            const noms = refsDuJour(data.planning, jour).map(r => data.seances.find(s => s.tempId === r)?.nom).filter(Boolean);
             return (
               <div key={jour} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 5 }}>
                 <span style={{ textTransform: 'capitalize', color: '#0D2B2B' }}>{jour}</span>
-                <span style={{ fontWeight: 600, color: 'var(--color-teal)' }}>{seance?.nom || ''}</span>
+                <span style={{ fontWeight: 600, color: 'var(--color-teal)' }}>{noms.join(', puis ')}</span>
               </div>
             );
           })}

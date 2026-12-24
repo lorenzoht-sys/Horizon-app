@@ -36,7 +36,7 @@ async function resumerProgramme(row: Record<string, unknown>): Promise<Programme
     return exRows
       .filter(e => e.seance_id === s.id)
       .map(e => formatExerciceLigne(
-        { nom: (e.nom as string) ?? '', series: (e.series as number) ?? undefined, repetitions: (e.repetitions as number) ?? undefined, dureeSecondes: (e.duree_secondes as number) ?? undefined },
+        { nom: (e.nom as string) ?? '', series: (e.series as number) ?? undefined, repetitions: (e.repetitions as number) ?? undefined, dureeSecondes: (e.duree_secondes as number) ?? undefined, charge: (e.charge as string) ?? undefined, recuperationSecondes: (e.recuperation_secondes as number) ?? undefined },
         jours,
       ));
   });

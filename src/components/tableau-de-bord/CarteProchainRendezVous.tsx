@@ -4,6 +4,8 @@ import { MapPin, PenLine } from 'lucide-react';
 import type { Participant, Seance } from '../../types';
 import type { ContexteBeneficiaire } from '../../lib/tableauDeBord';
 import { LABEL_TYPE } from '../../lib/agendaCommun';
+import { jjmm } from '../../lib/tableauDeBord';
+import type { DouleurSignalee } from '../../lib/douleurSignalee';
 import { niveauBienEtre, niveauEffort } from '../../lib/ressentiCours';
 
 // « Votre prochain rendez-vous » (tableau de bord V1, 23/11/2026) : ce qu'un enseignant APA veut
@@ -13,10 +15,12 @@ import { niveauBienEtre, niveauEffort } from '../../lib/ressentiCours';
 
 const AVATAR_COLORS = ['#2BB89A', '#1D9E9E', '#7D3C98', '#E67E22', '#C2187A', '#1A7F5A'];
 
-export function CarteProchainRendezVous({ seance, participant, contexte, dernierRessenti, delai, quand, onModifierMemo }: {
+export function CarteProchainRendezVous({ seance, participant, contexte, douleur, dernierRessenti, delai, quand, onModifierMemo }: {
   seance: Seance | null;
   participant: Participant | null;
   contexte: ContexteBeneficiaire;
+  /** Écrite dans son espace depuis la dernière séance. */
+  douleur: DouleurSignalee | null;
   dernierRessenti: { borgRpe: number; bienEtre: number } | null;
   /** « dans 2 h 10 », « demain »… */
   delai: string;
@@ -44,6 +48,7 @@ export function CarteProchainRendezVous({ seance, participant, contexte, dernier
   const bienEtre = dernierRessenti ? niveauBienEtre(dernierRessenti.bienEtre) : null;
   const effort = dernierRessenti ? niveauEffort(dernierRessenti.borgRpe) : null;
   const lignes: { cle: string; titre: string; couleur: string; texte: string }[] = [];
+  if (douleur) lignes.push({ cle: 'douleur', titre: 'Douleur signalée', couleur: '#B42318', texte: `Le ${jjmm(douleur.date)}, ${douleur.texte}` });
   if (seance.objectif?.trim()) lignes.push({ cle: 'seance', titre: 'Objectif de la séance', couleur: '#147A64', texte: seance.objectif.trim() });
   if (seance.notes?.trim()) lignes.push({ cle: 'note', titre: 'Ma note', couleur: '#147A64', texte: seance.notes.trim() });
   if (contexte.objectif) lignes.push({ cle: 'objectif', titre: 'Son objectif', couleur: '#147A64', texte: `« ${contexte.objectif} »` });

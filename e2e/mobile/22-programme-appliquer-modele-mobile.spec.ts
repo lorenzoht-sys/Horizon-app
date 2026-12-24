@@ -47,7 +47,7 @@ test.describe('Programme — appliquer un modèle depuis la fiche mobile (390×8
     for (let i = 0; i < 5; i++) {
       await page.getByRole('button', { name: '+ Ajouter' }).first().click();
     }
-    await page.getByRole('button', { name: /Fermer/ }).click();
+    await page.getByRole('button', { name: /^Fermer \(/ }).click();
     const inputsNoms = page.locator('input[placeholder="Nom de l\'exercice *"]');
     await expect(inputsNoms).toHaveCount(5);
     const nomsExercices: string[] = [];

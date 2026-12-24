@@ -29,7 +29,8 @@ export function useProgrammeWizard() {
   function openEditWizard(id: string, data: WizardData) {
     setWizardData(data);
     setEditingId(id);
-    setStep(1);
+    // On modifie presque toujours un exercice : ouvrir sur les séances. Le reste est à un clic (onglets).
+    setStep(2);
     setShowWizard(true);
   }
 

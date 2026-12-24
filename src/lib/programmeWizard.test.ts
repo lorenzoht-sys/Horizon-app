@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   EMPTY_WIZARD, newExercice, modeDepuisNiveau, defaultsFromLibrary, defaultNiveauForPatient, filtrerExercices,
   categorieDbDepuisLibelle, patchMajSeance, patchAjouterSeance, patchSupprimerSeance, patchAjouterExercice,
-  patchMajExercice, patchSupprimerExercice, patchDeplacerExercice, patchAjouterModele, seancesSansJour, versSeancesModele, erreurEtape, libelleQuantite,
+  patchMajExercice, patchSupprimerExercice, patchDeplacerExercice, patchDupliquerExercice, patchRemplacerExercice,
+  patchDeplacerSeance, patchDupliquerSeance, premiereErreur, patchAjouterModele, seancesSansJour, versSeancesModele, erreurEtape, libelleQuantite,
   type FormExercice, type WizardData,
 } from './programmeWizard';
 import type { Exercice, NiveauConfig, ProgrammeModele } from '../types';
@@ -142,7 +143,7 @@ describe('patchs de l’étape 2', () => {
   });
 
   it('supprimer un bloc libère ses jours planifiés', () => {
-    expect(patchSupprimerSeance(data, 0)).toEqual({ seances: [s2], planning: { lundi: null, mardi: 't2', mercredi: null } });
+    expect(patchSupprimerSeance(data, 0)).toEqual({ seances: [s2], planning: { mardi: ['t2'] } });
     expect(data.planning).toEqual({ lundi: 't1', mardi: 't2', mercredi: 't1' });
   });
 
@@ -158,10 +159,43 @@ describe('patchs de l’étape 2', () => {
     const ids = (p: Partial<WizardData>, i = 0) => p.seances?.[i].exercices.map(e => e.tempId);
     expect(ids(patchDeplacerExercice(data, 0, 1, -1))).toEqual(['e2', 'e1']);
     expect(ids(patchDeplacerExercice(data, 0, 0, 1))).toEqual(['e2', 'e1']);
-    expect(ids(patchDeplacerExercice(data, 0, 0, -1))).toEqual(['e1', 'e2']);
-    expect(ids(patchDeplacerExercice(data, 0, 1, 1))).toEqual(['e1', 'e2']);
+    expect(patchDeplacerExercice(data, 0, 0, -1), 'tout en haut').toEqual({});
     expect(ids(patchDeplacerExercice(data, 0, 1, -1), 1)).toEqual(ids(data, 1));
     expect(s1.exercices.map(e => e.tempId)).toEqual(['e1', 'e2']);
+  });
+});
+
+describe('édition rapide (Pierre, 24/12/2026)', () => {
+  const ex = (tempId: string, nom = tempId) => ({ ...newExercice(), tempId, nom });
+  const data = wizard({
+    nom: 'P', planning: { lundi: 'A' },
+    seances: [{ tempId: 'A', nom: 'A', exercices: [ex('a1'), ex('a2')] }, { tempId: 'B', nom: 'B', exercices: [ex('b1')] }],
+  });
+  const plan = (p: Partial<WizardData>) => p.seances!.map(s => `${s.nom}:${s.exercices.map(e => e.nom).join(',')}`);
+
+  it('les flèches font passer un exercice d’un bloc à l’autre', () => {
+    expect(plan(patchDeplacerExercice(data, 0, 1, 1))).toEqual(['A:a1', 'B:a2,b1']);
+    expect(plan(patchDeplacerExercice(data, 1, 0, -1))).toEqual(['A:a1,a2,b1', 'B:']);
+    expect(patchDeplacerExercice(data, 1, 0, 1), 'tout en bas').toEqual({});
+  });
+  it('dupliquer et remplacer un exercice : nouvel identifiant, même place', () => {
+    const d = patchDupliquerExercice(data, 0, 0).seances![0].exercices;
+    expect(d.map(e => e.nom)).toEqual(['a1', 'a1', 'a2']);
+    expect(new Set(d.map(e => e.tempId)).size).toBe(3);
+    expect(plan(patchRemplacerExercice(data, 0, 0, ex('n')))).toEqual(['A:n,a2', 'B:b1']);
+  });
+  it('déplacer et dupliquer un bloc ; la copie n’a pas de jour', () => {
+    expect(plan(patchDeplacerSeance(data, 0, 1))).toEqual(['B:b1', 'A:a1,a2']);
+    expect(patchDeplacerSeance(data, 0, -1)).toEqual({});
+    const copie = patchDupliquerSeance(data, 0);
+    expect(plan(copie)).toEqual(['A:a1,a2', 'A (copie):a1,a2', 'B:b1']);
+    expect(copie.planning).toBeUndefined();
+    expect(copie.seances![1].exercices[0].tempId).not.toBe('a1');
+  });
+  it('enregistrer depuis n’importe quelle étape : la première à corriger', () => {
+    expect(premiereErreur(data)).toBeNull();
+    expect(premiereErreur({ ...data, nom: '' })).toEqual({ step: 1, message: 'Donnez un nom au programme' });
+    expect(premiereErreur(wizard({ nom: 'P', seances: [{ tempId: 't', nom: '', exercices: [] }] }))?.step).toBe(2);
   });
 });
 
@@ -209,7 +243,7 @@ describe('ajouter un modèle à un programme (23/12/2026)', () => {
     expect(apres.seances[1].exercices.map(e => [e.nom, e.mode, e.dureeSecondes])).toEqual([['Marche rapide', 'duree', 120], ['Retour au calme', 'total', 60]]);
   });
   it('ne prend que les jours libres', () => {
-    expect(apres.planning).toEqual({ lundi: 's1', mercredi: null, mardi: apres.seances[1].tempId });
+    expect(apres.planning).toEqual({ lundi: ['s1'], mardi: [apres.seances[1].tempId] });
   });
   it('crée des copies : jamais les identifiants du modèle, même ajouté deux fois', () => {
     const deux = { ...apres, ...patchAjouterModele(apres, versSeancesModele(modele)) };

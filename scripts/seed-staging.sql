@@ -377,8 +377,8 @@ BEGIN
 
   -- ── Séance déjà réalisée par Camille (historique) ─────────────────────
   -- DATÉE D'HIER, PAS D'AUJOURD'HUI, et c'est délibéré : il existe un index
-  -- unique `seances_patient_no_double_validation_idx` sur
-  -- (participant_id, seance_id, date_seance). Avec CURRENT_DATE, cette ligne
+  -- unique `seances_patient_passage_unique_idx` sur
+  -- (participant_id, seance_id, date_seance, passage). Avec CURRENT_DATE, cette ligne
   -- occupait déjà la place de la séance du jour, et le test e2e 07 — qui
   -- réalise précisément cette séance-là — recevait un 23505, donc un 409
   -- « Vous avez déjà validé cette séance aujourd'hui » (api/patient/seance.ts).

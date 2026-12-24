@@ -39,7 +39,7 @@ export function LigneASurveiller({ elements }: { elements: ElementATraiter[] }) 
           {groupeOuvert.elements.map(el => (
             <li key={el.cle}>
               <Link to={el.lien} className="flex items-center justify-between gap-3 px-3 py-2 rounded-[10px] text-[13px] hover:bg-gray-50" style={{ color: 'var(--color-ink)' }}>
-                <span className="min-w-0 truncate">{el.detail}</span>
+                <span className="min-w-0 break-words">{el.detail}</span>
                 <span className="font-bold text-primary-dark whitespace-nowrap">{el.action}</span>
               </Link>
             </li>

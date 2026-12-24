@@ -3,6 +3,7 @@
 // les requêtes passent par des endpoints serverless qui valident le code
 // patient / le JWT côté serveur (clé service_role, jamais exposée ici).
 
+import type { RaisonExercice, RaisonSeance } from './raisonsPatient';
 import type { CoursPatientRecord, ReponseAnnonceeCours } from './coursPatient';
 import type { FacturePatient } from './facturesPatient';
 
@@ -41,10 +42,13 @@ interface SeanceAEnregistrer {
   programmeId: string;
   seanceId: string;
   dateSeance: string;
-  statut: 'terminee' | 'partielle' | 'en_cours';
+  statut: 'terminee' | 'partielle' | 'en_cours' | 'non_realisee';
+  raison?: RaisonSeance;
+  /** Combientième fois ce jour-là. */
+  passage: number;
   commentairePatient?: string | null;
   dureeMinutes?: number;
-  exercices: { id: string; realise: boolean; commentaire?: string }[];
+  exercices: { id: string; realise: boolean; commentaire?: string; raison?: RaisonExercice }[];
 }
 
 // Connexion patient par code d'accès et accès délégué par le praticien

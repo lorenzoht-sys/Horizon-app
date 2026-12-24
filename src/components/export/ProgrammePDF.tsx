@@ -1,3 +1,4 @@
+import { reglagesExercice } from '../../lib/reglagesExercice';
 import { Document, Page, Text, View, Image, StyleSheet } from '@react-pdf/renderer';
 import type { Participant, CategorieExercice } from '../../types';
 import type { ProgrammePourPDF, ExercicePourPDF } from '../../lib/programmePDF';
@@ -99,6 +100,7 @@ function libelleSeries(ex: ExercicePourPDF): string {
   return [
     ex.series ? `${ex.series} série${ex.series > 1 ? 's' : ''}` : null,
     ex.repetitions ? `${ex.repetitions} rép.` : (ex.dureeSecondes ? `${ex.dureeSecondes}s` : null),
+    ...reglagesExercice(ex),
   ].filter(Boolean).join(' · ');
 }
 

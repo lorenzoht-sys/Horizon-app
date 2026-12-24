@@ -17,6 +17,7 @@ import { getAllBrouillons } from '../hooks/useBrouillonBilan';
 import { toast } from 'sonner';
 import { DashboardSkeleton } from '../components/skeletons/DashboardSkeleton';
 import { chargerRetoursParBeneficiaire, ressentisPreoccupants } from '../lib/suiviBeneficiaire';
+import { useDouleursSignalees } from '../hooks/useDouleursSignalees';
 import { separerBrouillons } from '../lib/facturesAValider';
 import { dateCivileParis } from '../lib/tarifsContrats';
 import { utilisateurCourant } from '../lib/session';
@@ -201,6 +202,7 @@ export default function Dashboard() {
   const heure = heureLocale(maintenant);
   const actifs = new Set(participantsActifs.map(p => p.id));
   const contextesBilans = useContextesBilans(participantsActifs, seances, aujourdhui);
+  const douleurs = useDouleursSignalees(participantsActifs, seances, aujourdhui);
   const aConfirmer = seancesNonConfirmees(seances, aujourdhui, heure).filter(s => actifs.has(s.participantId));
   const toutConfirmer = useToutConfirmer({ seances: aConfirmer, factures, marquer: marquerRealiseesEnGroupe });
 
@@ -235,6 +237,7 @@ export default function Dashboard() {
 
   const brouillonsBilan = getAllBrouillons().filter(b => actifs.has(b.participantId));
   const aSurveiller = elementsATraiter({
+    douleurs: participantsActifs.flatMap(p => { const d = douleurs.get(p.id); return d ? [{ id: p.id, nom: `${p.prenom} ${p.nom}`, ...d }] : []; }),
     ressentis: participantsActifs.filter(p => ressentisPreoccupants(retours[p.id] ?? [])).map(p => ({ id: p.id, nom: `${p.prenom} ${p.nom}` })),
     brouillons: brouillonsBilan.map(b => ({ participantId: b.participantId, nom: nomDe(b.participantId), etape: b.etapeActuelle })),
     contratsARenouveler: contratsARenouveler.map(c => ({
@@ -312,6 +315,7 @@ export default function Dashboard() {
                 seance={prochain}
                 participant={participantProchain}
                 contexte={contexteBeneficiaire(participantProchain?.bilans ?? [])}
+                douleur={participantProchain ? douleurs.get(participantProchain.id) ?? null : null}
                 dernierRessenti={participantProchain ? retours[participantProchain.id]?.[0] ?? null : null}
                 delai={prochain ? delaiRendezVous(prochain, aujourdhui, heure) : ''}
                 quand={prochain ? libelleRendezVous(prochain, aujourdhui) : ''}

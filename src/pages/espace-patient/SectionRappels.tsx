@@ -61,7 +61,7 @@ export function SectionRappels({ token }: { token: string }) {
   if (etat === 'verification') return null;
 
   const cardStyle = {
-    margin: '12px 16px',
+    margin: 0,
     background: 'white',
     border: `1px solid ${C.border}`,
     borderRadius: 14,
@@ -74,12 +74,12 @@ export function SectionRappels({ token }: { token: string }) {
         <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 4 }}>
           🔔 Rappels activés
         </div>
-        <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.5, marginBottom: 10 }}>
+        <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5, marginBottom: 10 }}>
           Vous recevrez une notification avant vos séances et si vous n'avez pas fait vos exercices depuis un moment.
         </div>
         <button onClick={desactiver} disabled={enCours} style={{
           background: 'none', border: `1px solid ${C.border}`, borderRadius: 8,
-          padding: '8px 12px', fontSize: 12, fontWeight: 600, color: C.muted,
+          padding: '8px 12px', fontSize: 13, fontWeight: 600, color: C.muted,
           cursor: enCours ? 'default' : 'pointer',
         }}>
           Désactiver sur cet appareil
@@ -94,11 +94,11 @@ export function SectionRappels({ token }: { token: string }) {
         <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 4 }}>
           🔔 Activer les rappels
         </div>
-        <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.5, marginBottom: 10 }}>
+        <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5, marginBottom: 10 }}>
           Recevez une notification avant vos séances et la veille au soir des jours où vous en avez une.
         </div>
         <button onClick={activer} disabled={enCours} style={{
-          width: '100%', padding: '11px', background: C.teal, color: 'white',
+          width: '100%', padding: '11px', background: C.action, color: 'white',
           border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700,
           cursor: enCours ? 'default' : 'pointer', opacity: enCours ? 0.7 : 1,
         }}>
@@ -114,7 +114,7 @@ export function SectionRappels({ token }: { token: string }) {
         <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 4 }}>
           🔔 Rappels
         </div>
-        <div style={{ fontSize: 12, color: C.text, lineHeight: 1.7, background: C.bg, borderRadius: 8, padding: '10px 12px' }}>
+        <div style={{ fontSize: 13, color: C.text, lineHeight: 1.7, background: C.bg, borderRadius: 8, padding: '10px 12px' }}>
           Pour activer les rappels sur iPhone/iPad : installez l'app sur votre écran d'accueil
           (<strong>□↑</strong> puis <strong>"Sur l'écran d'accueil"</strong>), puis revenez ici.
         </div>
@@ -128,7 +128,7 @@ export function SectionRappels({ token }: { token: string }) {
         <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 4 }}>
           🔔 Rappels désactivés
         </div>
-        <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
           Les notifications ont été refusées pour ce site. Pour les activer, autorisez les
           notifications pour Horizon dans les réglages de votre navigateur, puis revenez sur cette page.
         </div>
@@ -142,7 +142,7 @@ export function SectionRappels({ token }: { token: string }) {
         <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 4 }}>
           🔔 Rappels
         </div>
-        <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
           Les rappels par notification ne sont pas disponibles sur ce navigateur. Essayez avec une
           version récente de Chrome ou Safari, ou installez l'app sur votre écran d'accueil.
         </div>
@@ -156,12 +156,12 @@ export function SectionRappels({ token }: { token: string }) {
       <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 4 }}>
         🔔 Rappels
       </div>
-      <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.5, marginBottom: 10 }}>
+      <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5, marginBottom: 10 }}>
         Une erreur est survenue lors de l'activation des rappels.
       </div>
       <button onClick={activer} disabled={enCours} style={{
         background: 'none', border: `1px solid ${C.border}`, borderRadius: 8,
-        padding: '8px 12px', fontSize: 12, fontWeight: 600, color: C.teal,
+        padding: '8px 12px', fontSize: 13, fontWeight: 600, color: C.action,
         cursor: enCours ? 'default' : 'pointer',
       }}>
         Réessayer

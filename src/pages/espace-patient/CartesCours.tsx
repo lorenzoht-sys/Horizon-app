@@ -51,7 +51,7 @@ function BoutonsPresence({ cours, token, maintenantMs, sombre, onReponse }: {
         ? 'Vous avez répondu : je ne viens pas.'
         : "Vous n'avez pas répondu.";
     return (
-      <div data-testid="presence-fermee" style={{ marginTop: 12, fontSize: 12, color: discret }}>
+      <div data-testid="presence-fermee" style={{ marginTop: 12, fontSize: 13, color: discret }}>
         {texte}
         {erreur && <div role="alert" data-testid="erreur-presence" style={{ marginTop: 4, color: sombre ? '#FCA5A5' : '#B42318' }}>{erreur}</div>}
       </div>
@@ -75,7 +75,7 @@ function BoutonsPresence({ cours, token, maintenantMs, sombre, onReponse }: {
 
   return (
     <div style={{ marginTop: 14 }}>
-      <div style={{ fontSize: 12, color: discret, marginBottom: 8 }}>Serez-vous présent(e) à ce cours ?</div>
+      <div style={{ fontSize: 13, color: discret, marginBottom: 8 }}>Serez-vous présent(e) à ce cours ?</div>
       <div role="group" aria-label="Votre présence à ce cours" style={{ display: 'flex', gap: 8 }}>
         <button type="button" data-testid="bouton-vient" aria-pressed={cours.presenceAnnoncee === 'vient'} disabled={envoi}
           onClick={() => repondre('vient')} style={styleBouton('vient')}>
@@ -87,15 +87,15 @@ function BoutonsPresence({ cours, token, maintenantMs, sombre, onReponse }: {
         </button>
       </div>
       {erreur && (
-        <div role="alert" data-testid="erreur-presence" style={{ marginTop: 8, fontSize: 12, color: sombre ? '#FCA5A5' : '#B42318' }}>{erreur}</div>
+        <div role="alert" data-testid="erreur-presence" style={{ marginTop: 8, fontSize: 13, color: sombre ? '#FCA5A5' : '#B42318' }}>{erreur}</div>
       )}
       {!erreur && enregistre && (
-        <div aria-live="polite" data-testid="presence-enregistree" style={{ marginTop: 8, fontSize: 12, color: sombre ? '#86EFAC' : '#166534' }}>
+        <div aria-live="polite" data-testid="presence-enregistree" style={{ marginTop: 8, fontSize: 13, color: sombre ? '#86EFAC' : '#166534' }}>
           ✓ Réponse enregistrée
         </div>
       )}
       {!erreur && !enregistre && (
-        <div style={{ marginTop: 8, fontSize: 11, color: discret }}>
+        <div style={{ marginTop: 8, fontSize: 13, color: discret }}>
           {cours.presenceAnnoncee ? 'Vous pouvez encore changer d\u2019avis jusqu\u2019au début du cours.' : 'Vous pouvez répondre jusqu\u2019au début du cours.'}
         </div>
       )}
@@ -180,10 +180,10 @@ export function BoutonSignalementAbsence({ seance, token, maintenantMs, praticie
         />
       )}
       {erreur && (
-        <div role="alert" data-testid="erreur-signalement-absence" style={{ marginTop: 8, fontSize: 12, color: '#FCA5A5' }}>{erreur}</div>
+        <div role="alert" data-testid="erreur-signalement-absence" style={{ marginTop: 8, fontSize: 13, color: '#FCA5A5' }}>{erreur}</div>
       )}
       {!erreur && enregistre && (
-        <div aria-live="polite" data-testid="signalement-absence-enregistre" style={{ marginTop: 8, fontSize: 12, color: '#86EFAC' }}>
+        <div aria-live="polite" data-testid="signalement-absence-enregistre" style={{ marginTop: 8, fontSize: 13, color: '#86EFAC' }}>
           {signale ? libelles.confirmation : '✓ Signalement annulé'}
         </div>
       )}
@@ -197,7 +197,7 @@ export function CarteProchainCours({ cours, token, maintenantMs, onReponse }: {
 }) {
   return (
     <div style={{ background: C.dark, borderRadius: 18, padding: '18px 16px' }} data-testid="prochain-cours">
-      <div style={{ fontSize: 11, fontWeight: 700, color: C.teal, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: C.teal, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
         Votre prochain cours collectif
       </div>
       <div style={{ fontSize: 18, fontWeight: 700, color: 'white', textTransform: 'capitalize', marginBottom: 4 }}>
@@ -219,14 +219,14 @@ export function CarteAutresCoursAVenir({ cours, token, maintenantMs, onReponse }
 }) {
   return (
     <div style={{ background: 'white', border: '1px solid ' + C.border, borderRadius: 18, padding: '18px 16px' }} data-testid="autres-cours">
-      <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12 }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12 }}>
         Vos autres cours à venir
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         {cours.map(c => (
           <div key={c.coursId} data-testid="cours-a-venir">
             <div style={{ fontSize: 14, fontWeight: 700, color: C.dark }}>👥 {c.titre}</div>
-            <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
+            <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
               {/* La majuscule ne vaut que pour la date : sur toute la ligne, « min » devenait « Min ». */}
               <span style={{ textTransform: 'capitalize' }}>{fmt(c.date)}</span> · {fmtHeure(c.heureDebut)} · {c.dureeMinutes} min
             </div>
@@ -254,7 +254,7 @@ export function CarteMesCours({ cours }: { cours: CoursPatientRecord[] }) {
 
   return (
     <div style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 18, padding: '18px 16px' }} data-testid="mes-cours">
-      <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12 }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12 }}>
         Vos cours collectifs
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -272,10 +272,10 @@ export function CarteMesCours({ cours }: { cours: CoursPatientRecord[] }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 700, color: annule ? C.muted : C.dark }}>👥 {c.titre}</div>
-                  <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{fmtCourt(c.date)} · {fmtHeure(c.heureDebut)}</div>
+                  <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>{fmtCourt(c.date)} · {fmtHeure(c.heureDebut)}</div>
                 </div>
                 {pastille && (
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 8, background: pastille.fond, color: pastille.texte, whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: 13, fontWeight: 700, padding: '3px 8px', borderRadius: 8, background: pastille.fond, color: pastille.texte, whiteSpace: 'nowrap' }}>
                     {pastille.libelle}
                   </span>
                 )}
@@ -283,12 +283,12 @@ export function CarteMesCours({ cours }: { cours: CoursPatientRecord[] }) {
               {(effort || bienEtre) && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                   {effort && (
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'white', background: effort.couleur, padding: '2px 8px', borderRadius: 999 }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'white', background: effort.couleur, padding: '2px 8px', borderRadius: 999 }}>
                       Effort : {effort.label}
                     </span>
                   )}
                   {bienEtre && (
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'white', background: bienEtre.couleur, padding: '2px 8px', borderRadius: 999 }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'white', background: bienEtre.couleur, padding: '2px 8px', borderRadius: 999 }}>
                       Bien-être : {bienEtre.label}
                     </span>
                   )}

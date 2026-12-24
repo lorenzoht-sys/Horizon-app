@@ -25,10 +25,10 @@ export const lireProgrammesActifs = (participantId: string) => supabase
   .order('created_at', { ascending: false });
 
 export const lireSeancesProgramme = (programmeId: unknown) =>
-  supabase.from('programme_seances').select('*').eq('programme_id', programmeId).order('ordre');
+  supabase.from('programme_seances').select('*').eq('programme_id', programmeId).is('retire_le', null).order('ordre');
 
 export const lireExercicesProgramme = (seanceIds: string[]) =>
-  supabase.from('programme_exercices').select('*').in('seance_id', seanceIds).order('ordre');
+  supabase.from('programme_exercices').select('*').in('seance_id', seanceIds).is('retire_le', null).order('ordre');
 
 export const lirePlanningProgramme = (programmeId: unknown) =>
   supabase.from('programme_planning').select('*').eq('programme_id', programmeId);
@@ -41,7 +41,7 @@ export const lireComptesRendusRecents = (participantId: string) => supabase
 
 export const lireSeancesPatientRecentes = (participantId: string) => supabase
   .from('seances_patient')
-  .select('id, date_seance, commentaire_patient')
+  .select('id, date_seance, statut, commentaire_patient')
   .eq('participant_id', participantId).order('date_seance', { ascending: false }).limit(30);
 
 // motif_annulation / motif_annulation_detail sont internes au praticien : jamais lus ici.

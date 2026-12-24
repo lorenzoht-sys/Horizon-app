@@ -6,6 +6,7 @@ import {
   getServiceClient, lireJetonPatient, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken,
   getClientIp, logAuditEvent,
 } from '../_lib/patientAuth.js';
+import { dateParisCivile } from '../_lib/rappels.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 
@@ -99,7 +100,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     participant_id: participantId,
     praticien_id: participant.praticien_id,
     seance_id: seanceId ?? null,
-    date: new Date().toISOString().split('T')[0],
+    date: dateParisCivile(new Date()),   // même jour que la séance (heure de Paris), rapprochées sur la fiche
     borg_rpe: borgRpe,
     bien_etre: bienEtre,
   });

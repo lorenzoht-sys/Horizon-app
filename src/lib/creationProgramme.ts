@@ -3,7 +3,8 @@
 // de son découpage (lots Q-11 / Q-71, 2026-12). ProgrammePage.tsx en gardait une
 // copie, avec en plus l'identifiant des exercices existants ; fusionnées le
 // 2026-12-15, la création comme la modification passent par payloadCreationProgramme.
-import type { Bilan, JourProgramme, TypeProgramme } from '../types';
+import type { Bilan, TypeProgramme } from '../types';
+import type { PlanningSemaine } from './planningSemaine';
 
 // Forme structurelle du WizardData de src/lib/programmeWizard.ts (le wizard est un composant) :
 // lib/ ne dépend pas des composants.
@@ -27,11 +28,13 @@ interface DonneesWizard {
       series: number;
       repetitions: number;
       dureeSecondes: number;
+      charge?: string;
+      recuperationSecondes?: number;
       exerciceId?: string;
       niveau?: '1' | '2' | '3';
     }[];
   }[];
-  planning: Partial<Record<JourProgramme, string | null>>;
+  planning: PlanningSemaine;
 }
 
 /**
@@ -61,6 +64,8 @@ export function payloadCreationProgramme(donnees: DonneesWizard) {
         series: ex.mode !== 'total' ? ex.series : undefined,
         repetitions: ex.mode === 'reps' ? ex.repetitions : undefined,
         dureeSecondes: (ex.mode === 'duree' || ex.mode === 'total') ? ex.dureeSecondes : undefined,
+        charge: ex.charge?.trim() || undefined,
+        recuperationSecondes: ex.recuperationSecondes || undefined,
         exerciceId: ex.exerciceId || undefined,
         niveau: ex.niveau || undefined,
       })),

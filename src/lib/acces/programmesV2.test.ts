@@ -32,6 +32,8 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
+const SANS_REGLAGE = { charge: null, recuperation_secondes: null, bibliotheque_id: null, niveau: null };
+
 describe('enregistrerModificationProgramme : un seul appel à enregistrer_programme', () => {
   it('envoie tout le formulaire en un appel, en colonnes de la base, null pour un champ absent', async () => {
     const client = new FauxClientRpc();
@@ -51,11 +53,11 @@ describe('enregistrerModificationProgramme : un seul appel à enregistrer_progra
           type: 'domicile',
           seances: [
             { ref: 's-a', nom: 'Séance A', description: null, exercices: [
-              { ref: 'e-a1', nom: 'Squat', categorie: null, description: null, conseil_securite: null, series: 3, repetitions: 10, duree_secondes: null },
-              { ref: 'tmp-y', nom: 'Pont', categorie: null, description: null, conseil_securite: 'Dos à plat', series: null, repetitions: null, duree_secondes: null },
+              { ref: 'e-a1', nom: 'Squat', categorie: null, description: null, conseil_securite: null, series: 3, repetitions: 10, duree_secondes: null, ...SANS_REGLAGE },
+              { ref: 'tmp-y', nom: 'Pont', categorie: null, description: null, conseil_securite: 'Dos à plat', series: null, repetitions: null, duree_secondes: null, ...SANS_REGLAGE },
             ] },
             { ref: 'tmp-c', nom: 'Séance C', description: 'Nouvelle', exercices: [
-              { ref: null, nom: 'Marche', categorie: null, description: null, conseil_securite: null, series: null, repetitions: null, duree_secondes: 600 },
+              { ref: null, nom: 'Marche', categorie: null, description: null, conseil_securite: null, series: null, repetitions: null, duree_secondes: 600, ...SANS_REGLAGE },
             ] },
           ],
           planning: { lundi: 's-a', jeudi: 'tmp-c', vendredi: null },
