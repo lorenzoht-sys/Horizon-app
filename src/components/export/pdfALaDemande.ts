@@ -5,39 +5,19 @@
 // au démarrage (fiche bénéficiaire, espace patient), ils entraient dans le
 // paquet initial téléchargé par tout le monde avant le premier affichage.
 // Ici, la bibliothèque n'est téléchargée qu'au premier clic sur un export.
-//
-// Mêmes signatures que les modules d'origine : seul le chemin d'import change
-// chez les appelants. Les types sont importés en `import type`, effacés à la
-// compilation : ils n'entraînent aucun chargement.
 
-import type { ExportFicheBilanData } from './exportPDF';
-import type { DossierPDFData } from './DossierPDF';
-import type { ContratPDFData } from './ContratPDF';
+type Exports = typeof import('./exportPDF')['exportsPdf'];
 
-export async function exportFicheBilanPDF(data: ExportFicheBilanData, fileName: string): Promise<void> {
-  return (await import('./exportPDF')).exportFicheBilanPDF(data, fileName);
+function aLaDemande<N extends keyof Exports>(nom: N) {
+  return async (...args: Parameters<Exports[N]>): Promise<void> => {
+    const exporter = (await import('./exportPDF')).exportsPdf[nom] as (...a: Parameters<Exports[N]>) => Promise<void>;
+    return exporter(...args);
+  };
 }
 
-export async function exportFicheBilanBeneficiairePDF(
-  ...args: Parameters<typeof import('./exportPDF').exportFicheBilanBeneficiairePDF>
-): Promise<void> {
-  return (await import('./exportPDF')).exportFicheBilanBeneficiairePDF(...args);
-}
-
-export async function exportProgrammePDF(
-  ...args: Parameters<typeof import('./exportPDF').exportProgrammePDF>
-): Promise<void> {
-  return (await import('./exportPDF')).exportProgrammePDF(...args);
-}
-
-export async function exportDossierPraticien(data: DossierPDFData, fileName: string): Promise<void> {
-  return (await import('./exportDossierPDF')).exportDossierPraticien(data, fileName);
-}
-
-export async function exportCarteSantePatient(data: DossierPDFData, fileName: string): Promise<void> {
-  return (await import('./exportDossierPDF')).exportCarteSantePatient(data, fileName);
-}
-
-export async function exportContratPDF(data: ContratPDFData, nomFichier: string): Promise<void> {
-  return (await import('./exportContratPDF')).exportContratPDF(data, nomFichier);
-}
+export const exportFicheBilanPDF = aLaDemande('exportFicheBilanPDF');
+export const exportRapportEvolutionPDF = aLaDemande('exportRapportEvolutionPDF');
+export const exportProgrammePDF = aLaDemande('exportProgrammePDF');
+export const exportDossierPraticien = aLaDemande('exportDossierPraticien');
+export const exportCarteSantePatient = aLaDemande('exportCarteSantePatient');
+export const exportContratPDF = aLaDemande('exportContratPDF');

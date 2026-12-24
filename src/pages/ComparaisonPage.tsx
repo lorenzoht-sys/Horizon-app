@@ -1,46 +1,26 @@
 import { dePrenom } from '../lib/elision';
 import { useState } from 'react';
-import { chargerSettingsPraticien, type SettingsPraticien } from '../lib/settingsPraticien';
+import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { useParams, Link } from 'react-router-dom';
-import { differenceInDays, differenceInMonths } from 'date-fns';
+import { differenceInMonths } from 'date-fns';
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
 import { ArrowLeft, FileDown, Sparkles, Loader, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { useDossier } from '../hooks/useParticipants';
 import PageWrapper from '../components/layout/PageWrapper';
-import { NORMS } from '../data/norms';
 import { getAuthHeader } from '../lib/supabase';
-import type { Bilan, Participant } from '../types';
+import type { Bilan, Participant, TestKey } from '../types';
 import { toast } from 'sonner';
-import { distanceTm6 } from '../lib/tm6';
-import { TEST_LABELS } from '../data/profiles';
-import { calculerAge, libelleAge } from '../lib/age';
+import { axeEvalue, valeurAxe } from '../lib/radarBilan';
+import { exportRapportEvolutionPDF } from '../components/export/pdfALaDemande';
+import { calculerAge } from '../lib/age';
+import { ecartPrecedent, libellePeriode } from '../lib/evolutionBilans';
+import { MESURES, mesuresPresentes, precisionMesure, texteEcart, texteMesure } from '../lib/mesuresBilan';
 import { construirePromptResumeEvolution } from '../utils/promptComparaison';
 import { identiteDe, reinsererIdentite } from '../utils/pseudonymiserIA';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-type PeriodeBilan = 'initial' | '3mois' | '6mois' | '9mois' | '1an' | 'autre';
-
-const LABELS_PERIODE: Record<PeriodeBilan, string> = {
-  initial: 'Bilan Initial',
-  '3mois': '3 Mois',
-  '6mois': '6 Mois',
-  '9mois': '9 Mois',
-  '1an':   '1 An',
-  'autre': 'Suivi',
-};
-
-function getPeriodeBilan(bilanInitialDate: string, bilanDate: string): PeriodeBilan {
-  const jours = differenceInDays(new Date(bilanDate), new Date(bilanInitialDate));
-  if (jours <= 14)  return 'initial';
-  if (jours <= 105) return '3mois';
-  if (jours <= 195) return '6mois';
-  if (jours <= 285) return '9mois';
-  if (jours <= 380) return '1an';
-  return 'autre';
-}
 
 function formatDateFR(date: string): string {
   return new Date(date + 'T12:00').toLocaleDateString('fr-FR', {
@@ -48,43 +28,9 @@ function formatDateFR(date: string): string {
   });
 }
 
-function moyenne(...vals: (number | null | undefined)[]): number | null {
-  const ok = vals.filter((v): v is number => v !== null && v !== undefined);
-  return ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : null;
-}
-
-function normaliser(key: keyof typeof NORMS, valeur: number | null | undefined): number | null {
-  if (valeur === null || valeur === undefined) return null;
-  const n = NORMS[key];
-  if (key === 'tug3m') {
-    return Math.round(Math.max(0, Math.min(100, ((n.min - valeur) / (n.min - n.max)) * 100)));
-  }
-  return Math.round(Math.max(0, Math.min(100, ((valeur - n.min) / (n.max - n.min)) * 100)));
-}
-
-// ── Tests à afficher dans le tableau ─────────────────────────────────────────
-
-const TESTS: {
-  key: string; label: string; getVal: (b: Bilan) => number | null | undefined; unite: string; lower: boolean;
-  /** Affiché dans les tableaux mais pas envoyé au résumé IA (voir l'entrée « apley »). */
-  horsResumeIA?: boolean;
-}[] = [
-  { key: 'equilibreD',  label: 'Équilibre D',    getVal: (b: Bilan) => b.equilibre.droite,       unite: 's',    lower: false },
-  { key: 'equilibreG',  label: 'Équilibre G',    getVal: (b: Bilan) => b.equilibre.gauche,       unite: 's',    lower: false },
-  { key: 'chairStand',  label: 'Chair Stand',    getVal: (b: Bilan) => b.chairStand30,           unite: ' rép.', lower: false },
-  { key: 'handGripD',   label: 'HandGrip D',     getVal: (b: Bilan) => b.handGrip.droite,        unite: ' kg',  lower: false },
-  { key: 'handGripG',   label: 'HandGrip G',     getVal: (b: Bilan) => b.handGrip.gauche,        unite: ' kg',  lower: false },
-  { key: 'tug',         label: 'TUG 3m',         getVal: (b: Bilan) => b.tug3m,                  unite: 's',    lower: true  },
-  { key: 'souplesse',   label: TEST_LABELS.souplesse, getVal: (b: Bilan) => b.souplesse.valeur,  unite: ' cm',  lower: false },
-  // Ajouté aux tableaux le 23/11/2026. Gardé hors du résumé IA pour ne rien ajouter à ce qui
-  // part chez le sous-traitant IA avant la décision HDS (claude/migration-hds.md).
-  { key: 'apley',       label: TEST_LABELS.apley, getVal: (b: Bilan) => b.apley?.score,         unite: '/4',   lower: false, horsResumeIA: true },
-  { key: 'apleyCmD',    label: 'Épaules — main D dessus', getVal: (b: Bilan) => b.apley?.cmDroiteDessus, unite: ' cm', lower: false, horsResumeIA: true },
-  { key: 'apleyCmG',    label: 'Épaules — main G dessus', getVal: (b: Bilan) => b.apley?.cmGaucheDessus, unite: ' cm', lower: false, horsResumeIA: true },
-  { key: 'tm6',         label: 'TM6',            getVal: (b: Bilan) => distanceTm6(b.tm6),     unite: ' m',   lower: false },
-  { key: 'memoireImm',  label: 'Mémoire imm.',   getVal: (b: Bilan) => b.memoire.scoreImmediat,  unite: '/5',   lower: false },
-  { key: 'memoireDif',  label: 'Mémoire dif.',   getVal: (b: Bilan) => b.memoire.scoreDiffere,   unite: '/5',   lower: false },
-];
+/** Mesures envoyées au résumé rédigé par l'IA. Liste FERMÉE : un test ajouté aux tableaux (23/11 et 24/12/2026) ne part
+ *  pas chez le sous-traitant avant la décision HDS (claude/migration-hds.md). */
+const MESURES_RESUME_IA = ['equilibreD', 'equilibreG', 'chairStand', 'handGripD', 'handGripG', 'tug', 'souplesse', 'tm6', 'memoireImm', 'memoireDif'];
 
 // ── TableauComparaison ────────────────────────────────────────────────────────
 
@@ -100,7 +46,6 @@ function TableauComparaison({ bilans }: { bilans: Bilan[] }) {
               Test
             </th>
             {bilans.map((b, i) => {
-              const periode = getPeriodeBilan(initial.date, b.date);
               return (
                 <th
                   key={b.id}
@@ -110,7 +55,7 @@ function TableauComparaison({ bilans }: { bilans: Bilan[] }) {
                     background: i === 0 ? '#E6F1FB' : i === bilans.length - 1 ? '#F0FFF4' : '#F8FAFC',
                   }}
                 >
-                  <div className="text-xs uppercase tracking-wide">{LABELS_PERIODE[periode]}</div>
+                  <div className="text-xs uppercase tracking-wide">{libellePeriode(initial.date, b.date)}</div>
                   <div className="text-xs font-normal text-gray-400 mt-0.5">{formatDateFR(b.date)}</div>
                 </th>
               );
@@ -118,48 +63,33 @@ function TableauComparaison({ bilans }: { bilans: Bilan[] }) {
           </tr>
         </thead>
         <tbody>
-          {TESTS.map(test => {
-            const valeurs = bilans.map(b => test.getVal(b));
-            if (valeurs.every(v => v === null || v === undefined)) return null;
-
-            return (
-              <tr key={test.key} className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors">
-                <td className="px-3 py-2.5 text-xs font-semibold text-gray-500">{test.label}</td>
-                {bilans.map((b, i) => {
-                  const val = test.getVal(b);
-                  const prev = i > 0 ? test.getVal(bilans[i - 1]) : null;
-                  const delta = val !== null && val !== undefined && prev !== null && prev !== undefined
-                    ? val - prev : null;
-                  const progression = delta !== null ? (test.lower ? -delta : delta) : null;
-
-                  const couleur = progression === null ? '' : progression > 0 ? 'text-green-600' : progression < 0 ? 'text-red-500' : 'text-gray-400';
-                  const DeltaIcon = progression === null ? null : progression > 0 ? TrendingUp : progression < 0 ? TrendingDown : Minus;
-
-                  return (
-                    <td key={b.id} className="px-3 py-2.5 text-center"
-                      style={{ background: i === bilans.length - 1 ? '#F0FFF4' : 'white' }}>
-                      {val !== null && val !== undefined ? (
-                        <div>
-                          <div className="font-bold text-dark text-sm">
-                            {test.key === 'souplesse' && val > 0 ? '+' : ''}
-                            {val}{test.unite}
+          {mesuresPresentes(bilans).map(m => (
+            <tr key={m.cle} className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors">
+              <td className="px-3 py-2.5 text-xs font-semibold text-gray-500">{m.nom}</td>
+              {bilans.map((b, i) => {
+                const val = m.valeur(b);
+                const ecart = ecartPrecedent(m, bilans, i);
+                const precision = precisionMesure(m, b);
+                const Icone = ecart && { mieux: TrendingUp, stable: Minus, moins: TrendingDown }[ecart.sens];
+                return (
+                  <td key={b.id} className="px-3 py-2.5 text-center"
+                    style={{ background: i === bilans.length - 1 ? '#F0FFF4' : 'white' }}>
+                    {val === null ? <span className="text-gray-300 text-xs">—</span> : (
+                      <div>
+                        <div className="font-bold text-dark text-sm">{texteMesure(m, val)}</div>
+                        {precision && <div className="text-xs text-gray-500">{precision}</div>}
+                        {ecart && Icone && (
+                          <div className={`flex items-center justify-center gap-0.5 text-xs font-semibold mt-0.5 ${ecart.sens === 'mieux' ? 'text-green-700' : ecart.sens === 'moins' ? 'text-red-600' : 'text-gray-500'}`}>
+                            <Icone size={11} /> {ecart.sens === 'stable' ? 'stable' : ecart.texte}
                           </div>
-                          {delta !== null && DeltaIcon && (
-                            <div className={`flex items-center justify-center gap-0.5 text-xs font-semibold mt-0.5 ${couleur}`}>
-                              <DeltaIcon size={11} />
-                              {progression! > 0 ? '+' : ''}{Math.abs(delta).toFixed(delta % 1 === 0 ? 0 : 1)}{test.unite}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-gray-300 text-xs">—</span>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            );
-          })}
+                        )}
+                      </div>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
@@ -168,35 +98,22 @@ function TableauComparaison({ bilans }: { bilans: Bilan[] }) {
 
 // ── GraphiqueEvolution ────────────────────────────────────────────────────────
 
-const LIGNES_CHART = [
-  { key: 'Équilibre', couleur: '#1A5F9E' },
-  { key: 'Force',     couleur: 'var(--color-teal)' },
-  { key: 'Mobilité',  couleur: '#F59E0B' },
-  { key: 'Souplesse', couleur: '#8B5CF6' },
-  { key: 'Endurance', couleur: '#3B6D11' },
-  { key: 'Mémoire',   couleur: '#EF4444' },
+const LIGNES_CHART: { cle: TestKey; key: string; couleur: string }[] = [
+  { cle: 'equilibre',  key: 'Équilibre', couleur: '#1A5F9E' },
+  { cle: 'chairStand', key: 'Force',     couleur: 'var(--color-teal)' },
+  { cle: 'tug',        key: 'Mobilité',  couleur: '#F59E0B' },
+  { cle: 'souplesse',  key: 'Souplesse', couleur: '#8B5CF6' },
+  { cle: 'tm6',        key: 'Endurance', couleur: '#3B6D11' },
+  { cle: 'memoire',    key: 'Mémoire',   couleur: '#EF4444' },
 ];
 
 function GraphiqueEvolution({ bilans }: { bilans: Bilan[] }) {
   const initial = bilans[0];
-
-  const data = bilans.map(b => {
-    const periode = getPeriodeBilan(initial.date, b.date);
-    const eqMoy  = moyenne(b.equilibre.droite, b.equilibre.gauche);
-    const memMoy = moyenne(b.memoire.scoreImmediat, b.memoire.scoreDiffere);
-    return {
-      name: LABELS_PERIODE[periode],
-      Équilibre: normaliser('equilibre', eqMoy),
-      Force:     normaliser('chairStand30', b.chairStand30),
-      Mobilité:  normaliser('tug3m', b.tug3m),
-      Souplesse: normaliser('souplesse', b.souplesse.valeur),
-      Endurance: normaliser('tm6', distanceTm6(b.tm6)),
-      Mémoire:   normaliser('memoire', memMoy),
-    };
-  });
-
-  const hasData = LIGNES_CHART.some(l => data.some(d => d[l.key as keyof typeof d] !== null));
-  if (!hasData) return null;
+  const data = bilans.map(b => ({
+    name: libellePeriode(initial.date, b.date),
+    ...Object.fromEntries(LIGNES_CHART.map(l => [l.key, axeEvalue(l.cle, b) ? valeurAxe(l.cle, b) : null])),
+  }));
+  if (!LIGNES_CHART.some(l => bilans.some(b => axeEvalue(l.cle, b)))) return null;
 
   return (
     <ResponsiveContainer width="100%" height={280}>
@@ -237,14 +154,11 @@ function ResumeIA({ participant, bilans }: { participant: Participant; bilans: B
       const dernier = bilans[bilans.length - 1];
       const nbMois = differenceInMonths(new Date(dernier.date), new Date(premier.date));
 
-      const deltasTexte = TESTS
-        .filter(t => !t.horsResumeIA)
-        .map(t => {
-          const v0 = t.getVal(premier);
-          const vN = t.getVal(dernier);
-          if (v0 === null || v0 === undefined || vN === null || vN === undefined) return null;
-          const d = vN - v0;
-          return `${t.label} : ${v0}${t.unite} → ${vN}${t.unite} (${d >= 0 ? '+' : ''}${d.toFixed(d % 1 === 0 ? 0 : 1)}${t.unite})`;
+      const deltasTexte = MESURES
+        .filter(m => MESURES_RESUME_IA.includes(m.cle))
+        .map(m => {
+          const v0 = m.valeur(premier), vN = m.valeur(dernier);
+          return v0 === null || vN === null ? null : `${m.nom} : ${texteMesure(m, v0)} → ${texteMesure(m, vN)} (${texteEcart(m, vN - v0)})`;
         })
         .filter(Boolean)
         .join('\n');
@@ -361,16 +275,11 @@ export default function ComparaisonPage() {
   const dernier = bilans[bilans.length - 1];
   const nbMois = differenceInMonths(new Date(dernier.date), new Date(initial.date));
 
-  const settings = chargerSettingsPraticien();
-
   async function handleExportPDF() {
     setExportingPDF(true);
     try {
-      const { exportRapportEvolutionPDF } = await import('../utils/exportRapportEvolutionPDF');
       await exportRapportEvolutionPDF(
-        participant!,
-        bilans,
-        settings,
+        { participant: participant!, bilans, settings: chargerSettingsPraticien(), pour: 'praticien' },
         `Rapport_Evolution_${participant!.nom}_${participant!.prenom}.pdf`
       );
     } catch {
@@ -424,128 +333,6 @@ export default function ComparaisonPage() {
       <div id="rapport-ia" className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
         <ResumeIA participant={participant} bilans={bilans} />
       </div>
-
-      {/* Template caché pour l'export PDF */}
-      <div id="rapport-evolution-printable" style={{ display: 'none', position: 'fixed', left: '-9999px', top: 0, width: 794, background: 'white', fontFamily: 'Arial, sans-serif' }}>
-        <PrintableRapportEvolution participant={participant} bilans={bilans} settings={settings} />
-      </div>
     </PageWrapper>
-  );
-}
-
-// ── Template PDF caché ─────────────────────────────────────────────────────────
-
-function PrintableRapportEvolution({ participant, bilans, settings }: {
-  participant: Participant;
-  bilans: Bilan[];
-  settings: SettingsPraticien;
-}) {
-  const initial = bilans[0];
-  const dernier = bilans[bilans.length - 1];
-  const nbMois = differenceInMonths(new Date(dernier.date), new Date(initial.date));
-
-  const s: Record<string, React.CSSProperties> = {
-    page: { width: 794, minHeight: 1123, padding: '28px 36px', boxSizing: 'border-box', background: 'white' },
-    header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, paddingBottom: 14, borderBottom: '2px solid #1A5F9E' },
-    logo: { fontSize: 18, fontWeight: 800, color: '#1A5F9E' },
-    title: { fontSize: 13, fontWeight: 700, color: '#0D2B4B', textTransform: 'uppercase' as const, letterSpacing: 1 },
-    patientBox: { background: '#F0F7FF', borderRadius: 8, padding: '10px 16px', marginBottom: 18 },
-    th: { padding: '8px 10px', textAlign: 'center' as const, background: '#E6F1FB', color: '#0D2B4B', fontWeight: 700, fontSize: 11, borderBottom: '2px solid #1A5F9E' },
-    thFirst: { padding: '8px 10px', textAlign: 'left' as const, background: '#E6F1FB', color: '#0D2B4B', fontWeight: 700, fontSize: 11, borderBottom: '2px solid #1A5F9E', width: 100 },
-    td: { padding: '6px 10px', textAlign: 'center' as const, fontSize: 12, borderBottom: '1px solid #E8F0FE', background: 'white' },
-    tdFirst: { padding: '6px 10px', textAlign: 'left' as const, fontSize: 11, fontWeight: 600, color: '#4A6080', borderBottom: '1px solid #E8F0FE' },
-    tdLast: { padding: '6px 10px', textAlign: 'center' as const, fontSize: 12, borderBottom: '1px solid #E8F0FE', background: '#F0FFF4' },
-    section: { fontSize: 11, fontWeight: 700, color: '#1A5F9E', textTransform: 'uppercase' as const, letterSpacing: 0.5, marginBottom: 8 },
-    footer: { marginTop: 20, paddingTop: 12, borderTop: '1px solid #E8F0FE', fontSize: 10, color: '#8B9BB4', display: 'flex', justifyContent: 'space-between' },
-  };
-
-  const praticien = settings.prenom && settings.nom ? `${settings.prenom} ${settings.nom}` : 'Praticien APA';
-  const societe = (settings.societe ?? '').trim();
-
-  return (
-    <div style={s.page}>
-      {/* Header */}
-      <div style={s.header}>
-        <div>
-          {/* Le nom de societe etait en dur : la marque du premier utilisateur
-              en tete du rapport clinique de n'importe quel praticien. */}
-          {societe && <div style={s.logo}>{societe}</div>}
-          <div style={{ fontSize: societe ? 10 : 13, fontWeight: societe ? 400 : 700, color: societe ? '#8B9BB4' : '#032c28', marginTop: 2 }}>{praticien}</div>
-        </div>
-        <div style={{ textAlign: 'right' as const }}>
-          <div style={s.title}>Rapport d'évolution</div>
-          <div style={{ fontSize: 10, color: '#8B9BB4', marginTop: 2 }}>
-            {bilans.length} bilans · {nbMois} mois de suivi
-          </div>
-        </div>
-      </div>
-
-      {/* Patient */}
-      <div style={s.patientBox}>
-        <div style={{ fontWeight: 700, fontSize: 14, color: '#0D2B4B' }}>
-          {participant.prenom} {participant.nom}
-        </div>
-        <div style={{ fontSize: 11, color: '#4A6080', marginTop: 3 }}>
-          {libelleAge(participant.dateNaissance)} · Suivi du {formatDateFR(initial.date)} au {formatDateFR(dernier.date)}
-        </div>
-      </div>
-
-      {/* Tableau */}
-      <div style={s.section}>Comparaison des bilans</div>
-      <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 24 }}>
-        <thead>
-          <tr>
-            <th style={s.thFirst}>Test</th>
-            {bilans.map((b, i) => (
-              <th key={b.id} style={{ ...s.th, background: i === bilans.length - 1 ? '#F0FFF4' : '#E6F1FB' }}>
-                <div>{LABELS_PERIODE[getPeriodeBilan(initial.date, b.date)]}</div>
-                <div style={{ fontWeight: 400, fontSize: 9, color: '#8B9BB4' }}>{formatDateFR(b.date)}</div>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {TESTS.map(test => {
-            const valeurs = bilans.map(b => test.getVal(b));
-            if (valeurs.every(v => v === null || v === undefined)) return null;
-            return (
-              <tr key={test.key}>
-                <td style={s.tdFirst}>{test.label}</td>
-                {bilans.map((b, i) => {
-                  const val = test.getVal(b);
-                  const prev = i > 0 ? test.getVal(bilans[i - 1]) : null;
-                  const delta = val !== null && val !== undefined && prev !== null && prev !== undefined ? val - prev : null;
-                  const progression = delta !== null ? (test.lower ? -delta : delta) : null;
-                  const couleur = progression === null ? '#8B9BB4' : progression > 0 ? '#3B6D11' : progression < 0 ? '#EF4444' : '#8B9BB4';
-                  const tdStyle = i === bilans.length - 1 ? s.tdLast : s.td;
-                  return (
-                    <td key={b.id} style={tdStyle}>
-                      {val !== null && val !== undefined ? (
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: 13, color: '#0D2B4B' }}>
-                            {test.key === 'souplesse' && val > 0 ? '+' : ''}{val}{test.unite}
-                          </div>
-                          {delta !== null && (
-                            <div style={{ fontSize: 10, fontWeight: 700, color: couleur }}>
-                              {progression! > 0 ? '↑ +' : progression! < 0 ? '↓ ' : '= '}{Math.abs(delta).toFixed(delta % 1 === 0 ? 0 : 1)}{test.unite}
-                            </div>
-                          )}
-                        </div>
-                      ) : <span style={{ color: '#D0D8E8' }}>—</span>}
-                    </td>
-                  );
-                })}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-
-      {/* Footer */}
-      <div style={s.footer}>
-        <span>{societe ? `${societe} — ${praticien}` : praticien}</span>
-        <span>Généré le {new Date().toLocaleDateString('fr-FR')}</span>
-      </div>
-    </div>
   );
 }

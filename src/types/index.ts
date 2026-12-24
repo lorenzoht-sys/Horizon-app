@@ -100,8 +100,9 @@ export interface Bilan {
   notesBilan?: NotesBilan;
   interpretationIA?: InterpretationIA | null;
   /** Partage avec le bénéficiaire, une case par test (src/lib/colonnesPartage.ts, 21/12/2026) :
-   *  clé absente ou `false` = caché, appliqué côté serveur dans api/patient/me.ts. */
-  visibleBeneficiaire?: Partial<Record<ClePartage, boolean>>;
+   *  clé absente ou `false` = caché, appliqué côté serveur dans api/patient/me.ts. `fichePdf` : la fiche de ce
+   *  bilan est aussi dans ses documents (24/12/2026). */
+  visibleBeneficiaire?: Partial<Record<ClePartage | 'fichePdf', boolean>>;
   /**
    * Séance de l'agenda d'où vient ce bilan (bilans.seance_id, 20261201110000). À l'enregistrement, la
    * base passe cette séance en « réalisée » ; « Ouvrir le bilan » sur une séance déjà liée rouvre ce
@@ -1067,6 +1068,8 @@ export interface VisibiliteBeneficiaire {
    *  de phase 2. */
   messagePierre?: boolean;
   carteSante: boolean;
+  /** Rapport d'évolution dans ses documents ; absent = non partagé (24/12/2026). */
+  rapportEvolution?: boolean;
 }
 
 // ── PROGRAMME V2 (structure relationnelle) ────────────────────────────────────

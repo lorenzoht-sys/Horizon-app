@@ -8,7 +8,7 @@ import { exportProgrammePDF } from '../../components/export/pdfALaDemande';
 import { clePassage, passageSuivant, type EtatsDuJour } from '../../lib/seancesDuJour';
 import { ListeExercices, TitreSection } from './Elements';
 import type { SeanceActive } from './ModeSeance';
-import { C, loadPraticien } from './communs';
+import { C, enTeteDocuments, loadPraticien } from './communs';
 
 // ── ÉCRAN 3 — Programme ───────────────────────────────────────────────────────
 // Refait le 24/12/2026. L'accueil dit quoi faire aujourd'hui ; ici, on retrouve tout le programme, et on peut faire
@@ -49,7 +49,7 @@ function CarteSeance({ prog, seance, etats, enCours, onCommencer }: {
   );
 }
 
-export function EcranProgramme({ participant, programmes, etats, enCours, seancesAutonomesCount, praticienPrenom, onCommencer }: {
+export function EcranProgramme({ participant, programmes, etats, enCours, seancesAutonomesCount, praticienPrenom, token, onCommencer }: {
   participant: Participant;
   /** Programmes en cours seulement. */
   programmes: ProgrammeV2[];
@@ -58,6 +58,7 @@ export function EcranProgramme({ participant, programmes, etats, enCours, seance
   enCours: string | null;
   seancesAutonomesCount: Record<string, number>;
   praticienPrenom: string | null;
+  token: string;
   onCommencer: (s: SeanceActive) => void;
 }) {
   const [choisi, setChoisi] = useState<string | null>(null);
@@ -68,7 +69,7 @@ export function EcranProgramme({ participant, programmes, etats, enCours, seance
     setPdfEnCours(true);
     try {
       await exportProgrammePDF(
-        { programme, exercices: loadExercices(), participant, settings: { prenom: praticien.nom, nom: '', email: '', telephone: '', societe: praticien.societe } },
+        { programme, exercices: loadExercices(), participant, settings: await enTeteDocuments(token, praticienPrenom) },
         `programme-${participant.prenom.toLowerCase()}.pdf`
       );
     } catch (err) {

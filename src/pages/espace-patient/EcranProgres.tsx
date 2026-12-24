@@ -1,75 +1,91 @@
+import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import type { Participant, Bilan, Seance } from '../../types';
 import { getTestsAutonomie } from '../../lib/anamnese';
 import { libelleSedentariteBeneficiaire, libelleFatigueBeneficiaire } from '../../lib/formulationBienveillante';
 import { etatSedentarite, etatFatigue, getSedProfil, getFSSProfil } from '../../lib/scoresAutonomie';
-import { etatProgresBeneficiaire } from '../../lib/partageBeneficiaire';
-import { calculerProgressions, type ProgItem } from '../../lib/progressionsBeneficiaire';
+import { bilanADuContenuVisible } from '../../lib/partageBeneficiaire';
+import { planRadar } from '../../lib/radarBilan';
+import { nombreEnProgres, resultatsBeneficiaire, type CarteResultat, type LigneResultat } from '../../lib/resultatsBeneficiaire';
+import MarkdownRendu from '../../components/ui/MarkdownRendu';
+import { CourbeReleves, RadarBeneficiaire } from './Graphiques';
 import { TitreSection } from './Elements';
 import { C, fmtCourt, fmtMoisAnnee } from './communs';
 
 // ── ÉCRAN 2 — Mes progrès ─────────────────────────────────────────────────────
+//
+// Les résultats partagés, dès le premier bilan (24/12/2026, retour de Pierre). « Documents » garde les fichiers à
+// télécharger ; ici, on regarde et on compare.
 
-// Cartes de progression : une par test partagé sur les deux bilans (src/lib/progressionsBeneficiaire.ts).
+const EVOLUTION = {
+  mieux: { mot: 'En progrès', fond: '#DCFCE7', encre: '#166534' },
+  stable: { mot: 'Stable', fond: '#F1F5F9', encre: '#334155' },
+  moins: { mot: 'À retravailler', fond: '#FEF3C7', encre: '#92400E' },
+} as const;
 
-function CarteProgression({ item }: { item: ProgItem }) {
-  const delta = item.lowerBetter ? item.val0 - item.val1 : item.val1 - item.val0;
-  const improved = delta > 0;
-  const stable = Math.abs(delta) < 0.1;
-  const regression = delta < -0.1;
-
-  const deltaAbs = Math.abs(+delta.toFixed(1));
-  const message = improved
-    ? `Vous avez gagné ${deltaAbs}${item.unite.trim()} ! 🎉`
-    : stable
-    ? 'On continue à travailler dessus 💪'
-    : `Encore ${deltaAbs}${item.unite.trim()} à récupérer — c'est le chemin !`;
-
-  const badge = improved ? '✅ Progression' : stable ? '➡️ Stable' : '⬇️ En cours';
-
+function LigneMesure({ ligne }: { ligne: LigneResultat }) {
+  const premier = ligne.releves[0], dernier = ligne.releves[ligne.releves.length - 1];
+  const evolution = ligne.evolution && EVOLUTION[ligne.evolution.sens];
   return (
-    <div style={{
-      background: 'white', border: `1px solid ${C.border}`,
-      borderRadius: 18, overflow: 'hidden',
-    }}>
-      {/* En-tête */}
-      <div style={{
-        padding: '14px 16px 10px',
-        borderBottom: `1px solid ${C.border}`,
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 20 }}>{item.emoji}</span>
-          <span style={{ fontSize: 15, fontWeight: 700, color: C.dark }}>{item.label}</span>
-        </div>
-        <span style={{
-          fontSize: 13, fontWeight: 700, padding: '3px 8px', borderRadius: 20,
-          background: improved ? '#DCFCE7' : stable ? '#F1F5F9' : '#FEF3C7',
-          color: improved ? C.green : stable ? C.gray : C.orange,
-        }}>
-          {badge}
+    <div style={{ padding: '10px 0', borderTop: `1px solid ${C.border}` }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 12px' }}>
+        <span style={{ fontSize: 15, color: C.muted }}>{ligne.detail ?? 'Résultat'}</span>
+        <span style={{ fontSize: 15, color: C.muted }}>
+          {ligne.releves.length > 1 && <>{premier.texte}{premier.precision && ` ${premier.precision}`} <span aria-label="puis">→</span> </>}
+          <strong style={{ fontSize: 20, color: C.dark }}>{dernier.texte}</strong>{dernier.precision && ` ${dernier.precision}`}
         </span>
       </div>
-      {/* Corps */}
-      <div style={{ padding: '14px 16px' }}>
-        {/* Valeurs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 13, color: C.muted, marginBottom: 2 }}>Départ</div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: '#94A3B8' }}>{item.val0}{item.unite}</div>
-          </div>
-          <div style={{ flex: 1, textAlign: 'center', fontSize: 16, color: C.muted }}>→</div>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 13, color: C.muted, marginBottom: 2 }}>Aujourd'hui</div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: C.dark }}>{item.val1}{item.unite}</div>
-          </div>
-        </div>
-        {/* Message */}
-        <div style={{ fontSize: 13, color: improved ? C.green : regression ? C.orange : C.muted }}>
-          {message}
-        </div>
-        {item.aQuoiCaSert && <div style={{ fontSize: 14, color: C.muted, lineHeight: 1.5, marginTop: 6 }}>{item.aQuoiCaSert}</div>}
-      </div>
+      {evolution && ligne.evolution && (
+        <span style={{ display: 'inline-block', marginTop: 6, fontSize: 14, fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: evolution.fond, color: evolution.encre }}>
+          {evolution.mot}{ligne.evolution.sens !== 'stable' && ` : ${ligne.evolution.texte}`}
+        </span>
+      )}
+      {ligne.releves.length > 1 && !evolution && (
+        <p style={{ fontSize: 14, color: C.muted, margin: '6px 0 0' }}>Les deux tests n’ont pas duré le même temps : ils ne se comparent pas.</p>
+      )}
     </div>
+  );
+}
+
+function CarteTest({ carte }: { carte: CarteResultat }) {
+  const [courbe, setCourbe] = useState(false);
+  const suivies = carte.lignes.filter(l => l.evolution);
+  // Même échelle pour les deux côtés d'un test ; une unité différente (/5, /10) garde la sienne.
+  const bornes = (l: LigneResultat): [number, number] => {
+    const unite = (x: LigneResultat) => x.releves[0].texte.replace(/[-−+\d,]+/, '');
+    const v = suivies.filter(x => unite(x) === unite(l)).flatMap(x => x.releves.map(r => r.valeur));
+    return [Math.min(...v), Math.max(...v)];
+  };
+  return (
+    <section data-testid="resultat-test" style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 18, padding: 16 }}>
+      <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 800, color: C.dark, margin: 0 }}>
+        <span aria-hidden style={{ fontSize: 20 }}>{carte.emoji}</span>{carte.titre}
+      </h3>
+      {carte.aQuoiCaSert && <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.5, margin: '4px 0 10px' }}>{carte.aQuoiCaSert}</p>}
+      {carte.niveau && (
+        <div style={{ margin: '0 0 12px' }}>
+          <div aria-hidden style={{ display: 'flex', gap: 4, marginBottom: 5 }}>
+            {[1, 2, 3, 4, 5].map(n => <span key={n} style={{ flex: 1, height: 7, borderRadius: 7, background: n <= carte.niveau!.note ? C.action : C.border }} />)}
+          </div>
+          <span style={{ fontSize: 14, fontWeight: 700, color: C.dark }}>{carte.niveau.libelle}</span>
+        </div>
+      )}
+      {carte.lignes.map(l => <LigneMesure key={l.cle} ligne={l} />)}
+      {carte.lignes.length === 0 && <p style={{ fontSize: 15, color: C.muted, margin: 0 }}>Test commencé, à terminer lors d’une prochaine séance.</p>}
+      {suivies.length > 0 && (
+        <button type="button" onClick={() => setCourbe(v => !v)} aria-expanded={courbe}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 44, background: 'none', border: 'none', padding: 0, fontSize: 15, fontWeight: 700, color: C.action, cursor: 'pointer', fontFamily: 'inherit' }}>
+          {courbe ? 'Masquer la courbe' : 'Voir la courbe'}
+          <ChevronDown aria-hidden size={18} style={{ transform: courbe ? 'rotate(180deg)' : undefined }} />
+        </button>
+      )}
+      {courbe && suivies.map(l => (
+        <div key={l.cle} style={{ marginTop: 6 }}>
+          {l.detail && <div style={{ fontSize: 14, fontWeight: 700, color: C.dark }}>{l.detail}</div>}
+          <CourbeReleves ligne={l} bornes={bornes(l)} />
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -90,8 +106,8 @@ function LigneQuestionnaireIncomplet({ libelle }: { libelle: string }) {
       </span>
     </div>
   );
-
 }
+
 /** Page « Progrès » sans contenu à montrer. Le texte dit POURQUOI elle est
  *  vide : « aucun bilan » et « bilans non partagés » se ressemblent à l'écran
  *  mais ne veulent pas dire la même chose. */
@@ -110,7 +126,7 @@ function EtatVideProgres({ emoji, titre, texte }: { emoji: string; titre: string
 }
 
 
-export function EcranProgres({ participant, bilans }: { participant: Participant; bilans: Bilan[] }) {
+export function EcranProgres({ participant, bilans, praticienPrenom }: { participant: Participant; bilans: Bilan[]; praticienPrenom: string | null }) {
   const sorted = [...bilans].sort((a, b) => a.date.localeCompare(b.date));
   const bilanInitial = sorted.find(b => b.type === 'initial') ?? sorted[0] ?? null;
   const dernierBilan = sorted[sorted.length - 1] ?? null;
@@ -146,100 +162,59 @@ export function EcranProgres({ participant, bilans }: { participant: Participant
   const fssIncomplet = etatFss.etat === 'a_regulariser';
   const afficheProfil = sedLibelle || fssLibelle || sedIncomplet || fssIncomplet;
 
-  const hasDeux = bilanInitial && dernierBilan && bilanInitial.id !== dernierBilan.id;
-  const progressions = hasDeux ? calculerProgressions(bilanInitial!, dernierBilan!) : [];
-  const nProgressed = progressions.filter(p =>
-    (p.lowerBetter ? p.val0 - p.val1 : p.val1 - p.val0) > 0
-  ).length;
+  const cartes = resultatsBeneficiaire(bilans);
+  const partages = sorted.filter(bilanADuContenuVisible);
+  const premier = partages[0] ?? null, dernier = partages[partages.length - 1] ?? null;
+  const message = [...sorted].reverse().find(b => b.messageClient?.trim());
+  const enProgres = nombreEnProgres(cartes);
 
-  // Pourquoi la page est vide, quand elle l'est. Quatre causes distinctes, qui
-  // n'appellent ni le même message ni la même action — voir
-  // src/lib/partageBeneficiaire.ts.
-  const etatPage = etatProgresBeneficiaire(bilans, progressions.length);
-
-  if (etatPage.etat === 'aucun_bilan') {
-    return (
-      <EtatVideProgres
-        emoji="📊"
-        titre="Pas encore de bilan"
-        texte={<>Votre premier bilan permettra de mesurer<br />vos capacités de départ.</>}
-      />
-    );
+  if (!dernierBilan) {
+    return <EtatVideProgres emoji="📊" titre="Pas encore de résultat" texte="Vos résultats apparaîtront ici après votre bilan." />;
   }
-
-  // Des bilans existent, rien n'est partagé. On dit qu'ils EXISTENT, jamais ce
-  // qu'ils contiennent : le partage appartient au praticien, pas à cet écran.
-  if (etatPage.etat === 'en_attente_partage') {
-    return (
-      <EtatVideProgres
-        emoji="🔒"
-        titre="Vos résultats ne sont pas encore partagés"
-        texte={<>Votre praticien a réalisé un ou plusieurs bilans.<br />
-          Il choisit quels résultats vous sont montrés ici.</>}
-      />
-    );
-  }
-
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* Des bilans existent, rien n'est partagé. On dit qu'ils EXISTENT, jamais ce qu'ils contiennent : le partage
+          appartient au praticien, pas à cet écran. */}
+      {!dernier && (
+        <EtatVideProgres
+          emoji="🔒"
+          titre="Vos résultats ne sont pas encore partagés"
+          texte={<>Votre praticien a réalisé un ou plusieurs bilans.<br />
+            Il choisit quels résultats vous sont montrés ici.</>}
+        />
+      )}
 
-      {/* Titre + dates */}
-      <div style={{ background: C.dark, borderRadius: 18, padding: '18px 16px' }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: 'white', marginBottom: 4 }}>
-          Votre évolution 📈
-        </div>
-        {hasDeux ? (
-          <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>
-            De {fmtMoisAnnee(bilanInitial!.date)} à {fmtMoisAnnee(dernierBilan!.date)}
+      {premier && dernier && (
+        <div style={{ background: C.dark, borderRadius: 18, padding: '18px 16px', color: 'white' }}>
+          <h2 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>{premier === dernier ? 'Vos résultats' : 'Votre évolution'}</h2>
+          <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.75)', marginTop: 4 }}>
+            {premier === dernier ? `Bilan du ${fmtCourt(dernier.date)}` : `${partages.length} bilans, de ${fmtMoisAnnee(premier.date)} à ${fmtMoisAnnee(dernier.date)}`}
           </div>
-        ) : (
-          <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>
-            1er bilan réalisé le {fmtCourt(bilanInitial.date)}
-          </div>
-        )}
-      </div>
-
-      {/* Cas un seul bilan */}
-      {etatPage.etat === 'un_seul_bilan' && (
-        <div style={{
-          background: 'white', border: `1px solid ${C.border}`,
-          borderRadius: 18, padding: '24px 20px', textAlign: 'center',
-        }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>🌱</div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: C.dark, marginBottom: 8 }}>
-            Premier bilan enregistré !
-          </div>
-          <div style={{ fontSize: 14, color: C.muted, lineHeight: 1.6 }}>
-            Votre prochain bilan permettra de mesurer<br />
-            vos progrès depuis le départ.
-          </div>
+          <p style={{ fontSize: 15, lineHeight: 1.5, margin: '10px 0 0' }}>
+            {premier === dernier ? 'C’est votre point de départ. Au prochain bilan, vous verrez ici ce qui a changé.'
+              : enProgres > 0 ? `Vous progressez sur ${enProgres} test${enProgres > 1 ? 's' : ''}, bravo !`
+              : 'Continuez votre programme, chaque séance compte.'}
+          </p>
         </div>
       )}
 
-      {/* Plusieurs bilans, des résultats partagés, mais aucun test partagé sur
-          DEUX bilans : il n'y a pas de quoi tracer une courbe. Ne rien dire
-          laisserait croire qu'il n'y a rien. */}
-      {etatPage.etat === 'partage_non_comparable' && (
-        <div style={{
-          background: 'white', border: `1px solid ${C.border}`,
-          borderRadius: 18, padding: '24px 20px', textAlign: 'center',
-        }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>⏳</div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: C.dark, marginBottom: 8 }}>
-            Comparaison bientôt disponible
-          </div>
-          <div style={{ fontSize: 14, color: C.muted, lineHeight: 1.6 }}>
-            Vos progrès s'afficheront dès qu'un même test<br />
-            sera partagé sur deux bilans par votre praticien.
-          </div>
-        </div>
+      {message && (
+        <section style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 18, padding: 16 }}>
+          <TitreSection>Le mot de {praticienPrenom ?? 'votre enseignant'}</TitreSection>
+          <div style={{ fontSize: 15, color: C.text, lineHeight: 1.6 }}><MarkdownRendu>{message.messageClient}</MarkdownRendu></div>
+          <div style={{ fontSize: 14, color: C.muted, marginTop: 8 }}>Bilan du {fmtCourt(message.date)}</div>
+        </section>
       )}
 
-      {/* Cartes de progression */}
-      {progressions.map(item => (
-        <CarteProgression key={item.key} item={item} />
-      ))}
+      {dernier && planRadar(dernier, premier === dernier ? null : premier).mode === 'radar' && (
+        <section style={{ background: 'white', border: `1px solid ${C.border}`, borderRadius: 18, padding: 16 }}>
+          <TitreSection>Votre profil</TitreSection>
+          <RadarBeneficiaire premier={premier === dernier ? null : premier} dernier={dernier} />
+        </section>
+      )}
+
+      {cartes.map(c => <CarteTest key={c.test} carte={c} />)}
 
       {/* Activité physique & Fatigue */}
       {afficheProfil && (
@@ -273,30 +248,6 @@ export function EcranProgres({ participant, bilans }: { participant: Participant
         </div>
       )}
 
-      {/* Message d'encouragement global */}
-      {progressions.length > 0 && (
-        <div style={{
-          background: nProgressed > 0
-            ? 'rgba(22,163,74,0.08)'
-            : C.bg,
-          border: `1px solid ${nProgressed > 0 ? 'rgba(22,163,74,0.2)' : C.border}`,
-          borderRadius: 18, padding: '18px 16px', textAlign: 'center',
-        }}>
-          <div style={{ fontSize: 24, marginBottom: 8 }}>
-            {nProgressed >= 3 ? '🌟' : nProgressed >= 1 ? '💪' : '🔄'}
-          </div>
-          <div style={{ fontSize: 14, fontWeight: 700, color: C.dark, marginBottom: 4 }}>
-            {nProgressed >= 3
-              ? `Excellent ! Vous progressez sur ${nProgressed} domaine${nProgressed > 1 ? 's' : ''}.`
-              : nProgressed >= 1
-              ? `Vous progressez sur ${nProgressed} domaine${nProgressed > 1 ? 's' : ''} — continuez !`
-              : 'Continuez à suivre votre programme. Les progrès arrivent !'}
-          </div>
-          <div style={{ fontSize: 13, color: C.muted }}>
-            {bilans.length} bilan{bilans.length > 1 ? 's' : ''} réalisé{bilans.length > 1 ? 's' : ''}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

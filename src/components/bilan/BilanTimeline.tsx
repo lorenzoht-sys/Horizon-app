@@ -2,7 +2,8 @@ import { libelleBilan } from '../../lib/libelleBilan';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Bilan } from '../../types';
-import { Calendar, ChevronRight, Pencil, Trash2 } from 'lucide-react';
+import { Calendar, ChevronRight, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
+import { ficheBilanPartagee, resumePartageBilan } from '../../lib/partageBeneficiaire';
 import { resultatTm6 } from '../../lib/tm6';
 
 interface Props {
@@ -20,6 +21,19 @@ function getKeyScores(bilan: Bilan): { label: string; value: string }[] {
   if (bilan.equilibre?.droite != null)        scores.push({ label: 'Équil.', value: `${bilan.equilibre.droite}s` });
   if (bilan.memoire?.scoreImmediat != null)   scores.push({ label: 'Mém.',   value: `${bilan.memoire.scoreImmediat}/5` });
   return scores.slice(0, 4);
+}
+
+/** Ce que le bénéficiaire voit de ce bilan : sans l'ouvrir, on sait s'il reste quelque chose à partager. */
+function EtatPartage({ bilan }: { bilan: Bilan }) {
+  const { partages, masques } = resumePartageBilan(bilan);
+  if (partages + masques === 0) return null;
+  const Icone = partages > 0 ? Eye : EyeOff;
+  return (
+    <div className="flex items-center gap-1 text-[11px] text-gray-500 mt-1.5">
+      <Icone size={12} aria-hidden="true" />
+      {partages === 0 ? 'Non partagé avec le bénéficiaire' : `Partagé : ${partages} résultat${partages > 1 ? 's' : ''} sur ${partages + masques}${ficheBilanPartagee(bilan) ? ', fiche PDF' : ''}`}
+    </div>
+  );
 }
 
 export default function BilanTimeline({ bilans, participantId, onDelete }: Props) {
@@ -84,6 +98,7 @@ export default function BilanTimeline({ bilans, participantId, onDelete }: Props
                       ))}
                     </div>
                   )}
+                  <EtatPartage bilan={bilan} />
                 </div>
 
                 {/* Actions */}

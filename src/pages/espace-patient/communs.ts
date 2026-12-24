@@ -1,3 +1,6 @@
+import type { PdfPraticienSettings } from '../../components/export/PdfShared';
+import { patientEnteteDocuments } from '../../lib/patientApi';
+
 
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -78,6 +81,18 @@ export function loadPraticien(prenomServeur?: string | null) {
     nom: [prenom, s.nom].filter(Boolean).join(' ') || INCONNU,
     prenom: prenom || INCONNU,
     societe: s.societe || '',
+  };
+}
+
+/** En-tête des PDF que le bénéficiaire compose sur son appareil : nom, contact et logo de son enseignant (24/12/2026).
+ *  Avant, ses documents sortaient au nom d'Horizon, sans coordonnées. Hors connexion : le prénom seul. */
+export async function enTeteDocuments(token: string, praticienPrenom: string | null): Promise<PdfPraticienSettings> {
+  const l = await patientEnteteDocuments(token);
+  const texte = (cle: string) => (typeof l?.[cle] === 'string' ? l[cle] : '');
+  if (!l) return { prenom: loadPraticien(praticienPrenom).nom, nom: '', email: '', telephone: '' };
+  return {
+    prenom: texte('prenom'), nom: texte('nom'), titre: texte('titre'), societe: texte('societe'),
+    email: texte('email'), telephone: texte('telephone'), logoPraticien: texte('logo_praticien') || undefined,
   };
 }
 

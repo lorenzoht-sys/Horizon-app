@@ -49,11 +49,27 @@ export default function PartageParTest({ bilan, onChange, accent = 'accent-secon
               type="checkbox"
               checked={visible[cle] === true}
               onChange={e => onChange(avecPartage(bilan.visibleBeneficiaire, [cle], e.target.checked))}
-              className={`w-4 h-4 ${accent}`}
+              className={`w-5 h-5 flex-shrink-0 ml-2 ${accent}`}
             />
           </label>
         ))}
       </div>
+      {/* Sans résultat coché, la fiche serait vide (24/12/2026, retour de Pierre). */}
+      <label className={`mt-2 flex items-center justify-between gap-3 border rounded-xl px-4 py-2.5 ${aucunCoche ? 'border-gray-100 opacity-60' : 'border-gray-200 cursor-pointer'}`}>
+        <span className="text-sm text-gray-600">
+          <span className="font-medium">Mettre aussi la fiche bilan PDF dans ses documents</span>
+          <span className="block text-xs text-gray-500">
+            {aucunCoche ? 'Cochez d’abord au moins un résultat.' : 'Avec les résultats cochés et votre message, sans votre interprétation ni vos notes.'}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          disabled={aucunCoche}
+          checked={!aucunCoche && visible.fichePdf === true}
+          onChange={e => onChange(avecPartage(bilan.visibleBeneficiaire, ['fichePdf'], e.target.checked))}
+          className={`w-5 h-5 flex-shrink-0 ${accent}`}
+        />
+      </label>
     </div>
   );
 }

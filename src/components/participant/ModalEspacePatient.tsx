@@ -2,61 +2,32 @@ import { dePrenom } from '../../lib/elision';
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
-import type { Participant, VisibiliteBeneficiaire } from '../../types';
+import { ExternalLink } from 'lucide-react';
+import type { Bilan, Participant } from '../../types';
+import PartageBeneficiaire from './PartageBeneficiaire';
 import { getAppHost, getAppOrigin } from '../../lib/config';
 import { IconCopy, IconMessage, IconShare } from '@tabler/icons-react';
 
-const VISIBILITE_DEFAULT: VisibiliteBeneficiaire = {
-  bilans: true, rdv: true, programme: true, messagePraticien: true, messagePierre: true, carteSante: true,
-};
-
-const VISIBILITE_ITEMS = [
-  { key: 'bilans'        as const, label: 'Résultats des bilans' },
-  { key: 'rdv'           as const, label: 'Prochains rendez-vous' },
-  { key: 'programme'     as const, label: "Programme d'exercices" },
-  { key: 'messagePraticien' as const, label: 'Message du praticien' },
-  { key: 'carteSante'    as const, label: 'Carte de santé téléchargeable' },
-];
-
 interface Props {
   participant: Participant;
+  /** Ouverte sur ce qu'il voit, ou sur son code d'accès. */
+  vue: 'partage' | 'code';
+  onVue: (vue: 'partage' | 'code') => void;
   onClose: () => void;
-  /** Persiste en base (Supabase) — remplace l'ancien stockage localStorage,
-   *  qui n'était jamais lu par le bénéficiaire sur son propre appareil. */
   onUpdate: (data: Partial<Participant>) => Promise<void>;
+  onUpdateBilan: (bilanId: string, data: Partial<Bilan>) => Promise<void>;
+  onVoirEspace: () => void;
 }
 
-export default function ModalEspacePatient({ participant, onClose, onUpdate }: Props) {
+const VUES = [{ id: 'partage', libelle: 'Ce qui est partagé' }, { id: 'code', libelle: 'Code d’accès' }] as const;
+
+export default function ModalEspacePatient({ participant, vue, onVue, onClose, onUpdate, onUpdateBilan, onVoirEspace }: Props) {
   const code = participant.codeAcces ?? '';
   const hasCode = code.length > 0;
   // Domaine canonique, jamais dérivé de window.location.origin : ce lien (et le QR code
   // qui l'encode) est imprimé/scanné des semaines plus tard — voir getAppOrigin().
   const patientUrl = `${getAppOrigin()}/patient/${participant.id}?code=${code}`;
-  const [visibilite, setVisibilite] = useState<VisibiliteBeneficiaire>(
-    () => participant.visibiliteBeneficiaire ?? VISIBILITE_DEFAULT
-  );
-  const [messageBeneficiaire, setMessageBeneficiaire] = useState(participant.messageBeneficiaire ?? '');
   const [copiedLink, setCopiedLink] = useState(false);
-
-  function toggleVisibilite(key: keyof VisibiliteBeneficiaire, val: boolean) {
-    const updated = { ...visibilite, [key]: val };
-    // Les deux cles restent synchronisees tant que la phase 2 n'a pas
-    // supprime l'ancienne : une ligne enregistree par ce code sans
-    // `messagePierre` serait lue « visible » par tout code encore deploye.
-    if (key === 'messagePraticien') updated.messagePierre = val;
-    setVisibilite(updated);
-    onUpdate({ visibiliteBeneficiaire: updated }).catch(() => {
-      toast.error('Erreur lors de la sauvegarde, réessayez');
-      setVisibilite(visibilite);
-    });
-  }
-
-  function setMessage(texte: string) {
-    setMessageBeneficiaire(texte);
-    onUpdate({ messageBeneficiaire: texte }).catch(() => {
-      toast.error('Erreur lors de la sauvegarde, réessayez');
-    });
-  }
 
   function copier() {
     navigator.clipboard.writeText(code);
@@ -93,13 +64,14 @@ export default function ModalEspacePatient({ participant, onClose, onUpdate }: P
 
   return (
     <div
-      className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 bg-black/50 flex items-center justify-center p-4"
+      style={{ zIndex: 1010 }}
       onClick={e => e.target === e.currentTarget && onClose()}
     >
       <div style={{
         background: 'white', borderRadius: 16,
-        width: '100%', maxWidth: 400,
-        maxHeight: '90vh', overflowY: 'auto', padding: 24,
+        width: '100%', maxWidth: 460,
+        maxHeight: '90dvh', overflowY: 'auto', padding: 20,
       }}>
 
         {/* Header */}
@@ -110,11 +82,30 @@ export default function ModalEspacePatient({ participant, onClose, onUpdate }: P
               {participant.prenom} {participant.nom}
             </div>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 22, color: C.muted, lineHeight: 1 }}>
+          <button onClick={onClose} aria-label="Fermer" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 22, color: C.muted, lineHeight: 1 }}>
             ×
           </button>
         </div>
 
+        <div role="tablist" aria-label="Espace bénéficiaire" className="flex gap-1 p-1 mb-4 rounded-xl bg-gray-100">
+          {VUES.map(v => (
+            <button key={v.id} type="button" role="tab" aria-selected={vue === v.id} onClick={() => onVue(v.id)}
+              className={`flex-1 min-h-[40px] rounded-lg text-sm font-semibold ${vue === v.id ? 'bg-white text-dark shadow-sm' : 'text-gray-600'}`}>
+              {v.libelle}
+            </button>
+          ))}
+        </div>
+
+        {vue === 'partage' && (
+          <>
+            <PartageBeneficiaire participant={participant} onUpdate={onUpdate} onUpdateBilan={onUpdateBilan} />
+            <button type="button" onClick={onVoirEspace} className="mt-3 w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl border border-gray-200 text-sm font-semibold text-dark hover:bg-gray-50">
+              <ExternalLink size={15} aria-hidden="true" /> Voir son espace
+            </button>
+          </>
+        )}
+
+        {vue === 'code' && <>
         {/* Code affiché */}
         <div style={{
           background: C.dark, borderRadius: hasCode ? '12px 12px 0 0' : 12,
@@ -224,55 +215,7 @@ export default function ModalEspacePatient({ participant, onClose, onUpdate }: P
           )}
         </div>
         )}
-
-        {/* Visibilité */}
-        <div style={{ marginBottom: 14 }}>
-          <div style={{
-            fontSize: 11, fontWeight: 700, color: 'var(--color-ink-2)',
-            textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8,
-          }}>
-            Ce que {participant.prenom} peut voir
-          </div>
-          {VISIBILITE_ITEMS.map(item => (
-            <div key={item.key} style={{
-              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              padding: '7px 0', borderBottom: `1px solid ${C.bg}`,
-              fontSize: 13, color: C.dark,
-            }}>
-              <span>{item.label}</span>
-              <input
-                type="checkbox"
-                checked={visibilite[item.key]}
-                onChange={e => toggleVisibilite(item.key, e.target.checked)}
-                style={{ accentColor: C.teal, width: 16, height: 16 }}
-              />
-            </div>
-          ))}
-        </div>
-
-        {/* Message du praticien */}
-        {visibilite.messagePraticien && (
-          <div>
-            <div style={{
-              fontSize: 11, fontWeight: 700, color: 'var(--color-ink-2)',
-              textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6,
-            }}>
-              Message pour {participant.prenom}
-            </div>
-            <textarea
-              value={messageBeneficiaire}
-              onChange={e => setMessage(e.target.value)}
-              placeholder={`Bravo ${participant.prenom}, continuez comme ça !`}
-              rows={3}
-              style={{
-                width: '100%', padding: '10px 12px',
-                border: `1px solid ${C.border}`, borderRadius: 8,
-                fontSize: 13, color: C.dark, resize: 'vertical',
-                fontFamily: 'inherit', lineHeight: 1.5, boxSizing: 'border-box',
-              }}
-            />
-          </div>
-        )}
+        </>}
 
       </div>
     </div>

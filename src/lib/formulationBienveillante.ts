@@ -31,7 +31,7 @@ const CATEGORIE_LABEL: Record<keyof NotesBilan, string> = {
 };
 
 // Reformulation uniquement pour les notes basses (1-2), seule zone à risque
-// de dignité. 3 devient un libellé neutre orienté progression. 4-5 restent
+// de dignité. 3 a un libellé neutre. 4-5 restent
 // des libellés déjà positifs, volontairement peu remaniés.
 const REFORMULATION_BASSE: Record<keyof NotesBilan, string> = {
   equilibre: 'Équilibre à consolider',
@@ -46,7 +46,8 @@ const REFORMULATION_BASSE: Record<keyof NotesBilan, string> = {
 /** Libellé bienveillant pour une note 1-5 dans une catégorie donnée. */
 export function libelleNoteBienveillant(categorie: keyof NotesBilan, note: 1 | 2 | 3 | 4 | 5): string {
   if (note <= 2) return REFORMULATION_BASSE[categorie];
-  if (note === 3) return 'En progression';
+  // « En progression » était faux dès le premier bilan, montré depuis le 24/12/2026 : rien n'a encore progressé.
+  if (note === 3) return 'Niveau intermédiaire';
   return note === 4 ? 'Bon niveau' : 'Excellent niveau';
 }
 

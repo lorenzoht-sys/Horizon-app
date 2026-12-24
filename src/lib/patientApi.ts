@@ -106,6 +106,16 @@ export async function patientFetchMe(token: string): Promise<{ ok: true; data: P
   }
 }
 
+/** En-tête des documents du praticien (nom, contact, logo). `null` si le réseau manque : le PDF sort sans lui. */
+export async function patientEnteteDocuments(token: string): Promise<Record<string, unknown> | null> {
+  try {
+    const res = await fetch('/api/patient/me?partie=entete', { headers: { Authorization: `Bearer ${token}` } });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function patientSauvegarderSeance(
   token: string,
   payload: SeanceAEnregistrer,

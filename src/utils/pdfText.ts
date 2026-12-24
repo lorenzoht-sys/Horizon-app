@@ -5,8 +5,11 @@
 // vide dans le PDF généré. On retire ces caractères avant `doc.text(...)`.
 const SYMBOLES_NON_SUPPORTES = /[\u{1F000}-\u{1FFFF}\u{2190}-\u{2BFF}]|[\u{FE00}-\u{FE0F}]|\u{200D}/gu;
 
+/** Le signe moins typographique manque à la police : « −5 cm » s'imprimait « 5 cm » (24/12/2026). */
+export const moinsLisible = (text: string) => text.replace(/\u2212/g, '-');
+
 export function cleanTextPdf(text: string): string {
-  return text.replace(SYMBOLES_NON_SUPPORTES, '').replace(/\s{2,}/g, ' ').trim();
+  return moinsLisible(text).replace(SYMBOLES_NON_SUPPORTES, '').replace(/\s{2,}/g, ' ').trim();
 }
 
 /**
@@ -18,7 +21,7 @@ export function cleanTextPdf(text: string): string {
  * d'une ligne vide d'affilée ; rien en début ni en fin de texte.
  */
 export function cleanTextPdfMultiligne(text: string): string {
-  return text
+  return moinsLisible(text)
     .replace(/\r\n?/g, '\n')
     .replace(SYMBOLES_NON_SUPPORTES, '')
     .split('\n')

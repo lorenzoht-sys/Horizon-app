@@ -33,7 +33,7 @@ describe('memoProgramme', () => {
   it('dernier bilan seulement, chaque résultat lu avec la norme de la fiche', () => {
     const m = memoProgramme(personne({ bilans: [bilan({ id: 'recent', date: '2026-12-10', tug3m: 25, chairStand30: 20, pointsVigilance: 'Vertiges' }), bilan({ tug3m: 7 })] }), null, null);
     expect(rubrique(m, 'Dernier bilan, 10')).toEqual([
-      { terme: 'Chair Stand', texte: '20 rép.', ton: 'bon' }, { terme: 'TUG 3m', texte: '25s', ton: 'alerte' },
+      { terme: 'Lever de chaise 30 s', texte: '20 rép.', ton: 'bon' }, { terme: 'TUG 3 m', texte: '25 s', ton: 'alerte' },
     ]);
     expect(rubrique(m, 'Précautions')).toContainEqual({ terme: 'Vigilance (dernier bilan)', texte: 'Vertiges', ton: 'alerte' });
   });

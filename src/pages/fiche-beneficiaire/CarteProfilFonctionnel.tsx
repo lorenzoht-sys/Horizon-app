@@ -1,4 +1,5 @@
 import { calculerNote, NORMES_SCORING } from '../../data/norms';
+import { texteMesure } from '../../lib/mesuresBilan';
 import { TESTS_TABLEAU } from '../../lib/testsFonctionnels';
 import { getSedProfil, getFSSProfil } from '../../components/bilan/TestsAutonomie';
 import { etatSedentarite, etatFatigue, SED_TOTAL_MAX, FSS_TOTAL_MAX, type EtatQuestionnaire } from '../../lib/scoresAutonomie';
@@ -15,9 +16,12 @@ const NORMES_LABEL: Record<string, string> = {
   tug3m:             '≤ 8s',
   souplesse:         '≥ 10 cm',
   tm6Distance:       '≥ 500 m',
-  memoire:           '4-5/5',
+  memoire:           '≥ 8/10',
   apley:             '≥ 3.5/4',
   tinetti:           '≥ 24/28',
+  marche10m:         '≤ 12 s',
+  berg:              '≥ 45/56',
+  moca:              '≥ 26/30',
 };
 
 const DOT_COLORS = {
@@ -136,9 +140,7 @@ export function CarteProfilFonctionnel({ participant, bilans }: {
     const normeText = NORMES_LABEL[test.normeKey];
     // val === null : résultat non comparable (TM6 en pas/tours) — extra porte alors seul le
     // résultat réel, à la place de la valeur en mètres qui n'existe pas pour ce bilan.
-    const valDisplay = val !== null
-      ? `${(test.normeKey === 'souplesse' || test.normeKey === 'apleyCm') && val > 0 ? '+' : ''}${val}${test.unite}`
-      : null;
+    const valDisplay = val !== null ? texteMesure(test, val) : null;
     return (
       <div className="tuile-test rounded-[14px] p-3.5" style={{ background: '#FAFCFD', border: '1px solid #EEF4F4' }}>
         <div className="flex items-start justify-between gap-2">

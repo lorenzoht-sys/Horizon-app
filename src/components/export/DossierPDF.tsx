@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Document, Page, View, Text, Image, StyleSheet } from '@react-pdf/renderer';
+import { Document, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
 import type { ReactNode } from 'react';
 import type { Participant, Bilan, Contrat, ProgrammeV2 } from '../../types';
 import type { CompteRenduSeance } from '../../types/seance';
@@ -15,16 +15,15 @@ import {
   getTraitementsActifs,
 } from '../../lib/anamnese';
 import { aidesMobiliteDepuis, categorieIMC } from '../../lib/formulaireBeneficiaire';
-import { PdfFooter, LOGO_H } from './PdfShared';
-import { computeTinettiScores } from '../../data/tinetti';
-import { TEST_LABELS } from '../../data/profiles';
+import { LogoHorizon, LogoPraticien, PdfFooter, type PdfPraticienSettings } from './PdfShared';
 import { libelleAge } from '../../lib/age';
-import { distanceTm6 } from '../../lib/tm6';
+import { memesConditions, mesuresPresentes, precisionMesure, sensEvolution, texteEcart, texteMesure, type MesureBilan } from '../../lib/mesuresBilan';
 import { presenceConstatee, syntheseCoursRealises, libelleSyntheseCours, type EntreeCours } from '../../lib/coursCollectifs';
 import { niveauEffort, niveauBienEtre } from '../../lib/ressentiCours';
-import { cleanTextPdfMultiligne } from '../../utils/pdfText';
+import { cleanTextPdfMultiligne, moinsLisible } from '../../utils/pdfText';
 import { libelleProgression, type ProgressionContrat } from '../../lib/progressionContrat';
 import { aujourdhui } from '../../lib/dates';
+import { libelleBilan } from '../../lib/libelleBilan';
 
 // ── Palette « Horizon » ────────────────────────────────────────────────────────
 
@@ -54,15 +53,6 @@ const MODE_DEPLACEMENT_LABEL: Record<string, string> = {
 
 // ── Types ───────────────────────────────────────────────────────────────────────
 
-export interface DossierPraticienSettings {
-  prenom: string;
-  nom: string;
-  titre?: string;
-  email: string;
-  telephone: string;
-  societe?: string;
-}
-
 export interface DossierPDFData {
   participant: Participant;
   bilans: Bilan[];
@@ -81,7 +71,7 @@ export interface DossierPDFData {
    * audit du 2026-12-01 : le compteur stocké du contrat n'était plus tenu). Absente : ligne non imprimée.
    */
   progression?: ProgressionContrat;
-  settings: DossierPraticienSettings;
+  settings: PdfPraticienSettings;
 }
 
 export interface DossierPDFProps extends DossierPDFData {
@@ -103,33 +93,33 @@ function getCategorieIMC(imc: number): string {
   return categorieIMC(imc).label;
 }
 
-function computeEvolution(initial: number | null, dernier: number | null, lower: boolean): string {
-  if (initial === null || dernier === null) return '—';
-  const diff = dernier - initial;
-  if (diff === 0) return 'stable';
-  const better = lower ? diff < 0 : diff > 0;
-  const sign = diff > 0 ? '+' : '';
-  return `${sign}${Math.round(diff * 10) / 10} (${better ? 'favorable' : 'à surveiller'})`;
+function evolution(m: MesureBilan, initial: number | null, dernier: number): string {
+  if (initial === null) return '—';
+  const sens = sensEvolution(m, initial, dernier);
+  return sens === 'stable' ? 'stable' : `${moinsLisible(texteEcart(m, dernier - initial))} (${sens === 'mieux' ? 'favorable' : 'à surveiller'})`;
 }
 
 // « sans_norme » : mesure affichée sans jugement (Scratch Test en cm, aucune norme validée).
 type Statut = 'ok' | 'attention' | 'travail' | 'sans_norme';
 
-function getStatutTest(key: string, val: number): Statut {
-  const normes: Record<string, (v: number) => Statut> = {
-    tug:        v => v <= 8  ? 'ok' : v <= 12 ? 'attention' : 'travail',
-    chairStand: v => v >= 14 ? 'ok' : v >= 10 ? 'attention' : 'travail',
-    handGrip:   v => v >= 20 ? 'ok' : v >= 12 ? 'attention' : 'travail',
-    equilibre:  v => v >= 40 ? 'ok' : v >= 10 ? 'attention' : 'travail',
-    souplesse:  v => v >= 10 ? 'ok' : v >= 0  ? 'attention' : 'travail',
-    tm6:        v => v >= 500 ? 'ok' : v >= 350 ? 'attention' : 'travail',
-    tinetti:    v => v >= 24  ? 'ok' : v >= 19  ? 'attention' : 'travail',
-    // Mêmes paliers que NORMES_SCORING.apley (norms.ts) : 3,5/4 et plus = amplitude normale.
-    apley:      v => v >= 3.5 ? 'ok' : v >= 2.5 ? 'attention' : 'travail',
-  };
-  if (key === 'sans_norme') return 'sans_norme';
-  return normes[key]?.(val) ?? 'attention';
-}
+/** `ok` et `attention` : à partir de ces valeurs (ou jusqu'à, quand le plus bas est le mieux). */
+const palier = (ok: number, attention: number, plusBas = false) => (v: number): Statut =>
+  (plusBas ? v <= ok : v >= ok) ? 'ok' : (plusBas ? v <= attention : v >= attention) ? 'attention' : 'travail';
+
+// Repères propres à ce document (à unifier avec norms.ts : BACKLOG, Q-90). Une mesure absente d'ici s'imprime sans jugement.
+const REPERES_DOSSIER: Partial<Record<string, { norme: string; statut: (v: number) => Statut }>> = {
+  tug:        { norme: '<= 8 s',     statut: palier(8, 12, true) },
+  chairStand: { norme: '>= 14 rép.', statut: palier(14, 10) },
+  handGripD:  { norme: '>= 20 kg',   statut: palier(20, 12) },
+  handGripG:  { norme: '>= 20 kg',   statut: palier(20, 12) },
+  equilibreD: { norme: '>= 40 s',    statut: palier(40, 10) },
+  equilibreG: { norme: '>= 40 s',    statut: palier(40, 10) },
+  souplesse:  { norme: '>= 10 cm',   statut: palier(10, 0) },
+  tm6:        { norme: '>= 500 m',   statut: palier(500, 350) },
+  tinetti:    { norme: '>= 24/28',   statut: palier(24, 19) },
+  // Mêmes paliers que NORMES_SCORING.apley (norms.ts) : 3,5/4 et plus = amplitude normale.
+  apley:      { norme: '>= 3,5/4',   statut: palier(3.5, 2.5) },
+};
 
 const STATUT_LABEL: Record<Statut, string> = {
   ok: 'Normal', attention: 'À surveiller', travail: 'À travailler', sans_norme: '—',
@@ -158,14 +148,12 @@ const S = StyleSheet.create({
   fixedHeader: { position: 'absolute', top: 0, left: 0, right: 0 },
   header: {
     backgroundColor: DARK,
-    paddingVertical: 14,
+    paddingVertical: 11,
     paddingHorizontal: 26,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  hLogoBox: { width: 50, height: 26 },
-  hLogo: { width: '100%', height: '100%', objectFit: 'contain' },
   hCenter: { flex: 1, paddingHorizontal: 14 },
   hBrand: { color: 'white', fontSize: 11, fontFamily: 'Helvetica-Bold', letterSpacing: 1.5 },
   hSubtitle: { color: '#9FD6D6', fontSize: 7.5, marginTop: 2 },
@@ -283,14 +271,12 @@ function Table({ head, rows, widths }: { head: string[]; rows: ReactNode[][]; wi
 }
 
 function DossierHeader({
-  participant, isPraticien, dateGeneration, praticienNom,
-}: { participant: Participant; isPraticien: boolean; dateGeneration: string; praticienNom: string }) {
+  participant, isPraticien, dateGeneration, praticienNom, settings,
+}: { participant: Participant; isPraticien: boolean; dateGeneration: string; praticienNom: string; settings: PdfPraticienSettings }) {
   return (
     <View style={S.fixedHeader} fixed>
       <View style={S.header}>
-        <View style={S.hLogoBox}>
-          <Image src={LOGO_H} style={S.hLogo} />
-        </View>
+        <LogoHorizon />
         <View style={S.hCenter}>
           <Text style={S.hBrand}>HORIZON — APA</Text>
           <Text style={S.hSubtitle}>
@@ -301,6 +287,7 @@ function DossierHeader({
           <Text style={S.hName}>{participant.prenom.toUpperCase()} {participant.nom.toUpperCase()}</Text>
           <Text style={S.hMeta}>Généré le {dateGeneration} par {praticienNom}</Text>
         </View>
+        {settings.logo && <View style={{ marginLeft: 12 }}><LogoPraticien logo={settings.logo} /></View>}
       </View>
     </View>
   );
@@ -344,42 +331,21 @@ export default function DossierPDF({
     imc ? `IMC ${imc} (${getCategorieIMC(imc)})` : null,
   ].filter(Boolean).join(' · ');
 
-  // Tableau des tests du dernier bilan
-  type TestRow = { label: string; norme: string; valD: string; evolution: string; statut: Statut };
-  const mkRow = (label: string, norme: string, key: string, vD: number | null, vI: number | null, lower: boolean): TestRow | null => {
-    if (vD === null || !dernierBilan) return null;
+  // Tableau des tests du dernier bilan : toutes ses mesures (src/lib/mesuresBilan.ts, 24/12/2026). Le stepper, la
+  // marche de 10 m, le Berg, le MoCA, l'autonomie, la mémoire et la douleur n'y étaient pas.
+  const testRows = dernierBilan ? mesuresPresentes([dernierBilan]).map(m => {
+    const v = m.valeur(dernierBilan)!;
+    const vi = bilanInitial ? m.valeur(bilanInitial) : null;
+    const repere = REPERES_DOSSIER[m.cle];
+    const precision = precisionMesure(m, dernierBilan);
     return {
-      label, norme,
-      valD: String(vD),
-      evolution: hasEvol ? computeEvolution(vI, vD, lower) : '—',
-      statut: getStatutTest(key, vD),
+      label: `${m.nom}${precision ? ` (${precision})` : ''}`,
+      valD: moinsLisible(texteMesure(m, v)),
+      norme: repere?.norme ?? '—',
+      evolution: hasEvol && bilanInitial && memesConditions(m, bilanInitial, dernierBilan) ? evolution(m, vi, v) : '—',
+      statut: repere ? repere.statut(v) : 'sans_norme' as Statut,
     };
-  };
-
-  const testRows: TestRow[] = dernierBilan ? [
-    mkRow('Lever et marcher 3 m, TUG (s)',    '<= 8 s',     'tug',        dernierBilan.tug3m,                  bilanInitial?.tug3m ?? null,                  true),
-    mkRow('Lever de chaise 30 s (rép.)', '>= 14 rép.', 'chairStand', dernierBilan.chairStand30,           bilanInitial?.chairStand30 ?? null,           false),
-    mkRow('Force de préhension D (kg)', '>= 20 kg', 'handGrip', dernierBilan.handGrip.droite,        bilanInitial?.handGrip.droite ?? null,        false),
-    mkRow('Force de préhension G (kg)', '>= 20 kg', 'handGrip', dernierBilan.handGrip.gauche,        bilanInitial?.handGrip.gauche ?? null,        false),
-    mkRow('Équilibre unipodal D (s)', '>= 40 s',  'equilibre',  dernierBilan.equilibre.droite,       bilanInitial?.equilibre.droite ?? null,       false),
-    mkRow('Équilibre unipodal G (s)', '>= 40 s',  'equilibre',  dernierBilan.equilibre.gauche,       bilanInitial?.equilibre.gauche ?? null,       false),
-    mkRow(`${TEST_LABELS.souplesse} (cm)`, '>= 10 cm', 'souplesse',  dernierBilan.souplesse.valeur,       bilanInitial?.souplesse.valeur ?? null,       false),
-    mkRow(
-      dernierBilan.tm6.dureeReelleSecondes != null && dernierBilan.tm6.dureeReelleSecondes !== 360
-        ? `Test marche ${Math.round(dernierBilan.tm6.dureeReelleSecondes / 6) / 10} min, non standard (m)`
-        : 'Test 6 minutes (m)',
-      '>= 400 m', 'tm6', distanceTm6(dernierBilan.tm6), distanceTm6(bilanInitial?.tm6), false),
-    mkRow(`${TEST_LABELS.apley} (/4)`, '>= 3,5/4', 'apley', dernierBilan.apley?.score ?? null, bilanInitial?.apley?.score ?? null, false),
-    mkRow('Épaules, main droite au-dessus (cm)', '—', 'sans_norme', dernierBilan.apley?.cmDroiteDessus ?? null, bilanInitial?.apley?.cmDroiteDessus ?? null, false),
-    mkRow('Épaules, main gauche au-dessus (cm)', '—', 'sans_norme', dernierBilan.apley?.cmGaucheDessus ?? null, bilanInitial?.apley?.cmGaucheDessus ?? null, false),
-    (() => {
-      const tDernier = computeTinettiScores(dernierBilan.tinetti);
-      const tInitial = computeTinettiScores(bilanInitial?.tinetti);
-      return tDernier?.complet
-        ? mkRow('Tinetti POMA (/28)', '>= 24/28', 'tinetti', tDernier.scoreTotal, tInitial?.complet ? tInitial.scoreTotal : null, false)
-        : null;
-    })(),
-  ].filter((r): r is TestRow => r !== null) : [];
+  }) : [];
 
   // Carte de santé du bénéficiaire (mode « patient ») : le message que le praticien lui destine,
   // jamais l'interprétation professionnelle ni les notes de travail (21/12/2026, retour de Pierre :
@@ -407,7 +373,7 @@ export default function DossierPDF({
   return (
     <Document>
       <Page size="A4" style={S.page}>
-        <DossierHeader participant={participant} isPraticien={isPraticien} dateGeneration={dateGeneration} praticienNom={praticienNom} />
+        <DossierHeader participant={participant} isPraticien={isPraticien} dateGeneration={dateGeneration} praticienNom={praticienNom} settings={settings} />
         <PdfFooter settings={settings} />
 
         {/* ── IDENTITÉ ── */}
@@ -512,7 +478,7 @@ export default function DossierPDF({
         {/* ── BILAN FONCTIONNEL ── */}
         {dernierBilan && (
           <Card title="Bilan fonctionnel">
-            <Row label="Dernier bilan" value={`${fmtDate(dernierBilan.date)} — ${dernierBilan.type === 'initial' ? 'Bilan initial' : `Bilan T${dernierBilan.trimestre}`}`} />
+            <Row label="Dernier bilan" value={`${fmtDate(dernierBilan.date)} — ${libelleBilan(dernierBilan)}`} />
             {hasEvol && bilanInitial && (
               <Row label="Bilan initial" value={`${fmtDate(bilanInitial.date)} — ${sortedBilans.length} bilan(s) au total`} />
             )}

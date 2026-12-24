@@ -6,15 +6,28 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useDossier } from '../hooks/useParticipants';
+import { useEcritureSuivie } from '../hooks/useEcritureSuivie';
+import type { Bilan } from '../types';
 import PageWrapper from '../components/layout/PageWrapper';
 import RadarChart from '../components/charts/RadarChart';
 import ComparisonTable from '../components/charts/ComparisonTable';
-import { calculerNotesAuto } from '../components/export/FicheBilanPDF';
-import { exportFicheBilanPDF, exportFicheBilanBeneficiairePDF } from '../components/export/pdfALaDemande';
+import { exportFicheBilanPDF } from '../components/export/pdfALaDemande';
 import { ArrowLeft, Calendar, MessageSquare, StickyNote, Target, AlertTriangle, FileText, TrendingUp, Share2 } from 'lucide-react';
 import { EtatPartageBilan } from '../components/bilan/EtatPartageBeneficiaire';
 import PartageParTest from '../components/bilan/PartageParTest';
 
+
+function PartageDuBilan({ bilan, onUpdate }: { bilan: Bilan; onUpdate: (data: Partial<Bilan>) => Promise<void> }) {
+  const [visible, partager] = useEcritureSuivie(bilan.visibleBeneficiaire ?? {}, v => onUpdate({ visibleBeneficiaire: v }),
+    () => toast.error('Le partage n’a pas pu être enregistré. Réessayez.'));
+  const affiche = { ...bilan, visibleBeneficiaire: visible };
+  return (
+    <>
+      <div className="mb-3"><EtatPartageBilan bilan={affiche} /></div>
+      <PartageParTest bilan={affiche} onChange={partager} />
+    </>
+  );
+}
 
 export default function BilanDetail() {
   const { id, bilanId } = useParams<{ id: string; bilanId: string }>();
@@ -76,7 +89,7 @@ export default function BilanDetail() {
               setExporting(true);
               try {
                 await exportFicheBilanPDF(
-                  { bilan, participant, notes: bilan.notesBilan ?? calculerNotesAuto(bilan), settings: chargerSettingsPraticien() },
+                  { bilan, participant, settings: chargerSettingsPraticien(), pour: 'praticien' },
                   `FicheBilan_${participant.nom}_${participant.prenom}_${bilan.date}.pdf`
                 );
               } finally { setExporting(false); }
@@ -91,8 +104,8 @@ export default function BilanDetail() {
             onClick={async () => {
               setExportingBeneficiaire(true);
               try {
-                await exportFicheBilanBeneficiairePDF(
-                  { bilan, participant, notes: bilan.notesBilan ?? calculerNotesAuto(bilan), settings: chargerSettingsPraticien() },
+                await exportFicheBilanPDF(
+                  { bilan, participant, settings: chargerSettingsPraticien(), pour: 'beneficiaire' },
                   `FicheBilan_Beneficiaire_${participant.nom}_${participant.prenom}_${bilan.date}.pdf`
                 );
               } finally { setExportingBeneficiaire(false); }
@@ -113,20 +126,11 @@ export default function BilanDetail() {
           <Share2 size={16} />
           <h3 className="font-semibold text-sm text-dark">Partager avec le bénéficiaire</h3>
         </div>
-        <p className="text-xs text-gray-400 mb-3">
+        <p className="text-xs text-gray-500 mb-3">
           Décoché par défaut. Contrôle ce qui apparaît dans l'espace bénéficiaire et dans la
-          Fiche bilan bénéficiaire — n'affecte pas ce que vous voyez ici.
+          Fiche bilan bénéficiaire. N'affecte pas ce que vous voyez ici.
         </p>
-        <div className="mb-3">
-          <EtatPartageBilan bilan={bilan} />
-        </div>
-        <PartageParTest
-          bilan={bilan}
-          onChange={visibleBeneficiaire => {
-            updateBilan(participant.id, bilan.id, { visibleBeneficiaire })
-              .catch(() => toast.error('Le partage n’a pas pu être enregistré. Réessayez.'));
-          }}
-        />
+        <PartageDuBilan bilan={bilan} onUpdate={data => updateBilan(participant.id, bilan.id, data)} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">

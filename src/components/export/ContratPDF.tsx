@@ -1,4 +1,5 @@
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
+import type { LogoDocument } from '../../utils/logoDocuments';
 import { PdfHeader, PdfFooter } from './PdfShared';
 
 export interface ContratPDFData {
@@ -141,7 +142,7 @@ const B = ({ children }: { children: string }) => (
 );
 
 
-export default function ContratPDF({ data }: { data: ContratPDFData }) {
+export default function ContratPDF({ data, logo }: { data: ContratPDFData; logo: LogoDocument | null }) {
   const dots = '.......................................';
   const pdfSettings = {
     prenom: data.praticien.nom,
@@ -149,7 +150,7 @@ export default function ContratPDF({ data }: { data: ContratPDFData }) {
     email: data.praticien.email,
     telephone: data.praticien.telephone,
     societe: data.societe,
-    logoPraticien: data.logoPraticien,
+    logo,
   };
   return (
     <Document>

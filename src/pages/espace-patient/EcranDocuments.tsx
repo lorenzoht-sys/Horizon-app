@@ -1,22 +1,25 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { FileDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { Participant, Bilan, ProgrammeV2 } from '../../types';
 import { patientUrlPdfFacture } from '../../lib/patientApi';
 import { etatPourBeneficiaire, trierFacturesPatient, type FacturePatient } from '../../lib/facturesPatient';
-import { exportCarteSantePatient } from '../../components/export/pdfALaDemande';
+import { exportCarteSantePatient, exportFicheBilanPDF, exportRapportEvolutionPDF } from '../../components/export/pdfALaDemande';
+import type { PdfPraticienSettings } from '../../components/export/PdfShared';
+import { libelleBilan } from '../../lib/libelleBilan';
+import { bilanADuContenuVisible, ficheBilanPartagee, rapportPartage } from '../../lib/partageBeneficiaire';
 import { purgerSessionPatient } from '../../hooks/useAccesPatients';
 import { oublierSeanceEnCours } from '../../lib/seanceEnCours';
 import MarkdownRendu from '../../components/ui/MarkdownRendu';
-import { resultatTm6 } from '../../lib/tm6';
-import { C, fmtCourt, fmtMoisAnnee, loadPraticien } from './communs';
+import { C, enTeteDocuments, fmtCourt, fmtMoisAnnee, loadPraticien } from './communs';
 import { aujourdhui } from '../../lib/dates';
 
 // ── ÉCRAN 4 — Documents ───────────────────────────────────────────────────────
 
 // Factures et avoirs émis (point D, D2) : liste déjà filtrée par le serveur (documents_du_beneficiaire).
 // Le PDF s'ouvre par une URL signée de 60 s, demandée au clic et jamais conservée.
-function SectionFactures({ factures, token, avecMarge }: { factures: FacturePatient[]; token: string; avecMarge: boolean }) {
+function SectionFactures({ factures, token }: { factures: FacturePatient[]; token: string }) {
   const [enCours, setEnCours] = useState<string | null>(null);
   const fmtEuro = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
   async function ouvrir(f: FacturePatient) {
@@ -30,9 +33,7 @@ function SectionFactures({ factures, token, avecMarge }: { factures: FacturePati
   }
   return (
     <>
-      <div style={{ fontSize: 13, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', paddingLeft: 2, marginTop: avecMarge ? 8 : 0 }}>
-        Vos factures ({factures.length})
-      </div>
+      <TitreGroupe>Vos factures</TitreGroupe>
       {trierFacturesPatient(factures).map(f => {
         const etat = etatPourBeneficiaire(f);
         const couleur = etat.ton === 'ok' ? C.green : etat.ton === 'attente' ? C.orange : C.gray;
@@ -75,6 +76,31 @@ function SectionFactures({ factures, token, avecMarge }: { factures: FacturePati
   );
 }
 
+/** Un document à télécharger : ce que c'est, de quand, et un bouton. */
+function LigneDocument({ titre, detail, enCours, onOuvrir }: { titre: string; detail: string; enCours: boolean; onOuvrir: () => void }) {
+  return (
+    <div data-testid="document-pdf" style={{
+      background: 'white', border: `1px solid ${C.border}`, borderRadius: 18, padding: 16,
+      display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,
+    }}>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 16, fontWeight: 700, color: C.dark }}>{titre}</div>
+        <div style={{ fontSize: 14, color: C.muted, marginTop: 2, lineHeight: 1.4 }}>{detail}</div>
+      </div>
+      <button type="button" onClick={onOuvrir} disabled={enCours} aria-label={`Télécharger : ${titre}`} style={{
+        flexShrink: 0, minHeight: 44, display: 'flex', alignItems: 'center', gap: 6, background: C.action, color: 'white', border: 'none',
+        borderRadius: 12, padding: '0 14px', fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: enCours ? 'wait' : 'pointer', opacity: enCours ? 0.6 : 1,
+      }}>
+        <FileDown aria-hidden size={18} /> {enCours ? '…' : 'PDF'}
+      </button>
+    </div>
+  );
+}
+
+const TitreGroupe = ({ children }: { children: ReactNode }) => (
+  <h2 style={{ fontSize: 14, fontWeight: 700, color: C.muted, margin: '8px 0 0', paddingLeft: 2 }}>{children}</h2>
+);
+
 export function EcranDocuments({ bilans, participant, programmes, documentsPatient, factures, token, praticienPrenom }: {
   bilans: Bilan[];
   participant: Participant;
@@ -85,81 +111,57 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
   praticienPrenom: string | null;
 }) {
   const navigate = useNavigate();
-  const [genPDF, setGenPDF] = useState(false);
+  const [enCours, setEnCours] = useState<string | null>(null);
   const [documentsDeplies, setDocumentsDeplies] = useState<Set<string>>(new Set());
   const praticien = loadPraticien(praticienPrenom);
-  const sortedBilans = [...bilans].sort((a, b) => b.date.localeCompare(a.date));
+  const parDate = [...bilans].sort((a, b) => a.date.localeCompare(b.date));
+  // Les résultats se lisent dans « Progrès » ; ici, seulement ce qui se télécharge (24/12/2026, retour de Pierre).
+  const fiches = [...parDate].reverse().filter(ficheBilanPartagee);
+  const avecRapport = rapportPartage(participant.visibiliteBeneficiaire, parDate);
   const carteSanteAutorisee = participant.visibiliteBeneficiaire?.carteSante !== false;
-  const hasContent = documentsPatient.length > 0 || factures.length > 0 || sortedBilans.length > 0 || carteSanteAutorisee;
+  const hasContent = documentsPatient.length > 0 || factures.length > 0 || fiches.length > 0 || avecRapport || carteSanteAutorisee;
+  // Les documents relisent le bilan initial dans la fiche, où le serveur ne le range pas.
+  const dossier: Participant = { ...participant, bilans: parDate };
+  const nomFichier = (quoi: string) => `${quoi}_${participant.prenom}_${participant.nom}.pdf`;
 
-  async function handleExportCarteSante() {
-    setGenPDF(true);
+  async function telecharger(cle: string, composer: (settings: PdfPraticienSettings) => Promise<void>) {
+    setEnCours(cle);
     try {
-      let s: Record<string, string> = {};
-      try { s = JSON.parse(localStorage.getItem('settings_praticien') ?? '{}'); } catch { /* réglages illisibles : valeurs vides */ }
-      const settings = {
-        prenom: s.prenom ?? '',
-        nom: s.nom ?? '',
-        titre: s.titre ?? '',
-        email: s.email ?? '',
-        telephone: s.telephone ?? '',
-        societe: s.societe ?? '',
-      };
-      const date = aujourdhui();
-      await exportCarteSantePatient(
-        {
-          participant,
-          bilans: [...bilans].sort((a, b) => a.date.localeCompare(b.date)),
-          contratActif: null,
-          programmes,
-          compteRendus: [],
-          settings,
-        },
-        `Carte-Sante-${participant.prenom}-${participant.nom}-${date}.pdf`
-      );
-    } finally { setGenPDF(false); }
+      await composer(await enTeteDocuments(token, praticienPrenom));
+    } catch (err) {
+      console.error('[documents] PDF non composé :', err);
+      toast.error('Le document n’a pas pu être préparé. Réessayez.');
+    } finally { setEnCours(null); }
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
 
-      {/* Fiche complète téléchargeable */}
+      {(fiches.length > 0 || avecRapport) && <TitreGroupe>Vos bilans</TitreGroupe>}
+      {avecRapport && (
+        <LigneDocument titre="Rapport d’évolution" detail="Tous vos bilans comparés" enCours={enCours === 'rapport'}
+          onOuvrir={() => void telecharger('rapport', settings => exportRapportEvolutionPDF(
+            { participant: dossier, bilans: parDate.filter(bilanADuContenuVisible), settings, pour: 'beneficiaire' }, nomFichier('Rapport_Evolution')))} />
+      )}
+      {fiches.map(b => (
+        <LigneDocument key={b.id} titre="Fiche bilan" detail={`${libelleBilan(b)}, ${fmtCourt(b.date)}`} enCours={enCours === b.id}
+          onOuvrir={() => void telecharger(b.id, settings => exportFicheBilanPDF(
+            { bilan: b, participant: dossier, settings, pour: 'beneficiaire' }, nomFichier(`Fiche_Bilan_${b.date}`)))} />
+      ))}
+
       {carteSanteAutorisee && (
-        <div style={{
-          background: 'white', border: '1.5px solid rgba(43,191,191,0.3)',
-          borderRadius: 18, padding: '16px',
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: C.dark, marginBottom: 2 }}>
-                📄 Ma carte de santé
-              </div>
-              <div style={{ fontSize: 13, color: C.muted }}>
-                Identité · bilans · profil de santé — à partager avec un médecin
-              </div>
-            </div>
-            <button
-              onClick={handleExportCarteSante}
-              disabled={genPDF}
-              style={{
-                background: C.action, color: 'white',
-                border: 'none', borderRadius: 12, padding: '9px 16px',
-                fontSize: 13, fontWeight: 600, cursor: genPDF ? 'not-allowed' : 'pointer',
-                opacity: genPDF ? 0.6 : 1,
-              }}
-            >
-              {genPDF ? 'Génération…' : 'Télécharger PDF →'}
-            </button>
-          </div>
-        </div>
+        <>
+          {(fiches.length > 0 || avecRapport) && <TitreGroupe>À montrer à un médecin</TitreGroupe>}
+          <LigneDocument titre="Ma carte de santé" detail="Identité, profil de santé et dernier bilan" enCours={enCours === 'carte'}
+            onOuvrir={() => void telecharger('carte', settings => exportCarteSantePatient(
+              { participant: dossier, bilans: parDate, contratActif: null, programmes, compteRendus: [], settings }, nomFichier(`Carte_Sante_${aujourdhui()}`)))} />
+        </>
       )}
 
       {/* Documents partagés explicitement par le praticien */}
       {documentsPatient.length > 0 && (
         <>
-          <div style={{ fontSize: 13, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', paddingLeft: 2 }}>
-            Partagé par {praticien.prenom} ({documentsPatient.length})
-          </div>
+          <TitreGroupe>Transmis par {praticien.prenom}</TitreGroupe>
           {documentsPatient.map(doc => {
             const deplie = documentsDeplies.has(doc.id);
             const long = doc.contenu.length > 320;
@@ -216,59 +218,7 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
       )}
 
       {/* Factures et avoirs (point D, D2) */}
-      {factures.length > 0 && <SectionFactures factures={factures} token={token} avecMarge={documentsPatient.length > 0} />}
-
-      {/* Bilans — résumé en langage patient */}
-      {sortedBilans.length > 0 && (
-        <>
-          <div style={{ fontSize: 13, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.07em', paddingLeft: 2, marginTop: documentsPatient.length > 0 || factures.length > 0 ? 8 : 0 }}>
-            Vos bilans ({sortedBilans.length})
-          </div>
-          {sortedBilans.map((bilan, i) => {
-            const isInitial = bilan.type === 'initial';
-            return (
-              <div key={bilan.id} style={{
-                background: 'white', border: `1px solid ${C.border}`,
-                borderRadius: 18, padding: '16px',
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                  <div>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: C.dark }}>
-                      📊 {isInitial ? 'Bilan initial' : `Bilan de suivi n°${sortedBilans.length - i}`}
-                    </div>
-                    <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
-                      {fmtCourt(bilan.date)} · Évaluation par {praticien.prenom}
-                    </div>
-                  </div>
-                  {i === 0 && (
-                    <span style={{ fontSize: 13, fontWeight: 700, background: '#E8F8F8', color: C.action, padding: '3px 8px', borderRadius: 20 }}>
-                      Le plus récent
-                    </span>
-                  )}
-                </div>
-                <div style={{ fontSize: 13, color: 'var(--color-ink-2)', lineHeight: 1.6, marginBottom: bilan.messageClient ? 10 : 0 }}>
-                  {[
-                    bilan.equilibre?.droite != null && `Équilibre : ${bilan.equilibre.droite.toFixed(1)} s`,
-                    bilan.chairStand30 != null && `Force jambes : ${bilan.chairStand30} lever${bilan.chairStand30 > 1 ? 's' : ''}`,
-                    bilan.handGrip?.droite != null && `Force des mains : ${bilan.handGrip.droite.toFixed(1)} kg`,
-                    bilan.tug3m != null && `Marche : ${bilan.tug3m.toFixed(1)} s`,
-                    resultatTm6(bilan.tm6).valeur != null && `Endurance : ${resultatTm6(bilan.tm6).texte}`,
-                  ].filter(Boolean).map((line, j) => (
-                    <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ color: C.action }}>·</span> {String(line)}
-                    </div>
-                  ))}
-                </div>
-                {bilan.messageClient && (
-                  <div style={{ background: C.bg, borderRadius: 10, padding: '10px 12px', fontSize: 13, color: C.text, fontStyle: 'italic', lineHeight: 1.6 }}>
-                    💬 "{bilan.messageClient}"
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </>
-      )}
+      {factures.length > 0 && <SectionFactures factures={factures} token={token} />}
 
       {!hasContent && (
         <div style={{ textAlign: 'center', padding: '40px 20px' }}>

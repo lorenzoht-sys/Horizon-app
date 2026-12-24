@@ -58,13 +58,14 @@ import { EnTeteFicheMobile } from './fiche-beneficiaire/mobile/EnTeteFicheMobile
 import { FeuilleActions } from './fiche-beneficiaire/mobile/FeuilleActions';
 import { CarteCoordonnees, CarteReperes } from './fiche-beneficiaire/mobile/CartesMobile';
 import { CarteDebutSuivi } from './fiche-beneficiaire/CarteDebutSuivi';
+import { CartePartage } from './fiche-beneficiaire/CartePartage';
 import { etapesDebutSuivi } from '../lib/etapesDebutSuivi';
 import { ModalesCreationProgramme } from './fiche-beneficiaire/ModalesCreationProgramme';
 import { useCreationProgrammeFiche } from '../hooks/useCreationProgrammeFiche';
 
 export default function ParticipantProfile() {
   const { id } = useParams<{ id: string }>();
-  const { participant, loading: chargementParticipants, updateParticipant, deleteParticipant, deleteBilan, geocodeParticipant, archiverParticipant } = useDossier(id);
+  const { participant, loading: chargementParticipants, updateParticipant, deleteParticipant, updateBilan, deleteBilan, geocodeParticipant, archiverParticipant } = useDossier(id);
   const { programmes: programmesV2, seancesAutonomesStats, loading: chargementProgrammesV2, erreurLecture: erreurProgrammes, reload: reloadProgrammesV2, createProgramme } = useProgrammeV2(id ?? '');
   const { isMobile } = useDevice();
   const contratsFiche = useContrats();
@@ -88,7 +89,7 @@ export default function ParticipantProfile() {
     if ((location.state as { ouvrir?: string } | null)?.ouvrir === 'dictee') navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
   const [exportingDossier, setExportingDossier] = useState(false);
-  const [showEspacePatient, setShowEspacePatient] = useState(false);
+  const [espacePatient, setEspacePatient] = useState<'partage' | 'code' | null>(null);
   const [ouvertureEspacePatient, setOuvertureEspacePatient] = useState(false);
   const [showModeleModal, setShowModeleModal] = useState(false);
   // ?onglet=contrats : accès direct depuis le contrôle de la facturation (2026-11-19).
@@ -328,6 +329,7 @@ export default function ParticipantProfile() {
 
   // Téléphone : les mêmes cartes, réparties en quatre vues (15/12/2026). L'état (onglet, modales,
   // données) reste dans cette page : il survit au passage d'une mise en page à l'autre.
+  const cartePartage = <CartePartage participant={participant} onGerer={() => setEspacePatient('partage')} onVoir={() => { void handleVoirEspacePatient(); }} />;
   const ongletSuivi: TabId = activeTab === 'bilans' ? 'contrats' : activeTab;
   const ficheMobile = (
     <FicheMobile
@@ -359,6 +361,7 @@ export default function ParticipantProfile() {
           {carteDebut}
           {carteStats}
           {carteProgramme}
+          {cartePartage}
           {carteJournal}
           <CarteCoordonnees participant={participant} geocodeParticipant={geocodeParticipant} />
         </>
@@ -403,7 +406,7 @@ export default function ParticipantProfile() {
           onFermer={() => setMenuOuvert(false)}
           onAction={handleAction}
           onExportDossier={() => { void handleExportDossier(); }}
-          onEspacePatient={() => setShowEspacePatient(true)}
+          onEspacePatient={() => setEspacePatient('code')}
           onVoirEspacePatient={() => { void handleVoirEspacePatient(); }}
         />
       )}
@@ -461,7 +464,7 @@ export default function ParticipantProfile() {
           onAction={handleAction}
           onDicter={() => setShowDictee(true)}
           onExportDossier={() => { void handleExportDossier(); }}
-          onEspacePatient={() => setShowEspacePatient(true)}
+          onEspacePatient={() => setEspacePatient('code')}
           onVoirEspacePatient={() => { void handleVoirEspacePatient(); }}
         />
       </div>
@@ -473,6 +476,7 @@ export default function ParticipantProfile() {
           {carteSante}
           {carteAutonomie}
           {carteDisponibilites}
+          {cartePartage}
           {carteStats}
           {carteSuiviBilans}
           {carteBilansAuto}
@@ -527,11 +531,15 @@ export default function ParticipantProfile() {
         />
       )}
 
-      {showEspacePatient && (
+      {espacePatient && (
         <ModalEspacePatient
           participant={participant}
-          onClose={() => setShowEspacePatient(false)}
+          vue={espacePatient}
+          onVue={setEspacePatient}
+          onClose={() => setEspacePatient(null)}
           onUpdate={data => updateParticipant(participant.id, data)}
+          onUpdateBilan={(bilanId, data) => updateBilan(participant.id, bilanId, data)}
+          onVoirEspace={() => { void handleVoirEspacePatient(); }}
         />
       )}
 

@@ -22,7 +22,7 @@ export default defineConfig({
         // Les fichiers contenant une bibliothèque d'export ou d'import portent le préfixe « lourd- » :
         // globIgnores (ci-dessous) les exclut du téléchargement à l'installation.
         chunkFileNames: ({ moduleIds }) =>
-          moduleIds.some(id => /node_modules\/(pdfmake|@react-pdf|jspdf|html2canvas|canvg|pdf-lib|xlsx)\//.test(id))
+          moduleIds.some(id => /node_modules\/(pdfmake|@react-pdf|pdf-lib|xlsx)\//.test(id))
             ? 'assets/lourd-[name]-[hash].js'
             : 'assets/[name]-[hash].js',
       },

@@ -33,7 +33,7 @@ describe('libelleNoteBienveillant', () => {
   });
 
   it('note moyenne (3) est neutre', () => {
-    expect(libelleNoteBienveillant('mobilite', 3)).toBe('En progression');
+    expect(libelleNoteBienveillant('mobilite', 3)).toBe('Niveau intermédiaire');
   });
 
   it('notes hautes (4-5) restent positives', () => {
