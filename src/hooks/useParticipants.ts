@@ -74,8 +74,9 @@ function useFiches(cle: string, lire: () => Promise<Lecture>) {
     (async () => {
       const { data, error } = await lireRef.current();
       if (cancelled) return;
-      if (error) console.error('Erreur chargement participants:', error);
-      setParticipants(error ? [] : (data ?? []).map(dbToParticipant));
+      // Échec : on reste « en chargement », le bandeau le dit (src/lib/lectureRatee.ts). Une liste vide serait fausse.
+      if (error) { console.error('Erreur chargement participants:', error); return; }
+      setParticipants((data ?? []).map(dbToParticipant));
       setCleLue(cle);
     })();
     return () => { cancelled = true; };

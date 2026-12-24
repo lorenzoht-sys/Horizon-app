@@ -2,23 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { Bilan } from '../types';
 import { supabase } from '../lib/supabase';
 import { resultatTm6 } from '../lib/tm6';
-
-// ── SQL Supabase à exécuter une fois (Settings → SQL Editor) ──────────────────
-//
-// CREATE TABLE IF NOT EXISTS bilans_brouillons (
-//   id              uuid DEFAULT gen_random_uuid() PRIMARY KEY,
-//   participant_id  uuid REFERENCES participants(id) ON DELETE CASCADE NOT NULL,
-//   praticien_id    uuid NOT NULL,
-//   etape_actuelle  integer NOT NULL DEFAULT 0,
-//   donnees         jsonb NOT NULL DEFAULT '{}',
-//   completion_pct  integer NOT NULL DEFAULT 0,
-//   created_at      timestamptz DEFAULT now() NOT NULL,
-//   updated_at      timestamptz DEFAULT now() NOT NULL,
-//   UNIQUE(participant_id, praticien_id)
-// );
-// ALTER TABLE bilans_brouillons ENABLE ROW LEVEL SECURITY;
-// CREATE POLICY "own" ON bilans_brouillons FOR ALL USING (auth.uid() = praticien_id);
-// ─────────────────────────────────────────────────────────────────────────────
+import { bilanEntame, plusRecent } from '../lib/brouillonBilan';
 
 type BilanForm = Omit<Bilan, 'id'>;
 
@@ -43,11 +27,6 @@ export function setCurrentUserId(id: string | null): void {
 const cle = (participantId: string) =>
   `brouillon_bilan_${_currentUserId ?? 'anon'}_${participantId}`;
 
-/** Clé localStorage pour le brouillon de bilan initial (FormulaireBilanInitial) */
-export function getBilanEnCoursKey(participantId: string): string {
-  return `bilan_en_cours_${_currentUserId ?? 'anon'}_${participantId}`;
-}
-
 function calculerCompletion(data: Partial<BilanForm>): number {
   const vals = [
     data.equilibre?.droite, data.equilibre?.gauche,
@@ -67,7 +46,8 @@ export function getBrouillon(participantId: string): BrouillonBilan | null {
     const raw = localStorage.getItem(cle(participantId));
     if (!raw) return null;
     const b: BrouillonBilan = JSON.parse(raw);
-    return b.estTermine ? null : b;
+    // Les bilans commencés vides laissés avant le 24/12/2026 ne se proposent plus.
+    return b.estTermine || !bilanEntame(b.data) ? null : b;
   } catch { return null; }
 }
 
@@ -77,6 +57,8 @@ export function sauvegarderBrouillon(
   data: Partial<BilanForm>
 ): void {
   const existant = getBrouillon(participantId);
+  // Rien de saisi : pas de « bilan commencé ». Un brouillon existant suit, lui, même quand on y efface tout.
+  if (!existant && !bilanEntame(data)) return;
   const brouillon: BrouillonBilan = {
     id: existant?.id ?? uuidv4(),
     participantId,
@@ -98,8 +80,6 @@ const suppressions = new Map<string, number>();
 
 export function supprimerBrouillon(participantId: string): void {
   localStorage.removeItem(cle(participantId));
-  // Compatibilité avec l'ancienne clé
-  localStorage.removeItem(`bilan_en_cours_${participantId}`);
   suppressions.set(cle(participantId), Date.now());
 }
 
@@ -147,7 +127,7 @@ export async function loadBrouillonFromSupabase(
       .eq('participant_id', participantId)
       .eq('praticien_id', praticienId)
       .single();
-    if (error || !data) return null;
+    if (error || !data || !bilanEntame(data.donnees as Partial<BilanForm>)) return null;
     return {
       id:                  data.id,
       participantId,
@@ -163,7 +143,7 @@ export async function loadBrouillonFromSupabase(
   }
 }
 
-export async function deleteBrouillonFromSupabase(
+async function deleteBrouillonFromSupabase(
   participantId: string,
   praticienId: string
 ): Promise<void> {
@@ -174,6 +154,12 @@ export async function deleteBrouillonFromSupabase(
       .eq('participant_id', participantId)
       .eq('praticien_id',   praticienId);
   } catch { /* non bloquant */ }
+}
+
+/** Efface le brouillon ici ET en ligne : « Recommencer » ne retirait que la copie de l'appareil, l'autre revenait. */
+export async function oublierBrouillon(participantId: string): Promise<void> {
+  supprimerBrouillon(participantId);
+  if (_currentUserId) await deleteBrouillonFromSupabase(participantId, _currentUserId);
 }
 
 /** Charge TOUS les brouillons cloud d'un praticien et les restaure dans localStorage.
@@ -188,24 +174,24 @@ export async function loadAllBrouillonsFromSupabase(praticienId: string): Promis
     if (error || !data || data.length === 0) return;
 
     for (const row of data) {
-      // localStorage prioritaire : ne restaurer que ce qui est absent
-      const existing = getBrouillon(row.participant_id);
-      if (!existing) {
-        // Dates et avancement d'origine, pas ceux de la restauration : passer par
-        // sauvegarderBrouillon datait chaque brouillon de la connexion, d'où « il y a 0 min »
-        // sur tous les bilans en cours du tableau de bord (constaté le 23/11/2026).
-        const donnees = row.donnees as Partial<BilanForm>;
-        const brouillon: BrouillonBilan = {
-          id: row.id ?? uuidv4(),
-          participantId: row.participant_id,
-          dateCreation: row.created_at ?? new Date().toISOString(),
-          dateDerniereModif: row.updated_at ?? row.created_at ?? new Date().toISOString(),
-          etapeActuelle: row.etape_actuelle ?? 0,
-          data: donnees,
-          completionPct: calculerCompletion(donnees),
-          estTermine: false,
-        };
-        localStorage.setItem(cle(row.participant_id), JSON.stringify(brouillon));
+      // Dates et avancement d'origine, pas ceux de la restauration : passer par
+      // sauvegarderBrouillon datait chaque brouillon de la connexion, d'où « il y a 0 min »
+      // sur tous les bilans en cours du tableau de bord (constaté le 23/11/2026).
+      const donnees = row.donnees as Partial<BilanForm>;
+      const enLigne: BrouillonBilan = {
+        id: row.id ?? uuidv4(),
+        participantId: row.participant_id,
+        dateCreation: row.created_at ?? new Date().toISOString(),
+        dateDerniereModif: row.updated_at ?? row.created_at ?? new Date().toISOString(),
+        etapeActuelle: row.etape_actuelle ?? 0,
+        data: donnees,
+        completionPct: calculerCompletion(donnees),
+        estTermine: false,
+      };
+      // Le plus récent gagne (24/12/2026). La copie de l'appareil était toujours gardée : un bilan commencé sur le
+      // téléphone puis avancé sur l'ordinateur revenait à son début, et la saisie suivante écrasait le reste.
+      if (plusRecent(getBrouillon(row.participant_id), enLigne) === enLigne) {
+        localStorage.setItem(cle(row.participant_id), JSON.stringify(enLigne));
       }
     }
   } catch { /* non bloquant */ }
@@ -221,7 +207,7 @@ export function getAllBrouillons(): BrouillonBilan[] {
       const raw = localStorage.getItem(key);
       if (!raw) continue;
       const b: BrouillonBilan = JSON.parse(raw);
-      if (!b.estTermine) result.push(b);
+      if (!b.estTermine && bilanEntame(b.data)) result.push(b);
     } catch { /* brouillon illisible : ignoré, les autres restent proposés */ }
   }
   return result.sort((a, b) => b.dateDerniereModif.localeCompare(a.dateDerniereModif));

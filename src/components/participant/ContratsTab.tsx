@@ -4,6 +4,8 @@ import type { useContrats } from '../../hooks/useContrats';
 import type { useAgenda } from '../../hooks/useAgenda';
 import { Plus, PauseCircle, XCircle, RefreshCw, FileText } from 'lucide-react';
 import { toast } from 'sonner';
+import { seancesAVenir } from '../../lib/prochaineSeance';
+import { heureActuelle } from '../../lib/dates';
 import type { Contrat, Participant, Seance } from '../../types';
 import ModalGenerationContrat from './ModalGenerationContrat';
 import ModalFinContrat from './ModalFinContrat';
@@ -143,9 +145,7 @@ export default function ContratsTab({ participant, contratsFiche, agenda }: Prop
   }
 
   function prochaineSeance(contrat: Contrat): string | null {
-    const prochaine = seances
-      .filter(s => s.contratId === contrat.id && s.statut === 'planifiee' && s.date >= today)
-      .sort((a, b) => a.date.localeCompare(b.date))[0];
+    const prochaine = seancesAVenir(seances.filter(s => s.contratId === contrat.id), today, heureActuelle())[0];
     if (!prochaine) return null;
     return new Date(prochaine.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   }

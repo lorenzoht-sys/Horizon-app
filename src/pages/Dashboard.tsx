@@ -14,6 +14,7 @@ import { contratsDesBeneficiairesActifs, filtrerParNom, messageArchivage } from 
 import PageWrapper from '../components/layout/PageWrapper';
 import { Plus, Search, Users, FileSpreadsheet, Building2, ClipboardList, Mic, CalendarPlus } from 'lucide-react';
 import { getAllBrouillons } from '../hooks/useBrouillonBilan';
+import { brouillonDejaEnregistre } from '../lib/brouillonBilan';
 import { toast } from 'sonner';
 import { DashboardSkeleton } from '../components/skeletons/DashboardSkeleton';
 import { chargerRetoursParBeneficiaire, ressentisPreoccupants } from '../lib/suiviBeneficiaire';
@@ -84,7 +85,7 @@ export default function Dashboard() {
   // participantsActifs (exclut les archivés) est la seule population de cet écran du quotidien :
   // les archivés ont leur page (/archives).
   const { participants, participantsActifs, participantsArchives, loading: participantsLoading, addParticipant, archiverParticipant } = useParticipants();
-  const { seancesDuJour, seances, modifierSeance, marquerRealiseesEnGroupe } = useAgenda();
+  const { seancesDuJour, seances, seancesChargees, modifierSeance, marquerRealiseesEnGroupe } = useAgenda();
   // Premiers pas (25/11/2026, voir enPremiersPas) : la phrase d'accueil renvoie au guide, dont le
   // bouton « Voir le guide » brille. Le guide est lu ici et passé à GuideDemarrageVue : un seul chargement.
   const guide = useDemarrage();
@@ -207,7 +208,7 @@ export default function Dashboard() {
   const toutConfirmer = useToutConfirmer({ seances: aConfirmer, factures, marquer: marquerRealiseesEnGroupe });
 
   // Le squelette restait affiché 0,9 s même quand tout était prêt (retiré le 22/12/2026).
-  if (participantsLoading) {
+  if (participantsLoading || !seancesChargees) {
     return <PageWrapper><DashboardSkeleton /></PageWrapper>;
   }
 
@@ -235,7 +236,8 @@ export default function Dashboard() {
     .slice(0, 3);
   const astuce = astuceDuJour(aujourdhui, astucesEcartees);
 
-  const brouillonsBilan = getAllBrouillons().filter(b => actifs.has(b.participantId));
+  const brouillonsBilan = getAllBrouillons().filter(b => actifs.has(b.participantId)
+    && !brouillonDejaEnregistre(b.data, participantsActifs.find(p => p.id === b.participantId)?.bilans ?? []));
   const aSurveiller = elementsATraiter({
     douleurs: participantsActifs.flatMap(p => { const d = douleurs.get(p.id); return d ? [{ id: p.id, nom: `${p.prenom} ${p.nom}`, ...d }] : []; }),
     ressentis: participantsActifs.filter(p => ressentisPreoccupants(retours[p.id] ?? [])).map(p => ({ id: p.id, nom: `${p.prenom} ${p.nom}` })),

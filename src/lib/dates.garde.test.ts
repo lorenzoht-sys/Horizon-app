@@ -6,18 +6,16 @@
 // c'est-à-dire LA VEILLE entre 0 h et 1 h (hiver) ou 2 h (été) à Paris. Et
 // `new Date(a, m, 0).toISOString()` (minuit local du dernier jour du mois)
 // recule d'un jour à toute heure. Le helper à utiliser pour « aujourd'hui »
-// est `dateCivileParis()` (src/lib/tarifsContrats.ts).
+// est `aujourdhui()` (src/lib/dates.ts).
 //
-// Au 2026-12-10, 64 occurrences existent dans src/. On ne peut pas toutes les
-// corriger d'un coup : la liste blanche ci-dessous les GÈLE, fichier par
+// 64 occurrences existaient dans src/ le 2026-12-10 ; les dernières dates du jour ont été
+// corrigées le 2026-12-24. La liste blanche ci-dessous GÈLE ce qui reste, fichier par
 // fichier et en nombre (pas en numéro de ligne, pour survivre aux éditions
 // voisines). Le cliquet ne tourne que dans un sens :
 //   - toute occurrence hors liste, ou en plus du compte prévu → échec ;
 //   - un fichier qui en compte MOINS que prévu → échec aussi, pour forcer à
 //     resserrer la liste dans le même commit que la correction.
-// Les lots Q-31 (dates écrites en base, catégorie a) et Q-32 (affichage et
-// décisions, catégorie b) la réduiront ; seule la catégorie c a vocation à
-// rester.
+// Ce qui reste est voulu : des dates construites en UTC, relues en UTC.
 //
 // Limite connue : seules les formes chaînées sont détectées. Un
 // `const d = new Date(a, m, 0); … d.toISOString().slice(0, 10)` est attrapé
@@ -39,61 +37,24 @@ const MOTIFS: RegExp[] = [
   /new\s+Date\s*\(\s*[^(),]+,\s*[^(),]+,\s*0\s*\)\s*\.\s*toISOString/g,
 ];
 
-type Categorie =
-  | 'a: date écrite en base'
-  | 'b: affichage ou décision'
-  | 'c: correcte (UTC voulu)'
-  | 'd: à vérifier';
-
 interface EntreeListeBlanche {
   fichier: string; // relatif à src/
-  categorie: Categorie;
   occurrences: number;
   pourquoi: string;
 }
 
-// Un même fichier peut apparaître dans plusieurs catégories : les comptes
-// s'additionnent. Les lignes citées dans `pourquoi` sont celles du
+// Les lignes citées dans `pourquoi` sont celles du
 // 2026-12-10, à titre indicatif seulement.
 const LISTE_BLANCHE: EntreeListeBlanche[] = [
-  // ── (a) Date écrite en base : la veille est persistée entre 0 h et 1 h/2 h.
-  // À corriger en priorité (lot Q-31).
-  { fichier: 'hooks/useContrats.ts', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'dateCreation du contrat (:69)' },
-  { fichier: 'components/participant/ParticipantForm.tsx', categorie: 'a: date écrite en base', occurrences: 2, pourquoi: 'dateCreation (:258) et date du consentement RGPD (:1317)' },
-  { fichier: 'components/participant/formulaire/ListesSante.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: "date d'arrêt par défaut (:30)" },
-  { fichier: 'components/DicteePostSeance.tsx', categorie: 'a: date écrite en base', occurrences: 3, pourquoi: 'dateSeance et date du jour envoyée à la dictée (:64, :87, :200)' },
-  { fichier: 'pages/espace-patient/EcranActivites.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'dateTest saisi par le patient (:175)' },
-  { fichier: 'utils/excelImport.ts', categorie: 'a: date écrite en base', occurrences: 2, pourquoi: "dates par défaut de l'import Excel (:165, :300)" },
-  { fichier: 'components/bilan/BilanStepper.tsx', categorie: 'a: date écrite en base', occurrences: 1, pourquoi: 'date du bilan par défaut (:27)' },
-
-  // ── (b) Affichage ou décision : mauvais jour affiché, borne de champ ou
-  // statut calculé la nuit (lot Q-32).
-  { fichier: 'pages/ParticipantProfile.tsx', categorie: 'b: affichage ou décision', occurrences: 2, pourquoi: 'contexte des bilans et « today » (:196, :218)' },
-  { fichier: 'components/participant/ParticipantCard.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'aujourdhui (:60)' },
-  { fichier: 'components/map/MapView.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'bilanAFaire (:58)' },
-  { fichier: 'pages/espace-patient/EcranActivites.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'PWA patient, today (:25)' },
-  { fichier: 'utils/assistantContexte.ts', categorie: 'b: affichage ou décision', occurrences: 2, pourquoi: 'fenêtre du planning réel (:129-130)' },
-  { fichier: 'pages/AssistantPage.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'seuil du planning (:224)' },
-  { fichier: 'components/bilan/BilanStepper.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'borne max du champ date (:238)' },
-  { fichier: 'components/bilan/steps/Step1_Identity.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'borne max du champ date (:21)' },
-  { fichier: 'components/agenda/ModalNouveauCoursCollectif.tsx', categorie: 'b: affichage ou décision', occurrences: 1, pourquoi: 'date initiale du formulaire (:34)' },
-
-  // ── (c) Correcte : la date est construite en UTC (Date.UTC, suffixe Z) ou
+  // La date est construite en UTC (Date.UTC, suffixe Z) ou
   // à midi local ; la relire en UTC est voulu. À ne pas « corriger ».
-  { fichier: 'utils/horaires.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'jourUTCVersChaine, jours manipulés en UTC (:288)' },
-  { fichier: 'lib/statistiques.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'ajouterJours sur Date.UTC (:32)' },
-  { fichier: 'lib/tarifsContrats.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'jourPrecedent sur Date.UTC (:58)' },
-  { fichier: 'lib/obligations.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'fin de mois sur Date.UTC (:111)' },
-  { fichier: 'lib/tableauDeBord.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'échéance sur Date.UTC (:69)' },
-  { fichier: 'components/participant/SectionSuiviBilans.tsx', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'dansUnMois sur Date.UTC à partir de dateCivileParis (:23)' },
-  { fichier: 'utils/excelImport.ts', categorie: 'c: correcte (UTC voulu)', occurrences: 1, pourquoi: 'numéro de série Excel, instant UTC (:55)' },
-
-  // ── (d) À vérifier : impact jugé cosmétique (noms de fichiers d'export,
-  // date de génération) ou arithmétique dont la correction reste à établir.
-  { fichier: 'pages/assistant/exportPdf.ts', categorie: 'd: à vérifier', occurrences: 1, pourquoi: "nom du fichier d'export (:9)" },
-  { fichier: 'components/structures/GenererCompteRenduModal.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'date du compte rendu généré (:108)' },
-  { fichier: 'pages/espace-patient/EcranDocuments.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'date du document généré (:105)' },
-  { fichier: 'components/export/DossierPDF.tsx', categorie: 'd: à vérifier', occurrences: 1, pourquoi: 'date de génération du dossier (:348)' },
+  { fichier: 'utils/horaires.ts', occurrences: 1, pourquoi: 'jourUTCVersChaine, jours manipulés en UTC (:288)' },
+  { fichier: 'lib/statistiques.ts', occurrences: 1, pourquoi: 'ajouterJours sur Date.UTC (:32)' },
+  { fichier: 'lib/tarifsContrats.ts', occurrences: 1, pourquoi: 'jourPrecedent sur Date.UTC (:58)' },
+  { fichier: 'lib/obligations.ts', occurrences: 1, pourquoi: 'fin de mois sur Date.UTC (:111)' },
+  { fichier: 'lib/tableauDeBord.ts', occurrences: 1, pourquoi: 'échéance sur Date.UTC (:69)' },
+  { fichier: 'components/participant/SectionSuiviBilans.tsx', occurrences: 1, pourquoi: 'dansUnMois sur Date.UTC à partir de dateCivileParis (:23)' },
+  { fichier: 'utils/excelImport.ts', occurrences: 1, pourquoi: 'numéro de série Excel, instant UTC (:55)' },
 ];
 
 /** Positions (index de « toISOString ») des occurrences d'un texte, dédoublonnées entre motifs. */
@@ -195,8 +156,9 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     expect(aResserrer).toEqual([]);
   });
 
-  it('le total gelé est de 33 occurrences (64 au 2026-12-10)', () => {
+  it('le total gelé est de 7 occurrences (64 au 2026-12-10)', () => {
     // Ce compte ne doit que baisser : le mettre à jour avec la liste blanche.
+    // 33 → 7 le 2026-12-24 : les dernières dates du jour passent par src/lib/dates.ts.
     // 64 → 56 le 2026-12-14 : le retrait de l'ébauche factures_suivi (#271) a
     // supprimé les 8 occurrences de useFactures, StatsPage et StructureDetail.
     // 46 → 45 le 2026-12-22 : export JSON jamais appelé, retiré de useParticipants.
@@ -205,6 +167,6 @@ describe('garde en cliquet des dates UTC dans src/', () => {
     // 56 → 47 le 2026-12-20 : dates des contrats et de l'agenda passées par src/lib/dates.ts
     // (horaires, ContratsTab, ContratNouveauPage, agendaCommun, repriseContrat).
     const total = LISTE_BLANCHE.reduce((s, e) => s + e.occurrences, 0);
-    expect(total).toBe(33);
+    expect(total).toBe(7);
   });
 });

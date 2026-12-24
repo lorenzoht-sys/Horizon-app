@@ -3,6 +3,8 @@ import { Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { PageTransition } from '../components/ui/PageTransition';
 import { useDevice } from '../hooks/useDevice';
+import { effacerAnciennesCopies } from '../lib/anciennesCopies';
+import { BandeauLectureRatee } from '../components/layout/BandeauLectureRatee';
 import BarreNavigationMobile from '../components/layout/BarreNavigationMobile';
 import { CompagnonEtape } from '../components/demarrage/CompagnonEtape';
 import { estRouteInterfaceUnique } from '../lib/routesMobile';
@@ -153,8 +155,15 @@ function DesktopContent({ onLogout }: { onLogout: () => void }) {
 export default function EspacePro({ onLogout }: { onLogout: () => void }) {
   const { isMobile } = useDevice();
   const { pathname } = useLocation();
-  if (isMobile && !estRouteInterfaceUnique(pathname)) return <Suspense fallback={<Chargement />}><AppMobile onLogout={onLogout} /></Suspense>;
-  return <DesktopContent onLogout={onLogout} />;
+  useEffect(() => { effacerAnciennesCopies(); }, []);
+  return (
+    <>
+      <BandeauLectureRatee />
+      {isMobile && !estRouteInterfaceUnique(pathname)
+        ? <Suspense fallback={<Chargement />}><AppMobile onLogout={onLogout} /></Suspense>
+        : <DesktopContent onLogout={onLogout} />}
+    </>
+  );
 }
 
 /** Adresse inconnue (ancien favori, lien mal recopié) : la page restait blanche. */

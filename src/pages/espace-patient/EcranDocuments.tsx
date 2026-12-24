@@ -6,9 +6,11 @@ import { patientUrlPdfFacture } from '../../lib/patientApi';
 import { etatPourBeneficiaire, trierFacturesPatient, type FacturePatient } from '../../lib/facturesPatient';
 import { exportCarteSantePatient } from '../../components/export/pdfALaDemande';
 import { purgerSessionPatient } from '../../hooks/useAccesPatients';
+import { oublierSeanceEnCours } from '../../lib/seanceEnCours';
 import MarkdownRendu from '../../components/ui/MarkdownRendu';
 import { resultatTm6 } from '../../lib/tm6';
 import { C, fmtCourt, fmtMoisAnnee, loadPraticien } from './communs';
+import { aujourdhui } from '../../lib/dates';
 
 // ── ÉCRAN 4 — Documents ───────────────────────────────────────────────────────
 
@@ -103,7 +105,7 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
         telephone: s.telephone ?? '',
         societe: s.societe ?? '',
       };
-      const date = new Date().toISOString().slice(0, 10);
+      const date = aujourdhui();
       await exportCarteSantePatient(
         {
           participant,
@@ -283,7 +285,7 @@ export function EcranDocuments({ bilans, participant, programmes, documentsPatie
       {/* Changer de patient — utile sur un appareil partagé entre plusieurs
           personnes (la session reste sinon mémorisée sur cet appareil). */}
       <button
-        onClick={() => { purgerSessionPatient(); navigate('/patient', { replace: true }); }}
+        onClick={() => { purgerSessionPatient(); oublierSeanceEnCours(); navigate('/patient', { replace: true }); }}
         style={{
           width: '100%', padding: '14px 16px', marginTop: 4,
           background: 'none', border: `1px solid ${C.border}`,

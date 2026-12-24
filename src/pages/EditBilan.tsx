@@ -80,6 +80,7 @@ export default function EditBilan() {
         onSave={handleSave}
         onCancel={() => navigate(`/participant/${id}`)}
         brouillon={brouillonInitial}
+        edition
         onTestsHabituels={tests => updateParticipant(participant.id, { testsActifs: tests })}
       />
     </PageWrapper>

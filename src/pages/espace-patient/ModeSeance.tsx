@@ -1,10 +1,12 @@
 import { reglagesExercice } from '../../lib/reglagesExercice';
 import { useEffect, useState } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
 import type { ProgrammeSeanceV2 } from '../../types';
 import { patientSauvegarderSeance, patientEnvoyerRetour } from '../../lib/patientApi';
 import { dateCivileParis } from '../../lib/tarifsContrats';
 import { CONSIGNE_DOULEUR, RAISONS_EXERCICE, type RaisonExercice } from '../../lib/raisonsPatient';
+import { garderSeanceEnCours, lireSeanceEnCours, oublierSeanceEnCours } from '../../lib/seanceEnCours';
 import { dosageEnClair } from '../../lib/dosage';
 import { AideSeries } from './AideSeries';
 import { ConsignesExercice } from './Elements';
@@ -54,12 +56,15 @@ interface ExState {
 export function ModeSeance({
   seanceActive,
   token,
+  participantId,
   objectifSeancesAutonomes,
   seancesAutonomesRealisees,
   onTermine,
 }: {
   seanceActive: SeanceActive;
   token: string;
+  /** null : le praticien consulte cet espace, rien n'est gardé sur son appareil. */
+  participantId: string | null;
   objectifSeancesAutonomes?: number;
   seancesAutonomesRealisees: number;
   /** null : quittée sans enregistrer. */
@@ -69,18 +74,24 @@ export function ModeSeance({
   const exercices = [...seance.exercices].sort((a, b) => a.ordre - b.ordre);
 
   useEcranAllume();
-  const [idx, setIdx] = useState(0);
+  // Séance commencée plus tôt aujourd'hui et interrompue : on reprend au même exercice (src/lib/seanceEnCours.ts).
+  const [reprise] = useState(() => {
+    const s = participantId ? lireSeanceEnCours<ExState>(participantId, dateCivileParis(new Date())) : null;
+    return s?.seanceId === seance.id && s.passage === seanceActive.passage ? s : null;
+  });
+  const [envoiId] = useState(() => reprise?.id ?? uuidv4());
+  const [idx, setIdx] = useState(Math.min(reprise?.idx ?? 0, exercices.length - 1));
   const [quitter, setQuitter] = useState(false);
   const [states, setStates] = useState<ExState[]>(
-    exercices.map(ex => ({ id: ex.id, realise: null, commentaire: '' }))
+    exercices.map(ex => reprise?.exercices.find(e => e.id === ex.id) ?? { id: ex.id, realise: null, commentaire: '' })
   );
   const [showComment, setShowComment] = useState(false);
   const [demandeRaison, setDemandeRaison] = useState(false);
-  const [showFin, setShowFin] = useState(false);
-  const [commentaireGlobal, setCommentaireGlobal] = useState('');
+  const [showFin, setShowFin] = useState(reprise?.fin ?? false);
+  const [commentaireGlobal, setCommentaireGlobal] = useState(reprise?.commentaire ?? '');
   const [saving, setSaving] = useState(false);
   const [erreurSauvegarde, setErreurSauvegarde] = useState<string | null>(null);
-  const [startTime] = useState(() => Date.now());
+  const [startTime] = useState(() => Date.now() - (reprise?.ecouleMs ?? 0));
   const [showRetour, setShowRetour] = useState(false);
   const [enregistree, setEnregistree] = useState<SeanceEnregistree | null>(null);
   const [seanceId, setSeanceId] = useState<string | null>(null);
@@ -88,6 +99,20 @@ export function ModeSeance({
   const [bienEtre, setBienEtre] = useState<number | null>(null);
   const [sendingRetour, setSendingRetour] = useState(false);
   const [erreurRetour, setErreurRetour] = useState(false);
+
+  const commencee = states.some(e => e.realise !== null || e.commentaire.trim());
+  useEffect(() => {
+    if (!participantId || !commencee || enregistree) return;
+    garderSeanceEnCours({
+      id: envoiId, participantId, jour: dateCivileParis(new Date()), seanceId: seance.id, passage: seanceActive.passage,
+      idx, exercices: states, fin: showFin, commentaire: commentaireGlobal, ecouleMs: Date.now() - startTime,
+    });
+  }, [participantId, commencee, enregistree, envoiId, seance.id, seanceActive.passage, idx, states, showFin, commentaireGlobal, startTime]);
+
+  function quitterSansGarder() {
+    oublierSeanceEnCours();
+    onTermine(null);
+  }
 
   const ex = exercices[idx];
   const exState = states[idx];
@@ -128,6 +153,7 @@ export function ModeSeance({
 
       const dateSeance = dateCivileParis(new Date());
       const result = await patientSauvegarderSeance(token, {
+        id: envoiId,
         programmeId: progId,
         seanceId: seance.id,
         dateSeance,
@@ -148,6 +174,7 @@ export function ModeSeance({
         setSaving(false);
         return;
       }
+      oublierSeanceEnCours();
       if (objectifSeancesAutonomes) {
         const nb = Math.min(seancesAutonomesRealisees + 1, objectifSeancesAutonomes);
         toast.success(`Séance enregistrée : ${nb} sur ${objectifSeancesAutonomes}, continuez !`);
@@ -375,7 +402,7 @@ export function ModeSeance({
       <div style={{ background: C.dark, padding: '14px 18px', flexShrink: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <button
-            onClick={() => (states.some(e => e.realise !== null || e.commentaire.trim()) ? setQuitter(true) : onTermine(null))}
+            onClick={() => (commencee ? setQuitter(true) : quitterSansGarder())}
             style={{ minHeight: 44, background: 'rgba(255,255,255,0.1)', border: 'none', color: 'white', borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 13 }}
           >
             ✕ Quitter
@@ -439,7 +466,7 @@ export function ModeSeance({
             <button onClick={() => { setQuitter(false); setShowFin(true); }} style={{ width: '100%', minHeight: 54, background: C.action, color: 'white', border: 'none', borderRadius: 14, fontSize: 16, fontWeight: 800, cursor: 'pointer', marginBottom: 8 }}>Garder ce que j’ai fait</button>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <button onClick={() => setQuitter(false)} style={{ minHeight: 44, padding: '0 8px', background: 'none', border: 'none', fontSize: 15, color: C.muted, cursor: 'pointer' }}>Continuer la séance</button>
-              <button onClick={() => onTermine(null)} style={{ minHeight: 44, padding: '0 8px', background: 'none', border: 'none', fontSize: 15, color: C.muted, cursor: 'pointer' }}>Quitter sans garder</button>
+              <button onClick={quitterSansGarder} style={{ minHeight: 44, padding: '0 8px', background: 'none', border: 'none', fontSize: 15, color: C.muted, cursor: 'pointer' }}>Quitter sans garder</button>
             </div>
           </div>
         ) : demandeRaison ? (

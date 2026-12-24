@@ -30,7 +30,7 @@ export function BandeauHorsLigne() {
       boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
     }}>
       <span>📵</span>
-      <span>Mode hors ligne — Toutes vos données sont sauvegardées localement</span>
+      <span>Pas de connexion : attendez le retour du réseau pour enregistrer</span>
       {dernierEnLigne && (
         <span style={{ fontSize: 11, opacity: 0.8 }}>
           · Dernière connexion : {formatHeure(dernierEnLigne)}

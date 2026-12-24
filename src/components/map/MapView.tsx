@@ -7,6 +7,7 @@ import type { Participant, TagPatient } from '../../types';
 import { TAG_CONFIG, getPriorityTag } from '../../data/profiles';
 import { libelleAge } from '../../lib/age';
 import { bilanAFaire } from '../../lib/tableauDeBord';
+import { aujourdhui } from '../../lib/dates';
 
 // ── Génération du marqueur SVG personnalisé ───────────────────
 
@@ -55,7 +56,7 @@ function PatientPopup({ p }: { p: Participant }) {
   const initials = `${(p.prenom[0] ?? '').toUpperCase()}${(p.nom[0] ?? '').toUpperCase()}`;
   const lastBilan = [...p.bilans].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
   // Même règle que l'accueil (tableauDeBord.ts) ; lisait le « dernier » bilan sans trier les dates.
-  const needsBilan = bilanAFaire(p.bilans, new Date().toISOString().slice(0, 10), { archive: p.archive });
+  const needsBilan = bilanAFaire(p.bilans, aujourdhui(), { archive: p.archive });
 
   return (
     <div className="min-w-[200px] font-sans">

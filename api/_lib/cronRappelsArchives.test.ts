@@ -16,7 +16,7 @@ import { traiterRappelsSeance, traiterRappelsVeilleSeance } from '../cron/rappel
 type Row = Record<string, unknown>;
 
 // Faux client en mémoire : select / eq / in / is / order / maybeSingle / insert.
-function creerFaux(initial: { seances?: Row[]; participants?: Row[]; rappels_envoyes?: Row[]; rappel_preferences?: Row[] }, options: { participantsEnPanne?: boolean } = {}) {
+function creerFaux(initial: { seances?: Row[]; participants?: Row[]; rappels_envoyes?: Row[]; rappel_preferences?: Row[] }, options: { participantsEnPanne?: boolean; enPanne?: string } = {}) {
   const store: Record<string, Row[]> = {
     seances: (initial.seances ?? []).map(r => ({ ...r })),
     participants: (initial.participants ?? []).map(r => ({ ...r })),
@@ -44,6 +44,7 @@ function creerFaux(initial: { seances?: Row[]; participants?: Row[]; rappels_env
       in(champ: string, valeurs: unknown[]) { filtres.push(r => valeurs.includes(r[champ])); return builder; },
       is(champ: string, valeur: unknown) { filtres.push(r => (r[champ] ?? null) === valeur); return builder; },
       order(champ: string, opts?: { ascending?: boolean }) { tri = { champ, croissant: opts?.ascending !== false }; return builder; },
+      limit() { return builder; },
       maybeSingle() { return Promise.resolve({ data: lignes()[0] ?? null, error: null }); },
       insert(rows: Row | Row[]) { insertion = Array.isArray(rows) ? rows : [rows]; return builder; },
       then(resolve: (v: unknown) => void) {
@@ -51,7 +52,7 @@ function creerFaux(initial: { seances?: Row[]; participants?: Row[]; rappels_env
           for (const row of insertion) store[table].push({ id: `gen-${store[table].length}`, ...row });
           return resolve({ error: null });
         }
-        if (table === 'participants' && options.participantsEnPanne) {
+        if ((table === 'participants' && options.participantsEnPanne) || table === options.enPanne) {
           return resolve({ data: null, error: { message: 'panne' } });
         }
         return resolve({ data: lignes(), error: null });
@@ -179,6 +180,16 @@ describe('rappel de la veille — bénéficiaire archivé', () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date(MAINTENANT));
     const { client } = creerFaux({ participants, seances: [seance('s1', ARCHIVE, DEMAIN)] }, { participantsEnPanne: true });
     await expect(traiterRappelsVeilleSeance(client)).rejects.toThrow(/archivage/);
+    expect(envoyerRappel).not.toHaveBeenCalled();
+  });
+});
+
+describe('lecture ratée : la tâche échoue, rien ne part par défaut', () => {
+  it.each(['seances', 'rappel_preferences', 'rappels_envoyes'])('%s illisible', async (enPanne) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-14T17:30:00Z')); // 19 h 30 à Paris, la veille
+    const { client } = creerFaux({ participants, seances: [seance('s1', ACTIF, '2026-07-15')] }, { enPanne });
+    await expect(traiterRappelsVeilleSeance(client)).rejects.toThrow(/Lecture impossible/);
     expect(envoyerRappel).not.toHaveBeenCalled();
   });
 });

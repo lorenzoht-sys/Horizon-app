@@ -18,6 +18,7 @@ import { CarteMesCours } from './espace-patient/CartesCours';
 import { DernieresSeances } from './espace-patient/DernieresSeances';
 import { ModeSeance, type SeanceActive } from './espace-patient/ModeSeance';
 import { etatsDuJour } from '../lib/seancesDuJour';
+import { cleSeanceEnCours, lireSeanceEnCours } from '../lib/seanceEnCours';
 import { dateCivileParis } from '../lib/tarifsContrats';
 import { C, type ExerciceLibreActifRecord, type ExerciceLibreValidationRecord, type SeancePatientRecord, type Tab, type TestEtalonResultatRecord } from './espace-patient/communs';
 
@@ -305,6 +306,7 @@ export default function EspacePatient() {
       <ModeSeance
         seanceActive={seanceOuverte}
         token={token}
+        participantId={viaPraticien ? null : participant.id}
         objectifSeancesAutonomes={programmesV2.find(p => p.id === seanceOuverte.progId)?.objectifSeancesAutonomes}
         seancesAutonomesRealisees={seancesAutonomesCount[seanceOuverte.progId] ?? 0}
         onTermine={r => {
@@ -314,6 +316,9 @@ export default function EspacePatient() {
       />
     );
   }
+
+  // Séance interrompue plus tôt aujourd'hui : son bouton devient « Reprendre ».
+  const enCours = viaPraticien ? null : cleSeanceEnCours(lireSeanceEnCours(participant.id, dateCivileParis(new Date())));
 
   return (
     <div style={{
@@ -376,6 +381,7 @@ export default function EspacePatient() {
             programmes={programmesVisibles}
             historique={seancesPatient}
             etats={etats}
+            enCours={enCours}
             token={token}
             onCommencer={setSeanceOuverte}
             onNonFaite={s => noterSeance(s, { id: `${s.seance.id}-${s.passage}`, dateSeance: dateCivileParis(new Date()), statut: 'non_realisee', commentairePatient: null, nbRealises: 0, nbTotal: 0 })}
@@ -392,7 +398,7 @@ export default function EspacePatient() {
         )}
         {tab === 'programme' && (
           <>
-            <EcranProgramme participant={participant} programmes={programmesVisibles} etats={etats} seancesAutonomesCount={seancesAutonomesCount} praticienPrenom={praticienPrenom} onCommencer={setSeanceOuverte} />
+            <EcranProgramme participant={participant} programmes={programmesVisibles} etats={etats} enCours={enCours} seancesAutonomesCount={seancesAutonomesCount} praticienPrenom={praticienPrenom} onCommencer={setSeanceOuverte} />
             <div style={{ marginTop: 20 }}>
               <EcranActivites
                 token={token}

@@ -7,6 +7,8 @@ import type {
   Contrat, StatutContrat, StatutSeance, TypeStructure,
 } from '../types';
 import { libelleProgression, type ProgressionContrat } from '../lib/progressionContrat';
+import { aujourdhui } from '../lib/dates';
+import { ajouterJoursCalendaires } from './horaires';
 
 function formatDateLongue(date: string): string {
   return new Date(date + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -109,10 +111,8 @@ export function calculerPlanningReel(
   aujourdHui: Date = new Date(),
   fenetreJours = 90,
 ): PlanningReelResume {
-  const seuil = new Date(aujourdHui);
-  seuil.setDate(seuil.getDate() - fenetreJours);
-  const seuilISO = seuil.toISOString().slice(0, 10);
-  const nowISO = aujourdHui.toISOString().slice(0, 10);
+  const nowISO = aujourdhui(aujourdHui);
+  const seuilISO = ajouterJoursCalendaires(nowISO, -fenetreJours);
 
   const fenetre = seances.filter(s => s.date >= seuilISO && s.date <= nowISO);
   const realisees = fenetre.filter(s => s.statut === 'realisee');

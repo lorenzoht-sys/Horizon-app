@@ -21,6 +21,11 @@ export function aujourdhui(instant: Date = new Date(), fuseau: string = FUSEAU_P
   return new Intl.DateTimeFormat('en-CA', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
 }
 
+/** Heure du moment à Paris, « HH:MM ». */
+export function heureActuelle(instant: Date = new Date(), fuseau: string = FUSEAU_PAR_DEFAUT): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(instant);
+}
+
 function decouper(dateStr: string): [number, number, number] {
   const [a, m, j] = dateStr.slice(0, 10).split('-').map(Number);
   return [a, m, j];

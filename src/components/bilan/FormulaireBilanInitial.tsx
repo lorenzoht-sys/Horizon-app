@@ -1,6 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { sansEmoji } from '../../lib/formulaireBeneficiaire';
-import { getBilanEnCoursKey } from '../../hooks/useBrouillonBilan';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -703,7 +702,6 @@ function IndicateurCompletion({ filled, total }: { filled: number; total: number
 // ─── Composant principal ──────────────────────────────────────────────────────
 
 interface Props {
-  participantId: string;
   onFlat: (flat: FormulaireFlat) => void;
   initialFlat?: FormulaireFlat;
 }
@@ -718,53 +716,16 @@ const TYPES_SIMPLES: QuestionType[] = [
   'oui-non', 'echelle-5', 'echelle-10', 'choix-unique', 'choix-multiple',
 ];
 
-export default function FormulaireBilanInitial({ participantId, onFlat, initialFlat }: Props) {
+export default function FormulaireBilanInitial({ onFlat, initialFlat }: Props) {
   const [reponsesClés, setReponsesClés] = useState<Record<string, OuiNon | null>>(
     initialFlat?.reponsesClés ?? CLÉS_INITIALES
   );
   const [data, setData] = useState<Record<string, any>>(initialFlat?.data ?? {});
-  const [restored, setRestored] = useState(false);
 
-  // Restaurer depuis localStorage (< 24h)
+  // Le brouillon du bilan (BilanStepper) garde ces réponses : pas de seconde copie ici.
   useEffect(() => {
-    if (initialFlat || restored) return;
-    try {
-      const saved = localStorage.getItem(getBilanEnCoursKey(participantId));
-      if (saved) {
-        const parsed = JSON.parse(saved) as {
-          data: Record<string, any>;
-          reponsesClés: Record<string, OuiNon | null>;
-          timestamp: number;
-        };
-        if (Date.now() - parsed.timestamp < 86_400_000) {
-          setData(parsed.data);
-          setReponsesClés({ ...CLÉS_INITIALES, ...parsed.reponsesClés });
-        }
-      }
-    } catch {
-      // ignore
-    }
-    setRestored(true);
-  }, [participantId, initialFlat, restored]);
-
-  const notify = useCallback(
-    (d: Record<string, any>, r: Record<string, OuiNon | null>) => {
-      try {
-        localStorage.setItem(
-          getBilanEnCoursKey(participantId),
-          JSON.stringify({ data: d, reponsesClés: r, timestamp: Date.now() })
-        );
-      } catch {
-        // quota exceeded
-      }
-      onFlat({ data: d, reponsesClés: r });
-    },
-    [participantId, onFlat]
-  );
-
-  useEffect(() => {
-    notify(data, reponsesClés);
-  }, [data, reponsesClés, notify]);
+    onFlat({ data, reponsesClés });
+  }, [data, reponsesClés, onFlat]);
 
   function setClé(field: string, value: OuiNon) {
     setReponsesClés(prev => ({ ...prev, [field]: prev[field] === value ? null : value }));

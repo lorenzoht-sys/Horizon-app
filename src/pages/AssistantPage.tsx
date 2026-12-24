@@ -36,6 +36,8 @@ function downloadPDF(...args: Parameters<typeof import('./assistant/exportPdf').
 import { chargerProgrammeActif } from './assistant/programmeActif';
 import { progressionContrat, versStatutsSeances } from '../lib/progressionContrat';
 import { lireStatutsSeancesContrat } from '../lib/acces/contrats';
+import { aujourdhui } from '../lib/dates';
+import { ajouterJoursCalendaires } from '../utils/horaires';
 
 type Phase = 'home' | 'chat';
 
@@ -220,9 +222,7 @@ export default function AssistantPage() {
 
   async function loadPatientExtrasUnsafe(patientId: string): Promise<PatientExtras> {
     const fenetrePlanningJours = 90;
-    const seuilPlanning = new Date();
-    seuilPlanning.setDate(seuilPlanning.getDate() - fenetrePlanningJours);
-    const seuilPlanningISO = seuilPlanning.toISOString().slice(0, 10);
+    const seuilPlanningISO = ajouterJoursCalendaires(aujourdhui(), -fenetrePlanningJours);
 
     const contrat = contratsDeParticipant(patientId)[0] ?? null;
     const [crRes, spRes, seancesRes, programmeRes, statutsContratRes] = await Promise.allSettled([

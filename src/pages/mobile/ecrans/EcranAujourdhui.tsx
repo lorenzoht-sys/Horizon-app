@@ -83,7 +83,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
   // `participants` (tous) sert aux recherches par identifiant ; les listes du quotidien
   // n'utilisent que les actifs — un archivé n'est plus suivi.
   const { participants, participantsActifs } = useParticipants();
-  const { seances: allSeances, seancesDuJour, modifierSeance, marquerRealiseesEnGroupe } = useAgenda();
+  const { seances: allSeances, seancesChargees, seancesDuJour, modifierSeance, marquerRealiseesEnGroupe } = useAgenda();
   const { contratsARenouveler: contratsARenouvelerTous } = useContrats();
   const contratsARenouveler = contratsDesBeneficiairesActifs(contratsARenouvelerTous, participants);
   const { settings: praticienSettings } = usePraticienSettings();
@@ -195,7 +195,8 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
   ].sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
 
   const prenom = praticienSettings.prenom?.trim();
-  const phrase = phraseDuJour({
+  // Rien n'est annoncé avant d'avoir lu l'agenda : « Aucun rendez-vous » s'affichait le temps du chargement.
+  const phrase = !seancesChargees ? 'Chargement de votre journée…' : phraseDuJour({
     nbRendezVous: seances.length + coursDuJour.length,
     prochainDans: delaiProchainDuJour([...seances.filter(s => s.statut === 'planifiee'), ...coursDuJour.filter(c => c.statut === 'planifie')].map(x => x.heureDebut), currentTimeStr),
     nbAConfirmer: aConfirmer.length,
@@ -391,7 +392,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
             <button type="button" onClick={() => navigate(URLS_MOBILE.agenda)} className="h-11 text-[13px] font-bold" style={{ color: VERT_TEXTE }}>Agenda →</button>
           }>Aujourd’hui</Titre>
           {itemsJour.length === 0 ? (
-            <p className="m-0 py-3 text-sm" style={{ color: SECONDAIRE }}>Aucune séance aujourd’hui : un bon moment pour préparer les bilans de la semaine.</p>
+            <p className="m-0 py-3 text-sm" style={{ color: SECONDAIRE }}>{seancesChargees ? 'Aucune séance aujourd’hui : un bon moment pour préparer les bilans de la semaine.' : 'Chargement…'}</p>
           ) : (
             <ul className="list-none m-0 p-0">
               {itemsJour.map((item, i) => {

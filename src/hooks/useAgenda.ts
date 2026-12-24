@@ -29,7 +29,7 @@ export function useAgenda() {
     listerMesSeances()
       .then(({ data, error }) => {
         if (cancelled) return;
-        if (error) { console.error('Erreur chargement séances:', error); setSeancesChargees(true); return; }
+        if (error) { console.error('Erreur chargement séances:', error); return; }
         setSeances((data ?? []).map(dbToSeance));
         setSeancesChargees(true);
       });
@@ -128,7 +128,7 @@ export function useAgenda() {
 
   /** Vrai si la séance a bien été supprimée ; sinon l'erreur a été affichée. */
   async function supprimerSeance(id: string): Promise<boolean> {
-    const { error } = await supabase.from('seances').delete().eq('id', id);
+    const error = erreurEcriture(await supabase.from('seances').delete().eq('id', id).select('id'));
     if (error) { console.error('Erreur suppression séance:', error); toast.error(messageErreurSeance(error)); return false; }
     setSeances(prev => prev.filter(s => s.id !== id));
     return true;

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Participant, Structure, ProgrammeModele, ModeFacturationCours } from '../../types';
+import { aujourdhui } from '../../lib/dates';
 
 interface Props {
   participants: Participant[];
@@ -31,7 +32,7 @@ interface Props {
  */
 export default function ModalNouveauCoursCollectif({ participants, structures, programmesModeles, initialDate, onCreer, onClose }: Props) {
   const [titre, setTitre] = useState('');
-  const [date, setDate] = useState(initialDate ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(initialDate ?? aujourdhui());
   const [heureDebut, setHeureDebut] = useState('10:00');
   const [dureeMinutes, setDureeMinutes] = useState(45);
   const [structureId, setStructureId] = useState('');

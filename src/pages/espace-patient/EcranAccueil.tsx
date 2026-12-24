@@ -9,6 +9,8 @@ import { SeanceDuJour } from './SeanceDuJour';
 import { SectionRappels } from './SectionRappels';
 import { cartesDuJour, clePassage, type EtatsDuJour } from '../../lib/seancesDuJour';
 import { jourDe, prochainJour, semainePatient } from '../../lib/semainePatient';
+import { seancesAVenir } from '../../lib/prochaineSeance';
+import { heureActuelle } from '../../lib/dates';
 import { dateCivileParis } from '../../lib/tarifsContrats';
 import { C, fmt, fmtHeure, loadPraticien, type SeancePatientRecord } from './communs';
 
@@ -30,7 +32,7 @@ function useMaintenant(pasMs: number = 30_000): number {
 // ── ÉCRAN 1 — Accueil ─────────────────────────────────────────────────────────
 
 export function EcranAccueil({
-  participant, praticienPrenom, seances, coursCollectifs, onAnnonce, onSignalementAbsence, bilans, programmes, historique, etats, token, onCommencer, onNonFaite,
+  participant, praticienPrenom, seances, coursCollectifs, onAnnonce, onSignalementAbsence, bilans, programmes, historique, etats, enCours, token, onCommencer, onNonFaite,
 }: {
   participant: Participant;
   praticienPrenom: string | null;
@@ -45,6 +47,8 @@ export function EcranAccueil({
   programmes: ProgrammeV2[];
   historique: SeancePatientRecord[];
   etats: EtatsDuJour;
+  /** Séance interrompue plus tôt aujourd'hui (clePassage), ou null. */
+  enCours: string | null;
   token: string;
   onCommencer: (s: SeanceActive) => void;
   onNonFaite: (s: Omit<SeanceActive, 'progNom'>) => void;
@@ -54,9 +58,8 @@ export function EcranAccueil({
 
   const maintenant = useMaintenant();
 
-  const prochaine = seances
-    .filter(s => s.date >= today && s.statut === 'planifiee')
-    .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
+  // Une séance commencée reste affichée jusqu'à sa fin : la personne attend peut-être encore à sa porte.
+  const prochaine = seancesAVenir(seances, today, heureActuelle(new Date(maintenant)), true)[0] ?? null;
 
   const sortedBilans = [...bilans].sort((a, b) => a.date.localeCompare(b.date));
   const dernierBilan = sortedBilans[sortedBilans.length - 1] ?? null;
@@ -107,6 +110,7 @@ export function EcranAccueil({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {cartes.map(c => (
                 <SeanceDuJour key={clePassage(c.seance.id, c.passage)} carte={c}
+                  aReprendre={enCours === clePassage(c.seance.id, c.refaire ?? c.passage)}
                   plusTard={c.passage > 1 && c.etat === null && etats[clePassage(c.seance.id, c.passage - 1)] === undefined}
                   token={token} montrerProgramme={programmes.length > 1}
                   onCommencer={passage => onCommencer({ seance: c.seance, progId: c.seance.progId, progNom: c.seance.progNom, passage })}

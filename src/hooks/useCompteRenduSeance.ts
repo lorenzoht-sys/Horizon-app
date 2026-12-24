@@ -3,17 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { CompteRenduSeance, CompteRenduSeanceInsert } from '../types/seance';
 import { supabase } from '../lib/supabase';
 import { dbToCompteRendu, compteRenduToDb } from '../lib/mappers';
-
-const lsKey = (id: string) => `comptes_rendus_${id}`;
-
-function loadFromLS(participantId: string): CompteRenduSeance[] {
-  try { return JSON.parse(localStorage.getItem(lsKey(participantId)) ?? '[]'); }
-  catch { return []; }
-}
-
-function saveToLS(participantId: string, data: CompteRenduSeance[]) {
-  try { localStorage.setItem(lsKey(participantId), JSON.stringify(data)); } catch { /* stockage du navigateur plein ou désactivé (navigation privée) : sans conséquence */ }
-}
+import { signalerLectureRatee } from '../lib/lectureRatee';
 
 export function useCompteRenduSeance(participantId: string) {
   const [compteRendus, setCompteRendus] = useState<CompteRenduSeance[]>([]);
@@ -32,7 +22,7 @@ export function useCompteRenduSeance(participantId: string) {
         setLoading(false);
         if (error) {
           console.error('Erreur chargement comptes rendus:', error);
-          setCompteRendus(loadFromLS(participantId));
+          signalerLectureRatee();
           return;
         }
         setCompteRendus((data ?? []).map(dbToCompteRendu));
@@ -55,14 +45,10 @@ export function useCompteRenduSeance(participantId: string) {
       throw new Error(error.message);
     }
 
-    setCompteRendus(prev => {
-      const newList = [nouveau, ...prev];
-      saveToLS(participantId, newList);
-      return newList;
-    });
+    setCompteRendus(prev => [nouveau, ...prev]);
 
     return nouveau;
-  }, [participantId]);
+  }, []);
 
   return { compteRendus, loading, ajouterCompteRendu };
 }

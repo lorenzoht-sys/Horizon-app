@@ -6,9 +6,11 @@ import { useDossier, useParticipants } from '../../../hooks/useParticipants';
 import BilanStepper from '../../../components/bilan/BilanStepper';
 import ModalSelectionTests from '../../../components/bilan/ModalSelectionTests';
 import type { Bilan } from '../../../types';
-import { bilanDeLaSeance, idSeanceDepuisRecherche, messageErreurLienBilan } from '../../../lib/liaisonSeanceBilan';
+import { bilanDeLaSeance, dateSeanceDepuisRecherche, idSeanceDepuisRecherche, messageErreurLienBilan } from '../../../lib/liaisonSeanceBilan';
 import ModalRepriseBrouillon from '../../../components/bilan/ModalRepriseBrouillon';
-import { getBrouillon, supprimerBrouillon } from '../../../hooks/useBrouillonBilan';
+import { getBrouillon, oublierBrouillon } from '../../../hooks/useBrouillonBilan';
+import { brouillonDejaEnregistre } from '../../../lib/brouillonBilan';
+import { aujourdhui } from '../../../lib/dates';
 import { C, EcranChargement } from './communs';
 import { IconArrowLeft } from '@tabler/icons-react';
 
@@ -70,14 +72,16 @@ export function BilanMobile({ participantId, onTermine }: { participantId: strin
   // Brouillon existant — saisie interrompue, ou retour en portrait après une
   // rotation. Ce bilan repartait d'un formulaire vide, dont la PREMIÈRE frappe
   // écrasait le brouillon sauvegardé. Même choix que le bilan desktop.
-  if (brouillonSauve && reprise === 'a_decider') {
+  // Déjà enregistré : rien à reprendre, il ferait un doublon.
+  const depasse = brouillonSauve !== null && brouillonDejaEnregistre(brouillonSauve.data, participant.bilans);
+  if (brouillonSauve && !depasse && reprise === 'a_decider') {
     return (
       <div style={{ paddingTop: 'calc(env(safe-area-inset-top, 44px) + 12px)', paddingLeft: 16, paddingRight: 16, paddingBottom: 16 }}>
         <ModalRepriseBrouillon
           brouillon={brouillonSauve}
           participantNom={`${participant.prenom} ${participant.nom}`}
           onReprendre={() => setReprise('reprendre')}
-          onRecommencer={() => { supprimerBrouillon(participant.id); setReprise('recommencer'); }}
+          onRecommencer={() => { void oublierBrouillon(participant.id); setReprise('recommencer'); }}
           onFermer={onTermine}
         />
       </div>
@@ -124,6 +128,7 @@ export function BilanMobile({ participantId, onTermine }: { participantId: strin
         }}
         onCancel={onTermine}
         brouillon={reprise === 'reprendre' ? brouillonSauve : null}
+        dateInitiale={dateSeanceDepuisRecherche(rechercheBilan, aujourdhui())}
         onTestsHabituels={tests => updateParticipant(participant.id, { testsActifs: tests })}
       />
     </div>

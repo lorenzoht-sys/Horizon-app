@@ -143,19 +143,17 @@ export function useActionsSeances({
   }
 
   // Enregistre les modifications saisies dans ModalEditSeance — même logique
-  // de portée que le déplacement.
-  async function handleEnregistrerSeance(seance: Seance, updates: MiseAJourSeance) {
+  // de portée que le déplacement. Faux si l'écriture a échoué : la fenêtre reste ouverte, avec les notes saisies.
+  async function handleEnregistrerSeance(seance: Seance, updates: MiseAJourSeance): Promise<boolean> {
     const futures = calculerFutures(seances, seance);
 
     const enregistrerUnique = async () => {
-      if (await executerOperations([planEditerUnique(seance, updates)], modifierSeance, supprimerSeance) === 0) return;
+      if (await executerOperations([planEditerUnique(seance, updates)], modifierSeance, supprimerSeance) === 0) return false;
       toast.success('Séance modifiée');
+      return true;
     };
 
-    if (futures.length <= 1) {
-      await enregistrerUnique();
-      return;
-    }
+    if (futures.length <= 1) return enregistrerUnique();
 
     const dowCible = new Date(updates.date + 'T12:00').getDay();
     setChoixSerie({
@@ -167,7 +165,7 @@ export function useActionsSeances({
       // optionsPorteePourAction retire 'serie' pour ce cas précis (voir
       // planificationManuelle.ts) — inchangé pour les autres statuts.
       optionsDisponibles: optionsPorteePourAction({ type: 'editer', dowCible, updates }),
-      onUnique: enregistrerUnique,
+      onUnique: async () => { await enregistrerUnique(); },
       onSerie: () => appliquerPlan(
         force => planEditerSerie(seances, futures, dowCible, updates, force),
         nb => `${nb} séances modifiées`,
@@ -179,6 +177,7 @@ export function useActionsSeances({
         ops => avecInfosDeLaReference(ops, seance.id, updates),
       ),
     });
+    return true;
   }
 
   // Raccourci "↩ Restaurer" (bouton dédié dans ModalEditSeance, séance déjà

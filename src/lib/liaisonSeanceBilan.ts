@@ -12,6 +12,15 @@ export function idSeanceDepuisRecherche(search: string): string | null {
   return id && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(id) ? id : null;
 }
 
+/**
+ * Jour de cette séance (`?date=`), pour dater le bilan : saisir le mardi les résultats du vendredi datait le bilan du
+ * mardi (24/12/2026). null si absent, illisible ou à venir : le formulaire prend alors aujourd'hui.
+ */
+export function dateSeanceDepuisRecherche(search: string, aujourdhui: string): string | null {
+  const date = new URLSearchParams(search).get('date');
+  return date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= aujourdhui ? date : null;
+}
+
 /** Bilan déjà saisi pour cette séance : « Ouvrir le bilan » le rouvre au lieu d'en créer un second. */
 export function bilanDeLaSeance(bilans: readonly Pick<Bilan, 'id' | 'seanceId'>[], seanceId: string | null): string | null {
   if (!seanceId) return null;

@@ -2,9 +2,11 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation, Link, Navigate } from 'react-router-dom';
 import { useDossier } from '../hooks/useParticipants';
 import {
-  getBrouillon, supprimerBrouillon, sauvegarderBrouillon,
+  getBrouillon, oublierBrouillon, sauvegarderBrouillon,
   loadBrouillonFromSupabase, type BrouillonBilan,
 } from '../hooks/useBrouillonBilan';
+import { brouillonDejaEnregistre } from '../lib/brouillonBilan';
+import { aujourdhui } from '../lib/dates';
 import BilanStepper from '../components/bilan/BilanStepper';
 import ModalRepriseBrouillon from '../components/bilan/ModalRepriseBrouillon';
 import ModalSelectionTests from '../components/bilan/ModalSelectionTests';
@@ -14,7 +16,7 @@ import type { Bilan, TestKey } from '../types';
 import { toast } from 'sonner';
 import { libelleBilan } from '../lib/libelleBilan';
 import { utilisateurCourant } from '../lib/session';
-import { bilanDeLaSeance, idSeanceDepuisRecherche, messageErreurLienBilan } from '../lib/liaisonSeanceBilan';
+import { bilanDeLaSeance, dateSeanceDepuisRecherche, idSeanceDepuisRecherche, messageErreurLienBilan } from '../lib/liaisonSeanceBilan';
 
 export default function NewBilan() {
   const { id } = useParams<{ id: string }>();
@@ -91,7 +93,9 @@ export default function NewBilan() {
   }
 
   // ── Modal de reprise ──────────────────────────────────────────────────────
-  if (showModal && brouillonSauve) {
+  // Un brouillon dont le bilan est déjà enregistré ne se reprend pas : il ferait un doublon.
+  const depasse = brouillonSauve !== null && brouillonDejaEnregistre(brouillonSauve.data, participant.bilans);
+  if (showModal && brouillonSauve && !depasse) {
     return (
       <PageWrapper>
         <Link to={`/participant/${id}`} className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-primary mb-6 transition-colors">
@@ -102,7 +106,7 @@ export default function NewBilan() {
             brouillon={brouillonSauve}
             participantNom={`${participant.prenom} ${participant.nom}`}
             onReprendre={() => { setBrouillonPourReprise(brouillonSauve); setShowModal(false); }}
-            onRecommencer={() => { supprimerBrouillon(participant.id); setShowModal(false); }}
+            onRecommencer={() => { void oublierBrouillon(participant.id); setShowModal(false); }}
           />
         </div>
       </PageWrapper>
@@ -151,6 +155,7 @@ export default function NewBilan() {
         onSave={handleSave}
         onCancel={() => navigate(`/participant/${id}`)}
         brouillon={brouillonPourReprise}
+        dateInitiale={dateSeanceDepuisRecherche(search, aujourdhui())}
         onTestsHabituels={tests => updateParticipant(participant.id, { testsActifs: tests })}
       />
     </PageWrapper>

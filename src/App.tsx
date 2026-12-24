@@ -26,18 +26,14 @@ const MentionsLegales     = ecranALaDemande(() => import('./pages/MentionsLegale
 const CGU                = ecranALaDemande(() => import('./pages/CGU'));
 import ResetPasswordPage from './pages/ResetPasswordPage';
 
-// Vérifie si le praticien connecté a déjà rempli son profil
+// Vérifie si le praticien connecté a déjà rempli son profil. Une lecture qui échoue ne dit rien de son profil : un
+// praticien installé retombait sur l'accueil des nouveaux, qui réécrit ses réglages (24/12/2026).
 async function needsOnboarding(userId: string): Promise<boolean> {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await (supabase as any)
-      .from('praticiens')
-      .select('titre')
-      .eq('id', userId)
-      .single();
-    return !data?.titre;
+    const { data, error } = await supabase.from('praticiens').select('titre').eq('id', userId).maybeSingle();
+    return !error && !data?.titre;
   } catch {
-    return true;
+    return false;
   }
 }
 
