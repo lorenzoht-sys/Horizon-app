@@ -20,7 +20,7 @@
 // le seul réglage qui ne partageait rien. Ce réglage a été supprimé : l'onglet
 // est toujours visible, et ce module dit ce qui s'y trouve.
 
-import type { Bilan } from '../types';
+import type { Bilan, Participant, VisibiliteBeneficiaire } from '../types';
 import { resultatTm6 } from './tm6';
 import { computeBergScore } from '../data/berg';
 import { computeTinettiScores } from '../data/tinetti';
@@ -89,9 +89,9 @@ export function testsRealises(bilan: Bilan): ClePartage[] {
   return CLES_PARTAGE.filter(cle => testRenseigne(bilan, cle));
 }
 
-/** Nouvelle valeur de `visibleBeneficiaire` avec ces tests cochés (true) ou décochés (false). */
+/** Nouvelle valeur de `visibleBeneficiaire` avec ces cases cochées (true) ou décochées (false). */
 export function avecPartage(
-  visible: Bilan['visibleBeneficiaire'], cles: readonly ClePartage[], partage: boolean,
+  visible: Bilan['visibleBeneficiaire'], cles: readonly (ClePartage | 'fichePdf')[], partage: boolean,
 ): NonNullable<Bilan['visibleBeneficiaire']> {
   const suite = { ...(visible ?? {}) };
   for (const cle of cles) suite[cle] = partage;
@@ -137,49 +137,56 @@ export function resumePartageBilan(bilan: Bilan): ResumePartage {
 /**
  * Un bilan laisse-t-il voir quoi que ce soit au bénéficiaire ?
  *
- * Sert côté bénéficiaire à distinguer « aucun bilan » de « des bilans existent,
- * en attente de partage ». Ne regarde que la PRÉSENCE d'une valeur, jamais sa
- * teneur : le message affiché ne doit rien révéler du contenu.
+ * Ne regarde que la PRÉSENCE d'une valeur, jamais sa teneur : le message affiché ne doit rien révéler du contenu.
  */
 export function bilanADuContenuVisible(bilan: Bilan): boolean {
   return etatPartageBilan(bilan).some(e => e.renseigne && e.partage);
 }
 
-/** Vrai si au moins un bilan de la liste laisse voir un résultat. */
-export function auMoinsUnResultatPartage(bilans: Bilan[]): boolean {
-  return bilans.some(bilanADuContenuVisible);
+// ── Documents PDF (24/12/2026, retour de Pierre) ──────────────────────────────
+//
+// Rien n'est stocké : le PDF se compose sur l'appareil du bénéficiaire, à partir de ce que le serveur lui a envoyé. Un
+// résultat non coché n'y figure donc jamais, et décocher la fiche ou un test vaut tout de suite.
+
+/** La fiche de ce bilan est dans « Documents ». Sans aucun résultat partagé, elle serait vide : elle n'y est pas. */
+export function ficheBilanPartagee(bilan: Bilan): boolean {
+  return bilan.visibleBeneficiaire?.fichePdf === true && bilanADuContenuVisible(bilan);
 }
 
-type EtatProgres =
-  /** Aucun bilan : il n'y a rien, et il n'y a rien à attendre. */
-  | { etat: 'aucun_bilan' }
-  /** Des bilans existent, aucun résultat n'est partagé. */
-  | { etat: 'en_attente_partage' }
-  /** Un seul bilan partagé : pas encore de quoi comparer. */
-  | { etat: 'un_seul_bilan' }
-  /** Des résultats sont partagés, mais aucun test n'est partagé sur DEUX
-   *  bilans : impossible de tracer une progression. */
-  | { etat: 'partage_non_comparable' }
-  | { etat: 'progressions' };
+/** Un rapport d'évolution compare : il lui faut deux bilans qui montrent quelque chose. */
+export function rapportPossible(bilans: readonly Bilan[]): boolean {
+  return bilans.filter(bilanADuContenuVisible).length >= 2;
+}
 
-/**
- * Pourquoi la page « Progrès » est vide, quand elle l'est.
- *
- * Les quatre causes demandent des messages différents, et surtout des actions
- * différentes du praticien — mesurer un premier bilan, cocher un partage, ou
- * cocher le MÊME test sur le bilan initial en plus du dernier.
- *
- * `partage_non_comparable` est le cas que le relevé du 2026-09-14 a rendu
- * probable : 14 bilans sur 26 portent au moins un résultat partagé, pour 12
- * bénéficiaires — le mécanisme a donc servi. Or une carte de progression exige
- * le même test partagé sur le bilan initial ET sur le dernier
- * (`calculerProgressions`, EspacePatient.tsx). Cocher les résultats du bilan
- * du jour sans revenir sur le bilan initial ne produit aucune carte.
- */
-export function etatProgresBeneficiaire(bilans: Bilan[], nbProgressions: number): EtatProgres {
-  if (bilans.length === 0) return { etat: 'aucun_bilan' };
-  if (nbProgressions > 0) return { etat: 'progressions' };
-  if (!auMoinsUnResultatPartage(bilans)) return { etat: 'en_attente_partage' };
-  if (bilans.length < 2) return { etat: 'un_seul_bilan' };
-  return { etat: 'partage_non_comparable' };
+export function rapportPartage(visibilite: VisibiliteBeneficiaire | undefined, bilans: readonly Bilan[]): boolean {
+  return visibilite?.rapportEvolution === true && visibilite.bilans !== false && rapportPossible(bilans);
+}
+
+interface VueBeneficiaire {
+  /** Résultats de bilans visibles, sur tous ceux qui ont été mesurés. */
+  resultats: { partages: number; total: number };
+  fiches: number;
+  rapport: boolean;
+  /** Rubriques ouvertes de son espace, dans l'ordre où il les voit. */
+  rubriques: { libelle: string; visible: boolean }[];
+}
+
+/** Ce que voit le bénéficiaire, en une fois : la carte de la fiche et la fenêtre de partage lisent la même réponse. */
+export function vueBeneficiaire(p: Pick<Participant, 'bilans' | 'visibiliteBeneficiaire'>): VueBeneficiaire {
+  const v = p.visibiliteBeneficiaire;
+  const bilans = v?.bilans === false ? [] : p.bilans;
+  const resumes = p.bilans.map(resumePartageBilan);
+  return {
+    resultats: {
+      partages: bilans.map(resumePartageBilan).reduce((n, r) => n + r.partages, 0),
+      total: resumes.reduce((n, r) => n + r.partages + r.masques, 0),
+    },
+    fiches: bilans.filter(ficheBilanPartagee).length,
+    rapport: rapportPartage(v, p.bilans),
+    rubriques: [
+      { libelle: 'Programme', visible: v?.programme !== false },
+      { libelle: 'Rendez-vous', visible: v?.rdv !== false },
+      { libelle: 'Carte de santé', visible: v?.carteSante !== false },
+    ],
+  };
 }

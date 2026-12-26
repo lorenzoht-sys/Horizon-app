@@ -13,7 +13,7 @@ import { skipUnlessPraticien, loginPraticien, env } from './helpers.js';
 // | Export / import Excel            | xlsx                  |
 // | Compte-rendu PDF de l'assistant  | pdfmake               |
 //
-// Le rapport d'évolution (html2canvas + jspdf) est vérifié dans
+// Le rapport d'évolution est vérifié dans
 // mobile/25-comparaison-evolution-mobile, seul test à garantir les 2 bilans
 // qu'il exige.
 //

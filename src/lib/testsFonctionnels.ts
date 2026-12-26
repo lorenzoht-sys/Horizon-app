@@ -1,6 +1,7 @@
 import type { Bilan } from '../types';
 import { computeTinettiScores, tinettiRisque } from '../data/tinetti';
-import { distanceTm6, resultatTm6 } from './tm6';
+import { MESURES } from './mesuresBilan';
+import { resultatTm6 } from './tm6';
 
 // Résultats d'un bilan, test par test. Sorti de CarteProfilFonctionnel.tsx le 24/12/2026 pour servir aussi au
 // mémo affiché pendant la création d'un programme (memoProgramme.ts).
@@ -15,31 +16,18 @@ function tm6Extra(b: Bilan): string | null {
   return parts.length ? parts.join(' · ') : null;
 }
 
-function tinettiVal(b: Bilan): number | null {
-  const s = computeTinettiScores(b.tinetti);
-  return s?.complet ? s.scoreTotal : null;
-}
-
 function tinettiExtra(b: Bilan): string | null {
-  const val = tinettiVal(b);
-  return val !== null ? tinettiRisque(val).label : null;
+  const s = computeTinettiScores(b.tinetti);
+  return s?.complet ? tinettiRisque(s.scoreTotal).label : null;
 }
 
-export const TESTS_TABLEAU: {
-  label: string; normeKey: string; unite: string; lower: boolean;
-  getVal: (b: Bilan) => number | null; getExtra?: (b: Bilan) => string | null;
-}[] = [
-  { label: 'Équilibre D', normeKey: 'equilibreUnipodal', unite: 's',     lower: false, getVal: (b: Bilan) => b.equilibre.droite },
-  { label: 'Chair Stand', normeKey: 'chairStand30',      unite: ' rép.', lower: false, getVal: (b: Bilan) => b.chairStand30 },
-  { label: 'HandGrip D',  normeKey: 'handGrip',          unite: ' kg',   lower: false, getVal: (b: Bilan) => b.handGrip.droite },
-  { label: 'TUG 3m',      normeKey: 'tug3m',             unite: 's',     lower: true,  getVal: (b: Bilan) => b.tug3m },
-  { label: 'TM6',         normeKey: 'tm6Distance',        unite: ' m',    lower: false, getVal: (b: Bilan) => distanceTm6(b.tm6), getExtra: tm6Extra },
-  // Libellés courts (colonne de 82 px) ; les noms complets sont dans TEST_LABELS (profiles.ts).
-  { label: 'Doigts-sol',  normeKey: 'souplesse',          unite: ' cm',   lower: false, getVal: (b: Bilan) => b.souplesse.valeur },
-  { label: 'Mémoire',     normeKey: 'memoire',            unite: '/5',    lower: false, getVal: (b: Bilan) => b.memoire.scoreImmediat },
-  { label: 'Épaules',     normeKey: 'apley',             unite: '/4',    lower: false, getVal: (b: Bilan) => b.apley?.score ?? null },
-  // Scratch Test en cm (23/11/2026) : pas de norme validée, donc pas de point de couleur.
-  { label: 'Épaules D dessus', normeKey: 'apleyCm',      unite: ' cm',   lower: false, getVal: (b: Bilan) => b.apley?.cmDroiteDessus ?? null },
-  { label: 'Épaules G dessus', normeKey: 'apleyCm',      unite: ' cm',   lower: false, getVal: (b: Bilan) => b.apley?.cmGaucheDessus ?? null },
-  { label: 'Tinetti POMA', normeKey: 'tinetti',          unite: '/28',   lower: false, getVal: tinettiVal, getExtra: tinettiExtra },
-];
+const COMPLEMENTS: Partial<Record<string, (b: Bilan) => string | null>> = { tm6: tm6Extra, tinetti: tinettiExtra };
+// Le test d'endurance n'a qu'une tuile : en mètres avec sa norme, sinon « Stepper : 240 pas » par tm6Extra.
+const SANS_TUILE = new Set(['tm6Stepper', 'tm6SurPlace', 'tm6Pas', 'tm6Tours']);
+
+/** Toutes les mesures d'un bilan (src/lib/mesuresBilan.ts). Le côté gauche, la marche de 10 m, le Berg, le MoCA,
+ *  l'autonomie et la douleur n'y étaient pas avant le 24/12/2026. */
+export const TESTS_TABLEAU = MESURES.filter(m => !SANS_TUILE.has(m.cle)).map(m => ({
+  label: m.nom, normeKey: m.norme ?? '', unite: m.unite, signe: m.signe, lower: m.lower, getVal: m.valeur,
+  getExtra: COMPLEMENTS[m.cle],
+}));

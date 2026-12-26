@@ -127,7 +127,7 @@ test.describe('Rapport d\'évolution sur mobile (route fusionnée /comparaison)'
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
       expect(overflow, 'ComparaisonPage ne doit pas déborder horizontalement à 390px').toBe(false);
 
-      // ── Export « Rapport PDF » (html2canvas + jspdf) ────────────────────
+      // ── export « Rapport PDF » (react-pdf depuis le 24/12/2026) ────────────────────
       // Vérifié ici, et non dans 37-exports-sous-csp, parce que ce test est
       // le seul à garantir les 2 bilans que la page exige : un second test
       // qui créerait et supprimerait des bilans sur le même bénéficiaire

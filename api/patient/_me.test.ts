@@ -7,7 +7,7 @@
 // frontend quand participant.anamnese est vide).
 import { describe, it, expect } from 'vitest';
 import { CLES_PARTAGE } from '../../src/lib/colonnesPartage.js';
-import { filtrerBilan, normaliserPrenomPraticien, retirerColonnes, COLONNES_PARTICIPANT_INTERNES, COLONNES_BILAN_INTERNES } from './me.js';
+import { COLONNES_ENTETE, filtrerBilan, normaliserPrenomPraticien, retirerColonnes, COLONNES_PARTICIPANT_INTERNES, COLONNES_BILAN_INTERNES } from './me.js';
 
 function bilanBrut(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -219,5 +219,11 @@ describe('colonnes internes jamais envoyées au bénéficiaire', () => {
     ];
     const retirees = new Set<string>([...COLONNES_PARTICIPANT_INTERNES, ...COLONNES_BILAN_INTERNES]);
     for (const c of lues) expect(retirees.has(c), c).toBe(false);
+  });
+});
+
+describe('en-tête des documents du bénéficiaire (24/12/2026)', () => {
+  it('ne donne que ce qui figure en tête d’une fiche ou d’un contrat', () => {
+    expect(COLONNES_ENTETE.split(', ')).toEqual(['prenom', 'nom', 'titre', 'societe', 'email', 'telephone', 'logo_praticien']);
   });
 });

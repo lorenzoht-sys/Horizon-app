@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import type { Bilan, NotesBilan, Participant } from '../../../types';
-import { NORMES_SCORING, calculerNote } from '../../../data/norms';
+import { notesDuBilan } from '../../../lib/notesBilan';
 import { genererInterpretation } from '../../../utils/genererInterpretation';
 import { Brain, Check, AlertTriangle } from 'lucide-react';
 import { useConnexion } from '../../../hooks/useConnexion';
@@ -14,34 +14,6 @@ interface Props {
   update: (patch: Partial<BilanForm>) => void;
   participant: Participant;
   previous: Bilan | null;
-}
-
-// ─── Notation automatique ─────────────────────────────────────────────────────
-
-function calculerNotes(form: BilanForm): NotesBilan {
-  const n: NotesBilan = {};
-
-  const eqVals = [form.equilibre.droite, form.equilibre.gauche].filter((v): v is number => v !== null);
-  if (eqVals.length > 0) {
-    n.equilibre = calculerNote(eqVals.reduce((s, v) => s + v, 0) / eqVals.length, NORMES_SCORING.equilibreUnipodal);
-  }
-
-  if (form.chairStand30 !== null) n.force = calculerNote(form.chairStand30, NORMES_SCORING.chairStand30);
-
-  const hgVals = [form.handGrip.droite, form.handGrip.gauche].filter((v): v is number => v !== null);
-  if (hgVals.length > 0) {
-    n.handGrip = calculerNote(hgVals.reduce((s, v) => s + v, 0) / hgVals.length, NORMES_SCORING.handGrip);
-  }
-
-  if (form.tug3m !== null) n.mobilite = calculerNote(form.tug3m, NORMES_SCORING.tug3m);
-  if (form.souplesse.valeur !== null) n.souplesse = calculerNote(form.souplesse.valeur, NORMES_SCORING.souplesse);
-  const distTm6 = distanceTm6(form.tm6);
-  if (distTm6 !== null) n.endurance = calculerNote(distTm6, NORMES_SCORING.tm6Distance);
-
-  const mi = form.memoire.scoreImmediat, md = form.memoire.scoreDiffere;
-  if (mi !== null || md !== null) n.memoire = calculerNote((mi ?? 0) + (md ?? 0), NORMES_SCORING.memoire);
-
-  return n;
 }
 
 // ─── Affichage note /5 ────────────────────────────────────────────────────────
@@ -87,7 +59,7 @@ export default function Step_ResultsIA({ form, update, participant, previous }: 
   const [error, setError] = useState<string | null>(null);
   const { enLigne } = useConnexion();
 
-  const notes = useMemo(() => calculerNotes(form), [form]);
+  const notes = useMemo(() => notesDuBilan(form), [form]);
   const interpretation = form.interpretationIA ?? null;
   const hasAnyNote = Object.values(notes).some(v => v !== undefined);
   // TMC en pas : pas de norme, donc pas de note /5, mais le résultat doit rester visible
@@ -98,7 +70,7 @@ export default function Step_ResultsIA({ form, update, participant, previous }: 
     setGenerating(true);
     setError(null);
     try {
-      const previousNotes = previous ? calculerNotes(previous as unknown as BilanForm) : null;
+      const previousNotes = previous ? notesDuBilan(previous) : null;
       const resultat = await genererInterpretation(
         {
           participant: {

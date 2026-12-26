@@ -48,7 +48,8 @@ l'instant.
    Cause : `App.tsx` importe directement `Dashboard`, `ParticipantProfile`,
    `EspacePatient`… qui tirent les exports PDF et l'import Excel.
 2. **Cinq bibliothèques PDF** pour des usages voisins : `@react-pdf/renderer`
-   (exports), `jspdf` + `html2canvas` (rapport d'évolution, statistiques),
+   (exports), `jspdf` + `html2canvas` (rapport d'évolution ; retirées le
+   24/12/2026, le rapport passe par `@react-pdf/renderer`),
    `pdfmake` (assistant : 1,8 Mo à lui seul), `pdf-lib` (formulaires, serveur),
    `pdfjs-dist` + `mammoth` (lecture de modèles, retirées le 27/11/2026 : leur
    seul appelant n'était plus utilisé).

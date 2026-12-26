@@ -9,6 +9,7 @@ import { aidesMobiliteDepuis, sansEmoji } from './formulaireBeneficiaire';
 import { resumeActivites } from './profilSanteActivites';
 import type { RetourSeance, SeancePatientStat } from './suiviBeneficiaire';
 import { LIBELLE_RAISON, seanceFaite } from './raisonsPatient';
+import { texteMesure } from './mesuresBilan';
 import { TESTS_TABLEAU } from './testsFonctionnels';
 
 export interface LigneMemo {
@@ -108,7 +109,7 @@ export function memoProgramme(
     }
     const norme = NORMES_SCORING[t.normeKey];
     const note = norme ? calculerNote(val, norme) : null;
-    return [{ terme: t.label, texte: `${val.toLocaleString('fr-FR')}${t.unite}`, ...(note === null ? {} : { ton: note >= 4 ? 'bon' as const : note === 3 ? 'moyen' as const : 'alerte' as const }) }];
+    return [{ terme: t.label, texte: texteMesure(t, val), ...(note === null ? {} : { ton: note >= 4 ? 'bon' as const : note === 3 ? 'moyen' as const : 'alerte' as const }) }];
   }) : [];
   if (dernier && rempli(dernier.notesProfessionnelles)) resultats.push({ terme: 'Vos notes', texte: dernier.notesProfessionnelles });
   if (!dernier) nonRenseigne.push('bilan');

@@ -3,8 +3,9 @@ import {
   etatPartageBilan,
   resumePartageBilan,
   bilanADuContenuVisible,
-  auMoinsUnResultatPartage,
-  etatProgresBeneficiaire,
+  ficheBilanPartagee,
+  rapportPartage,
+  vueBeneficiaire,
   testsRealises,
   avecPartage,
 } from './partageBeneficiaire';
@@ -52,41 +53,31 @@ describe('État de partage d’un bilan', () => {
 
   it('un bilan sans aucune case cochée ne montre rien', () => {
     expect(bilanADuContenuVisible(bilan())).toBe(false);
-    expect(auMoinsUnResultatPartage([bilan(), bilan()])).toBe(false);
   });
 });
 
-describe('Pourquoi la page « Progrès » est vide', () => {
-  it('aucun bilan : rien à attendre', () => {
-    expect(etatProgresBeneficiaire([], 0)).toEqual({ etat: 'aucun_bilan' });
+describe('Documents PDF partagés un par un (retour de Pierre du 24/12/2026)', () => {
+  const visibilite = { bilans: true, rdv: true, programme: true, messagePraticien: true, carteSante: true };
+  const montre = bilan({ visibleBeneficiaire: { equilibre: true } });
+
+  it('la fiche se partage à part des résultats, et jamais vide', () => {
+    expect(ficheBilanPartagee(montre)).toBe(false);
+    expect(ficheBilanPartagee(bilan({ visibleBeneficiaire: { equilibre: true, fichePdf: true } }))).toBe(true);
+    expect(ficheBilanPartagee(bilan({ visibleBeneficiaire: { fichePdf: true } }))).toBe(false);
   });
 
-  it('des bilans existent mais rien n’est partagé', () => {
-    expect(etatProgresBeneficiaire([bilan(), bilan({ id: 'b2' })], 0))
-      .toEqual({ etat: 'en_attente_partage' });
+  it('le rapport demande l’accord de l’enseignant et deux bilans visibles', () => {
+    const ouvert = { ...visibilite, rapportEvolution: true };
+    expect(rapportPartage(visibilite, [montre, montre])).toBe(false);
+    expect(rapportPartage(ouvert, [montre, montre])).toBe(true);
+    expect(rapportPartage(ouvert, [montre, bilan()])).toBe(false);
+    expect(rapportPartage({ ...ouvert, bilans: false }, [montre, montre])).toBe(false);
   });
 
-  it('un seul bilan partagé : pas encore de quoi comparer', () => {
-    const b = bilan({ visibleBeneficiaire: { equilibre: true } });
-
-    expect(etatProgresBeneficiaire([b], 0)).toEqual({ etat: 'un_seul_bilan' });
-  });
-
-  it('partagé sur le dernier bilan seulement : aucune progression traçable', () => {
-    // Le cas rendu probable par le relevé du 2026-09-14 : Pierre coche les
-    // résultats du bilan du jour sans revenir sur le bilan initial. Le
-    // mécanisme a servi, et pourtant rien ne s'affiche.
-    const initial = bilan({ id: 'b1', visibleBeneficiaire: {} });
-    const dernier = bilan({ id: 'b2', date: '2026-06-01', visibleBeneficiaire: { equilibre: true } });
-
-    expect(etatProgresBeneficiaire([initial, dernier], 0))
-      .toEqual({ etat: 'partage_non_comparable' });
-  });
-
-  it('des progressions existent : on les affiche', () => {
-    const b = bilan({ visibleBeneficiaire: { equilibre: true } });
-
-    expect(etatProgresBeneficiaire([b, b], 3)).toEqual({ etat: 'progressions' });
+  it('résume ce que le bénéficiaire voit, sans compter un bilan caché', () => {
+    const p = { bilans: [montre, bilan()], visibiliteBeneficiaire: visibilite };
+    expect(vueBeneficiaire(p)).toMatchObject({ resultats: { partages: 1, total: 10 }, fiches: 0, rapport: false });
+    expect(vueBeneficiaire({ ...p, visibiliteBeneficiaire: { ...visibilite, bilans: false } }).resultats).toEqual({ partages: 0, total: 10 });
   });
 });
 

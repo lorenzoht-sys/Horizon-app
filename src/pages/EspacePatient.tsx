@@ -389,7 +389,7 @@ export default function EspacePatient() {
         )}
         {tab === 'progres' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <EcranProgres participant={participant} bilans={bilans} />
+            <EcranProgres participant={participant} bilans={bilans} praticienPrenom={praticienPrenom} />
             <DernieresSeances historique={seancesPatient} programmes={programmesV2} />
             {/* Cours collectifs passés : présence, effort perçu, bien-être */}
             <CarteMesCours cours={coursCollectifs} />
@@ -398,7 +398,7 @@ export default function EspacePatient() {
         )}
         {tab === 'programme' && (
           <>
-            <EcranProgramme participant={participant} programmes={programmesVisibles} etats={etats} enCours={enCours} seancesAutonomesCount={seancesAutonomesCount} praticienPrenom={praticienPrenom} onCommencer={setSeanceOuverte} />
+            <EcranProgramme participant={participant} programmes={programmesVisibles} etats={etats} enCours={enCours} seancesAutonomesCount={seancesAutonomesCount} praticienPrenom={praticienPrenom} token={token} onCommencer={setSeanceOuverte} />
             <div style={{ marginTop: 20 }}>
               <EcranActivites
                 token={token}

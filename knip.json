@@ -20,7 +20,8 @@
     "supabase/functions/**/*.ts"
   ],
   "ignoreDependencies": [
-    "buffer"
+    "buffer",
+    "pako"
   ],
   "ignoreBinaries": [
     "tsx"

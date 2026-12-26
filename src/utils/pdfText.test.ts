@@ -7,6 +7,11 @@ describe('cleanTextPdfMultiligne — texte libre sur plusieurs lignes', () => {
     expect(cleanTextPdfMultiligne('Bravo 🎉👍🏽 !')).toBe('Bravo !');
   });
 
+  it('garde le signe moins : « −5 cm » s’imprimait « 5 cm »', () => {
+    expect(cleanTextPdfMultiligne('Épaules : −5 cm')).toBe('Épaules : -5 cm');
+    expect(cleanTextPdf('−5 cm')).toBe('-5 cm');
+  });
+
   it('GARDE les retours à la ligne, et les paragraphes', () => {
     const note = 'Douleur épaule droite.\nExercice adapté.\n\nÀ revoir la semaine prochaine.';
     expect(cleanTextPdfMultiligne(note)).toBe(note);

@@ -3,6 +3,9 @@
 // séances, cours collectifs, programmes, documents partagés, factures, historique de séances)
 // filtrées par le participant_id du JWT — jamais par un id fourni par le
 // client.
+//
+// GET /api/patient/me?partie=entete : ce que le praticien imprime en tête de SES documents, demandé
+// au moment de composer un PDF (24/12/2026). À part, parce que le logo pèse jusqu'à 600 Ko.
 
 import { getServiceClient, lireJetonPatient, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
 import { withSentry } from '../_lib/sentry.js';
@@ -23,6 +26,20 @@ export function normaliserPrenomPraticien(brut: unknown): string | null {
   if (typeof brut !== 'string') return null;
   const prenom = brut.trim();
   return prenom ? prenom : null;
+}
+
+/** Colonnes de l'en-tête des documents, celles d'un contrat ou d'une fiche remise en main propre. Liste FERMÉE :
+ *  ni SIRET, ni adresse, ni réglage du compte. */
+export const COLONNES_ENTETE = 'prenom, nom, titre, societe, email, telephone, logo_praticien';
+
+async function envoyerEntete(supabase: ReturnType<typeof getServiceClient>, participantId: string, res: ReponseApi) {
+  const { data: lien } = await supabase.from('participants').select('praticien_id').eq('id', participantId).maybeSingle();
+  const { data, error } = lien?.praticien_id
+    ? await supabase.from('praticiens').select(COLONNES_ENTETE).eq('id', lien.praticien_id).maybeSingle()
+    : { data: null, error: null };
+  if (error) console.error('[patient/me] en-tête des documents illisible:', error.message);
+  if (!data) return res.status(404).json({ error: 'En-tête indisponible' });
+  return res.status(200).json(data);
 }
 
 async function lirePrenomPraticien(supabase: ReturnType<typeof getServiceClient>, praticienId: unknown): Promise<string | null> {
@@ -165,6 +182,8 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     console.error(`[patient/me] client service indisponible : ${String(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
+
+  if (req.query?.partie === 'entete') return envoyerEntete(supabase, participantId, res);
 
   const [participantRes, bilansRes, seancesRes, programmesRes, docsRes, testsActifsRes, testsResultatsRes, exLibresActifsRes, exLibresValidationsRes, coursRes] = await Promise.all([
     supabase.from('participants').select('*').eq('id', participantId).single(),

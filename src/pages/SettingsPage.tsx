@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { lireLogo } from '../utils/logoDocuments';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Save, Upload, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -105,13 +106,16 @@ export default function SettingsPage() {
     if (errors[field]) setErrors(e => ({ ...e, [field]: undefined }));
   }
 
-  function handleLogoPraticienChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 600_000) { toast.error('Image trop lourde (max 600 Ko)'); return; }
-    const reader = new FileReader();
-    reader.onload = ev => set('logoPraticien', ev.target?.result as string);
-    reader.readAsDataURL(file);
+  async function handleLogoPraticienChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const fichier = e.target.files?.[0];
+    // Reprendre le même fichier après l'avoir retiré doit marcher aussi.
+    e.target.value = '';
+    if (!fichier) return;
+    try {
+      set('logoPraticien', await lireLogo(fichier));
+    } catch {
+      toast.error('Ce fichier ne peut pas être lu comme une image. Enregistrez votre logo en PNG ou en JPG, puis réessayez.');
+    }
   }
 
   /**
@@ -343,7 +347,7 @@ export default function SettingsPage() {
           </Section>
 
           {/* ── Logo de ma société ── */}
-          <Section titre="Logo" aide="En haut de vos documents, à la place du logo Horizon. Le changer ne modifie pas les factures déjà validées.">
+          <Section titre="Logo" aide="En haut à droite de vos documents : fiches bilan, rapports, programmes, dossiers, contrats et factures. Le changer ne modifie pas les factures déjà validées.">
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
                 {form.logoPraticien ? (
@@ -356,9 +360,9 @@ export default function SettingsPage() {
                 <input
                   ref={logoPraticienRef}
                   type="file"
-                  accept="image/png,image/jpeg"
+                  accept="image/*"
                   className="hidden"
-                  onChange={handleLogoPraticienChange}
+                  onChange={e => { void handleLogoPraticienChange(e); }}
                 />
                 <div className="flex gap-2">
                   <button
@@ -377,7 +381,9 @@ export default function SettingsPage() {
                     </button>
                   )}
                 </div>
-                <p className="text-xs text-gray-500 mt-1.5">PNG ou JPG, max 600 Ko</p>
+                <p className="text-xs text-gray-500 mt-1.5">
+                  {form.logoPraticien !== enregistre.logoPraticien ? <strong className="text-amber-800">Pas encore enregistré : « Enregistrer mon profil », en bas de la page.</strong> : 'PNG, JPG ou autre image'}
+                </p>
               </div>
             </div>
           </Section>

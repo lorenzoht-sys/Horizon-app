@@ -1,60 +1,55 @@
 import React from 'react';
 import { pdf } from '@react-pdf/renderer';
-import type { Bilan, Participant, NotesBilan, ProgrammeV2, Exercice } from '../../types';
+import QRCode from 'qrcode';
+import type { Participant, ProgrammeV2, Exercice } from '../../types';
 import type { PdfPraticienSettings } from './PdfShared';
-import FicheBilanPDF from './FicheBilanPDF';
-import FicheBilanBeneficiairePDF from './FicheBilanBeneficiairePDF';
+import FicheBilanPDF, { type FicheBilanPDFProps } from './FicheBilanPDF';
+import RapportEvolutionPDF, { type RapportEvolutionPDFProps } from './RapportEvolutionPDF';
+import DossierPDF, { type DossierPDFData } from './DossierPDF';
+import ContratPDF, { type ContratPDFData } from './ContratPDF';
 import ProgrammePDF from './ProgrammePDF';
 import { normaliserProgrammeV2 } from '../../lib/programmePDF';
-import QRCode from 'qrcode';
+import { logoPourDocument } from '../../utils/logoDocuments';
 
-// ─── Export fiche bilan — @react-pdf/renderer ─────────────────────────────────
+// Tous les PDF composés dans le navigateur. Chargé au premier clic : voir pdfALaDemande.ts.
 
-export interface ExportFicheBilanData {
-  bilan: Bilan;
-  participant: Participant;
-  notes: NotesBilan;
-  settings: PdfPraticienSettings;
-}
-
-export async function exportFicheBilanPDF(
-  data: ExportFicheBilanData,
-  fileName: string
-): Promise<void> {
-  const element = React.createElement(FicheBilanPDF, data);
-  const blob = await pdf(element as Parameters<typeof pdf>[0]).toBlob();
+async function telecharger(document_: React.ReactElement, nomFichier: string): Promise<void> {
+  const blob = await pdf(document_ as Parameters<typeof pdf>[0]).toBlob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = fileName;
+  a.download = nomFichier;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  // Pas tout de suite : Safari lit parfois le fichier après le clic.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** Variante filtrée (visibleBeneficiaire) et reformulée de exportFicheBilanPDF,
- *  destinée à être remise au bénéficiaire — voir FicheBilanBeneficiairePDF.tsx. */
-export async function exportFicheBilanBeneficiairePDF(
-  data: ExportFicheBilanData,
-  fileName: string
-): Promise<void> {
-  const element = React.createElement(FicheBilanBeneficiairePDF, data);
-  const blob = await pdf(element as Parameters<typeof pdf>[0]).toBlob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+/** Le logo enregistré, sous une forme que le PDF sait imprimer (src/utils/logoDocuments.ts). */
+async function avecLogo<T extends { settings: PdfPraticienSettings }>(donnees: T): Promise<T> {
+  return { ...donnees, settings: { ...donnees.settings, logo: await logoPourDocument(donnees.settings.logoPraticien) } };
 }
 
-// ─── Export programme — @react-pdf/renderer ───────────────────────────────────
-//
-// Le programme est d'abord résolu avec le catalogue (src/lib/programmePDF.ts),
-// ProgrammePDF.tsx ne fait que le rendu.
+async function exportFicheBilanPDF(donnees: FicheBilanPDFProps, nomFichier: string): Promise<void> {
+  await telecharger(React.createElement(FicheBilanPDF, await avecLogo(donnees)), nomFichier);
+}
+
+async function exportRapportEvolutionPDF(donnees: RapportEvolutionPDFProps, nomFichier: string): Promise<void> {
+  await telecharger(React.createElement(RapportEvolutionPDF, await avecLogo(donnees)), nomFichier);
+}
+
+async function exportDossierPraticien(donnees: DossierPDFData, nomFichier: string): Promise<void> {
+  await telecharger(React.createElement(DossierPDF, { ...await avecLogo(donnees), mode: 'praticien' }), nomFichier);
+}
+
+async function exportCarteSantePatient(donnees: DossierPDFData, nomFichier: string): Promise<void> {
+  await telecharger(React.createElement(DossierPDF, { ...await avecLogo(donnees), mode: 'patient' }), nomFichier);
+}
+
+async function exportContratPDF(data: ContratPDFData, nomFichier: string): Promise<void> {
+  await telecharger(React.createElement(ContratPDF, { data, logo: await logoPourDocument(data.logoPraticien) }), nomFichier);
+}
 
 interface ExportProgrammeData {
   programme: ProgrammeV2;
@@ -65,38 +60,22 @@ interface ExportProgrammeData {
   seanceIds?: string[];
 }
 
-export async function exportProgrammePDF(
-  data: ExportProgrammeData,
-  fileName: string
-): Promise<void> {
-  const { programme, exercices, participant, settings, seanceIds } = data;
-
+/** Le programme est d'abord résolu avec le catalogue (src/lib/programmePDF.ts), ProgrammePDF.tsx ne fait que le rendu. */
+async function exportProgrammePDF(donnees: ExportProgrammeData, nomFichier: string): Promise<void> {
+  const { programme, exercices, participant, settings, seanceIds } = await avecLogo(donnees);
   const programmeNormalise = normaliserProgrammeV2(programme, exercices, participant.profilHandicap, seanceIds);
 
-  // Pré-générer les QR codes pour les exercices avec vidéo, toutes séances
-  // retenues confondues.
+  // QR codes des exercices avec vidéo, toutes séances retenues confondues.
   const qrCodes: Record<string, string> = {};
-  const avecVideo = programmeNormalise.seances
-    .flatMap(s => s.exercices)
-    .filter((ex): ex is typeof ex & { videoYoutubeId: string } => !!ex.videoYoutubeId);
+  const videos = programmeNormalise.seances.flatMap(s => s.exercices).flatMap(ex => (ex.videoYoutubeId ? [ex.videoYoutubeId] : []));
+  await Promise.all(videos.map(async id => {
+    qrCodes[id] = await QRCode.toDataURL(`https://youtu.be/${id}`, { width: 80, margin: 1, color: { dark: '#0D2B4B', light: '#ffffff' } });
+  }));
 
-  await Promise.all(
-    avecVideo.map(async ex => {
-      qrCodes[ex.videoYoutubeId] = await QRCode.toDataURL(
-        `https://youtu.be/${ex.videoYoutubeId}`,
-        { width: 80, margin: 1, color: { dark: '#0D2B4B', light: '#ffffff' } }
-      );
-    })
-  );
-
-  const element = React.createElement(ProgrammePDF, { participant, programme: programmeNormalise, settings, qrCodes });
-  const blob = await pdf(element as Parameters<typeof pdf>[0]).toBlob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  await telecharger(React.createElement(ProgrammePDF, { participant, programme: programmeNormalise, settings, qrCodes }), nomFichier);
 }
+
+/** Un seul objet : pdfALaDemande.ts en tire chaque export par son nom, sans rien charger d'avance. */
+export const exportsPdf = {
+  exportFicheBilanPDF, exportRapportEvolutionPDF, exportDossierPraticien, exportCarteSantePatient, exportContratPDF, exportProgrammePDF,
+};
