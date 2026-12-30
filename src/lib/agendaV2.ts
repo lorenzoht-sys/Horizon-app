@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { format } from 'date-fns';
 import { resumeAnnonces, libelleCompactAnnonces } from './coursCollectifs';
 import { estAbsence, periodesAbsence } from './absences';
+import { notesApresReport } from './memoSeance';
 import { genererDatesSeances, datesManquantes } from '../utils/horaires';
 import {
   LABEL_TYPE, LABEL_TYPE_EVENEMENT, getCouleurEvenement, couleurCategorieDe, titreEvenementSeance, heureToDate, formatDate,
@@ -329,7 +330,9 @@ export function seanceReportee(
     heureFin: seance.heureFin,
     dureeMinutes: seance.dureeMinutes,
     statut: 'planifiee',
-    notes: `Reportée depuis le ${formatDate(seance.date)}`,
+    // Le mémo suit la personne : il restait sur l'ancienne séance (30/12/2026, retour de Pierre).
+    ...(seance.objectif ? { objectif: seance.objectif } : {}),
+    notes: notesApresReport(seance),
     adresse: seance.adresse,
     coordonnees: seance.coordonnees ?? (participant?.coordonnees ? { lat: participant.coordonnees.lat, lng: participant.coordonnees.lng } : undefined),
   };

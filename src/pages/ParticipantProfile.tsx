@@ -58,6 +58,7 @@ import { EnTeteFicheMobile } from './fiche-beneficiaire/mobile/EnTeteFicheMobile
 import { FeuilleActions } from './fiche-beneficiaire/mobile/FeuilleActions';
 import { CarteCoordonnees, CarteReperes } from './fiche-beneficiaire/mobile/CartesMobile';
 import { CarteDebutSuivi } from './fiche-beneficiaire/CarteDebutSuivi';
+import { CarteMemo } from './fiche-beneficiaire/CarteMemo';
 import { CartePartage } from './fiche-beneficiaire/CartePartage';
 import { etapesDebutSuivi } from '../lib/etapesDebutSuivi';
 import { ModalesCreationProgramme } from './fiche-beneficiaire/ModalesCreationProgramme';
@@ -251,6 +252,10 @@ export default function ParticipantProfile() {
   );
 
   // Cartes communes aux deux mises en page.
+  const carteMemo = (
+    <CarteMemo key={participant.id} participant={participant} seances={seances} compteRendus={compteRendus} today={today} heure={heureActuelle()}
+      modifierSeance={agenda.modifierSeance} />
+  );
   const carteSante = (
     <CarteSante participant={participant} bilanInitial={bilanInitial} onModifier={() => navigate(`/participants/${id}/modifier`)} />
   );
@@ -359,6 +364,7 @@ export default function ParticipantProfile() {
       {vueMobile === 'resume' && (
         <>
           {carteDebut}
+          {carteMemo}
           {carteStats}
           {carteProgramme}
           {cartePartage}
@@ -470,6 +476,7 @@ export default function ParticipantProfile() {
       </div>
 
       {carteDebut && <div className="mb-4">{carteDebut}</div>}
+      <div className="mb-4 empty:hidden">{carteMemo}</div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-4 mb-4">
         <div className="flex flex-col gap-3">

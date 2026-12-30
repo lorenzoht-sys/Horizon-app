@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { DashboardSkeleton } from '../components/skeletons/DashboardSkeleton';
 import { chargerRetoursParBeneficiaire, ressentisPreoccupants } from '../lib/suiviBeneficiaire';
 import { useDouleursSignalees } from '../hooks/useDouleursSignalees';
+import { useNoteDictee } from '../hooks/useNoteDictee';
 import { separerBrouillons } from '../lib/facturesAValider';
 import { dateCivileParis } from '../lib/tarifsContrats';
 import { utilisateurCourant } from '../lib/session';
@@ -103,7 +104,8 @@ export default function Dashboard() {
   const [aArchiver, setAArchiver] = useState<{ id: string; nom: string } | null>(null);
   const [archivageEnCours, setArchivageEnCours] = useState(false);
   const [showCreateStructure, setShowCreateStructure] = useState(false);
-  const [memoOuvert, setMemoOuvert] = useState(false);
+  // La séance, pas un simple « ouvert » : si le rendez-vous affiché change pendant la saisie, le mémo reste à la bonne personne.
+  const [memoSeance, setMemoSeance] = useState<Seance | null>(null);
   const [activeTab, setActiveTab] = useState<DashTab>('tous');
   const [retours, setRetours] = useState<Record<string, { borgRpe: number; bienEtre: number }[]>>({});
   const retoursCharges = useRef(false);
@@ -207,6 +209,11 @@ export default function Dashboard() {
   const aConfirmer = seancesNonConfirmees(seances, aujourdhui, heure).filter(s => actifs.has(s.participantId));
   const toutConfirmer = useToutConfirmer({ seances: aConfirmer, factures, marquer: marquerRealiseesEnGroupe });
 
+  // La carte garde la séance commencée jusqu'à sa fin : le mémo disparaissait à l'heure du rendez-vous (30/12/2026).
+  const seancesActifs = seances.filter(s => actifs.has(s.participantId));
+  const rdvAffiche = prochainRendezVous(seancesActifs, aujourdhui, heure, true);
+  const noteDictee = useNoteDictee(rdvAffiche, seances);
+
   // Le squelette restait affiché 0,9 s même quand tout était prêt (retiré le 22/12/2026).
   if (participantsLoading || !seancesChargees) {
     return <PageWrapper><DashboardSkeleton /></PageWrapper>;
@@ -223,8 +230,8 @@ export default function Dashboard() {
   const coursAConfirmer = coursCollectifs
     .filter(c => c.statut === 'planifie' && (c.date < aujourdhui || (c.date === aujourdhui && addMinutes(c.heureDebut.slice(0, 5), c.dureeMinutes) <= heure)))
     .sort((a, b) => b.date.localeCompare(a.date));
-  const prochain = prochainRendezVous(seances.filter(s => actifs.has(s.participantId)), aujourdhui, heure);
-  const participantProchain = prochain ? participants.find(p => p.id === prochain.participantId) ?? null : null;
+  const prochain = prochainRendezVous(seancesActifs, aujourdhui, heure);
+  const participantAffiche = rdvAffiche ? participants.find(p => p.id === rdvAffiche.participantId) ?? null : null;
   const prochainAujourdhui = prochain && prochain.date === aujourdhui ? prochain : null;
   const nbBilansAujourdhui = journee.filter(s => actifs.has(s.participantId) && s.type !== 'seance' && s.statut === 'planifiee' && s.heureDebut.slice(0, 5) > heure).length;
 
@@ -314,14 +321,16 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-[18px]">
             <div className="lg:col-span-5 flex flex-col [&>section]:flex-1">
               <CarteProchainRendezVous
-                seance={prochain}
-                participant={participantProchain}
-                contexte={contexteBeneficiaire(participantProchain?.bilans ?? [])}
-                douleur={participantProchain ? douleurs.get(participantProchain.id) ?? null : null}
-                dernierRessenti={participantProchain ? retours[participantProchain.id]?.[0] ?? null : null}
-                delai={prochain ? delaiRendezVous(prochain, aujourdhui, heure) : ''}
-                quand={prochain ? libelleRendezVous(prochain, aujourdhui) : ''}
-                onModifierMemo={prochain ? () => setMemoOuvert(true) : undefined}
+                seance={rdvAffiche}
+                participant={participantAffiche}
+                contexte={contexteBeneficiaire(participantAffiche?.bilans ?? [])}
+                douleur={participantAffiche ? douleurs.get(participantAffiche.id) ?? null : null}
+                noteDictee={noteDictee}
+                dernierRessenti={participantAffiche ? retours[participantAffiche.id]?.[0] ?? null : null}
+                delai={rdvAffiche ? delaiRendezVous(rdvAffiche, aujourdhui, heure) : ''}
+                quand={rdvAffiche ? libelleRendezVous(rdvAffiche, aujourdhui) : ''}
+                enCours={!!rdvAffiche && rdvAffiche.date === aujourdhui && rdvAffiche.heureDebut.slice(0, 5) < heure}
+                onModifierMemo={rdvAffiche ? () => setMemoSeance(rdvAffiche) : undefined}
               />
             </div>
             <div className="lg:col-span-7 flex flex-col [&>section]:flex-1">
@@ -490,17 +499,17 @@ export default function Dashboard() {
         />
       )}
 
-      {memoOuvert && prochain && (
+      {memoSeance && (
         <DialogueMemoSeance
-          nom={participantProchain ? `${participantProchain.prenom} ${participantProchain.nom}` : 'Bénéficiaire'}
-          objectifInitial={prochain.objectif ?? ''}
-          noteInitiale={prochain.notes ?? ''}
+          nom={nomDeSeance(memoSeance)}
+          objectifInitial={memoSeance.objectif ?? ''}
+          noteInitiale={memoSeance.notes ?? ''}
           onEnregistrer={async v => {
-            const ok = await modifierSeance(prochain.id, { objectif: v.objectif || undefined, notes: v.notes || undefined });
+            const ok = await modifierSeance(memoSeance.id, { objectif: v.objectif || undefined, notes: v.notes || undefined });
             if (ok) toast.success('Mémo enregistré');
             return ok;
           }}
-          onAnnuler={() => setMemoOuvert(false)}
+          onAnnuler={() => setMemoSeance(null)}
         />
       )}
 

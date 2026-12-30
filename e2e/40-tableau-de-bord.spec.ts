@@ -15,7 +15,9 @@ test.describe('Tableau de bord V1', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: /^Bonjour/ })).toBeVisible({ timeout: 20000 });
 
-    for (const titre of ['Votre prochain rendez-vous', 'Aujourd’hui', 'Séances à confirmer', 'Prochains bilans', 'Factures en attente', 'Les progrès de vos bénéficiaires']) {
+    // « Séance en cours » si un rendez-vous a commencé au moment du test (30/12/2026).
+    await expect(page.getByRole('heading', { name: /^(Votre prochain rendez-vous|Séance en cours)$/ })).toBeVisible();
+    for (const titre of ['Aujourd’hui', 'Séances à confirmer', 'Prochains bilans', 'Factures en attente', 'Les progrès de vos bénéficiaires']) {
       await expect(page.getByRole('heading', { name: titre })).toBeVisible();
     }
     await expect(page.getByRole('heading', { name: /Bénéficiaires suivis/ })).toBeVisible();

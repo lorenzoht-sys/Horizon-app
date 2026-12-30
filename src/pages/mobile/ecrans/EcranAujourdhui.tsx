@@ -20,6 +20,7 @@ import { lienPoursuivreContrat } from '../../../lib/prolongationContrat';
 import { beneficiairesARelancer } from '../../../lib/beneficiairesARelancer';
 import { contratsDesBeneficiairesActifs } from '../../../lib/archivage';
 import { useDouleursSignalees } from '../../../hooks/useDouleursSignalees';
+import { useNoteDictee } from '../../../hooks/useNoteDictee';
 import { chargerRetoursParBeneficiaire, ressentisPreoccupants } from '../../../lib/suiviBeneficiaire';
 import { separerBrouillons } from '../../../lib/facturesAValider';
 import { dateCivileParis } from '../../../lib/tarifsContrats';
@@ -134,6 +135,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
   // Plus rien aujourd'hui : on annonce le prochain rendez-vous des jours suivants.
   const plusTard = principale ? null : prochainRendezVous(allSeances.filter(s => actifs.has(s.participantId)), today, currentTimeStr);
   const rdv = principale ?? plusTard;
+  const noteDictee = useNoteDictee(rdv, allSeances);
   const aConfirmer = seancesAConfirmer(allSeances, today, currentTimeStr)
     .filter(s => actifs.has(s.participantId))
     .sort((a, b) => b.date.localeCompare(a.date) || b.heureDebut.localeCompare(a.heureDebut));
@@ -281,12 +283,13 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
                 {douleur && <div className="break-words"><strong style={{ color: '#B42318' }}>Douleur signalée</strong> · Le {jjmm(douleur.date)}, {douleur.texte}</div>}
                 {rdv.objectif && <div><strong style={{ color: VERT_TEXTE }}>Objectif de la séance</strong> · {rdv.objectif}</div>}
                 {rdv.notes && <div className="whitespace-pre-line"><strong style={{ color: VERT_TEXTE }}>Ma note</strong> · {rdv.notes}</div>}
+                {noteDictee && <div className="whitespace-pre-line break-words"><strong style={{ color: VERT_TEXTE }}>Dicté le {jjmm(noteDictee.date)}</strong> · {noteDictee.texte}</div>}
                 {contexte.objectif && <div><strong style={{ color: VERT_TEXTE }}>Son objectif</strong> · « {contexte.objectif} »</div>}
                 {contexte.vigilance && <div><strong style={{ color: '#8A5300' }}>À garder en tête</strong> · {contexte.vigilance}</div>}
                 {(bienEtre || effort) && (
                   <div><strong style={{ color: SECONDAIRE }}>La dernière fois</strong> · {[bienEtre && `se sentait « ${bienEtre.label.toLowerCase()} »`, effort && `effort « ${effort.label.toLowerCase()} »`].filter(Boolean).join(', ')}</div>
                 )}
-                {!(douleur || rdv.objectif || rdv.notes || contexte.objectif || contexte.vigilance || bienEtre || effort) && (
+                {!(douleur || rdv.objectif || rdv.notes || noteDictee || contexte.objectif || contexte.vigilance || bienEtre || effort) && (
                   <div style={{ color: SECONDAIRE }}>Une note pour cette séance : fatigue, équilibre, ce qui a bien marché…</div>
                 )}
               </div>

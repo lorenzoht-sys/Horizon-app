@@ -373,9 +373,9 @@ export function delaiRendezVous(s: Pick<Seance, 'date' | 'heureDebut'>, aujourdh
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 }
 
-/** Prochain rendez-vous individuel, tous bénéficiaires confondus (séance ou bilan planifié). */
-export function prochainRendezVous(seances: readonly Seance[], aujourdhui: string, maintenant: string): Seance | null {
-  return seancesAVenir(seances.filter(s => !!s.participantId), aujourdhui, maintenant)[0] ?? null;
+/** Prochain rendez-vous individuel, tous bénéficiaires confondus (séance ou bilan planifié). `garderEnCours` : voir seancesAVenir. */
+export function prochainRendezVous(seances: readonly Seance[], aujourdhui: string, maintenant: string, garderEnCours = false): Seance | null {
+  return seancesAVenir(seances.filter(s => !!s.participantId), aujourdhui, maintenant, garderEnCours)[0] ?? null;
 }
 
 /**
