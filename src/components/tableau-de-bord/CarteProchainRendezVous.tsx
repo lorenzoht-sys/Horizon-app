@@ -15,17 +15,21 @@ import { niveauBienEtre, niveauEffort } from '../../lib/ressentiCours';
 
 const AVATAR_COLORS = ['#2BB89A', '#1D9E9E', '#7D3C98', '#E67E22', '#C2187A', '#1A7F5A'];
 
-export function CarteProchainRendezVous({ seance, participant, contexte, douleur, dernierRessenti, delai, quand, onModifierMemo }: {
+export function CarteProchainRendezVous({ seance, participant, contexte, douleur, noteDictee, dernierRessenti, delai, quand, enCours, onModifierMemo }: {
   seance: Seance | null;
   participant: Participant | null;
   contexte: ContexteBeneficiaire;
   /** Écrite dans son espace depuis la dernière séance. */
   douleur: DouleurSignalee | null;
+  /** « Notes prochaine séance » du dernier compte rendu dicté (30/12/2026) : rappelées nulle part jusque-là. */
+  noteDictee: { date: string; texte: string } | null;
   dernierRessenti: { borgRpe: number; bienEtre: number } | null;
   /** « dans 2 h 10 », « demain »… */
   delai: string;
   /** « Aujourd’hui · 14:30 » */
   quand: string;
+  /** Séance commencée, pas finie : la carte reste, le mémo sert à ce moment-là. */
+  enCours: boolean;
   /** « Modifier » le mémo (2026-11-24) : objectif et note de cette séance. */
   onModifierMemo?: () => void;
 }) {
@@ -51,6 +55,7 @@ export function CarteProchainRendezVous({ seance, participant, contexte, douleur
   if (douleur) lignes.push({ cle: 'douleur', titre: 'Douleur signalée', couleur: '#B42318', texte: `Le ${jjmm(douleur.date)}, ${douleur.texte}` });
   if (seance.objectif?.trim()) lignes.push({ cle: 'seance', titre: 'Objectif de la séance', couleur: '#147A64', texte: seance.objectif.trim() });
   if (seance.notes?.trim()) lignes.push({ cle: 'note', titre: 'Ma note', couleur: '#147A64', texte: seance.notes.trim() });
+  if (noteDictee) lignes.push({ cle: 'dictee', titre: `Dicté le ${jjmm(noteDictee.date)}`, couleur: '#147A64', texte: noteDictee.texte });
   if (contexte.objectif) lignes.push({ cle: 'objectif', titre: 'Son objectif', couleur: '#147A64', texte: `« ${contexte.objectif} »` });
   if (contexte.vigilance) lignes.push({ cle: 'vigilance', titre: 'À garder en tête', couleur: '#8A5300', texte: contexte.vigilance });
   if (bienEtre || effort) {
@@ -64,8 +69,8 @@ export function CarteProchainRendezVous({ seance, participant, contexte, douleur
     <section aria-labelledby="titre-prochain" className="rounded-[20px] flex flex-col gap-3.5"
       style={{ background: '#E3F4EF', border: '1px solid #C6E8DE', padding: '22px 24px' }}>
       <div className="flex justify-between items-center gap-3">
-        <h2 id="titre-prochain" className="m-0 text-[13px] font-extrabold" style={{ color: '#147A64' }}>Votre prochain rendez-vous</h2>
-        <span className="text-[13px] font-bold px-2.5 py-1 rounded-full bg-white" style={{ color: '#147A64' }}>{delai}</span>
+        <h2 id="titre-prochain" className="m-0 text-[13px] font-extrabold" style={{ color: '#147A64' }}>{enCours ? 'Séance en cours' : 'Votre prochain rendez-vous'}</h2>
+        {!enCours && <span className="text-[13px] font-bold px-2.5 py-1 rounded-full bg-white" style={{ color: '#147A64' }}>{delai}</span>}
       </div>
       <div className="flex items-center gap-3.5">
         <span className="w-[52px] h-[52px] rounded-full text-white text-lg font-extrabold flex items-center justify-center flex-shrink-0"
@@ -97,7 +102,7 @@ export function CarteProchainRendezVous({ seance, participant, contexte, douleur
             {lignes.map(l => (
               <div key={l.cle} className="contents">
                 <dt className="font-bold whitespace-nowrap" style={{ color: l.couleur }}>{l.titre}</dt>
-                <dd className="m-0 whitespace-pre-line" style={{ color: 'var(--color-ink)' }}>{l.texte}</dd>
+                <dd className="m-0 whitespace-pre-line break-words min-w-0" style={{ color: 'var(--color-ink)' }}>{l.texte}</dd>
               </div>
             ))}
           </dl>

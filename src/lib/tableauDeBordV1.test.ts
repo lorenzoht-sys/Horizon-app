@@ -35,6 +35,12 @@ describe('prochainRendezVous et delaiRendezVous', () => {
     expect(prochainRendezVous(s, JOUR, '10:00')?.id).toBe('b');
     expect(delaiRendezVous(s[1], JOUR, '12:20')).toBe('dans 2 h 10');
   });
+  it('garde la séance en cours jusqu’à sa fin si on le demande', () => {
+    const s = [{ ...seance('a', JOUR, '09:00'), heureFin: '10:00' }, seance('b', JOUR, '14:30')];
+    expect(prochainRendezVous(s, JOUR, '09:30')?.id).toBe('b');
+    expect(prochainRendezVous(s, JOUR, '09:30', true)?.id).toBe('a');
+    expect(prochainRendezVous(s, JOUR, '10:00', true)?.id).toBe('b');
+  });
   it('dit « demain » ou le jour de la semaine', () => {
     expect(delaiRendezVous(seance('x', '2026-11-24', '09:00'), JOUR, '20:00')).toBe('demain');
     expect(delaiRendezVous(seance('x', '2026-11-26', '09:00'), JOUR, '20:00')).toBe('jeudi');

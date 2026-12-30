@@ -268,6 +268,13 @@ describe('seanceReportee', () => {
     expect(seanceReportee({ ...s, coordonnees: { lat: 3, lng: 4 } }, '2026-10-09', undefined).coordonnees).toEqual({ lat: 3, lng: 4 });
     expect(seanceReportee(s, '2026-10-09', undefined).coordonnees).toBeUndefined();
   });
+
+  it('le mémo suit la séance, une seule trace d’origine après deux reports', () => {
+    const s = seance({ objectif: 'Travailler l’équilibre', notes: 'Apporter les élastiques' });
+    const une = seanceReportee(s, '2026-10-09', undefined);
+    expect(une).toMatchObject({ objectif: 'Travailler l’équilibre', notes: 'Apporter les élastiques\nReportée depuis le 5 oct. 2026' });
+    expect(seanceReportee({ ...une, id: 'x' }, '2026-10-12', undefined).notes).toBe('Apporter les élastiques\nReportée depuis le 9 oct. 2026');
+  });
 });
 
 describe('contratDeSeance', () => {
