@@ -32,9 +32,11 @@ export function creerServeurDictee({ transcrire, secret }) {
       let taille = 0;
       for await (const m of req) {
         taille += m.length;
-        if (taille > TAILLE_MAX) return repondre(413, { error: 'Dictée trop longue' });
-        morceaux.push(m);
+        // Lu jusqu'au bout sans être gardé : répondre avant la fin coupe la connexion, et l'appelant croit à une panne.
+        if (taille > TAILLE_MAX) morceaux.length = 0;
+        else morceaux.push(m);
       }
+      if (taille > TAILLE_MAX) return repondre(413, { error: 'Dictée trop longue' });
       let corps;
       try { corps = JSON.parse(Buffer.concat(morceaux).toString('utf8')); } catch { corps = null; }
       if (typeof corps?.audio !== 'string' || !corps.audio) return repondre(400, { error: 'Son absent' });
