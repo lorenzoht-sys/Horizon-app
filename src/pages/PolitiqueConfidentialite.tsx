@@ -103,7 +103,7 @@ export default function PolitiqueConfidentialite() {
           </li>
           <li>
             <Placeholder>
-              [À COMPLÉTER — autres sous-traitants éventuels : emailing, SMS, IA, etc.]
+              [À COMPLÉTER — autres sous-traitants éventuels : emailing, SMS, etc.]
             </Placeholder>
           </li>
         </ul>

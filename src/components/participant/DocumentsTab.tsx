@@ -93,12 +93,10 @@ export default function DocumentsTab({ participantId }: { participantId: string 
         )}
       </section>
 
-      <section>
+      {/* Écrits par l'ancien assistant (retiré le 30/12/2026) : on n'en crée plus, ceux déjà partagés restent consultables. */}
+      {comptesRendus.length > 0 && <section>
         <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Comptes rendus partagés ({comptesRendus.length})</h3>
-        <p className="text-xs text-gray-500 mb-3">Partagés depuis l'assistant ; le bénéficiaire les voit dans son espace.</p>
-        {comptesRendus.length === 0 ? (
-          <p className="text-sm text-gray-400" data-testid="aucun-compte-rendu">Aucun compte rendu partagé.</p>
-        ) : (
+        <p className="text-xs text-gray-500 mb-3">Le bénéficiaire les voit dans son espace.</p>
           <ul className="space-y-2">
             {comptesRendus.map(d => {
               const deplie = deplies.has(d.id);
@@ -118,8 +116,7 @@ export default function DocumentsTab({ participantId }: { participantId: string 
               );
             })}
           </ul>
-        )}
-      </section>
+      </section>}
     </div>
   );
 }

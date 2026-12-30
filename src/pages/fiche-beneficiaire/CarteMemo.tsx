@@ -64,7 +64,7 @@ export function CarteMemo({ participant, seances, compteRendus, today, heure, mo
         <div className="mt-3 bg-white rounded-[14px] px-3.5 py-3 flex flex-col gap-2 text-sm" style={{ color: 'var(--encre)' }}>
           {memo && <TexteMemo memo={memo} />}
           {dictee && (
-            <p className="m-0 whitespace-pre-line break-words"><strong style={{ color: VERT }}>Dicté le {jjmm(dictee.date)}</strong> · {dictee.texte}</p>
+            <p className="m-0 whitespace-pre-line break-words"><strong style={{ color: VERT }}>Noté le {jjmm(dictee.date)}</strong> · {dictee.texte}</p>
           )}
         </div>
       )}

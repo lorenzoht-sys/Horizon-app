@@ -283,7 +283,7 @@ export function EcranAujourdhui({ onVoirFiche }: { onVoirFiche: (id: string) => 
                 {douleur && <div className="break-words"><strong style={{ color: '#B42318' }}>Douleur signalée</strong> · Le {jjmm(douleur.date)}, {douleur.texte}</div>}
                 {rdv.objectif && <div><strong style={{ color: VERT_TEXTE }}>Objectif de la séance</strong> · {rdv.objectif}</div>}
                 {rdv.notes && <div className="whitespace-pre-line"><strong style={{ color: VERT_TEXTE }}>Ma note</strong> · {rdv.notes}</div>}
-                {noteDictee && <div className="whitespace-pre-line break-words"><strong style={{ color: VERT_TEXTE }}>Dicté le {jjmm(noteDictee.date)}</strong> · {noteDictee.texte}</div>}
+                {noteDictee && <div className="whitespace-pre-line break-words"><strong style={{ color: VERT_TEXTE }}>Noté le {jjmm(noteDictee.date)}</strong> · {noteDictee.texte}</div>}
                 {contexte.objectif && <div><strong style={{ color: VERT_TEXTE }}>Son objectif</strong> · « {contexte.objectif} »</div>}
                 {contexte.vigilance && <div><strong style={{ color: '#8A5300' }}>À garder en tête</strong> · {contexte.vigilance}</div>}
                 {(bienEtre || effort) && (

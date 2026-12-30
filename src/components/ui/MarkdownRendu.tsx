@@ -1,10 +1,8 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
-// Rendu markdown partagé — utilisé par "Mon assistant" (AssistantPage.tsx)
-// et par l'espace bénéficiaire (EspacePatient.tsx) pour afficher les
-// documents générés par l'IA (comptes-rendus, etc.) de façon identique,
-// plutôt que de dupliquer ce composant/style à chaque endroit.
+// Rendu markdown partagé — utilisé par l'espace bénéficiaire pour
+// afficher les documents partagés (comptes-rendus, etc.).
 const MD_COMPONENTS = {
   h1: ({children}: any) => <h1 style={{fontSize:'18px', fontWeight:'600', color:'#111827', marginBottom:'12px', marginTop:'16px'}}>{children}</h1>,
   h2: ({children}: any) => <h2 style={{fontSize:'15px', fontWeight:'600', color:'#111827', marginBottom:'8px', marginTop:'14px'}}>{children}</h2>,

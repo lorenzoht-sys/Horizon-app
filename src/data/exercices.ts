@@ -1942,5 +1942,5 @@ const EXERCICES_HISTORIQUES: Exercice[] = [
 ];
 
 // Catalogue complet : historique (enrichi de familles et de matériel, sans autre changement) +
-// bibliothèque Mouv'APA (exercicesMouvApa.ts, exclue de la génération IA via horsCatalogueIA).
+// bibliothèque Mouv'APA (exercicesMouvApa.ts, marquée ajoutMouvApa).
 export const EXERCICES_BASE: Exercice[] = [...EXERCICES_HISTORIQUES.map(enrichirExistant), ...EXERCICES_MOUVAPA];

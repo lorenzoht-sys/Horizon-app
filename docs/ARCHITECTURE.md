@@ -23,7 +23,7 @@ pages/, components/     affichage et interactions ; AUCUNE requête
         │
 hooks/                  un hook par domaine (useParticipants, useAgenda, useContrats…) :
         │               état + requêtes du domaine
-lib/acces/              requêtes hors hook, par domaine (praticien, assistant, sauvegarde…)
+lib/acces/              requêtes hors hook, par domaine (praticien, contrats, sauvegarde…)
 lib/                    logique métier pure, testée à côté (*.test.ts)
         │
 lib/supabase.ts         client unique
@@ -63,10 +63,9 @@ d'origine ne garde que le composant principal.
 
 ## Serveur
 
-- `api/` : 12 routes serverless (1 fichier = 1 route), helpers dans
+- `api/` : 11 routes serverless (1 fichier = 1 route), helpers dans
   `api/_lib/`. Tests unitaires préfixés `_` pour ne pas devenir des routes.
-- `supabase/functions/` : 4 Edge Functions Deno (`analyser-seance`,
-  `facturation-envoi`, `facturation-pdf`, `facture-lien`).
+- `supabase/functions/` : 3 Edge Functions Deno (`facturation-envoi`, `facturation-pdf`, `facture-lien`).
 - `api/cron/rappels` : point d'entrée unique des tâches planifiées (rappels,
   renouvellement des contrats, facturation mensuelle), appelé toutes les
   heures par `pg_cron`.

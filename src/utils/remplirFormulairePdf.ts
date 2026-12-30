@@ -1,4 +1,4 @@
-// Remplissage d'un PDF AcroForm avec les valeurs générées par Claude,
+// Remplissage d'un PDF AcroForm avec les valeurs saisies par le praticien,
 // puis aplatissement (flatten) pour figer le résultat avant téléchargement.
 // pdf-lib est chargé en lazy, comme dans detecterTypeTemplate.ts.
 
@@ -12,26 +12,17 @@ export async function remplirEtTelechargerPdf(opts: {
   valeurs: Record<string, string>;
   filename: string;
 }): Promise<void> {
-  const { PDFDocument } = await import('pdf-lib');
-  const pdfDoc = await PDFDocument.load(opts.pdfBytes, { ignoreEncryption: true });
+  const lib = await import('pdf-lib');
+  const pdfDoc = await lib.PDFDocument.load(opts.pdfBytes, { ignoreEncryption: true });
   const form = pdfDoc.getForm();
 
   for (const [nom, valeur] of Object.entries(opts.valeurs)) {
     try {
       const field = form.getField(nom);
-      const nomClasse = field.constructor.name;
-      if (nomClasse === 'PDFTextField') {
-        (field as import('pdf-lib').PDFTextField).setText(valeur || '');
-      } else if (nomClasse === 'PDFCheckBox') {
-        const checkbox = field as import('pdf-lib').PDFCheckBox;
-        if (estCoche(valeur)) checkbox.check(); else checkbox.uncheck();
-      } else if (nomClasse === 'PDFDropdown') {
-        (field as import('pdf-lib').PDFDropdown).select(valeur);
-      } else if (nomClasse === 'PDFOptionList') {
-        (field as import('pdf-lib').PDFOptionList).select(valeur);
-      } else if (nomClasse === 'PDFRadioGroup') {
-        (field as import('pdf-lib').PDFRadioGroup).select(valeur);
-      }
+      // `instanceof`, pas le nom de la classe : voir typeChamp (detecterTypeTemplate.ts).
+      if (field instanceof lib.PDFTextField) field.setText(valeur || '');
+      else if (field instanceof lib.PDFCheckBox) { if (estCoche(valeur)) field.check(); else field.uncheck(); }
+      else if (field instanceof lib.PDFDropdown || field instanceof lib.PDFOptionList || field instanceof lib.PDFRadioGroup) field.select(valeur);
     } catch (e) {
       // Un champ qui ne peut pas être rempli (option inexistante, type inattendu)
       // ne doit pas bloquer le remplissage des autres champs du formulaire.
@@ -49,5 +40,6 @@ export async function remplirEtTelechargerPdf(opts: {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  // Après le départ du téléchargement : révoquée aussitôt, l'adresse peut faire perdre le nom du fichier.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

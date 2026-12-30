@@ -1,4 +1,4 @@
-// Comportement des trois limites de débit (lot Q-8C2, 2026-12-11).
+// Comportement des limites de débit (lot Q-8C2, 2026-12-11).
 //
 // Écrits AVANT la fusion des trois tables en une seule (commit précédent du
 // lot) : ils figent ce qui ne doit pas bouger (seuil, fenêtre, colonnes
@@ -9,7 +9,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { checkClaudeRateLimit, recordClaudeRequest } from './rateLimit.js';
 import { consommerActivite, SEUIL_PAR_DEFAUT } from './activiteRateLimit.js';
 import { consommerTentativeConnexion } from './patientAuth.js';
 import { consommerLimiteDebit, purgerLimitesDebit, RETENTION_LIMITES_DEBIT_HEURES } from './limitesDebit.js';
@@ -76,34 +75,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-});
-
-describe('assistant : 100 requêtes / 60 min / praticien', () => {
-  it('compte les requêtes de ce praticien sur les 60 dernières minutes', async () => {
-    const { client, appels } = fauxClient({ count: 0 });
-    await checkClaudeRateLimit(client, 'praticien-1');
-    expect(appels).toEqual([{
-      table: 'limites_debit',
-      select: { colonnes: 'id', options: { count: 'exact', head: true } },
-      filtres: [['eq', 'portee', 'assistant'], ['eq', 'praticien_id', 'praticien-1'], ['gte', 'created_at', ilYA(60)]],
-    }]);
-  });
-
-  it('laisse passer jusqu’à 99 requêtes, bloque à 100', async () => {
-    expect(await checkClaudeRateLimit(fauxClient({ count: 99 }).client, 'p')).toBe(true);
-    expect(await checkClaudeRateLimit(fauxClient({ count: 100 }).client, 'p')).toBe(false);
-  });
-
-  it('échec ouvert : une lecture en erreur laisse passer', async () => {
-    const { client } = fauxClient({ count: null, error: { code: 'PGRST', message: 'panne' } });
-    expect(await checkClaudeRateLimit(client, 'p')).toBe(true);
-  });
-
-  it('enregistre une requête avec le praticien seul', async () => {
-    const { client, appels } = fauxClient();
-    await recordClaudeRequest(client, 'praticien-1');
-    expect(appels).toEqual([{ table: 'limites_debit', filtres: [], insert: { portee: 'assistant', praticien_id: 'praticien-1' } }]);
-  });
 });
 
 describe('activité patient : 10 actions / 10 min / participant / type', () => {

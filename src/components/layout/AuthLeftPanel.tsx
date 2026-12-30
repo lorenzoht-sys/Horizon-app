@@ -107,9 +107,7 @@ export default function AuthLeftPanel() {
             </div>
           </div>
 
-          {/* Chip 4 — comparaison entre bilans. Remplace l'ancienne pastille « Synthèse IA »
-              (2026-11-24, décision de Lorenzo : aucune mention de l'IA tant que l'assistant
-              n'est pas confirmé, sujet sensible pour les données de santé). */}
+          {/* Chip 4 — comparaison entre bilans. */}
           <div className="login-chip-4" style={{
             position: 'absolute', top: 138, left: 256,
             background: '#e6f4f2', borderRadius: 14, padding: '11px 14px',

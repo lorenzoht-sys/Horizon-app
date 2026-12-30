@@ -6,34 +6,26 @@ import type { CSSProperties } from 'react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
-import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
-import { v4 as uuidv4 } from 'uuid';
-import { ArrowLeft, Plus, Bot, Trash2, X, Activity, LayoutTemplate } from 'lucide-react';
+import { useParams, Link } from 'react-router-dom';
+import { ArrowLeft, Plus, Trash2, X, Activity, LayoutTemplate } from 'lucide-react';
 import { useDossier } from '../hooks/useParticipants';
 import { useProgrammeV2 } from '../hooks/useProgrammeV2';
 import { useActivitesHorsProgramme } from '../hooks/useActivitesHorsProgramme';
 import { useProgrammeWizard } from '../hooks/useProgrammeWizard';
-import { useProgrammeIA } from '../hooks/useProgrammeIA';
 import PageWrapper from '../components/layout/PageWrapper';
 import { toast } from 'sonner';
-import type { ProgrammeV2, Participant, Bilan } from '../types';
+import type { ProgrammeV2, Participant } from '../types';
 import { loadExercicesPraticien } from '../lib/bibliothequeExercices';
 import { TESTS_ETALONS } from '../data/testsEtalons';
 import type { Exercice } from '../types';
 import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { nomFichierProgramme } from '../lib/nomFichierProgramme';
 import { exportProgrammePDF } from '../components/export/pdfALaDemande';
-import {
-  genererProgrammeStructure, versPayloadCreateProgramme,
-  type ProgrammeIA,
-} from '../utils/genererProgrammeIA';
 import { ProgrammeWizardModal } from '../components/programme/ProgrammeWizard';
 import { joursDuProgramme } from '../lib/ficheBeneficiaire';
 import { btnPrimary, btnSecondary } from '../components/programme/wizard/communs';
 import { modeDepuisQuantites, type WizardData, type FormSeance } from '../lib/programmeWizard';
 import { payloadCreationProgramme } from '../lib/creationProgramme';
-import { ConfigIAModal, PreviewIAModal } from '../components/programme/ProgrammeIA';
-import { OBJECTIFS_IA } from '../lib/configProgrammeIA';
 
 function progV2ToWizard(prog: ProgrammeV2): WizardData {
   const seances: FormSeance[] = prog.seances
@@ -397,8 +389,6 @@ function PickerExerciceLibreModal({ onClose, onPick }: {
 
 export default function ProgrammePage() {
   const { id } = useParams<{ id: string }>();
-  const location = useLocation();
-  const navigate = useNavigate();
   const { participant, loading: chargementParticipants } = useDossier(id);
   const { programmes: progsV2, loading, erreurLecture, seancesAutonomesStats, createProgramme, updateProgramme, toggleActif, deleteProgrammeV2, reload: recharger } = useProgrammeV2(id!);
   const activitesHorsProgramme = useActivitesHorsProgramme(id!);
@@ -428,90 +418,6 @@ export default function ProgrammePage() {
     showWizard, step, setStep, wizardData, saving, editingId: editingProgId,
     updateWizard, openWizard, openEditWizard: openEditWizardBase, closeWizard, handleSave: handleSaveBase,
   } = useProgrammeWizard();
-
-  const {
-    showConfigIA, configIA, generatingIA, errorIA, savingIA,
-    questionsIA, reponsesIA, chargementQuestionsIA, precisionsLibresIA,
-    showPreviewIA, programmePreview, setProgrammePreview, setShowPreviewIA,
-    updateConfigIA, updateReponseIA, setPrecisionsLibresIA, setErrorIA,
-    ouvrirConfigIA: ouvrirConfigIABase, fermerConfigIA, genererProgramme,
-    fermerPreviewIA, modifierConfigDepuisPreview, regenererIA: regenererIABase,
-    handleValiderEtCreerIA: handleValiderEtCreerIABase,
-  } = useProgrammeIA();
-
-  // Handoff depuis "Mon assistant" (AssistantPage.tsx) : programme déjà
-  // généré (mêmes fonctions partagées, voir genererProgrammeIA.ts), on
-  // rouvre directement l'écran de relecture existant plutôt que d'en
-  // construire un second. On efface l'état de navigation après lecture pour
-  // ne pas rouvrir la preview sur un retour arrière / rechargement.
-  useEffect(() => {
-    const state = location.state as { programmeGenereIA?: ProgrammeIA } | null;
-    if (state?.programmeGenereIA) {
-      setProgrammePreview(state.programmeGenereIA);
-      setShowPreviewIA(true);
-      navigate(location.pathname, { replace: true, state: {} });
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function ouvrirConfigIA() {
-    if (participant) ouvrirConfigIABase(participant);
-  }
-
-  async function construireProgrammeIA(): Promise<ProgrammeIA> {
-    if (!participant) throw new Error('Participant introuvable');
-
-    const bilans = (participant.bilans ?? []) as Bilan[];
-    const dernierBilan = bilans.length
-      ? [...bilans].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0]
-      : null;
-
-    const objectifLabel = configIA.objectif === 'personnalise'
-      ? (configIA.objectifPersonnalise || 'objectif personnalisé du patient')
-      : OBJECTIFS_IA.find(o => o.value === configIA.objectif)?.label ?? configIA.objectif;
-
-    const reponsesTexte = questionsIA
-      .map((q, i) => (reponsesIA[i]?.trim() ? `- ${q}\n  Réponse : ${reponsesIA[i].trim()}` : null))
-      .filter(Boolean)
-      .join('\n');
-
-    const catalogue = await loadExercicesPraticien();
-
-    return genererProgrammeStructure(
-      participant,
-      { objectif: objectifLabel, frequence: configIA.frequence, duree: configIA.duree, niveau: configIA.niveau },
-      reponsesTexte,
-      catalogue,
-      dernierBilan,
-      progsV2,
-      precisionsLibresIA,
-    );
-  }
-
-  function genererProgrammeIA() {
-    // Vérifié ici, AVANT genererProgramme() (qui passe generatingIA à true) :
-    // une validation qui échoue doit rester instantanée, sans faire
-    // apparaître même brièvement l'écran "L'IA génère le programme…".
-    if (configIA.objectif === 'personnalise' && !configIA.objectifPersonnalise.trim()) {
-      setErrorIA("Précisez l'objectif personnalisé.");
-      return;
-    }
-    genererProgramme(construireProgrammeIA);
-  }
-
-  function regenererIA() {
-    regenererIABase(construireProgrammeIA);
-  }
-
-  async function handleValiderEtCreerIA() {
-    await handleValiderEtCreerIABase(async () => {
-      if (!programmePreview) return false;
-      const payload = versPayloadCreateProgramme(programmePreview, 'domicile', uuidv4);
-      const ok = await createProgramme(payload);
-      toast[ok ? 'success' : 'error'](ok ? 'Programme généré et créé avec succès 🎉' : 'Erreur lors de la création du programme');
-      return ok;
-    });
-  }
 
   function openEditWizard(prog: ProgrammeV2) {
     openEditWizardBase(prog.id, progV2ToWizard(prog));
@@ -556,12 +462,6 @@ export default function ProgrammePage() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button
-            onClick={ouvrirConfigIA}
-            style={{ ...btnSecondary, gap: 6 }}
-          >
-            <Bot size={14} /> Générer avec l'IA
-          </button>
           <button onClick={() => setModeleOuvert(true)} style={{ ...btnSecondary, gap: 6 }}>
             <LayoutTemplate size={14} /> Utiliser un modèle
           </button>
@@ -662,35 +562,6 @@ export default function ProgrammePage() {
           onApplied={async () => { setModeleOuvert(false); await recharger(); }} />
       )}
 
-      {showConfigIA && participant && (
-        <ConfigIAModal
-          participant={participant}
-          config={configIA}
-          onChange={updateConfigIA}
-          onGenerer={genererProgrammeIA}
-          onClose={fermerConfigIA}
-          generating={generatingIA}
-          error={errorIA}
-          questions={questionsIA}
-          chargementQuestions={chargementQuestionsIA}
-          reponses={reponsesIA}
-          onReponseChange={updateReponseIA}
-          precisionsLibres={precisionsLibresIA}
-          onPrecisionsLibresChange={setPrecisionsLibresIA}
-        />
-      )}
-
-      {showPreviewIA && programmePreview && (
-        <PreviewIAModal
-          programme={programmePreview}
-          onChange={setProgrammePreview}
-          onValider={handleValiderEtCreerIA}
-          onRegenerer={regenererIA}
-          onModifierConfig={modifierConfigDepuisPreview}
-          onClose={fermerPreviewIA}
-          saving={savingIA}
-        />
-      )}
     </PageWrapper>
   );
 }

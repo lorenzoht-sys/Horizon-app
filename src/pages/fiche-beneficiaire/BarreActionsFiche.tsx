@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { FileText, TrendingUp, Dumbbell, ClipboardList, Mic, ExternalLink, Bot, Phone, Navigation, ChevronDown, Eye } from 'lucide-react';
+import { FileText, TrendingUp, Dumbbell, ClipboardList, NotebookPen, ExternalLink, Phone, Navigation, ChevronDown, Eye } from 'lucide-react';
 import type { Participant } from '../../types';
 
 // Actions (refonte du 23/11/2026) : trois actions du quotidien en avant, le reste dans
@@ -8,7 +7,7 @@ import type { Participant } from '../../types';
 // restent visibles sur téléphone, où l'on part en visite.
 export function BarreActionsFiche({
   participant, hasAddress, exportingDossier, chargementCours, ouvertureEspacePatient,
-  onAction, onDicter, onExportDossier, onEspacePatient, onVoirEspacePatient,
+  onAction, onCompteRendu, onExportDossier, onEspacePatient, onVoirEspacePatient,
 }: {
   participant: Participant;
   hasAddress: boolean;
@@ -16,12 +15,11 @@ export function BarreActionsFiche({
   chargementCours: boolean;
   ouvertureEspacePatient: boolean;
   onAction: (action: string) => void;
-  onDicter: () => void;
+  onCompteRendu: () => void;
   onExportDossier: () => void;
   onEspacePatient: () => void;
   onVoirEspacePatient: () => void;
 }) {
-  const navigate = useNavigate();
   const [plusOuvert, setPlusOuvert] = useState(false);
 
   return (
@@ -35,11 +33,11 @@ export function BarreActionsFiche({
           + Nouveau bilan
         </button>
         <button
-          onClick={onDicter}
+          onClick={onCompteRendu}
           className="flex items-center gap-1.5 bg-white text-[13px] font-semibold px-3.5 py-2 rounded-[10px] hover:bg-gray-50 transition-colors"
           style={{ border: '1.5px solid #E2EEEE' }}
         >
-          <Mic size={14} style={{ color: 'var(--color-teal)' }} aria-hidden="true" /> Dicter une séance
+          <NotebookPen size={14} style={{ color: 'var(--color-teal)' }} aria-hidden="true" /> Compte rendu
         </button>
         <button
           onClick={() => onAction('programme')}
@@ -84,12 +82,6 @@ export function BarreActionsFiche({
           </button>
           {plusOuvert && (
             <div role="menu" className="absolute left-0 top-full mt-1.5 bg-white rounded-xl shadow-xl z-50 py-1.5 w-64 border border-gray-100">
-              {/* Assistant : ordinateur seulement (retiré du périmètre mobile). */}
-              <button role="menuitem" type="button"
-                onClick={() => { setPlusOuvert(false); navigate(`/assistant?beneficiaire=${encodeURIComponent(participant.id)}`, { state: { patientId: participant.id } }); }}
-                className="hidden md:flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 text-left">
-                <Bot size={14} aria-hidden="true" /> Assistant
-              </button>
               {participant.bilans.length >= 2 && (
                 <button role="menuitem" type="button" onClick={() => { setPlusOuvert(false); onAction('evolution'); }}
                   className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 text-left">

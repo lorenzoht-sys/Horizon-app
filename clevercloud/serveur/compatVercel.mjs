@@ -1,5 +1,5 @@
 // Adaptateur req/res « façon Vercel » au-dessus de node:http (2026-11-09,
-// socle Clever Cloud). Les 12 routes de api/ sont écrites pour les fonctions
+// socle Clever Cloud). Les 11 routes de api/ sont écrites pour les fonctions
 // serverless Vercel ; on les exécute telles quelles, sans les modifier, pour
 // que Vercel et Clever Cloud fassent tourner exactement le même code pendant
 // la transition.

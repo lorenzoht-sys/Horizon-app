@@ -15,11 +15,11 @@ valables tant que le choix n'est pas acté.
 
 | Fichier | Rôle | État |
 | --- | --- | --- |
-| `Dockerfile.app` | image unique front statique + 12 routes `api/` | prêt, non construit sur Clever Cloud |
+| `Dockerfile.app` | image unique front statique + 11 routes `api/` | prêt, non construit sur Clever Cloud |
 | `serveur/serveur.mjs` | serveur HTTP (port 8080) qui exécute les routes Vercel sans les modifier et applique les en-têtes de `vercel.json` | testé (`npm run test:clever`) |
 | `serveur/compatVercel.mjs` | `req.query`, `req.body`, `res.status().json()/send()` ; garde la dernière IP de X-Forwarded-For | testé |
 | `serveur/cron.mjs` | tâche horaire (HH:15) si `pg_cron` est absent, instance 0 seulement, désactivée par défaut | testé |
-| `tsconfig.api-build.json` | compile `api/` vers `dist-api/` (12 routes recensées) | vérifié |
+| `tsconfig.api-build.json` | compile `api/` vers `dist-api/` (11 routes recensées) | vérifié |
 | `postgrest/` | image PostgREST figée + variables | prêt |
 | `sql/01_compat_auth.sql` | schéma `auth` minimal : `auth.uid()`, `auth.users` (id + e-mail, aucun mot de passe) | testé sur PostgreSQL 16 |
 | `scripts/nettoyer-dump.mjs` | retire d'un dump Supabase ce qui ne se restaure pas ailleurs | testé |
@@ -98,7 +98,7 @@ Le front, les routes `api/` et les Edge Functions gardent leur code. Le serveur 
 
 | Chemin | Rôle | Fichier | Activé par |
 | --- | --- | --- | --- |
-| `/api/*` | les 12 routes | `compatVercel.mjs` | toujours |
+| `/api/*` | les 11 routes | `compatVercel.mjs` | toujours |
 | `/functions/v1/<nom>` | les Edge Functions du dépôt (4 au 14/12/2026), lues en TypeScript par Node (>= 22.18) | `compatDeno.mjs`, `crochetsModules.mjs` | toujours |
 | `/rest/v1/*` | relais vers PostgREST, préfixe retiré | `relais.mjs` | `POSTGREST_URL` |
 | `/storage/v1/object/factures/*` | téléchargement d'une facture par le praticien, après contrôle par la RLS de `factures` | `relais.mjs` | `POSTGREST_URL` et Cellar |
@@ -113,7 +113,7 @@ Sans ces variables, rien ne change : le stockage Supabase reste utilisé, ce qui
 1. **Front praticien → Keycloak** : **préparé derrière l'interrupteur de build `VITE_AUTH_FOURNISSEUR=keycloak`** (éteint par défaut, voir « Connexion des praticiens par Keycloak » plus bas). Tous les appels `supabase.auth.*` du front passent par `src/lib/auth/` (fournisseur `supabase` : appels d'origine ; fournisseur `keycloak` : OIDC, code d'autorisation + PKCE, `oidc-client-ts`), et le jeton Keycloak est transmis à `supabase-js` par son option `accessToken`. Reste : la recette contre un vrai Keycloak (jamais fait), et l'import des praticiens avec leurs UUID. Côté serveur, six points vérifient le jeton du praticien par `supabase.auth.getUser` (`api/claude.ts`, `api/_lib/adminAuth.ts`, `api/_lib/patientSession.ts`, `api/seances/supprimer-planifiees.ts`, et les fonctions `analyser-seance` et `facturation-envoi`) : **traité** par `serveur/jetonPraticien.mjs`, qui vérifie le jeton localement derrière le même appel (`AUTH_JWKS_URL` pour Keycloak, ou `AUTH_JWT_SECRET` pour une connexion gérée par l'application ; `AUTH_ISSUER` et `AUTH_AUDIENCE` obligatoires en mode JWKS). Ces six points gardent leur code, quel que soit le fournisseur retenu. Reste côté serveur : `api/admin.ts`, qui utilise l'API d'administration des comptes (liste, invitation, mise à jour) et répond par un refus explicite sur la cible tant qu'elle n'est pas branchée sur le fournisseur. À y faire : lister les comptes et inviter par l'API d'administration de Keycloak (`/admin/realms/<realm>/users`, puis `execute-actions-email` avec `UPDATE_PASSWORD` pour l'invitation), en créant l'utilisateur Keycloak avec l'UUID déjà attribué en base, sous un compte de service au rôle `manage-users` limité au realm.
 2. **`public.declencher_pdf_facture`** : seule fonction qui utilisait `pg_net` et Vault. Traité sans dépendre de l'add-on : `sql/03_facture_pdf_sans_pg_net.sql` neutralise le corps de la fonction sur la cible, et `REPRISE_FACTURES_PDF=1` fait générer les PDF par l'application (passage toutes les 15 s, instance 0, nouvel essai en cas d'échec). Reste la recette sur la cible : valider une facture, vérifier que son PDF arrive dans Cellar.
 3. **Copie des PDF** du bucket Supabase vers Cellar : le script existe (`scripts/copier-factures.mjs`, liste tirée de `factures.pdf_path`, relecture et empreinte de chaque fichier, aucun écrasement). Reste à le lancer en recette, puis à la bascule, par Lorenzo.
-4. **Services externes** : décision sur Anthropic et Resend, qui reçoivent des données de santé. Pour Resend, le code n'envoie plus le PDF des factures depuis le 03/12/2026 (PR #259 : lien personnel valable 30 jours, servi par la fonction `facture-lien`) ; déploiement en production à confirmer. L'e-mail porte encore l'adresse du destinataire, le nom du praticien, le montant, la période et la mention d'un suivi en activité physique adaptée.
+4. **Services externes** : Anthropic retiré le 30/12/2026 ; décision sur Resend, qui reçoit des données personnelles. Pour Resend, le code n'envoie plus le PDF des factures depuis le 03/12/2026 (PR #259 : lien personnel valable 30 jours, servi par la fonction `facture-lien`) ; déploiement en production à confirmer. L'e-mail porte encore l'adresse du destinataire, le nom du praticien, le montant, la période et la mention d'un suivi en activité physique adaptée.
 
 ## Connexion des praticiens par Keycloak (front)
 
@@ -136,7 +136,7 @@ Configuration du client dans le realm :
 - **« SSO Session Idle »** au plus égal au délai de déconnexion pour inactivité de l'application (une heure, `DELAI_INACTIVITE_MS` de `src/lib/inactivite.ts`) : la session Keycloak ne doit pas survivre plus longtemps que celle de l'application ;
 - **CSP** : au moment de la bascule, ajouter le domaine Keycloak **exact** (sans joker) à `connect-src` dans `vercel.json`, et donc dans la CSP servie par le serveur Clever Cloud, qui reprend les en-têtes de ce fichier. Sans lui, l'échange du code et le renouvellement des jetons sont bloqués par le navigateur.
 
-Recette, en plus des e2e : vérifier que les Edge Functions (`analyser-seance`, `facturation-envoi`, `facturation-pdf`) acceptent le jeton Keycloak, et observer le délai de démarrage. `App.tsx` attend la session au plus 4,5 s, et ce délai couvre le chargement d'`oidc-client-ts` et l'échange du code. S'il est dépassé, l'événement `SIGNED_IN` rattrape la connexion, mais l'écran de connexion apparaît un instant.
+Recette, en plus des e2e : vérifier que les Edge Functions (`facturation-envoi`, `facturation-pdf`) acceptent le jeton Keycloak, et observer le délai de démarrage. `App.tsx` attend la session au plus 4,5 s, et ce délai couvre le chargement d'`oidc-client-ts` et l'échange du code. S'il est dépassé, l'événement `SIGNED_IN` rattrape la connexion, mais l'écran de connexion apparaît un instant.
 
 ## Ressources prévues
 
@@ -157,7 +157,7 @@ Pas de Redis : Horizon n'a pas de file de travaux.
 | `VERCEL_ENV` | `APP_ENV` (`production` ou `staging`), **obligatoire** : le serveur refuse de démarrer sans. Il en déduit `VERCEL_ENV`, sinon les routes renverraient le détail des erreurs. Ne pas poser `VERCEL_ENV` : une valeur qui contredit `APP_ENV` empêche le démarrage |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | adresse de l'application + jeton `service_role` signé par la clé du serveur (voir « Clés des jetons ») |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | adresse publique de PostgREST ; arguments de build de l'image |
-| `PATIENT_SESSION_SECRET`, `CRON_SECRET`, `VAPID_*`, `ANTHROPIC_API_KEY`, `APP_URL`, `SENTRY_DSN` | inchangées (nouvelles valeurs pour staging) |
+| `PATIENT_SESSION_SECRET`, `CRON_SECRET`, `VAPID_*`, `APP_URL`, `SENTRY_DSN` | inchangées (nouvelles valeurs pour staging) |
 | `RESEND_API_KEY`, `FACTURES_EXPEDITEUR`, `ORIGINES_AUTORISEES`, `FACTURATION_WEBHOOK_SECRET` | variables de l'application qui accueillera les Edge Functions |
 | job pg_cron + `pg_net` | `CRON_INTERNE=1` (instance 0), **après** arrêt du job pg_cron |
 | Supabase Auth, côté front (connexion des praticiens) | `VITE_AUTH_FOURNISSEUR=keycloak`, `VITE_KEYCLOAK_URL` (sans `/realms`), `VITE_KEYCLOAK_REALM`, `VITE_KEYCLOAK_CLIENT_ID` : arguments de build de l'image. Absente ou toute autre valeur que `keycloak` : Supabase Auth |
@@ -202,7 +202,7 @@ Message prêt à envoyer au support, qui reprend et complète cette liste : [`QU
 - [ ] Migrations en attente appliquées en production, dont les **deux étapes** de la PR #272 (`limites_debit`, appliquées le 15/12/2026) ; si `service_role` n'a pas `BYPASSRLS` sur la cible, `sql/05_service_role_sans_bypassrls.sql` rejoué ensuite.
 - [ ] Application en maintenance, puis `transferer-base.sh` : il se termine par « Transfert terminé sans écart » (nombre de lignes et contenu identiques, table par table). `comparer-bases.sh` relancé juste avant l'ouverture.
 - [ ] Job pg_cron Supabase `rappels-patients-horaire` arrêté **avant** `CRON_INTERNE=1` (sinon les rappels partent en double). Il a été créé à la main et n'est dans aucune migration (`docs/SCHEMA.md`, section 6).
-- [ ] Décision prise pour Anthropic et Resend ; envoi des factures par lien confirmé en production.
+- [ ] Décision prise pour Resend ; envoi des factures par lien confirmé en production.
 - [ ] DNS : TTL abaissé la veille ; QR codes et liens ICS pointent sur le domaine canonique, pas sur une adresse de plateforme.
 - [ ] Plan de retour arrière écrit : Supabase et Vercel restent intacts jusqu'à validation complète.
 - [ ] Écritures en production faites par Lorenzo seul.

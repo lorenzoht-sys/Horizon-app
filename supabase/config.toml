@@ -420,12 +420,10 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # clé `anon` du projet EST un jeton valablement signé, et elle est publique
 # par nature : elle part dans le bundle du navigateur. `verify_jwt` seul
 # n'écarte donc personne — c'est `supabase.auth.getUser(token)`, dans
-# analyser-seance/index.ts, qui exige une vraie session de praticien.
+# facturation-envoi/index.ts, qui exige une vraie session de praticien.
 #
 # Les deux sont conservés : le gateway écarte le bruit sans consommer de
-# ressource, la fonction établit qui appelle.
-[functions.analyser-seance]
-verify_jwt = true
+# ressource, la fonction établit qui appelle. Déclarée plus bas.
 
 # Génération du PDF des factures validées (étape 5). Appelée par un trigger de base via pg_net, pas
 # par un navigateur : aucun JWT utilisateur à vérifier. La barrière est le secret partagé

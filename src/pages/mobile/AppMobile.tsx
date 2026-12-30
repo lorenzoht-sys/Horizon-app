@@ -4,7 +4,6 @@ import { URLS_MOBILE, ecranMobileDepuisUrl } from '../../lib/routesMobile';
 import BarreNavigationMobile from '../../components/layout/BarreNavigationMobile';
 import { BilanMobile, ChoixBeneficiaireBilanMobile } from './ecrans/BilanMobile';
 import { EcranAgenda } from './ecrans/EcranAgenda';
-import { EcranAssistant } from './ecrans/EcranAssistant';
 import { EcranAujourdhui } from './ecrans/EcranAujourdhui';
 import { EcranPatients } from './ecrans/EcranPatients';
 import { EcranPlus } from './ecrans/EcranPlus';
@@ -72,9 +71,6 @@ export default function AppMobile({ onLogout }: Props) {
       // l'URL, donc ne remonte jamais l'écran.
       contenu = <EcranAgenda key={`${ecran.date ?? ''}|${ecran.seanceId ?? ''}|${ecran.creation ?? ''}`} dateInitiale={ecran.date}
         seanceInitialeId={ecran.seanceId ?? null} creationInitiale={ecran.creation ?? null} retour={ecran.retour ?? null} />;
-      break;
-    case 'assistant':
-      contenu = <EcranAssistant preSelectedPatientId={ecran.beneficiaireId} onOuvrirSettings={() => navigate(URLS_MOBILE.parametres)} />;
       break;
     case 'plus':
       contenu = <EcranPlus onLogout={onLogout} onNaviguer={url => navigate(url)} />;

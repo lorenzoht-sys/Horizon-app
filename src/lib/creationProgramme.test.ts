@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { payloadCreationProgramme, dernierBilanDe, libelleObjectifIA, texteReponsesIA } from './creationProgramme';
+import { payloadCreationProgramme } from './creationProgramme';
 
 const exercice = {
   nom: 'Squat', categorie: '', description: '', conseilSecurite: '',
@@ -40,37 +40,5 @@ describe('payloadCreationProgramme', () => {
     expect(payloadCreationProgramme({ ...base, objectifSeancesAutonomes: '0' }).objectifSeancesAutonomes).toBeUndefined();
     expect(payloadCreationProgramme({ ...base, objectifSeancesAutonomes: '-2' }).objectifSeancesAutonomes).toBeUndefined();
     expect(payloadCreationProgramme({ ...base, objectifSeancesAutonomes: '' }).objectif).toBe('Marcher');
-  });
-});
-
-describe('dernierBilanDe', () => {
-  it('prend le plus récent sans modifier la liste', () => {
-    const bilans = [{ date: '2026-01-10' }, { date: '2026-06-01' }, { date: '2026-03-01' }];
-    expect(dernierBilanDe(bilans)).toBe(bilans[1]);
-    expect(bilans[0].date).toBe('2026-01-10');
-  });
-  it('vaut null sans bilan', () => {
-    expect(dernierBilanDe([])).toBeNull();
-  });
-});
-
-describe('libelleObjectifIA', () => {
-  const objectifs = [{ value: 'force', label: 'Renforcement musculaire' }];
-  it('libellé de la liste', () => {
-    expect(libelleObjectifIA({ objectif: 'force', objectifPersonnalise: '' }, objectifs)).toBe('Renforcement musculaire');
-  });
-  it('valeur brute si inconnue', () => {
-    expect(libelleObjectifIA({ objectif: 'autre', objectifPersonnalise: '' }, objectifs)).toBe('autre');
-  });
-  it('texte libre si personnalisé, avec repli', () => {
-    expect(libelleObjectifIA({ objectif: 'personnalise', objectifPersonnalise: 'Jardiner' }, objectifs)).toBe('Jardiner');
-    expect(libelleObjectifIA({ objectif: 'personnalise', objectifPersonnalise: '' }, objectifs)).toBe('objectif personnalisé du patient');
-  });
-});
-
-describe('texteReponsesIA', () => {
-  it('garde les questions répondues, réponses nettoyées', () => {
-    expect(texteReponsesIA(['Q1 ?', 'Q2 ?', 'Q3 ?'], [' oui ', '  ', 'non'])).toBe('- Q1 ?\n  Réponse : oui\n- Q3 ?\n  Réponse : non');
-    expect(texteReponsesIA(['Q1 ?'], [])).toBe('');
   });
 });

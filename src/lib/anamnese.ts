@@ -33,8 +33,6 @@ export function trouverOptionFrequence(
 
 // Contre-indications : nouvelle source = fiche patient (anamnese),
 // avec repli sur l'ancien emplacement (bilan initial) pour les bilans déjà remplis.
-// `Pick` et non `Participant` : appelée aussi sur un ParticipantIA (liste
-// blanche sans identité, src/utils/pseudonymiserIA.ts) pour les prompts IA.
 export function getContreIndications(
   participant: Pick<Participant, 'anamnese' | 'bilans'>,
   bilanInitial?: Bilan | null
@@ -135,7 +133,7 @@ export function getObjectifsActivites(
 }
 
 // Traitements : formatage des moments de prise et de la ligne complète,
-// utilisés dans la fiche patient, ses exports PDF et le contexte de l'assistant IA.
+// utilisés dans la fiche patient et ses exports PDF.
 export function formatMomentsTraitement(moments?: MomentPrise[] | null): string {
   if (!moments || moments.length === 0) return '—';
   return moments.map(m => MOMENTS_PRISE_LABELS[m] ?? m).join(' + ');
@@ -143,8 +141,7 @@ export function formatMomentsTraitement(moments?: MomentPrise[] | null): string 
 
 // Lignes actives / arrêtées, en ignorant celles ajoutées via "+ Ajouter" dans
 // la fiche patient mais jamais renseignées (nom vide) — sinon une section
-// "Traitements en cours" vide s'affiche dans la fiche, les exports PDF et le
-// contexte de l'assistant IA.
+// "Traitements en cours" vide s'affiche dans la fiche et les exports PDF.
 export function getTraitementsActifs(traitements?: TraitementPatient[] | null): TraitementPatient[] {
   return (traitements ?? []).filter(t => !t.date_fin && t.nom?.trim());
 }

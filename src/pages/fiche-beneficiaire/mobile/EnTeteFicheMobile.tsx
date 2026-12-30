@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import {
   IconAlertTriangle, IconBarbell, IconBuilding, IconCalendarEvent, IconChevronLeft, IconChevronRight, IconClipboardText,
-  IconDots, IconMicrophone, IconNavigation, IconPhone, IconPlus, IconShieldExclamation, type TablerIcon,
+  IconDots, IconNotes, IconNavigation, IconPhone, IconPlus, IconShieldExclamation, type TablerIcon,
 } from '@tabler/icons-react';
 import type { Bilan, Participant, Seance, Structure } from '../../../types';
 import type { BrouillonBilan } from '../../../hooks/useBrouillonBilan';
@@ -21,7 +21,7 @@ const VERT_TEXTE = '#147A64';
 
 export function EnTeteFicheMobile({
   participant, age, structures, today, bilanInitial, contexteBilan, brouillon, prochaineSeance,
-  onAction, onDicter, onOuvrirActions, onVoirBilans,
+  onAction, onCompteRendu, onOuvrirActions, onVoirBilans,
 }: {
   participant: Participant;
   age: string;
@@ -32,7 +32,7 @@ export function EnTeteFicheMobile({
   brouillon: BrouillonBilan | null;
   prochaineSeance: Seance | null;
   onAction: (action: string) => void;
-  onDicter: () => void;
+  onCompteRendu: () => void;
   onOuvrirActions: () => void;
   onVoirBilans: () => void;
 }) {
@@ -105,7 +105,7 @@ export function EnTeteFicheMobile({
       <div className="flex gap-2 mt-4">
         {participant.telephone && <Raccourci Icone={IconPhone} libelle="Appeler" href={`tel:${participant.telephone}`} />}
         {itineraire && <Raccourci Icone={IconNavigation} libelle="Itinéraire" href={itineraire} externe />}
-        <Raccourci Icone={IconMicrophone} libelle="Dicter" nom="Dicter une séance" onClick={onDicter} />
+        <Raccourci Icone={IconNotes} libelle="Séance" nom="Compte rendu de séance" onClick={onCompteRendu} />
         <Raccourci Icone={IconBarbell} libelle="Programme" onClick={() => onAction('programme')} />
       </div>
       <button type="button" onClick={() => onAction('nouveau_bilan')}

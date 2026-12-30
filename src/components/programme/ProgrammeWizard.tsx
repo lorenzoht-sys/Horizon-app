@@ -141,7 +141,7 @@ export function ProgrammeWizardModal({
         {/* Contenu de l'étape, et le mémo à droite sur grand écran */}
         <div style={{ display: 'flex' }}>
           <div className={memoOuvert ? 'hidden lg:block' : undefined} style={{ flex: 1, minWidth: 0, padding: '24px', maxHeight: HAUTEUR_CONTENU, overflowY: 'auto' }}>
-            {step === 1 && <EtapeInfos data={data} onChange={onChange} estModele={estModele} participant={participant} />}
+            {step === 1 && <EtapeInfos data={data} onChange={onChange} estModele={estModele} />}
             {step === 2 && <EtapeSeances data={data} onChange={onChange} participant={participant} memo={memo} />}
             {step === 3 && <EtapePlanning data={data} onChange={onChange} />}
             {step === 4 && <EtapeRecapitulatif data={data} />}

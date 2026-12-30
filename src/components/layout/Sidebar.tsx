@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   Home, Calendar, Settings,
-  LogOut, Map, BarChart2, Bot, Library, ShieldCheck, User, Receipt,
+  LogOut, Map, BarChart2, Library, ShieldCheck, User, Receipt,
 } from 'lucide-react';
 import { initialesPraticien } from '../../lib/initiales';
 import { IndicateurConnexion, BoutonInstallerApp } from '../pwa/PWAComponents';
@@ -31,7 +31,6 @@ const NAV_ITEMS: ItemNav[] = [
   // le tableau de bord. Une entrée de menu doit mener à quelque chose qui n'est pas ailleurs.
   { path: '/agenda-v2', icon: Calendar,  label: 'Agenda',          end: false },
   { path: '/bibliotheque', icon: Library, label: 'Bibliothèque',    end: false },
-  { path: '/assistant',  icon: Bot,       label: 'Mon assistant',   end: false },
   // « Cartes » réunit la carte des bénéficiaires et les zones d'intervention (21/12/2026, retour de Pierre).
   { path: '/map', prefixe: '/zones', icon: Map, label: 'Cartes', end: false },
   { path: '/stats',     icon: BarChart2, label: 'Mes stats',       end: false },

@@ -1,19 +1,13 @@
-import { useState, useMemo } from 'react';
-import type { Bilan, NotesBilan, Participant } from '../../../types';
+import { useMemo } from 'react';
+import type { Bilan, NotesBilan } from '../../../types';
 import { notesDuBilan } from '../../../lib/notesBilan';
-import { genererInterpretation } from '../../../utils/genererInterpretation';
-import { Brain, Check, AlertTriangle } from 'lucide-react';
-import { useConnexion } from '../../../hooks/useConnexion';
-import BoutonReformulation from '../../ui/BoutonReformulation';
-import { calculerAge } from '../../../lib/age';
+import { Check } from 'lucide-react';
 
 type BilanForm = Omit<Bilan, 'id'>;
 
 interface Props {
   form: BilanForm;
   update: (patch: Partial<BilanForm>) => void;
-  participant: Participant;
-  previous: Bilan | null;
 }
 
 // ─── Affichage note /5 ────────────────────────────────────────────────────────
@@ -33,8 +27,7 @@ const NOTES_LABELS_TEST: Record<keyof NotesBilan, string> = {
 import { EtatPartageBilan } from '../EtatPartageBeneficiaire';
 import PartageParTest from '../PartageParTest';
 import { testsRealises } from '../../../lib/partageBeneficiaire';
-import { distanceTm6, resultatTm6 } from '../../../lib/tm6';
-import { identiteDe } from '../../../utils/pseudonymiserIA';
+import { resultatTm6 } from '../../../lib/tm6';
 
 
 function NoteBadge({ note }: { note: number }) {
@@ -54,67 +47,19 @@ function NoteBadge({ note }: { note: number }) {
 
 // ─── Composant principal ──────────────────────────────────────────────────────
 
-export default function Step_ResultsIA({ form, update, participant, previous }: Props) {
-  const [generating, setGenerating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const { enLigne } = useConnexion();
-
+export default function Step_Resultats({ form, update }: Props) {
   const notes = useMemo(() => notesDuBilan(form), [form]);
+  // Bilans interprétés avant le retrait de l'IA (30/12/2026) : le texte reste lisible et modifiable. Un nouveau bilan
+  // s'interprète à l'étape suivante, dans les notes professionnelles.
   const interpretation = form.interpretationIA ?? null;
   const hasAnyNote = Object.values(notes).some(v => v !== undefined);
   // TMC en pas : pas de norme, donc pas de note /5, mais le résultat doit rester visible
   const tm6Res = resultatTm6(form.tm6);
   const tm6EnPasSaisi = tm6Res.type !== 'distance' && tm6Res.valeur != null;
 
-  async function handleGenerate() {
-    setGenerating(true);
-    setError(null);
-    try {
-      const previousNotes = previous ? notesDuBilan(previous) : null;
-      const resultat = await genererInterpretation(
-        {
-          participant: {
-            prenom: participant.prenom,
-            nom: participant.nom,
-            age: calculerAge(participant.dateNaissance),
-            profil: participant.contexteClinic || participant.pathologie || 'Non renseigné',
-          },
-          notes,
-          valeurs: {
-            equilibreD: form.equilibre.droite,
-            equilibreG: form.equilibre.gauche,
-            chairStand: form.chairStand30,
-            handGripD: form.handGrip.droite,
-            handGripG: form.handGrip.gauche,
-            tug: form.tug3m,
-            souplesse: form.souplesse.valeur,
-            tm6Distance: distanceTm6(form.tm6),
-            memoireImmediat: form.memoire.scoreImmediat,
-            memoireDiffere: form.memoire.scoreDiffere,
-          },
-          douleur: null,
-          fatigue: null,
-          bilanPrecedentNotes: previousNotes,
-        }
-      );
-      update({
-        notesBilan: notes,
-        interpretationIA: resultat,
-        messageClient: resultat.messageClient || form.messageClient,
-        notesProfessionnelles: form.notesProfessionnelles
-          ? form.notesProfessionnelles
-          : resultat.textePro,
-      });
-    } catch (e: any) {
-      setError(e?.message ?? 'Erreur lors de la génération');
-    } finally {
-      setGenerating(false);
-    }
-  }
-
   return (
     <div className="space-y-6">
-      <h2 className="text-lg font-heading font-semibold text-dark">Résultats & Interprétation IA</h2>
+      <h2 className="text-lg font-heading font-semibold text-dark">Résultats</h2>
 
       {/* ── Tableau des notes /5 ── */}
       {tm6EnPasSaisi && (
@@ -167,59 +112,7 @@ export default function Step_ResultsIA({ form, update, participant, previous }: 
         </div>
       )}
 
-      {/* ── Bouton génération IA ── */}
-      <div className="bg-white rounded-[20px] overflow-hidden border border-[color:var(--trait)]">
-        <div className="px-5 pt-5">
-          <div className="flex items-center gap-2.5 mb-1.5">
-            <Brain size={18} className="text-primary" />
-            <h3 className="font-semibold text-dark text-sm">Interprétation automatique par Claude AI</h3>
-          </div>
-          <p className="text-xs text-gray-500">
-            L'IA analyse les résultats et génère une interprétation professionnelle.
-            Vous pourrez la modifier avant enregistrement.
-          </p>
-        </div>
-        <div className="p-4 space-y-3">
-          {error && (
-            <div className="flex items-start gap-2 text-xs text-red-600 bg-red-light border border-red-100 rounded-xl p-3">
-              <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {!enLigne && (
-            <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
-              <AlertTriangle size={14} className="flex-shrink-0" />
-              <span>⚠️ Connexion requise pour l'interprétation IA</span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={handleGenerate}
-            disabled={generating || !hasAnyNote || !enLigne}
-            className={`w-full py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors ${
-              generating || !hasAnyNote || !enLigne
-                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                : 'bg-primary text-white hover:bg-dark'
-            }`}
-          >
-            {generating ? (
-              <>
-                <span className="animate-spin text-lg">⏳</span>
-                Génération en cours…
-              </>
-            ) : (
-              <>
-                <Brain size={16} />
-                {interpretation ? 'Regénérer l\'interprétation' : 'Générer l\'interprétation IA'}
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* ── Résultats IA ── */}
+      {/* ── Interprétation déjà enregistrée ── */}
       {interpretation && (
         <div className="space-y-4">
           {/* Points forts */}
@@ -284,16 +177,6 @@ export default function Step_ResultsIA({ form, update, participant, previous }: 
               rows={3}
               className="w-full border border-secondary/40 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-secondary resize-none"
             />
-            <div className="mt-2">
-              <BoutonReformulation
-                texte={interpretation.messageClient}
-                onReformule={nouveauTexte => update({
-                  interpretationIA: { ...interpretation, messageClient: nouveauTexte },
-                  messageClient: nouveauTexte,
-                })}
-                identite={identiteDe(participant)}
-              />
-            </div>
             <p className="text-xs text-gray-400 mt-1">Ce message sera visible dans l'espace client du bénéficiaire.</p>
           </div>
         </div>

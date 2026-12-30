@@ -7,13 +7,6 @@ import { IconHome, IconMap2, IconMenu2, IconPlus, IconUsers, type TablerIcon } f
 // onglets, mêmes URL : passer d'un écran mobile à un écran fusionné ne se
 // voit pas.
 
-// « Assistant » retiré de la barre (chantier « retrait de l'Assistant de la
-// navigation mobile ») : l'assistant sort du périmètre mobile, retrait
-// définitif prévu dans un chantier séparé. EcranAssistant et /assistant
-// restent en place (voir AppMobile.tsx) : accessible par lien direct
-// seulement — plus depuis cette barre ni depuis EcranPlus (jamais listé
-// là), voir ParticipantProfile.tsx pour l'autre point d'entrée mobile
-// (masqué sous 768px, pas retiré : encore utilisé par le desktop).
 const ONGLETS: { id: OngletMobile; Icone: TablerIcon; label: string; url: string; principal?: boolean }[] = [
   { id: 'accueil',       Icone: IconHome,   label: 'Accueil',   url: URLS_MOBILE.accueil },
   { id: 'beneficiaires', Icone: IconUsers,  label: 'Bénéfic.',  url: URLS_MOBILE.beneficiaires },

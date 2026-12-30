@@ -337,10 +337,8 @@ export interface Exercice {
   respiration?: string;
   varianteFacile?: string;
   varianteDifficile?: string;
-  /** Exclu du catalogue envoyé à la génération de programme par IA : le prompt a un plafond de
-   *  taille (api/_lib/guard.ts, verrouillé par genererProgrammeIA.test.ts) que l'ajout de la
-   *  bibliothèque Mouv'APA ferait dépasser. L'exercice reste dans la bibliothèque et les modèles. */
-  horsCatalogueIA?: boolean;
+  /** Exercice ajouté avec la bibliothèque Mouv'APA (absent du catalogue d'origine). */
+  ajoutMouvApa?: boolean;
 }
 
 export interface DossierExercice {

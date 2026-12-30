@@ -3,7 +3,7 @@ import { X, Search } from 'lucide-react';
 import type { Participant } from '../../types';
 import { filtrerParNom } from '../../lib/archivage';
 
-// « Pour qui ? » : actions rapides du tableau de bord (Nouveau bilan, Dicter une séance).
+// « Pour qui ? » : actions rapides du tableau de bord (Nouveau bilan, Compte rendu).
 // Les personnes vues aujourd'hui sont proposées en premier : c'est presque toujours elles.
 
 export function ChoixBeneficiaire({ titre, participants, suggeres, onChoisir, onFermer }: {

@@ -37,7 +37,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     fichier: data ? new TextDecoder().decode(await data.arrayBuffer()) : null, erreur: error?.message ?? null,
   }), { status: 201, headers: { "content-type": "application/json", "x-fonction": "moderne" } });
 });`);
-  // Fonction à l'ancien format (analyser-seance) : imports par URL.
+  // Fonction à l'ancien format : imports par URL.
   ecrire('functions/ancienne/index.ts', `import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2";
 serve(async (_req: Request) => new Response(createClient("u", "k").lire()));`);
@@ -121,9 +121,7 @@ test('les Edge Functions du dépôt se chargent et refusent un appel anonyme', {
   try {
     const url = `http://127.0.0.1:${reel.address().port}/functions/v1`;
     const post = (nom, entetes = {}) => fetch(`${url}/${nom}`, { method: 'POST', headers: { 'content-type': 'application/json', ...entetes }, body: '{}' });
-    assert.equal((await post('analyser-seance', { origin: 'https://app.exemple.fr' })).status, 401);
     assert.equal((await post('facturation-envoi', { origin: 'https://app.exemple.fr' })).status, 401);
-    assert.equal((await post('analyser-seance', { origin: 'https://ailleurs.exemple' })).status, 403);
     assert.equal((await post('facturation-pdf', { 'x-facturation-secret': 'faux' })).status, 401);
     assert.equal((await post('facture-lien', { origin: 'https://app.exemple.fr' })).status, 400);
     assert.equal((await post('facture-lien', { origin: 'https://ailleurs.exemple' })).status, 403);

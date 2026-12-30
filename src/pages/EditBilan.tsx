@@ -62,7 +62,7 @@ export default function EditBilan() {
             Modification du bilan du {new Date(bilan.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
           </p>
           <p className="text-xs text-amber-600 mt-0.5">
-            Les modifications seront sauvegardées directement en base. L'interprétation IA sera conservée.
+            Les modifications seront sauvegardées directement en base. L'interprétation sera conservée.
           </p>
         </div>
       </div>

@@ -24,7 +24,7 @@ import CoursCollectifsTab from '../components/participant/CoursCollectifsTab';
 import DocumentsTab from '../components/participant/DocumentsTab';
 import { useCoursCollectifs } from '../hooks/useCoursCollectifs';
 import { entreesCoursDuParticipant } from '../lib/coursCollectifs';
-import DicteePostSeance from '../components/DicteePostSeance';
+import CompteRenduPostSeance from '../components/CompteRenduPostSeance';
 import ModalEspacePatient from '../components/participant/ModalEspacePatient';
 import AppliquerModeleModal from '../components/programme/AppliquerModeleModal';
 import { exportDossierPraticien } from '../components/export/pdfALaDemande';
@@ -82,12 +82,12 @@ export default function ParticipantProfile() {
   const [confirmDelete, setConfirmDelete]   = useState(false);
   const [confirmArchivage, setConfirmArchivage] = useState(false);
   const [archivageEnCours, setArchivageEnCours] = useState(false);
-  // « Dicter une séance » depuis le tableau de bord (23/11/2026) : la fiche s'ouvre avec la dictée.
+  // « Compte rendu » depuis le tableau de bord (23/11/2026) : la fiche s'ouvre avec sa saisie.
   // L'état de navigation est vidé aussitôt, pour qu'un retour arrière ne la rouvre pas.
   const location = useLocation();
-  const [showDictee, setShowDictee]         = useState(() => (location.state as { ouvrir?: string } | null)?.ouvrir === 'dictee');
+  const [showCompteRendu, setShowCompteRendu]         = useState(() => (location.state as { ouvrir?: string } | null)?.ouvrir === 'compte-rendu');
   useEffect(() => {
-    if ((location.state as { ouvrir?: string } | null)?.ouvrir === 'dictee') navigate(location.pathname, { replace: true, state: null });
+    if ((location.state as { ouvrir?: string } | null)?.ouvrir === 'compte-rendu') navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
   const [exportingDossier, setExportingDossier] = useState(false);
   const [espacePatient, setEspacePatient] = useState<'partage' | 'code' | null>(null);
@@ -116,9 +116,7 @@ export default function ParticipantProfile() {
 
   const alerteRessentis = useMemo(() => ressentisPreoccupants(retours), [retours]);
 
-  const creationProgramme = useCreationProgrammeFiche(
-    participant, programmesV2, createProgramme,
-  );
+  const creationProgramme = useCreationProgrammeFiche(createProgramme);
   const { compteRendus, ajouterCompteRendu } = useCompteRenduSeance(participant?.id ?? '');
   // Avant le retour anticipé ci-dessous : un hook ne peut pas être appelé après un `return`.
   const entreesCours = useMemo(
@@ -281,7 +279,7 @@ export default function ParticipantProfile() {
     <CarteJournalFusion
       compteRendus={compteRendus}
       coursRealises={entreesCours.filter(e => e.cours.statut === 'realise')}
-      onDicter={() => setShowDictee(true)}
+      onCompteRendu={() => setShowCompteRendu(true)}
     />
   );
   const carteProgramme = (
@@ -292,11 +290,9 @@ export default function ParticipantProfile() {
       chargement={chargementProgrammesV2}
       erreurLecture={erreurProgrammes}
       onReessayer={() => void reloadProgrammesV2()}
-      isMobile={isMobile}
       // Téléphone : l'assistant s'ouvre ici, sans détour par la page (même parcours que « Utiliser un modèle »).
       onCreer={() => { if (isMobile) creationProgramme.wizard.openWizard(); else handleAction('programme'); }}
       onUtiliserModele={() => setShowModeleModal(true)}
-      onGenererIA={creationProgramme.ouvrirConfigIA}
     />
   );
   // Pose automatique dans l'agenda : bilans réguliers seulement. Remontée (key) après un
@@ -351,7 +347,7 @@ export default function ParticipantProfile() {
           brouillon={brouillon}
           prochaineSeance={prochaineSeance}
           onAction={handleAction}
-          onDicter={() => setShowDictee(true)}
+          onCompteRendu={() => setShowCompteRendu(true)}
           onOuvrirActions={() => setMenuOuvert(true)}
           onVoirBilans={() => {
             setVueMobile('bilans');
@@ -468,7 +464,7 @@ export default function ParticipantProfile() {
           chargementCours={chargementCours}
           ouvertureEspacePatient={ouvertureEspacePatient}
           onAction={handleAction}
-          onDicter={() => setShowDictee(true)}
+          onCompteRendu={() => setShowCompteRendu(true)}
           onExportDossier={() => { void handleExportDossier(); }}
           onEspacePatient={() => setEspacePatient('code')}
           onVoirEspacePatient={() => { void handleVoirEspacePatient(); }}
@@ -550,10 +546,10 @@ export default function ParticipantProfile() {
         />
       )}
 
-      {showDictee && (
-        <DicteePostSeance
+      {showCompteRendu && (
+        <CompteRenduPostSeance
           participant={participant}
-          onClose={() => setShowDictee(false)}
+          onClose={() => setShowCompteRendu(false)}
           onSave={async (data) => { await ajouterCompteRendu(data); }}
         />
       )}

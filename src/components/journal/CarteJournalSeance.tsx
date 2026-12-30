@@ -70,7 +70,7 @@ export default function CarteJournalSeance({ entry, expanded, onToggle }: Props)
             <span className="text-[11px] text-gray-400">{entry.data.dureeMinutes} min</span>
           )}
           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500 font-medium whitespace-nowrap">
-            {entry.type === 'dictee' ? '🎙️ Dictée' : '👥 Cours collectif'}
+            {entry.type === 'dictee' ? '📝 Compte rendu' : '👥 Cours collectif'}
           </span>
           {entry.type === 'cours' && (
             <span

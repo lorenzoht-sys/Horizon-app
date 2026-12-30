@@ -4,6 +4,7 @@
 // pdf-lib est chargé en lazy pour ne pas alourdir
 // le bundle initial.
 
+import type { PDFField } from 'pdf-lib';
 import { detecterFormat } from './extractTemplateText';
 
 export type ChampTypeFormulaire = 'text' | 'checkbox' | 'radio' | 'dropdown' | 'autre';
@@ -24,24 +25,26 @@ const MESSAGE_PDF_SANS_CHAMPS =
 const MESSAGE_DOCX_NON_SUPPORTE =
   'Les fichiers Word ne peuvent pas être remplis comme un formulaire. Pour utiliser cette fonctionnalité, demandez à la structure de vous fournir son template en PDF avec champs (formulaire interactif).';
 
-function typeChamp(nomClasse: string): ChampTypeFormulaire {
-  if (nomClasse === 'PDFCheckBox') return 'checkbox';
-  if (nomClasse === 'PDFRadioGroup') return 'radio';
-  if (nomClasse === 'PDFDropdown' || nomClasse === 'PDFOptionList') return 'dropdown';
-  if (nomClasse === 'PDFTextField') return 'text';
+// `instanceof` et jamais `constructor.name` : la compression du build renomme les classes. Jusqu'au 30/12/2026, tous les
+// champs étaient « autre » en production et le PDF ressortait vide, alors que tout marchait en développement.
+function typeChamp(champ: PDFField, lib: typeof import('pdf-lib')): ChampTypeFormulaire {
+  if (champ instanceof lib.PDFCheckBox) return 'checkbox';
+  if (champ instanceof lib.PDFRadioGroup) return 'radio';
+  if (champ instanceof lib.PDFDropdown || champ instanceof lib.PDFOptionList) return 'dropdown';
+  if (champ instanceof lib.PDFTextField) return 'text';
   return 'autre';
 }
 
 /** Détecte les champs AcroForm d'un PDF. Retourne null si aucun champ (PDF statique). */
 async function detecterChampsAcroForm(buffer: ArrayBuffer): Promise<ChampFormulaire[] | null> {
-  const { PDFDocument } = await import('pdf-lib');
+  const lib = await import('pdf-lib');
   try {
-    const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+    const pdfDoc = await lib.PDFDocument.load(buffer, { ignoreEncryption: true });
     const fields = pdfDoc.getForm().getFields();
     if (fields.length === 0) return null;
 
     return fields.map(f => {
-      const type = typeChamp(f.constructor.name);
+      const type = typeChamp(f, lib);
       const champ: ChampFormulaire = { nom: f.getName(), type };
       if (type === 'radio' || type === 'dropdown') {
         try {

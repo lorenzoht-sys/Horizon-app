@@ -10,8 +10,7 @@ import type {
 // réutilisés par leur identifiant (voir CORRESPONDANCES_EXISTANTS ci-dessous) ; le test
 // bibliothequeMouvApa.test.ts refuse tout nom en double, y compris approché.
 //
-// Tous sont `horsCatalogueIA` : la génération de programme par IA garde exactement son catalogue
-// d'avant (plafond de taille du prompt, voir genererProgrammeIA.test.ts).
+// Tous sont `ajoutMouvApa`, ce qui les distingue du catalogue d'origine.
 //
 // Les paramètres (séries, répétitions, durées) sont des valeurs de DÉPART, toujours modifiables par
 // l'enseignant ; ils ne remplacent pas son jugement clinique.
@@ -103,7 +102,7 @@ function construire(d: Definition): Exercice {
     respiration: d.respiration,
     varianteFacile: d.facile,
     varianteDifficile: d.difficile,
-    horsCatalogueIA: true,
+    ajoutMouvApa: true,
   };
 }
 
@@ -857,7 +856,7 @@ export const CORRESPONDANCES_EXISTANTS: Record<string, string> = {
 };
 
 // Familles, matériel et position RÉELLE des exercices historiques utilisés par la bibliothèque.
-// Les familles et le matériel sont de nouveaux champs (sans effet sur l'IA, l'espace patient ou les
+// Les familles et le matériel sont de nouveaux champs (sans effet sur l'espace patient ou les
 // PDF). La position n'écrase JAMAIS `positionRequise` : elle ne sert qu'aux filtres et aux règles des
 // modèles (ex. `ot-lever-chaise` est noté « assis » mais fait se lever : il ne doit pas entrer dans
 // un modèle « 100 % assis »).

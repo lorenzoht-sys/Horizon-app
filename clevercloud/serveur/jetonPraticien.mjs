@@ -1,13 +1,13 @@
 // Vérification du jeton d'un praticien sur la cible Clever Cloud (2026-11-12,
 // lot « connexion des praticiens » de la migration HDS).
 //
-// Aujourd'hui, six points du serveur (api/claude.ts, api/_lib/adminAuth.ts,
-// api/_lib/patientSession.ts, api/seances/supprimer-planifiees.ts et deux
-// Edge Functions) vérifient le jeton en appelant `supabase.auth.getUser(jeton)`,
+// Aujourd'hui, quatre points du serveur (api/_lib/adminAuth.ts,
+// api/_lib/patientSession.ts, api/seances/supprimer-planifiees.ts et une
+// Edge Function) vérifient le jeton en appelant `supabase.auth.getUser(jeton)`,
 // c'est-à-dire le service Supabase Auth. Sur la cible, ce service n'existe
 // plus. Ce module fournit le même contrat (`getUser` renvoie `{ data: { user:
 // { id, email } }, error }`) en vérifiant la signature du jeton localement.
-// clientCompat.mjs le branche sur `client.auth` : les six points gardent leur
+// clientCompat.mjs le branche sur `client.auth` : les quatre points gardent leur
 // code. Ils ne lisent que `user.id` et `user.email` (relevé du 2026-11-12).
 //
 // Indépendant du fournisseur d'identité retenu (la décision n'est pas prise) :

@@ -5,7 +5,7 @@ import type { Participant } from '../../types';
 
 // ── CarteDisponibilites ───────────────────────────────────────────────────────
 
-export const JOURS_DISPO_LIST = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'] as const;
+const JOURS_DISPO_LIST = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'] as const;
 
 const HEURES_DISPO = (() => {
   const h: string[] = [];

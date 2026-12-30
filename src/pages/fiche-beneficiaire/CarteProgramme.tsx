@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Download, Dumbbell, LayoutTemplate, Bot, ChevronDown } from 'lucide-react';
+import { Download, Dumbbell, LayoutTemplate, ChevronDown } from 'lucide-react';
 import type { Participant, ProgrammeV2 } from '../../types';
 import { chargerSettingsPraticien } from '../../lib/settingsPraticien';
 import { loadExercicesPraticien } from '../../lib/bibliothequeExercices';
@@ -98,7 +98,7 @@ function ProgrammeEnCours({ programme, participant, nbFaites, apercu }: {
  * qui dit ce qu'une suppression efface.
  */
 export function CarteProgramme({
-  participant, programmes, seancesAutonomesStats, chargement, erreurLecture, onReessayer, isMobile, onCreer, onUtiliserModele, onGenererIA,
+  participant, programmes, seancesAutonomesStats, chargement, erreurLecture, onReessayer, onCreer, onUtiliserModele,
 }: {
   participant: Participant;
   programmes: ProgrammeV2[];
@@ -107,10 +107,8 @@ export function CarteProgramme({
   /** Lecture ratée : on le dit, au lieu d'annoncer « aucun programme » et de proposer d'en créer un. */
   erreurLecture: boolean;
   onReessayer: () => void;
-  isMobile: boolean;
   onCreer: () => void;
   onUtiliserModele: () => void;
-  onGenererIA: () => void;
 }) {
   const navigate = useNavigate();
   const enCours = programmesEnCours(programmes);
@@ -159,8 +157,6 @@ export function CarteProgramme({
           <Dumbbell size={13} /> Créer un programme
         </button>
         <button onClick={onUtiliserModele} className={secondaire}><LayoutTemplate size={13} /> Utiliser un modèle</button>
-        {/* Téléphone seulement : sur ordinateur, l'IA est dans l'en-tête de la page Programme. */}
-        {isMobile && <button onClick={onGenererIA} className={secondaire}><Bot size={13} /> Générer avec l'IA</button>}
       </div>
     </div>
   );
