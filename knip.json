@@ -22,8 +22,7 @@
   ],
   "ignoreDependencies": [
     "buffer",
-    "pako",
-    "sherpa-onnx-node"
+    "pako"
   ],
   "ignoreBinaries": [
     "tsx"

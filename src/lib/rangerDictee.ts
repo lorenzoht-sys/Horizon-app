@@ -7,7 +7,7 @@
 import type { HumeurPatient, ProgressionSeance } from '../types/seance';
 import { parleDeDouleur } from './douleurSignalee';
 
-export interface ExerciceDicte {
+interface ExerciceDicte {
   nom: string;
   series: number | null;
   repetitions: number | null;
@@ -16,7 +16,7 @@ export interface ExerciceDicte {
   commentaire: string;
 }
 
-export interface DicteeRangee {
+interface DicteeRangee {
   dureeMinutes: number | null;
   exercices: ExerciceDicte[];
   observations: string;
