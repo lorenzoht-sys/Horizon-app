@@ -11,6 +11,7 @@ import {
   dateCivileValide, texteDansLaBorne, MESSAGE_TEXTE_TROP_LONG,
   EXERCICES_PAR_SEANCE_MAX, DUREE_SEANCE_MAX_MINUTES, PASSAGES_MAX, raisonExercice, raisonSeance,
 } from '../_lib/saisiePatient.js';
+import { resumeErreur } from '../_lib/journal.js';
 
 // Typée `unknown[]` parce qu'on y cherche une valeur du corps non encore validée.
 const STATUTS_VALIDES: readonly unknown[] = ['terminee', 'partielle', 'en_cours', 'non_realisee'];
@@ -73,7 +74,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     supabase = getServiceClient();
   } catch (err) {
     // Le détail (noms des variables manquantes) reste dans les journaux serveur.
-    console.error(`[seance] client service indisponible : ${String(err)}`);
+    console.error(`[seance] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 
@@ -99,7 +100,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     .maybeSingle();
 
   if (programmeErr || !programme) {
-    console.error('[seance] programmeId refusé:', programmeId, 'participant:', participantId, programmeErr);
+    console.error('[seance] programmeId refusé:', programmeId, 'participant:', participantId, resumeErreur(programmeErr));
     await logAuditEvent(supabase, 'patient_seance_submit', participantId, getClientIp(req), false);
     return res.status(404).json({ error: 'Programme introuvable' });
   }
@@ -113,7 +114,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     .maybeSingle();
 
   if (programmeSeanceErr || !programmeSeance) {
-    console.error('[seance] seanceId refusé:', seanceId, 'programme:', programmeId, programmeSeanceErr);
+    console.error('[seance] seanceId refusé:', seanceId, 'programme:', programmeId, resumeErreur(programmeSeanceErr));
     await logAuditEvent(supabase, 'patient_seance_submit', participantId, getClientIp(req), false);
     return res.status(404).json({ error: 'Séance introuvable' });
   }
@@ -136,7 +137,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       .in('id', idsRecus);
 
     if (exercicesErr || !tousExercicesAutorises(idsRecus, (exercicesAutorises ?? []).map((e: { id: string }) => e.id))) {
-      console.error('[seance] exercices refusés pour la séance:', seanceId, exercicesErr);
+      console.error('[seance] exercices refusés pour la séance:', seanceId, resumeErreur(exercicesErr));
       await logAuditEvent(supabase, 'patient_seance_submit', participantId, getClientIp(req), false);
       return res.status(404).json({ error: 'Exercice introuvable' });
     }
@@ -153,7 +154,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       .eq('date_seance', dateSeance)
       .eq('passage', passage)
       .eq('statut', 'non_realisee');
-    if (retraitErr) console.error('[seance] note « non faite » non retirée:', retraitErr.message);
+    if (retraitErr) console.error('[seance] note « non faite » non retirée:', resumeErreur(retraitErr));
   }
 
   const resultat = await enregistrerSeanceFaite(supabase, {

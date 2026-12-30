@@ -12,6 +12,7 @@ import { getServiceClient, lireJetonPatient, MESSAGE_CONSULTATION_SEULE, type Je
 import { withSentry } from '../_lib/sentry.js';
 import { endpointPushAutorise } from '../_lib/pushEndpoint.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
+import { resumeErreur } from '../_lib/journal.js';
 
 export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
   if (req.method !== 'POST' && req.method !== 'DELETE') {
@@ -36,7 +37,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     supabase = getServiceClient();
   } catch (err) {
     // Le détail (noms des variables manquantes) reste dans les journaux serveur.
-    console.error(`[patient/push-subscribe] client service indisponible : ${String(err)}`);
+    console.error(`[patient/push-subscribe] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 

@@ -35,6 +35,7 @@ import { dateParisCivile } from '../_lib/rappels.js';
 import { envoyerAlertePraticien } from '../_lib/notifications.js';
 import { urlPdfFacturePatient } from '../_lib/facturesPatient.js';
 import { dateCivileValide, texteDansLaBorne, MESSAGE_TEXTE_TROP_LONG } from '../_lib/saisiePatient.js';
+import { resumeErreur } from '../_lib/journal.js';
 
 const TYPES_VALIDES = ['test-etalon', 'exercice-libre', 'cours-presence', 'seance-absence', 'facture-pdf'] as const;
 type TypeActivite = (typeof TYPES_VALIDES)[number];
@@ -88,7 +89,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     supabase = getServiceClient();
   } catch (err) {
     // Le détail (noms des variables manquantes) reste dans les journaux serveur.
-    console.error(`[activite] client service indisponible : ${String(err)}`);
+    console.error(`[activite] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 
@@ -180,7 +181,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       .eq('participant_id', participantId)
       .maybeSingle();
     if (lecErr) {
-      console.error('[activite/cours-presence] lecture impossible:', lecErr.code, lecErr.message);
+      console.error('[activite/cours-presence] lecture impossible:', resumeErreur(lecErr));
       await logAuditEvent(supabase, 'patient_cours_presence_submit', participantId, ip, false, { coursId, motif: 'lecture' });
       return res.status(500).json({ error: 'Erreur serveur' });
     }
@@ -209,7 +210,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       .eq('id', ligne.id)
       .eq('participant_id', participantId);
     if (majErr) {
-      console.error('[activite/cours-presence] écriture impossible:', majErr.code, majErr.message);
+      console.error('[activite/cours-presence] écriture impossible:', resumeErreur(majErr));
       await logAuditEvent(supabase, 'patient_cours_presence_submit', participantId, ip, false, { coursId, motif: 'ecriture' });
       return res.status(500).json({ error: 'Erreur enregistrement' });
     }
@@ -261,7 +262,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       .order('heure_debut', { ascending: true })
       .limit(20);
     if (lecErr) {
-      console.error('[activite/seance-absence] lecture impossible:', lecErr.code, lecErr.message);
+      console.error('[activite/seance-absence] lecture impossible:', resumeErreur(lecErr));
       await logAuditEvent(supabase, 'patient_seance_absence_submit', participantId, ip, false, { motif: 'lecture' });
       return res.status(500).json({ error: 'Erreur serveur' });
     }
@@ -292,7 +293,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       .eq('id', seance.id)
       .eq('participant_id', participantId);
     if (majErr) {
-      console.error('[activite/seance-absence] écriture impossible:', majErr.code, majErr.message);
+      console.error('[activite/seance-absence] écriture impossible:', resumeErreur(majErr));
       await logAuditEvent(supabase, 'patient_seance_absence_submit', participantId, ip, false, { seanceId: seance.id, motif: 'ecriture' });
       return res.status(500).json({ error: 'Erreur enregistrement' });
     }
@@ -312,7 +313,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
           tag: `absence-${seance.id}`,
         });
       } catch (err) {
-        console.error('[activite/seance-absence] envoi alerte praticien échoué (non bloquant):', err);
+        console.error('[activite/seance-absence] envoi alerte praticien échoué (non bloquant):', resumeErreur(err));
       }
     }
 

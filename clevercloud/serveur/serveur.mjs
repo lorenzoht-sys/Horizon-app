@@ -19,7 +19,8 @@ import { adapter, CorpsTropGros, normaliserIp } from './compatVercel.mjs';
 import { demarrerCronInterne } from './cron.mjs';
 import { demarrerRepriseFactures } from './repriseFactures.mjs';
 import { installerCrochets, chargerFonctions, executerFonction } from './compatDeno.mjs';
-import { relayerVersPostgrest, servirFacture } from './relais.mjs';
+import { relayerVersPostgrest, servirFacture, servirLienSigne } from './relais.mjs';
+import { PREFIXE_LIEN } from './chiffrementFichiers.mjs';
 import { configurationS3, creerStockageS3 } from './stockageS3.mjs';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -124,7 +125,8 @@ export function creerServeur({
   dossierFonctions = process.env.DOSSIER_FONCTIONS ?? path.join(RACINE, 'supabase', 'functions'),
   postgrest = process.env.POSTGREST_URL,
   delaiPostgrest,
-  stockage = (c => (c ? creerStockageS3(c) : null))(configurationS3()),
+  confStockage = configurationS3(),
+  stockage = confStockage ? creerStockageS3(confStockage) : null,
   regles = chargerEnTetes(),
 } = {}) {
   const routes = listerRoutes(dossierApi);
@@ -172,6 +174,10 @@ export function creerServeur({
       }
       if (postgrest && stockage && chemin.startsWith('/storage/v1/object/factures/')) {
         return await servirFacture(req, res, url, { base: postgrest, stockage });
+      }
+
+      if (stockage && confStockage && chemin.startsWith(PREFIXE_LIEN)) {
+        return await servirLienSigne(req, res, url, { stockage, cles: confStockage.cles });
       }
 
       if (chemin.startsWith('/functions/v1/')) {

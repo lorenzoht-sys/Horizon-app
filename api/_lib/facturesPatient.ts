@@ -12,6 +12,7 @@
 // la liste du bénéficiaire. Une facture inconnue, d'un autre bénéficiaire ou masquée : même 404.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { resumeErreur } from './journal.js';
 
 export const DUREE_URL_PDF_SECONDES = 60;
 const BUCKET = 'factures';
@@ -66,7 +67,7 @@ export async function lireFacturesPatient(supabase: SupabaseClient, participantI
   try {
     return (await documentsDuBeneficiaire(supabase, participantId)).map(exposerFacture);
   } catch (e) {
-    console.error('[facturesPatient] lecture impossible :', e instanceof Error ? e.message : e);
+    console.error('[facturesPatient] lecture impossible :', resumeErreur(e));
     return [];
   }
 }
@@ -87,7 +88,7 @@ export async function urlPdfFacturePatient(supabase: SupabaseClient, participant
   try {
     liste = await documentsDuBeneficiaire(supabase, participantId);
   } catch (e) {
-    console.error('[facturesPatient] lecture impossible :', e instanceof Error ? e.message : e);
+    console.error('[facturesPatient] lecture impossible :', resumeErreur(e));
     return { ok: false, statut: 500, erreur: 'Erreur serveur', motif: 'lecture' };
   }
   const f = liste.find(l => l.id === factureId);
@@ -97,7 +98,7 @@ export async function urlPdfFacturePatient(supabase: SupabaseClient, participant
     download: `${f.type === 'avoir' ? 'Avoir' : 'Facture'}-${f.numero}.pdf`,
   });
   if (error || !data?.signedUrl) {
-    console.error('[facturesPatient] URL signée impossible :', f.numero, error?.message ?? '');
+    console.error('[facturesPatient] URL signée impossible :', f.numero, resumeErreur(error));
     return { ok: false, statut: 500, erreur: 'Erreur serveur', motif: 'url' };
   }
   return { ok: true, url: data.signedUrl, numero: f.numero };
