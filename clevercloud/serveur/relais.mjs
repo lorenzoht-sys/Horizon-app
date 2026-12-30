@@ -7,10 +7,12 @@
 // chemins, pour que le front n'ait qu'une adresse à connaître et ne change pas :
 //   /rest/v1/*                      → POSTGREST_URL/* (préfixe retiré)
 //   /storage/v1/object/factures/*   → lecture dans Cellar, après contrôle RLS
-// Actif seulement si POSTGREST_URL est défini.
+// Actif seulement si POSTGREST_URL est défini. S'y ajoute, avec Cellar :
+//   /storage/v1/signe/*             → lien signé à durée limitée (bénéficiaire, payeur), déchiffré ici
 
 import http from 'node:http';
 import https from 'node:https';
+import { verifierLien } from './chiffrementFichiers.mjs';
 
 // En-têtes propres à une connexion : jamais recopiés d'un côté à l'autre.
 const SAUT = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'host']);
@@ -101,4 +103,30 @@ export async function servirFacture(req, res, url, { base, stockage, requeter = 
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Cache-Control', 'no-store');
   res.end(Buffer.from(await data.arrayBuffer()));
+}
+
+/**
+ * Fichier désigné par un lien signé (createSignedUrl). Le droit a été vérifié par la route qui a créé le lien ; ici on
+ * ne contrôle que la signature et la date. Lien faux, expiré ou fichier absent : même réponse.
+ */
+export async function servirLienSigne(req, res, url, { stockage, cles }) {
+  res.setHeader('Cache-Control', 'no-store');
+  // L'adresse vaut un droit d'accès : elle ne part pas vers un autre site.
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  const lecture = req.method === 'GET' || req.method === 'HEAD';
+  const lien = lecture ? verifierLien(url, cles) : null;
+  const [bucket, ...reste] = lien?.fichier.split('/') ?? [];
+  const { data } = lien ? await stockage.from(bucket).download(reste.join('/')) : { data: null };
+  if (!data) {
+    res.statusCode = lecture ? 404 : 405;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    return res.end(lecture ? 'Lien expiré ou fichier introuvable. Rouvrez le document depuis Horizon.' : undefined);
+  }
+  const octets = Buffer.from(await data.arrayBuffer());
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Length', octets.length);
+  // Nom hors ASCII ou avec guillemets : la forme étendue (RFC 5987) seule le porte fidèlement.
+  res.setHeader('Content-Disposition', `attachment; filename="${lien.nom.replace(/[^\w.-]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(lien.nom).replace(/['()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`);
+  res.end(req.method === 'HEAD' ? undefined : octets);
 }

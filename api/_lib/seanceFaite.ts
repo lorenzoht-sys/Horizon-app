@@ -4,6 +4,7 @@
 // exercices, et le nouvel essai était refusé (« déjà validée ») : le praticien lisait un taux de réalisation faux, le
 // bénéficiaire un refus qu'il ne pouvait pas résoudre. Même impasse quand seule la réponse se perdait en route.
 import type { getServiceClient } from './patientAuth.js';
+import { resumeErreur } from './journal.js';
 
 type Client = ReturnType<typeof getServiceClient>;
 
@@ -35,7 +36,7 @@ export async function enregistrerSeanceFaite(supabase: Client, ligne: LigneSeanc
   // Un essai précédent du même envoi, complet ou non : celui-ci le remplace, avec les réponses corrigées entre-temps.
   if (ligne.id) {
     const { error } = await retirer(supabase, ligne.id, ligne.participant_id);
-    if (error) { console.error('[seance] essai précédent non retiré:', error.message); return { ok: false, motif: 'erreur' }; }
+    if (error) { console.error('[seance] essai précédent non retiré:', resumeErreur(error)); return { ok: false, motif: 'erreur' }; }
   }
   const { data: seance, error } = await supabase.from('seances_patient').insert(ligne).select('id').single();
   if (error || !seance) return { ok: false, motif: error?.code === '23505' ? 'deja_validee' : 'erreur' };
@@ -44,8 +45,8 @@ export async function enregistrerSeanceFaite(supabase: Client, ligne: LigneSeanc
   // Un seul ordre d'écriture : tous les exercices, ou aucun.
   const { error: exErr } = await supabase.from('exercices_realises').insert(exercices.map(e => ({ ...e, seance_patient_id: seance.id })));
   if (!exErr) return { ok: true, id: seance.id };
-  console.error('[seance] exercices non enregistrés, séance retirée:', exErr.message);
+  console.error('[seance] exercices non enregistrés, séance retirée:', resumeErreur(exErr));
   const { error: retraitErr } = await retirer(supabase, seance.id, ligne.participant_id);
-  if (retraitErr) console.error('[seance] séance sans exercices non retirée:', seance.id, retraitErr.message);
+  if (retraitErr) console.error('[seance] séance sans exercices non retirée:', seance.id, resumeErreur(retraitErr));
   return { ok: false, motif: 'erreur' };
 }

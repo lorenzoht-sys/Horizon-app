@@ -15,6 +15,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
 import { endpointPushAutorise } from './pushEndpoint.js';
+import { resumeErreur } from './journal.js';
 
 export interface MessageRappel {
   titre: string;
@@ -66,7 +67,7 @@ function configurerVapid(): boolean {
   try {
     webpush.setVapidDetails(contact, publicKey, privateKey);
   } catch (err) {
-    console.error('[rappels] Configuration VAPID invalide, notifications push désactivées :', err);
+    console.error('[rappels] Configuration VAPID invalide, notifications push désactivées :', resumeErreur(err));
     return false;
   }
   vapidConfigure = true;

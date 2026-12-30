@@ -12,6 +12,7 @@ import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import { COLONNES_SEANCE_PORTAIL } from '../_lib/colonnesSeancesExposees.js';
 import { COLONNES_BILAN_PROFIL, bilanPourPortail, type BilanBrut } from '../../src/lib/profilPortail.js';
+import { resumeErreur } from '../_lib/journal.js';
 
 export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
   if (req.method !== 'GET') {
@@ -26,7 +27,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     supabase = getServiceClient();
   } catch (err) {
     // Le détail (noms des variables manquantes) reste dans les journaux serveur.
-    console.error(`[structure/data] client service indisponible : ${String(err)}`);
+    console.error(`[structure/data] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 

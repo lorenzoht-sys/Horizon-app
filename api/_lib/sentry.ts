@@ -6,6 +6,7 @@
 // ni comportement modifié.
 
 import * as Sentry from '@sentry/node';
+import { resumeErreur } from './journal.js';
 
 let initialized = false;
 
@@ -92,7 +93,7 @@ export async function captureMessage(
     });
     await Sentry.flush(2000);
   } catch (err) {
-    console.error('[sentry] captureMessage a échoué:', err);
+    console.error('[sentry] captureMessage a échoué:', resumeErreur(err));
   }
 }
 

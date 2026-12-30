@@ -102,7 +102,8 @@ Le front, les routes `api/` et les Edge Functions gardent leur code. Le serveur 
 | `/functions/v1/<nom>` | les Edge Functions du dépôt (4 au 14/12/2026), lues en TypeScript par Node (>= 22.18) | `compatDeno.mjs`, `crochetsModules.mjs` | toujours |
 | `/rest/v1/*` | relais vers PostgREST, préfixe retiré | `relais.mjs` | `POSTGREST_URL` |
 | `/storage/v1/object/factures/*` | téléchargement d'une facture par le praticien, après contrôle par la RLS de `factures` | `relais.mjs` | `POSTGREST_URL` et Cellar |
-| `client.storage` côté serveur | écriture, lecture et URL présignée dans Cellar (S3, signature V4) | `stockageS3.mjs`, `clientCompat.mjs` | `CELLAR_ADDON_HOST`, `CELLAR_ADDON_KEY_ID`, `CELLAR_ADDON_KEY_SECRET` |
+| `client.storage` côté serveur | écriture, lecture (S3, signature V4) et lien de téléchargement ; fichiers chiffrés avant le dépôt | `stockageS3.mjs`, `chiffrementFichiers.mjs`, `clientCompat.mjs` | `CELLAR_ADDON_HOST`, `CELLAR_ADDON_KEY_ID`, `CELLAR_ADDON_KEY_SECRET`, `STOCKAGE_CLES` |
+| `/storage/v1/signe/*` | téléchargement par lien signé à durée limitée (bénéficiaire, payeur), déchiffré au passage | `relais.mjs`, `chiffrementFichiers.mjs` | Cellar et `STOCKAGE_CLES` |
 
 `SUPABASE_URL` (lu par les routes et les fonctions) vaut alors l'adresse de l'application elle-même, puisqu'elle sert `/rest/v1`.
 
@@ -145,7 +146,7 @@ Recette, en plus des e2e : vérifier que les Edge Functions (`facturation-envoi`
 | ORGA_HDS (parhds) | application `horizon-app` (Docker, `Dockerfile.app`) | front + API, port 8080 |
 | ORGA_HDS | application `horizon-postgrest` (Docker, `postgrest/Dockerfile`) | pool borné à 10. Peut aussi tourner dans l'image de `horizon-app` (voir `BETTER-AUTH.md`, « PostgREST ») |
 | ORGA_HDS | add-on PostgreSQL 17 | **chiffrement au repos à cocher à la création** ; rôles `anon`, `authenticated`, `service_role` à demander au support |
-| ORGA_HDS | add-on Cellar | bucket `factures`, privé, URL présignées |
+| ORGA_HDS | add-on Cellar | bucket `factures`, privé, fichiers chiffrés par l'application (`STOCKAGE_CLES`) |
 | ORGA_STANDARD | add-on Keycloak | **seulement si Keycloak est retenu** ; praticiens uniquement ; patients et structures gardent leurs jetons. Avec Better Auth, les comptes vivent dans l'add-on PostgreSQL et cette organisation disparaît |
 
 Pas de Redis : Horizon n'a pas de file de travaux.
@@ -163,6 +164,7 @@ Pas de Redis : Horizon n'a pas de file de travaux.
 | Supabase Auth, côté front (connexion des praticiens) | `VITE_AUTH_FOURNISSEUR=keycloak`, `VITE_KEYCLOAK_URL` (sans `/realms`), `VITE_KEYCLOAK_REALM`, `VITE_KEYCLOAK_CLIENT_ID` : arguments de build de l'image. Absente ou toute autre valeur que `keycloak` : Supabase Auth |
 | Supabase Auth, côté serveur (`auth.getUser`) | `AUTH_JWKS_URL` avec `AUTH_ISSUER` et `AUTH_AUDIENCE` (obligatoires), ou `AUTH_JWT_SECRET` : voir « Clés des jetons » |
 | trigger `pg_net` + secrets Vault (`facturation_pdf_url`, `facturation_webhook_secret`) | `REPRISE_FACTURES_PDF=1` (instance 0), avec `POSTGREST_URL`, `SUPABASE_SERVICE_ROLE_KEY` et `FACTURATION_WEBHOOK_SECRET` ; `sql/03_facture_pdf_sans_pg_net.sql` joué sur la base |
+| — | `STOCKAGE_CLES` : clé de chiffrement des factures (`openssl rand -base64 32`), **obligatoire avec Cellar**, sinon le serveur ne démarre pas. Le contrat HDS confie ce chiffrement et ses clés au client. **En garder une copie hors de Clever Cloud** : perdue, les factures déposées sont illisibles. Pour en changer : `nouvelle,ancienne` |
 | — | `PORT` / `CC_DOCKER_EXPOSED_HTTP_PORT` (8080), `CC_DOCKERFILE` |
 
 ## Procédure (staging d'abord, toujours avec des données fictives)

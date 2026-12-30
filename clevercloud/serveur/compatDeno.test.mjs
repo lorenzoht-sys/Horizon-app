@@ -7,8 +7,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import { chiffrer } from './chiffrementFichiers.mjs';
 import { creerServeur } from './serveur.mjs';
 
+const CLE = Buffer.alloc(32, 5);
 let base, serveur, fauxS3, objets;
 
 before(async () => {
@@ -49,8 +51,8 @@ export default async (req, res) => {
   res.status(200).json(data);
 };`);
 
-  // Faux Cellar : le stockage des fonctions doit y aller, pas chez Supabase.
-  objets = new Map([['/factures/Camille', Buffer.from('PDF fictif')]]);
+  // Faux Cellar, qui ne garde que des fichiers chiffrés : le stockage des fonctions doit y aller, pas chez Supabase.
+  objets = new Map([['/factures/Camille', chiffrer(Buffer.from('PDF fictif'), 'factures/Camille', [CLE])]]);
   fauxS3 = http.createServer((req, res) => {
     const o = objets.get(req.url);
     res.statusCode = o && /^AWS4-HMAC-SHA256 /.test(req.headers.authorization ?? '') ? 200 : 404;
@@ -61,6 +63,8 @@ export default async (req, res) => {
   process.env.CELLAR_ADDON_KEY_ID = 'cle';
   process.env.CELLAR_ADDON_KEY_SECRET = 'secret';
   process.env.STOCKAGE_S3_SCHEMA = 'http';
+  process.env.STOCKAGE_CLES = CLE.toString('base64');
+  process.env.SUPABASE_URL = 'https://app.exemple.fr';
   process.env.CLE_TEST = 'cle-de-service';
 
   serveur = creerServeur({
@@ -84,10 +88,9 @@ test('fonction Deno.serve : TypeScript, variables, corps, en-têtes, stockage S3
   });
 });
 
-test('route api/ : l\'URL signée pointe vers le stockage S3', async () => {
+test('route api/ : l\'URL signée vise l\'application, qui déchiffre', async () => {
   const { signedUrl } = await (await fetch(`${base}/api/facture`)).json();
-  assert.ok(signedUrl.startsWith(`http://${process.env.CELLAR_ADDON_HOST}/factures/p1/F-1.pdf?response-content-disposition=`));
-  assert.match(signedUrl, /X-Amz-Expires=60&/);
+  assert.match(signedUrl, /^https:\/\/app\.exemple\.fr\/storage\/v1\/signe\/factures\/p1\/F-1\.pdf\?fin=\d+&nom=[^&]+&s=/);
 });
 
 test('pré-requête CORS transmise à la fonction', async () => {

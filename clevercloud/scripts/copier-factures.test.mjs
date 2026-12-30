@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { copierFactures, listerChemins } from './copier-factures.mjs';
 import { creerStockageS3 } from '../serveur/stockageS3.mjs';
+import { chiffrer, dechiffrer } from '../serveur/chiffrementFichiers.mjs';
+
+const CLES = [Buffer.alloc(32, 9)];
 
 const pdf = texte => Buffer.from(`%PDF-${texte}`);
 
@@ -45,7 +48,7 @@ async function fauxS3({ alterer } = {}) {
     if (!o) { res.statusCode = 404; return res.end(); }
     res.end(req.method === 'HEAD' ? undefined : o);
   });
-  const arrivee = creerStockageS3({ hote, region: 'us-east-1', cleId: 'c', secret: 's', schema: 'http' }).from('factures');
+  const arrivee = creerStockageS3({ hote, region: 'us-east-1', cleId: 'c', secret: 's', schema: 'http', cles: CLES }).from('factures');
   return { serveur, objets, arrivee };
 }
 
@@ -69,7 +72,8 @@ test('copie, puis rejeu sans effet : les fichiers identiques sont comptés « d�
     const premier = await copierFactures({ source: s.source, arrivee: a.arrivee, executer: true });
     assert.equal(premier.copies, 2);
     assert.equal(premier.complet, true);
-    assert.deepEqual(a.objets.get('/factures/p2/F-1.pdf'), pdf('autre praticien'));
+    assert.equal(a.objets.get('/factures/p2/F-1.pdf').includes('autre praticien'), false, 'déposé chiffré');
+    assert.deepEqual(dechiffrer(a.objets.get('/factures/p2/F-1.pdf'), 'factures/p2/F-1.pdf', CLES), pdf('autre praticien'));
 
     const second = await copierFactures({ source: s.source, arrivee: a.arrivee, executer: true });
     assert.deepEqual({ copies: second.copies, dejaCopies: second.dejaCopies, complet: second.complet }, { copies: 0, dejaCopies: 2, complet: true });
@@ -80,7 +84,8 @@ test('anomalies : PDF absent de la source, contenu différent à l\'arrivée (ja
   const fichiers = new Map([['p1/F-1.pdf', pdf('un')], ['p1/F-3.pdf', pdf('trois')], ['p1/F-4.pdf', pdf('quatre')]]);
   const s = await fausseSource(['p1/F-1.pdf', 'p1/F-2.pdf', 'p1/F-3.pdf', 'p1/F-4.pdf'], fichiers);
   const a = await fauxS3({ alterer: url => url.endsWith('F-4.pdf') });
-  a.objets.set('/factures/p1/F-3.pdf', pdf('autre contenu'));
+  const dejaLa = chiffrer(pdf('autre contenu'), 'factures/p1/F-3.pdf', CLES);
+  a.objets.set('/factures/p1/F-3.pdf', dejaLa);
   try {
     const bilan = await copierFactures({ source: s.source, arrivee: a.arrivee, executer: true });
     assert.equal(bilan.copies, 1);
@@ -89,7 +94,7 @@ test('anomalies : PDF absent de la source, contenu différent à l\'arrivée (ja
     assert.match(bilan.anomalies[0].motif, /absent du stockage source/);
     assert.match(bilan.anomalies[1].motif, /non écrasé/);
     assert.match(bilan.anomalies[2].motif, /empreinte différente/);
-    assert.deepEqual(a.objets.get('/factures/p1/F-3.pdf'), pdf('autre contenu'));
+    assert.equal(a.objets.get('/factures/p1/F-3.pdf'), dejaLa);
   } finally { s.serveur.close(); a.serveur.close(); }
 });
 

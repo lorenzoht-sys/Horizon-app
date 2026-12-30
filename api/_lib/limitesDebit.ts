@@ -13,6 +13,7 @@
 // repère les tables à ce motif.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { resumeErreur } from './journal.js';
 
 export const PORTEES_LIMITES_DEBIT = ['connexion_patient', 'assistant', 'activite_patient'] as const;
 export type PorteeLimiteDebit = (typeof PORTEES_LIMITES_DEBIT)[number];
@@ -72,7 +73,7 @@ export async function consommerLimiteDebit(
     p_fenetre_minutes: seuil.fenetreMinutes,
   });
   if (error) {
-    console.error(`[limitesDebit] ${cle.portee} : comptage impossible :`, error.code, error.message);
+    console.error(`[limitesDebit] ${cle.portee} : comptage impossible :`, resumeErreur(error));
     return 'erreur';
   }
   if (data === true) return 'accepte';

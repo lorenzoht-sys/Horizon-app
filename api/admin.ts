@@ -14,6 +14,7 @@
 import { getServiceClient, getClientIp, logAuditEvent } from './_lib/patientAuth.js';
 import { exigerAdmin } from './_lib/adminAuth.js';
 import { withSentry } from './_lib/sentry.js';
+import { resumeErreur } from './_lib/journal.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -61,7 +62,7 @@ async function handleAdmin(req: any, res: any) {
     supabase = getServiceClient();
   } catch (err) {
     // Le détail (noms des variables manquantes) reste dans les journaux serveur.
-    console.error(`[admin] client service indisponible : ${String(err)}`);
+    console.error(`[admin] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 
@@ -144,7 +145,7 @@ async function handleAdminComptes(res: any, supabase: any, auth: any, ip: string
   const PAR_PAGE = 1000;
   const { data: usersData, error: usersErr } = await supabase.auth.admin.listUsers({ perPage: PAR_PAGE });
   if (usersErr) {
-    console.error('[admin.comptes] listUsers:', usersErr.message);
+    console.error('[admin.comptes] listUsers:', resumeErreur(usersErr));
     return res.status(500).json({ error: 'Erreur lors de la lecture des comptes' });
   }
   const users = usersData?.users ?? [];
@@ -206,7 +207,7 @@ async function handleAdminStatut(
   });
 
   if (majErr) {
-    console.error('[admin.statut] updateUserById:', majErr.message);
+    console.error('[admin.statut] updateUserById:', resumeErreur(majErr));
     await logAuditEvent(
       supabase,
       desactiver ? 'admin_praticien_desactive' : 'admin_praticien_reactive',
@@ -270,7 +271,7 @@ async function handleAdminInviter(
   });
 
   if (error) {
-    console.error('[admin.inviter] inviteUserByEmail:', error.message);
+    console.error('[admin.inviter] inviteUserByEmail:', resumeErreur(error));
     await logAuditEvent(supabase, 'admin_praticien_invite', null, ip, false, {
       acteur: auth.userId, acteurEmail: auth.email, cibleEmail: email, erreur: error.message,
     });
