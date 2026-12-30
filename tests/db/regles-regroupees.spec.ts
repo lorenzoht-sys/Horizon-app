@@ -78,7 +78,7 @@ decrire('Une règle par table : accès du propriétaire inchangés, rien pour le
         with_check: t === 'praticiens' ? '(id = auth.uid())' : '(praticien_id = auth.uid())',
       };
       if (t === 'push_subscriptions') {
-        return [{ tablename: t, policyname: 'lecture_beneficiaire_push_subscriptions', cmd: 'SELECT', roles: '{authenticated}', qual: 'acces_participant(participant_id)', with_check: null }, proprietaire];
+        return [{ tablename: t, policyname: 'lecture_beneficiaire_push_subscriptions', cmd: 'SELECT', roles: '{authenticated}', qual: '(participant_id IN ( SELECT mes_participants() AS mes_participants))', with_check: null }, proprietaire];
       }
       return t === 'tm6_variantes'
         ? [{ tablename: t, policyname: 'praticien_select_tm6_variantes', cmd: 'SELECT', roles: '{authenticated}', qual: 'true', with_check: null }, proprietaire]

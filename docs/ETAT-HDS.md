@@ -60,6 +60,11 @@ jetable, remplie de données **fictives** :
 Fin décembre 2026 : **46 tables et 51 règles d'accès**, après la réunion des modèles de programme (#343) et des
 tables jumelles (20261224100000 et 20261225100000).
 
+Le 30/12/2026, treize règles de lecture vérifient une liste (`mes_participants()`) une fois par requête, au lieu
+d'appeler `acces_participant()` à chaque ligne, et `seances` a reçu l'index par bénéficiaire qui lui manquait
+(20261231100000). Essai avec 600 000 séances fictives : lire celles d'une personne passe de 2,1 s à moins de 1 ms.
+Mêmes droits, comparés table par table.
+
 Chiffres précédents, relevés le 16/12/2026 dans les journaux de la CI (job
 `repetition-cible`, contenu identique à `main` au commit `ea5ca62`) : 65 migrations,
 53 tables (toutes avec leurs règles d'accès), 57 règles d'accès, 69 fonctions,
