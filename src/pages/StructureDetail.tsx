@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 import type { Participant, Structure } from '../types';
 
 // Chargement différé : pdf-lib est lourd, à ne charger
-// que si Pierre clique réellement sur "Générer un compte rendu".
+// que si Pierre clique réellement sur "Remplir le formulaire de la structure".
 const GenererCompteRenduModal = lazy(() => import('../components/structures/GenererCompteRenduModal'));
 
 export default function StructureDetail() {

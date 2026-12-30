@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
+import { PDFDocument } from 'pdf-lib';
 import { skipUnlessPraticien, loginPraticien, env } from '../helpers.js';
 import { clientAdminTest } from '../nettoyageTest.js';
 
@@ -29,7 +31,7 @@ import { clientAdminTest } from '../nettoyageTest.js';
 test.describe('Structures (liste + détail) sur mobile (routes fusionnées /structures, /structures/:id)', () => {
   test.beforeEach(() => skipUnlessPraticien());
 
-  test('un praticien peut créer une structure, consulter son détail sans facturation, et générer un compte rendu, à 390px', async ({ page }) => {
+  test('un praticien peut créer une structure, consulter son détail sans facturation, et remplir son formulaire, à 390px', async ({ page }) => {
     test.setTimeout(60000);
     const nomStructure = `E2E Structure mobile ${Date.now()}`;
     const nomBeneficiaire = `${env.patientPrenom2} ${env.patientNom2}`;
@@ -104,7 +106,7 @@ test.describe('Structures (liste + détail) sur mobile (routes fusionnées /stru
           // Bibliothèque (formulaire long, recouvrement réel mesuré).
           // Correctif gardé par cohérence avec le même anti-motif corrigé
           // ailleurs, pas comme régression démontrée ici.
-          await page.getByRole('button', { name: /Générer un compte rendu/ }).click();
+          await page.getByRole('button', { name: /Remplir le formulaire de la structure/ }).click();
           const boutonAnnuler = page.getByRole('button', { name: 'Annuler', exact: true });
           await expect(boutonAnnuler).toBeVisible();
           const boite = await boutonAnnuler.boundingBox();
@@ -114,6 +116,22 @@ test.describe('Structures (liste + détail) sur mobile (routes fusionnées /stru
             return !!nav && (el === nav || nav.contains(el));
           }, { x: boite!.x + boite!.width / 2, y: boite!.y + boite!.height - 5 });
           expect(recouvertParNav, 'le bouton "Annuler" de la modale de compte rendu ne doit pas être recouvert par la barre de navigation').toBe(false);
+
+          // Formulaire réel, rempli sur la version COMPILÉE : la compression renomme les classes, et le PDF ressortait
+          // vide en production jusqu'au 30/12/2026 (src/utils/detecterTypeTemplate.ts).
+          const modele = await PDFDocument.create();
+          const feuille = modele.addPage();
+          for (const [i, nom] of ['Nom', 'Observations'].entries()) modele.getForm().createTextField(nom).addToPage(feuille, { x: 50, y: 700 - i * 60, width: 300, height: 24 });
+          await page.locator('input[type="file"][accept=".pdf,.docx"]').setInputFiles({ name: 'formulaire.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await modele.save()) });
+          await page.getByRole('button', { name: 'Suivant' }).click();
+          await expect(page.getByLabel('Nom', { exact: true })).toHaveValue(env.patientNom2!);
+          await page.getByLabel('Observations').fill('Texte fictif');
+          const telechargement = page.waitForEvent('download');
+          await page.getByRole('button', { name: 'Télécharger le PDF rempli' }).click();
+          const rempli = await PDFDocument.load(readFileSync(await (await telechargement).path()));
+          // Aplati : plus aucun champ, et une apparence dessinée par valeur.
+          expect(rempli.getForm().getFields()).toHaveLength(0);
+          await page.getByRole('button', { name: 'Retour' }).click();
           await boutonAnnuler.click();
         }
       }
