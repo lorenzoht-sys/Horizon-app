@@ -9,6 +9,7 @@ import { withSentry, captureMessage } from './_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from './_lib/http.js';
 import { checkClaudeRateLimit, recordClaudeRequest } from './_lib/rateLimit.js';
 import { SYSTEME_CADRAGE, validerPrompt } from './_lib/guard.js';
+import { resumeErreur } from './_lib/journal.js';
 
 export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
   if (req.method !== 'POST') {
@@ -24,7 +25,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     // Second des deux `catch` visés par PLAN-BETA §4 n°6. Celui-ci se
     // déclenche quand SUPABASE_SERVICE_ROLE_KEY manque : `String(err)`
     // annonçait au navigateur quelle variable d'environnement est absente.
-    console.error(`[api/claude] client service indisponible : ${String(err)}`);
+    console.error(`[api/claude] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 
@@ -132,7 +133,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     return res.status(200).json({ text: cleanText });
   } catch (err) {
     // `String(err)` renvoyait la stack au navigateur (PLAN-BETA §4 n°6).
-    console.error(`[api/claude] erreur inattendue : ${String(err)}`);
+    console.error(`[api/claude] erreur inattendue : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 });

@@ -12,13 +12,14 @@
 //   - sans `--executer`, rien n'est écrit : le script compte et compare ;
 //   - un fichier déjà présent à l'arrivée n'est jamais écrasé (upsert: false) :
 //     identique, il est compté « déjà copié » ; différent, c'est une anomalie ;
+//   - chaque PDF est déposé chiffré (STOCKAGE_CLES, la même que l'application) et relu déchiffré ;
 //   - rien n'est supprimé, ni à la source ni à l'arrivée ;
 //   - les chemins (`<id praticien>/<numéro>.pdf`) ne contiennent aucun nom ;
 //     le rapport ne liste que les chemins en anomalie.
 //
 // Usage (sur le poste de Lorenzo, qui saisit lui-même les secrets) :
 //   SOURCE_SUPABASE_URL=… SOURCE_SUPABASE_SERVICE_ROLE_KEY=… \
-//   CELLAR_ADDON_HOST=… CELLAR_ADDON_KEY_ID=… CELLAR_ADDON_KEY_SECRET=… \
+//   CELLAR_ADDON_HOST=… CELLAR_ADDON_KEY_ID=… CELLAR_ADDON_KEY_SECRET=… STOCKAGE_CLES=… \
 //   node clevercloud/scripts/copier-factures.mjs            # contrôle seul
 //   node clevercloud/scripts/copier-factures.mjs --executer # copie + contrôle
 // Code de sortie : 0 si tout est identique à l'arrivée, 1 sinon.

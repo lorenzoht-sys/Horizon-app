@@ -9,6 +9,7 @@ import {
 import { dateParisCivile } from '../_lib/rappels.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
+import { resumeErreur } from '../_lib/journal.js';
 
 export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
   if (req.method !== 'POST') {
@@ -46,7 +47,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     supabase = getServiceClient();
   } catch (err) {
     // Le détail (noms des variables manquantes) reste dans les journaux serveur.
-    console.error(`[retour-seance] client service indisponible : ${String(err)}`);
+    console.error(`[retour-seance] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 
@@ -58,7 +59,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     .single();
 
   if (pErr || !participant) {
-    console.error('[retour-seance] participant introuvable:', participantId, pErr);
+    console.error('[retour-seance] participant introuvable:', participantId, resumeErreur(pErr));
     await logAuditEvent(supabase, 'patient_retour_submit', participantId, getClientIp(req), false);
     return res.status(404).json({ error: 'Participant introuvable' });
   }
@@ -90,7 +91,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       .maybeSingle();
 
     if (seancePatientErr || !seancePatient) {
-      console.error('[retour-seance] seanceId refusé:', seanceId, 'participant:', participantId, seancePatientErr);
+      console.error('[retour-seance] seanceId refusé:', seanceId, 'participant:', participantId, resumeErreur(seancePatientErr));
       await logAuditEvent(supabase, 'patient_retour_submit', participantId, getClientIp(req), false);
       return res.status(404).json({ error: 'Séance introuvable' });
     }
@@ -106,7 +107,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   });
 
   if (insErr) {
-    console.error('[retour-seance] échec insertion retours_seance:', insErr.code, insErr.message, insErr.details, insErr.hint);
+    console.error('[retour-seance] échec insertion retours_seance:', resumeErreur(insErr));
     await logAuditEvent(supabase, 'patient_retour_submit', participantId, getClientIp(req), false);
     const detail = process.env.VERCEL_ENV !== 'production' ? ` (${insErr.code}: ${insErr.message})` : '';
     return res.status(500).json({ error: `Erreur enregistrement retour${detail}` });

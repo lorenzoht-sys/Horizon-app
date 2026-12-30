@@ -87,6 +87,10 @@ export default defineConfig({
             }],
           },
         }],
+        // Hors de Vercel, les liens de téléchargement des factures sont servis par notre propre adresse
+        // (clevercloud/serveur/relais.mjs, 2026-12-30). Sans cette exception, l'application installée répondrait par sa
+        // page d'accueil au lieu du PDF. Sans effet sur Vercel, où ces liens visent Supabase.
+        navigateFallbackDenylist: [/^\/(storage|functions|rest|api)\//],
         // Ajoute la gestion des notifications push (rappels-patients) au
         // service worker généré, sans toucher à la stratégie de cache
         // existante — voir public/push-sw.js.

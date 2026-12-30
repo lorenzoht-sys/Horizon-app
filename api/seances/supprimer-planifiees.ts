@@ -15,6 +15,7 @@ import { getServiceClient, extractBearerToken, getClientIp, logAuditEvent } from
 import { aAccesAuxDossiers, exigerPraticien } from '../_lib/praticienAuth.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
+import { resumeErreur } from '../_lib/journal.js';
 
 export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -26,7 +27,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     supabase = getServiceClient();
   } catch (err) {
     // Le détail (noms des variables manquantes) reste dans les journaux serveur.
-    console.error(`[seances/supprimer-planifiees] client service indisponible : ${String(err)}`);
+    console.error(`[seances/supprimer-planifiees] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 

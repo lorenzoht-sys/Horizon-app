@@ -15,6 +15,7 @@ import { lireLignesCoursPatient, construireCoursPatient } from '../_lib/coursPat
 import { captureMessage } from '../_lib/sentry.js';
 import { lireFacturesPatient } from '../_lib/facturesPatient.js';
 import { CLES_PARTAGE, COLONNES_PAR_RESULTAT } from '../../src/lib/colonnesPartage.js';
+import { resumeErreur } from '../_lib/journal.js';
 
 // Contrôle de partage bénéficiaire — voir supabase/migrations/20260713_visibilite_beneficiaire.sql
 // et src/types/index.ts (VisibiliteBeneficiaire, Bilan.visibleBeneficiaire).
@@ -37,7 +38,7 @@ async function envoyerEntete(supabase: ReturnType<typeof getServiceClient>, part
   const { data, error } = lien?.praticien_id
     ? await supabase.from('praticiens').select(COLONNES_ENTETE).eq('id', lien.praticien_id).maybeSingle()
     : { data: null, error: null };
-  if (error) console.error('[patient/me] en-tête des documents illisible:', error.message);
+  if (error) console.error('[patient/me] en-tête des documents illisible:', resumeErreur(error));
   if (!data) return res.status(404).json({ error: 'En-tête indisponible' });
   return res.status(200).json(data);
 }
@@ -46,7 +47,7 @@ async function lirePrenomPraticien(supabase: ReturnType<typeof getServiceClient>
   if (typeof praticienId !== 'string' || !praticienId) return null;
   const { data, error } = await supabase.from('praticiens').select('prenom').eq('id', praticienId).maybeSingle();
   if (error) {
-    console.error('[patient/me] lecture du prénom praticien impossible:', error.message);
+    console.error('[patient/me] lecture du prénom praticien impossible:', resumeErreur(error));
     return null;
   }
   return normaliserPrenomPraticien(data?.prenom);
@@ -179,7 +180,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   try {
     supabase = getServiceClient();
   } catch (err) {
-    console.error(`[patient/me] client service indisponible : ${String(err)}`);
+    console.error(`[patient/me] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 
@@ -221,7 +222,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     // Si la colonne presence_annoncee n'existe pas encore (migration pas appliquée), la
     // lecture retente sans elle et le signale : le bénéficiaire ne perd pas ses cours.
     lireLignesCoursPatient(supabase, participantId, async (erreur) => {
-      console.error('[patient/me] presence_annoncee absente — migration non appliquée ? repli sans la colonne:', erreur.message);
+      console.error('[patient/me] presence_annoncee absente — migration non appliquée ? repli sans la colonne:', resumeErreur(erreur));
       await captureMessage('[api/patient/me] colonne presence_annoncee absente : migration non appliquée', { level: 'error' });
     }),
   ]);
@@ -279,7 +280,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   // pas faire tomber tout l'espace patient : on la journalise et on renvoie une liste
   // vide, les cours manquent mais le reste de la réponse est intact.
   if (coursRes.error) {
-    console.error('[patient/me] lecture des cours collectifs impossible:', coursRes.error.code, coursRes.error.message);
+    console.error('[patient/me] lecture des cours collectifs impossible:', resumeErreur(coursRes.error));
   }
   const coursCollectifs = visibilite.rdv && !coursRes.error ? construireCoursPatient(coursRes.data ?? []) : [];
 

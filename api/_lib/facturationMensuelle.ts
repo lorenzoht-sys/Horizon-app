@@ -57,6 +57,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { dateCivileParis } from './cronTaches.js';
 import { envoyerAlertePraticien, type MessagePraticien, type ResultatEnvoi } from './notifications.js';
 import { lireToutesLesPages } from '../../src/lib/acces/pagination.js';
+import { resumeErreur } from './journal.js';
 
 /** Route ouverte au clic sur la notification (écran « Mon mois »). */
 export const URL_NOTIFICATION_FACTURES_A_VALIDER = '/factures/mois';
@@ -282,12 +283,12 @@ export async function genererBrouillonsDuMois(
           bilan.notifications.echecs += r.nbEchecs;
         } catch (err) {
           bilan.notifications.echecs++;
-          console.error('[facturation] notification en échec pour un praticien :', err instanceof Error ? err.message : err);
+          console.error('[facturation] notification en échec pour un praticien :', resumeErreur(err));
         }
       }
     } catch (err) {
       // Les brouillons existent déjà : on le dit, on ne fait pas échouer la tâche.
-      console.error('[facturation] notifications non envoyées :', err instanceof Error ? err.message : err);
+      console.error('[facturation] notifications non envoyées :', resumeErreur(err));
     }
   }
 
@@ -313,7 +314,7 @@ export async function executerFacturationMensuelle(
   });
   console.log(`[facturation] ${JSON.stringify(bilan)}`);
   for (const e of bilan.erreurs) {
-    console.error(`[facturation] contrat ${e.contratId} : ${e.erreur}`);
+    console.error(`[facturation] contrat ${e.contratId} : ${resumeErreur(e.erreur)}`);
   }
   return bilan;
 }
@@ -326,7 +327,7 @@ export async function executerFacturationMensuelle(
 export async function actualiserStatutsFactures(supabase: SupabaseClient): Promise<{ statutsChanges: number }> {
   const { data, error } = await supabase.rpc('actualiser_statuts_factures');
   if (error) {
-    console.error(`[facturation] statuts des factures : ${error.message}`);
+    console.error(`[facturation] statuts des factures : ${resumeErreur(error)}`);
     throw new Error(error.message);
   }
   const statutsChanges = Number(data ?? 0);

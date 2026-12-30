@@ -22,6 +22,8 @@
 //      que le renouvellement doit rester QUOTIDIEN. C'est le code, et non
 //      plus pg_cron, qui porte cette distinction.
 
+import { resumeErreur } from './journal.js';
+
 /**
  * Heure UTC à laquelle le renouvellement des contrats s'exécute, une fois
  * par jour.
@@ -123,9 +125,9 @@ export async function executerTachesCron(taches: Tache[]): Promise<BilanExecutio
       resultats[tache.nom] = { statut: 'ok', resultat: await tache.executer() };
     } catch (err) {
       // Journalisé ici plutôt que remonté : l'appelant HTTP reçoit le
-      // détail dans sa réponse JSON, mais les logs Vercel gardent la pile
-      // complète, seule exploitable pour diagnostiquer.
-      console.error(`[cron] Tâche "${tache.nom}" en échec :`, err);
+      // détail dans sa réponse JSON, mais les journaux gardent la pile,
+      // seule exploitable pour diagnostiquer (sans les valeurs citées par Postgres, voir journal.ts).
+      console.error(`[cron] Tâche "${tache.nom}" en échec :`, resumeErreur(err, { pile: true }));
       const detail = err instanceof Error ? err.message : String(err);
       resultats[tache.nom] = { statut: 'erreur', erreur: detail.slice(0, 500) };
     }

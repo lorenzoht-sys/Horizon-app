@@ -95,6 +95,7 @@ import {
   MESSAGE_RAPPEL_VEILLE_SEANCE,
   type RowPrefs,
 } from '../_lib/rappels.js';
+import { resumeErreur } from '../_lib/journal.js';
 
 export default withSentry(async function handler(req: any, res: any) {
   if (req.method !== 'POST' && req.method !== 'GET') {
@@ -120,7 +121,7 @@ export default withSentry(async function handler(req: any, res: any) {
     supabase = getServiceClient();
   } catch (err) {
     // Le détail (noms des variables manquantes) reste dans les journaux serveur.
-    console.error(`[cron/rappels] client service indisponible : ${String(err)}`);
+    console.error(`[cron/rappels] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 

@@ -17,6 +17,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import ical from 'ical-generator';
 import { addMonths, subMonths, format } from 'date-fns';
 import { dateHeureParisVersUTC, dateParisCivile } from './rappels.js';
+import { resumeErreur } from './journal.js';
 
 // Fenêtre glissante du flux : large côté passé pour que le praticien
 // retrouve l'historique de ses séances (suivi patient, litiges, export
@@ -279,10 +280,10 @@ export async function chargerAutresEvenementsPourIcs(supabase: SupabaseClient, p
       .neq('statut', 'annule')
       .gte('date', debut)
       .lte('date', fin);
-    if (error) console.error('[planning ics] cours collectifs non chargés :', error.message);
+    if (error) console.error('[planning ics] cours collectifs non chargés :', resumeErreur(error));
     else resultat.push(...coursVersIcs((data ?? []) as RowCoursIcs[]));
   } catch (e) {
-    console.error('[planning ics] cours collectifs non chargés :', (e as Error).message);
+    console.error('[planning ics] cours collectifs non chargés :', resumeErreur(e));
   }
 
   try {
@@ -292,10 +293,10 @@ export async function chargerAutresEvenementsPourIcs(supabase: SupabaseClient, p
       .eq('praticien_id', praticienId)
       .gte('date', debut)
       .lte('date', fin);
-    if (error) console.error('[planning ics] événements non chargés :', error.message);
+    if (error) console.error('[planning ics] événements non chargés :', resumeErreur(error));
     else resultat.push(...evenementsVersIcs((data ?? []) as RowEvenementIcs[]));
   } catch (e) {
-    console.error('[planning ics] événements non chargés :', (e as Error).message);
+    console.error('[planning ics] événements non chargés :', resumeErreur(e));
   }
 
   return resultat;

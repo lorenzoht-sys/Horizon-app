@@ -1,11 +1,12 @@
-// `node --test clevercloud/` : signature V4 contrôlée par les exemples publiés
+// `node --test clevercloud/` : signature V4 contrôlée par l'exemple publié
 // dans la documentation AWS (« Signature Calculations for the Authorization
-// Header » et « Authenticating Requests: Using Query Parameters »), puis les
-// trois opérations contre un faux S3 en mémoire.
+// Header »), puis les trois opérations contre un faux S3 en mémoire.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { signerRequete, urlPresignee, creerStockageS3, configurationS3 } from './stockageS3.mjs';
+import { signerRequete, creerStockageS3, configurationS3 } from './stockageS3.mjs';
+
+const CLE = Buffer.alloc(32, 7);
 
 const AWS = {
   hote: 'examplebucket.s3.amazonaws.com', region: 'us-east-1',
@@ -19,16 +20,15 @@ test('signature V4 : exemple AWS « GET Object » (en-tête Authorization)', () 
   assert.match(e.authorization, /SignedHeaders=host;range;x-amz-content-sha256;x-amz-date,/);
 });
 
-test('signature V4 : exemple AWS d\'URL présignée', () => {
-  const url = urlPresignee({ ...AWS, chemin: '/test.txt', duree: 86400 });
-  assert.match(url, /X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404$/);
-  assert.ok(url.startsWith('https://examplebucket.s3.amazonaws.com/test.txt?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20130524%2Fus-east-1%2Fs3%2Faws4_request&'));
-});
-
 test('configuration : absente sans CELLAR_ADDON_HOST, stricte sinon', () => {
   assert.equal(configurationS3({}), null);
   assert.throws(() => configurationS3({ CELLAR_ADDON_HOST: 'h' }));
-  assert.equal(configurationS3({ CELLAR_ADDON_HOST: 'h', CELLAR_ADDON_KEY_ID: 'a', CELLAR_ADDON_KEY_SECRET: 'b' }).region, 'us-east-1');
+  const complet = { CELLAR_ADDON_HOST: 'h', CELLAR_ADDON_KEY_ID: 'a', CELLAR_ADDON_KEY_SECRET: 'b' };
+  assert.throws(() => configurationS3(complet), /STOCKAGE_CLES est obligatoire/);
+  const conf = configurationS3({ ...complet, STOCKAGE_CLES: CLE.toString('base64'), SUPABASE_URL: 'https://app.exemple.fr/' });
+  assert.equal(conf.region, 'us-east-1');
+  assert.deepEqual(conf.cles, [CLE]);
+  assert.equal(conf.adressePublique, 'https://app.exemple.fr');
 });
 
 test('upload, download et URL signée contre un faux S3', async () => {
@@ -47,28 +47,35 @@ test('upload, download et URL signée contre un faux S3', async () => {
   await new Promise(r => faux.listen(0, '127.0.0.1', r));
   try {
     const hote = `127.0.0.1:${faux.address().port}`;
-    const stockage = creerStockageS3({ hote, region: 'us-east-1', cleId: 'cle', secret: 'secret', schema: 'http' });
+    const stockage = creerStockageS3({ hote, region: 'us-east-1', cleId: 'cle', secret: 'secret', schema: 'http', cles: [CLE], adressePublique: 'https://app.exemple.fr' });
     const factures = stockage.from('factures');
     const octets = new Uint8Array([37, 80, 68, 70]);
 
     const ecrit = await factures.upload('p1/F-2026-0001.pdf', octets, { contentType: 'application/pdf', upsert: false });
     assert.deepEqual(ecrit, { data: { path: 'p1/F-2026-0001.pdf' }, error: null });
-    assert.equal(objets.get('/factures/p1/F-2026-0001.pdf').type, 'application/pdf');
+    // L'hébergeur ne reçoit jamais le PDF lisible, ni son type.
+    const depose = objets.get('/factures/p1/F-2026-0001.pdf');
+    assert.equal(depose.type, 'application/octet-stream');
+    assert.equal(depose.octets.includes(Buffer.from(octets)), false);
     assert.ok(vus.every(v => /^AWS4-HMAC-SHA256 Credential=cle\//.test(v.auth)));
 
     // upsert: false n'écrase jamais un fichier existant.
     const double = await factures.upload('p1/F-2026-0001.pdf', new Uint8Array([0]), { upsert: false });
     assert.equal(double.error.statusCode, '409');
-    assert.equal(objets.get('/factures/p1/F-2026-0001.pdf').octets.length, 4);
+    assert.equal(objets.get('/factures/p1/F-2026-0001.pdf').octets, depose.octets);
 
     const lu = await factures.download('p1/F-2026-0001.pdf');
     assert.deepEqual(new Uint8Array(await lu.data.arrayBuffer()), octets);
     assert.equal((await factures.download('absent.pdf')).error.message, 'Object not found');
 
     const { data } = await factures.createSignedUrl('p1/F-2026-0001.pdf', 300, { download: 'Facture-F-2026-0001.pdf' });
-    assert.match(data.signedUrl, /^http:\/\/127\.0\.0\.1:\d+\/factures\/p1\/F-2026-0001\.pdf\?response-content-disposition=attachment%3B%20filename%3D%22Facture-F-2026-0001\.pdf%22&X-Amz-Algorithm=/);
-    assert.match(data.signedUrl, /X-Amz-Expires=300&/);
-    assert.equal((await fetch(data.signedUrl)).status, 200);
+    assert.match(data.signedUrl, /^https:\/\/app\.exemple\.fr\/storage\/v1\/signe\/factures\/p1\/F-2026-0001\.pdf\?fin=\d+&nom=Facture-F-2026-0001\.pdf&s=/);
+
+    // Fichier déplacé d'un praticien à un autre dans le stockage, ou déposé en clair : refusé.
+    objets.set('/factures/p2/F-2026-0001.pdf', depose);
+    assert.match((await factures.download('p2/F-2026-0001.pdf')).error.message, /altéré/);
+    objets.set('/factures/p1/clair.pdf', { octets: Buffer.from('%PDF-1.7 en clair, déposé hors de l\'application'), type: 'application/pdf' });
+    assert.match((await factures.download('p1/clair.pdf')).error.message, /non chiffré/);
   } finally {
     faux.close();
   }

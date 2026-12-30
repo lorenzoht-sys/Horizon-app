@@ -398,14 +398,14 @@ describe('/api/planning/ics : erreurs Supabase', () => {
     expect(res.statut).toBe(200);
     expect(evenements(texte).map(e => e.uid).sort()).toEqual(['evenement-e1', 'seance-ete', 'seance-hiver']);
     expect(texte).not.toContain('détail interne');
-    expect(console.error).toHaveBeenCalledWith('[planning ics] cours collectifs non chargés :', 'détail interne cours');
+    expect(console.error).toHaveBeenCalledWith('[planning ics] cours collectifs non chargés :', expect.stringContaining('détail interne cours'));
   });
 
   it('exception sur les événements : journalisée, séances et cours conservés', async () => {
     const { res, texte } = await appeler(scenario({ evenements_agenda: () => { throw new Error('détail interne evenements'); } }));
     expect(res.statut).toBe(200);
     expect(evenements(texte).map(e => e.uid).sort()).toEqual(['cours-c1', 'seance-ete', 'seance-hiver']);
-    expect(console.error).toHaveBeenCalledWith('[planning ics] événements non chargés :', 'détail interne evenements');
+    expect(console.error).toHaveBeenCalledWith('[planning ics] événements non chargés :', expect.stringContaining('détail interne evenements'));
   });
 
   it('exception levée pendant la validation du jeton : 500 générique (withSentry), sans le détail', async () => {

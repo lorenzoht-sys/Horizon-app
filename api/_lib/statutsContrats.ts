@@ -9,11 +9,12 @@
 // Journal : un compte, jamais d'identifiant de bénéficiaire.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { resumeErreur } from './journal.js';
 
 export async function actualiserStatutsContrats(supabase: SupabaseClient): Promise<{ statutsChanges: number }> {
   const { data, error } = await supabase.rpc('actualiser_statuts_contrats');
   if (error) {
-    console.error(`[contrats] statuts des contrats : ${error.message}`);
+    console.error(`[contrats] statuts des contrats : ${resumeErreur(error)}`);
     throw new Error(error.message);
   }
   const statutsChanges = Number(data ?? 0);

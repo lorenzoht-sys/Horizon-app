@@ -10,11 +10,15 @@
 // retour ({ data, error }), pour que ni les routes ni les fonctions ne changent.
 // Rien d'autre n'est émulé : une opération non prévue échoue bruyamment.
 //
+// Tout fichier est chiffré avant l'envoi et déchiffré à la lecture (chiffrementFichiers.mjs, 2026-12-30). Le lien de
+// téléchargement vise donc notre serveur, pas Cellar, qui ne pourrait donner qu'un fichier illisible.
+//
 // Signature AWS V4 écrite à la main avec node:crypto : aucune dépendance npm à
 // auditer. Vérifiée par les exemples publiés dans la documentation AWS
 // (stockageS3.test.mjs).
 
 import crypto from 'node:crypto';
+import { chiffrer, dechiffrer, lienSigne, lireCles } from './chiffrementFichiers.mjs';
 
 const hmac = (cle, texte) => crypto.createHmac('sha256', cle).update(texte).digest();
 const sha256 = donnees => crypto.createHash('sha256').update(donnees).digest('hex');
@@ -64,22 +68,6 @@ export function signerRequete({ methode, hote, chemin, requete = [], entetes = {
   };
 }
 
-/** URL présignée (signature dans la chaîne de requête), valable `duree` secondes. */
-export function urlPresignee({ methode = 'GET', schema = 'https', hote, chemin, requete = [], duree, date = new Date(), region, cleId, secret }) {
-  const { long, jour } = horodatage(date);
-  const params = [
-    ...requete,
-    ['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'],
-    ['X-Amz-Credential', `${cleId}/${jour}/${region}/s3/aws4_request`],
-    ['X-Amz-Date', long],
-    ['X-Amz-Expires', String(duree)],
-    ['X-Amz-SignedHeaders', 'host'],
-  ];
-  const s = signer({ methode, hote, chemin, requete: params, entetes: { host: hote }, empreinteCorps: 'UNSIGNED-PAYLOAD', date, region, cleId, secret });
-  const chaine = [...params, ['X-Amz-Signature', s.signature]].map(([n, v]) => `${encoder(n)}=${encoder(v)}`).join('&');
-  return `${schema}://${hote}${encoderChemin(chemin)}?${chaine}`;
-}
-
 /**
  * Configuration lue dans l'environnement. L'add-on Cellar de Clever Cloud
  * expose CELLAR_ADDON_HOST, CELLAR_ADDON_KEY_ID et CELLAR_ADDON_KEY_SECRET.
@@ -97,6 +85,10 @@ export function configurationS3(env = process.env) {
     // Cellar accepte n'importe quelle région dans la signature ; à confirmer en recette.
     region: env.STOCKAGE_S3_REGION ?? 'us-east-1',
     schema: env.STOCKAGE_S3_SCHEMA ?? 'https',
+    cles: lireCles(env),
+    // Adresse publique de l'application (elle vaut aussi SUPABASE_URL sur la cible), pour les liens de téléchargement.
+    // Absente pour copier-factures.mjs, qui n'en crée pas.
+    adressePublique: (env.SUPABASE_URL ?? '').replace(/\/+$/, ''),
   };
 }
 
@@ -104,7 +96,7 @@ const erreur = (message, statut) => ({ data: null, error: { message, statusCode:
 
 /** Même surface que `supabase.storage`, limitée aux trois opérations utilisées. */
 export function creerStockageS3(conf, { requeter = fetch, maintenant = () => new Date() } = {}) {
-  const { hote, region, cleId, secret, schema } = conf;
+  const { hote, region, cleId, secret, schema, cles, adressePublique } = conf;
 
   async function appeler(methode, chemin, { entetes = {}, corps } = {}) {
     const signes = signerRequete({ methode, hote, chemin, entetes, corps: corps ?? '', date: maintenant(), region, cleId, secret });
@@ -116,8 +108,10 @@ export function creerStockageS3(conf, { requeter = fetch, maintenant = () => new
     from(bucket) {
       // Adressage par chemin (/bucket/clé) : pas de sous-domaine par bucket à déclarer.
       const cheminDe = cle => `/${bucket}/${String(cle).replace(/^\/+/, '')}`;
+      // Ce qui est scellé avec le contenu : un fichier copié sous un autre chemin ne se déchiffre plus.
+      const contexteDe = cle => cheminDe(cle).slice(1);
       return {
-        async upload(cle, octets, { contentType = 'application/octet-stream', upsert = false } = {}) {
+        async upload(cle, octets, { upsert = false } = {}) {
           try {
             if (!upsert) {
               // Supabase refuse d'écraser un fichier existant quand upsert vaut false.
@@ -125,8 +119,8 @@ export function creerStockageS3(conf, { requeter = fetch, maintenant = () => new
               const tete = await appeler('HEAD', cheminDe(cle));
               if (tete.status === 200) return erreur('The resource already exists', 409);
             }
-            const corps = Buffer.from(octets);
-            const rep = await appeler('PUT', cheminDe(cle), { entetes: { 'content-type': contentType }, corps });
+            const corps = chiffrer(Buffer.from(octets), contexteDe(cle), cles);
+            const rep = await appeler('PUT', cheminDe(cle), { entetes: { 'content-type': 'application/octet-stream' }, corps });
             if (!rep.ok) return erreur(`Écriture refusée (${rep.status})`, rep.status);
             return { data: { path: cle }, error: null };
           } catch (e) {
@@ -137,16 +131,17 @@ export function creerStockageS3(conf, { requeter = fetch, maintenant = () => new
           try {
             const rep = await appeler('GET', cheminDe(cle));
             if (!rep.ok) return erreur(rep.status === 404 ? 'Object not found' : `Lecture refusée (${rep.status})`, rep.status);
-            return { data: await rep.blob(), error: null };
+            return { data: new Blob([dechiffrer(await rep.arrayBuffer(), contexteDe(cle), cles)]), error: null };
           } catch (e) {
+            // Fichier altéré ou clé absente : l'appelant répond « introuvable », seul le journal le distingue. Aucun chemin.
+            console.error(`[stockage] lecture impossible : ${e instanceof Error ? e.message : 'erreur'}`);
             return erreur(e instanceof Error ? e.message : 'Lecture impossible');
           }
         },
         async createSignedUrl(cle, duree, { download } = {}) {
-          const requete = download
-            ? [['response-content-disposition', `attachment; filename="${String(download === true ? cle.split('/').pop() : download).replace(/["\\\r\n]/g, '')}"`]]
-            : [];
-          const signedUrl = urlPresignee({ schema, hote, chemin: cheminDe(cle), requete, duree, date: maintenant(), region, cleId, secret });
+          if (!adressePublique) return erreur("SUPABASE_URL absente : impossible de créer un lien de téléchargement");
+          const nom = String(download && download !== true ? download : cle.split('/').pop());
+          const signedUrl = adressePublique + lienSigne(contexteDe(cle), duree, nom, cles, maintenant());
           return { data: { signedUrl }, error: null };
         },
       };
