@@ -125,7 +125,7 @@ test('cron interne : instance 0 seulement, à HH:15 UTC', () => {
   assert.equal(delaiAvantProchainPassage(new Date('2026-11-09T10:15:00Z')), 60 * 60_000);
 });
 
-test('les vraies routes du dépôt sont bien recensées (11)', () => {
+test('les vraies routes du dépôt sont bien recensées (12)', () => {
   // Contrôle sur les sources .ts : même règle de nommage que dist-api/.
   const routes = [];
   const parcourir = rel => {
@@ -137,6 +137,6 @@ test('les vraies routes du dépôt sont bien recensées (11)', () => {
     }
   };
   parcourir('');
-  assert.equal(routes.length, 11);
+  assert.equal(routes.length, 12);
   assert.equal(listerRoutes('/inexistant').size, 0);
 });

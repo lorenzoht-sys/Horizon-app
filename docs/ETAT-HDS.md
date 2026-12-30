@@ -23,7 +23,7 @@ Tout ce qui touche aux données est dans la **zone HDS de Clever Cloud**, en
 un seul environnement (exigence de l'hébergeur, décembre 2026 : application,
 base et stockage dans la même zone) :
 
-- **un serveur Node.js** qui sert le site, les 11 routes de l'API et les
+- **un serveur Node.js** qui sert le site, les 12 routes de l'API et les
   4 fonctions annexes, et qui assure les tâches horaires (rappels) et la
   génération des PDF de factures ;
 - **PostgREST**, qui fait le lien entre le site et la base en appliquant les
@@ -51,7 +51,7 @@ jetable, remplie de données **fictives** :
 | Reconstruction de la base | toute la structure de la base d'Horizon se recrée sur un PostgreSQL 17 standard, comme celui de Clever Cloud | oui |
 | Cloisonnement des données | un praticien ne voit que ses bénéficiaires ; un visiteur non connecté ne voit rien | oui (8 contrôles) |
 | Transfert de la base | copie complète vers une base neuve, avec les droits limités qu'aura la base Clever Cloud, puis comparaison table par table | oui |
-| Serveur de l'application | un seul serveur fait tourner le site, les 11 routes de l'API et les 3 fonctions annexes (Edge Functions), sans changer leur code | oui |
+| Serveur de l'application | un seul serveur fait tourner le site, les 12 routes de l'API et les 3 fonctions annexes (Edge Functions), sans changer leur code | oui |
 | Chemin complet de lecture et d'écriture | site → serveur → base, avec les règles d'accès appliquées | oui |
 | Vérification des connexions des praticiens | les jetons de connexion sont vérifiés localement par le serveur. Ce contrôle convient à Better Auth comme à Keycloak | oui, avec des jetons fabriqués pour le test |
 | PDF des factures | générés par l'application elle-même, sans les outils propres à Supabase | oui (tests), recette à faire sur Clever Cloud |

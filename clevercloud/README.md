@@ -15,11 +15,11 @@ valables tant que le choix n'est pas acté.
 
 | Fichier | Rôle | État |
 | --- | --- | --- |
-| `Dockerfile.app` | image unique front statique + 11 routes `api/` | prêt, non construit sur Clever Cloud |
+| `Dockerfile.app` | image unique front statique + 12 routes `api/` | prêt, non construit sur Clever Cloud |
 | `serveur/serveur.mjs` | serveur HTTP (port 8080) qui exécute les routes Vercel sans les modifier et applique les en-têtes de `vercel.json` | testé (`npm run test:clever`) |
 | `serveur/compatVercel.mjs` | `req.query`, `req.body`, `res.status().json()/send()` ; garde la dernière IP de X-Forwarded-For | testé |
 | `serveur/cron.mjs` | tâche horaire (HH:15) si `pg_cron` est absent, instance 0 seulement, désactivée par défaut | testé |
-| `tsconfig.api-build.json` | compile `api/` vers `dist-api/` (11 routes recensées) | vérifié |
+| `tsconfig.api-build.json` | compile `api/` vers `dist-api/` (12 routes recensées) | vérifié |
 | `postgrest/` | image PostgREST figée + variables | prêt |
 | `sql/01_compat_auth.sql` | schéma `auth` minimal : `auth.uid()`, `auth.users` (id + e-mail, aucun mot de passe) | testé sur PostgreSQL 16 |
 | `scripts/nettoyer-dump.mjs` | retire d'un dump Supabase ce qui ne se restaure pas ailleurs | testé |
@@ -98,7 +98,7 @@ Le front, les routes `api/` et les Edge Functions gardent leur code. Le serveur 
 
 | Chemin | Rôle | Fichier | Activé par |
 | --- | --- | --- | --- |
-| `/api/*` | les 11 routes | `compatVercel.mjs` | toujours |
+| `/api/*` | les 12 routes | `compatVercel.mjs` | toujours |
 | `/functions/v1/<nom>` | les Edge Functions du dépôt (4 au 14/12/2026), lues en TypeScript par Node (>= 22.18) | `compatDeno.mjs`, `crochetsModules.mjs` | toujours |
 | `/rest/v1/*` | relais vers PostgREST, préfixe retiré | `relais.mjs` | `POSTGREST_URL` |
 | `/storage/v1/object/factures/*` | téléchargement d'une facture par le praticien, après contrôle par la RLS de `factures` | `relais.mjs` | `POSTGREST_URL` et Cellar |

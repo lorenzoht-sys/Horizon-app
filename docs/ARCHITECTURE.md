@@ -63,7 +63,7 @@ d'origine ne garde que le composant principal.
 
 ## Serveur
 
-- `api/` : 11 routes serverless (1 fichier = 1 route), helpers dans
+- `api/` : 12 routes serverless (1 fichier = 1 route), helpers dans
   `api/_lib/`. Tests unitaires préfixés `_` pour ne pas devenir des routes.
 - `supabase/functions/` : 3 Edge Functions Deno (`facturation-envoi`, `facturation-pdf`, `facture-lien`).
 - `api/cron/rappels` : point d'entrée unique des tâches planifiées (rappels,

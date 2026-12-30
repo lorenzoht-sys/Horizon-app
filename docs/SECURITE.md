@@ -50,8 +50,9 @@ pas un audit externe ni un test d'intrusion.
 - Aucun `dangerouslySetInnerHTML`, `eval` ni `innerHTML` dans `src/` et `api/`.
 - Cache de la PWA limité aux fichiers statiques et aux polices : aucune
   réponse d'API n'est mise en cache.
-- Aucune intelligence artificielle depuis le 30/12/2026 : ni appel à Anthropic, ni
-  reconnaissance vocale du navigateur. Le micro est interdit par `Permissions-Policy`.
+- Aucun service d'intelligence artificielle extérieur depuis le 30/12/2026 : ni Anthropic,
+  ni reconnaissance vocale du navigateur. La dictée passe par notre propre moteur
+  (`clevercloud/dictee`), qui ne conserve et ne journalise ni le son ni le texte.
 - Sentry en production seulement, sans donnée personnelle
   (`sendDefaultPii: false`, nettoyage avant envoi).
 - Secrets serveur jamais préfixés `VITE_` ; recherche de secrets dans le

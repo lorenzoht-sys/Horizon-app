@@ -1,17 +1,21 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { X, CheckCircle, NotebookPen, Plus, Trash2 } from 'lucide-react';
 import type { Participant } from '../types';
 import type { CompteRenduSeanceInsert, HumeurPatient, ProgressionSeance } from '../types/seance';
 import { ecrireEtatSession, effacerEtatSession, lireEtatSession } from '../lib/etatSession';
 import { toast } from 'sonner';
 import { aujourdhui } from '../lib/dates';
+import { rangerDictee } from '../lib/rangerDictee';
+import DicteeCompteRendu from './DicteeCompteRendu';
 
-// Compte rendu d'une séance, saisi par le praticien. Jusqu'au 30/12/2026 il se dictait : la voix partait au service de
-// reconnaissance du navigateur, puis le texte à une IA, tous deux hors de l'hébergement HDS. Le micro du clavier du
-// téléphone reste utilisable dans chaque champ ; c'est alors un réglage de l'appareil, pas de l'application.
+// Compte rendu d'une séance, saisi ou dicté. Jusqu'au 30/12/2026, la voix partait au service de reconnaissance du
+// navigateur, puis le texte à une IA, tous deux hors de l'hébergement HDS. Elle va désormais à notre propre moteur, et des
+// règles rangent le texte dans les champs (src/lib/rangerDictee.ts). La saisie à la main reste toujours possible.
 
 interface Props {
   participant: Participant;
+  /** Noms des exercices de ses programmes : la dictée reprend leur orthographe exacte. */
+  exercicesConnus: readonly string[];
   onClose: () => void;
   onSave: (data: CompteRenduSeanceInsert) => Promise<void>;
 }
@@ -34,6 +38,8 @@ interface FormCR {
   progression: string;
   pointsAttention: string;
   prochaineSeanceNotes: string;
+  /** Texte de la dictée tel qu'entendu, gardé avec le compte rendu pour pouvoir vérifier. */
+  dictee: string;
 }
 
 function emptyForm(): FormCR {
@@ -47,6 +53,29 @@ function emptyForm(): FormCR {
     progression: '',
     pointsAttention: '',
     prochaineSeanceNotes: '',
+    dictee: '',
+  };
+}
+
+const ajouter = (avant: string, apres: string) => [avant.trim(), apres.trim()].filter(Boolean).join('\n');
+const enTexte = (n: number | null) => (n === null ? '' : String(n));
+
+/** Une dictée complète le formulaire : elle ne remplace jamais ce qui est déjà écrit. */
+function completer(f: FormCR, texte: string, exercicesConnus: readonly string[]): FormCR {
+  const r = rangerDictee(texte, exercicesConnus);
+  return {
+    ...f,
+    dureeMinutes: f.dureeMinutes || enTexte(r.dureeMinutes),
+    exercicesRealises: [...f.exercicesRealises.filter(e => e.nom.trim()), ...r.exercices.map(e => ({
+      nom: e.nom, series: enTexte(e.series), repetitions: enTexte(e.repetitions), dureeSecondes: enTexte(e.dureeSecondes), commentaire: e.commentaire,
+    }))],
+    observations: ajouter(f.observations, r.observations),
+    douleursSignalees: ajouter(f.douleursSignalees, r.douleurs),
+    humeurPatient: f.humeurPatient || (r.humeur ?? ''),
+    progression: f.progression || (r.progression ?? ''),
+    pointsAttention: ajouter(f.pointsAttention, r.attention),
+    prochaineSeanceNotes: ajouter(f.prochaineSeanceNotes, r.prochaineFois),
+    dictee: ajouter(f.dictee, texte),
   };
 }
 
@@ -58,11 +87,13 @@ const inputCls = "w-full border border-gray-200 rounded-xl px-3 py-2 text-sm foc
 const areaCls  = `${inputCls} resize-none`;
 const selCls   = `${inputCls} bg-white`;
 
-export default function CompteRenduPostSeance({ participant, onClose: fermerParent, onSave }: Props) {
+export default function CompteRenduPostSeance({ participant, exercicesConnus, onClose: fermerParent, onSave }: Props) {
   // Conservé si l'interface est remplacée (rotation du téléphone), voir src/lib/etatSession.ts.
   const cleSession = `compte_rendu_${participant.id}`;
   const [formData, setFormData] = useState<FormCR>(() => lireEtatSession<FormCR>(cleSession) ?? emptyForm());
   const [enCours, setEnCours] = useState(false);
+  const [dicteeOccupee, setDicteeOccupee] = useState(false);
+  const recevoirDictee = useCallback((texte: string) => setFormData(f => completer(f, texte, exercicesConnus)), [exercicesConnus]);
 
   useEffect(() => { ecrireEtatSession(cleSession, formData); }, [formData, cleSession]);
 
@@ -83,7 +114,7 @@ export default function CompteRenduPostSeance({ participant, onClose: fermerPare
         participantId: participant.id,
         dateSeance: formData.dateSeance,
         dureeMinutes: formData.dureeMinutes ? parseInt(formData.dureeMinutes) : null,
-        transcriptionBrute: '',
+        transcriptionBrute: formData.dictee,
         exercicesRealises: formData.exercicesRealises.filter(e => e.nom.trim()).map(e => ({
           nom: e.nom,
           series: e.series ? parseInt(e.series) : null,
@@ -129,6 +160,14 @@ export default function CompteRenduPostSeance({ participant, onClose: fermerPare
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+            <DicteeCompteRendu onTexte={recevoirDictee} onOccupe={setDicteeOccupee} />
+            {formData.dictee && (
+              <details className="rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5">
+                <summary className="cursor-pointer text-sm font-semibold text-primary">Voir ce qui a été entendu</summary>
+                <p className="mt-2 text-[13px] leading-relaxed text-gray-700 whitespace-pre-line break-words">{formData.dictee}</p>
+              </details>
+            )}
+
             {/* Date + Durée */}
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -236,7 +275,7 @@ export default function CompteRenduPostSeance({ participant, onClose: fermerPare
             {/* Douleurs */}
             <div>
               <Libelle>Douleurs signalées</Libelle>
-              <input type="text" value={formData.douleursSignalees} onChange={e => setFormData(p => ({ ...p, douleursSignalees: e.target.value }))} placeholder="Aucune douleur signalée" className={inputCls} />
+              <textarea rows={formData.douleursSignalees.length > 60 ? 3 : 1} value={formData.douleursSignalees} onChange={e => setFormData(p => ({ ...p, douleursSignalees: e.target.value }))} placeholder="Aucune douleur signalée" className={areaCls} />
             </div>
 
             {/* Points d'attention */}
@@ -256,7 +295,7 @@ export default function CompteRenduPostSeance({ participant, onClose: fermerPare
           <button type="button" onClick={onClose} disabled={enCours} className="border border-gray-200 text-gray-600 px-4 py-3 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-50">
             Annuler
           </button>
-          <button type="button" onClick={() => void handleValider()} disabled={enCours || vide || !formData.dateSeance}
+          <button type="button" onClick={() => void handleValider()} disabled={enCours || dicteeOccupee || vide || !formData.dateSeance}
             className="flex-1 flex items-center justify-center gap-2 bg-primary text-white py-3 rounded-xl text-sm font-semibold hover:bg-dark transition-colors disabled:opacity-50">
             <CheckCircle size={16} /> {enCours ? 'Enregistrement…' : 'Enregistrer'}
           </button>

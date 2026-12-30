@@ -1,5 +1,5 @@
 // Adaptateur req/res « façon Vercel » au-dessus de node:http (2026-11-09,
-// socle Clever Cloud). Les 11 routes de api/ sont écrites pour les fonctions
+// socle Clever Cloud). Les 12 routes de api/ sont écrites pour les fonctions
 // serverless Vercel ; on les exécute telles quelles, sans les modifier, pour
 // que Vercel et Clever Cloud fassent tourner exactement le même code pendant
 // la transition.
@@ -10,18 +10,20 @@
 // Rien d'autre n'est émulé : une route qui utiliserait autre chose échouera
 // bruyamment en staging plutôt que de se comporter différemment en silence.
 
-const TAILLE_MAX_CORPS = 1_000_000; // 1 Mo : les routes n'échangent que du JSON court.
+const TAILLE_MAX_CORPS = 1_000_000; // 1 Mo : les routes n'échangent que du JSON court…
+const TAILLE_MAX_SON = 4_500_000; // … sauf la dictée. Même plafond que Vercel.
+const tailleMax = chemin => (chemin === '/api/dictee' ? TAILLE_MAX_SON : TAILLE_MAX_CORPS);
 
 export class CorpsTropGros extends Error {}
 
 /** Lit le corps et le décode comme Vercel : JSON, texte ou formulaire. */
-async function lireCorps(req) {
+async function lireCorps(req, max) {
   if (req.method === 'GET' || req.method === 'HEAD') return undefined;
   const morceaux = [];
   let taille = 0;
   for await (const m of req) {
     taille += m.length;
-    if (taille > TAILLE_MAX_CORPS) throw new CorpsTropGros();
+    if (taille > max) throw new CorpsTropGros();
     morceaux.push(m);
   }
   if (taille === 0) return undefined;
@@ -61,7 +63,7 @@ export function normaliserIp(headers) {
 /** Enrichit req et res avec la surface Vercel utilisée par api/. */
 export async function adapter(req, res, url) {
   req.query = Object.fromEntries(url.searchParams);
-  req.body = await lireCorps(req);
+  req.body = await lireCorps(req, tailleMax(url.pathname));
   normaliserIp(req.headers);
 
   res.status = code => {

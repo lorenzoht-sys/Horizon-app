@@ -114,6 +114,10 @@ export default function ParticipantProfile() {
     void chargerSeancesStats(id).then(setSeancesStats);
   }, [id]);
 
+  const exercicesConnus = useMemo(
+    () => [...new Set(programmesV2.flatMap(p => p.seances.flatMap(s => s.exercices.map(e => e.nom))))],
+    [programmesV2],
+  );
   const alerteRessentis = useMemo(() => ressentisPreoccupants(retours), [retours]);
 
   const creationProgramme = useCreationProgrammeFiche(createProgramme);
@@ -549,6 +553,7 @@ export default function ParticipantProfile() {
       {showCompteRendu && (
         <CompteRenduPostSeance
           participant={participant}
+          exercicesConnus={exercicesConnus}
           onClose={() => setShowCompteRendu(false)}
           onSave={async (data) => { await ajouterCompteRendu(data); }}
         />

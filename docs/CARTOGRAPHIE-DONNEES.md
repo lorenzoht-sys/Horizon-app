@@ -7,13 +7,13 @@ Ne pas modifier à la main : relancer le script après chaque chantier.
 
 | Élément | Nombre |
 | --- | --- |
-| Fichiers du front (hors tests) | 500 (72 877 lignes) |
-| Routes API (`api/`) | 11 |
+| Fichiers du front (hors tests) | 504 (73 328 lignes) |
+| Routes API (`api/`) | 12 |
 | Edge Functions | 3 |
 | Tables (schéma public) | 46 |
 | Tables lues ou écrites directement par le front | 36 |
 | Fonctions SQL appelées en RPC par le front | 18 |
-| Tests unitaires | 186 fichiers |
+| Tests unitaires | 191 fichiers |
 | Scénarios e2e | 43 fichiers |
 
 ## Table par table
@@ -48,7 +48,7 @@ Functions (clé `service_role`, RLS contournée : le contrôle est dans le code)
 | `factures` | 2 | 15 | hooks/useBrouillonFacture, hooks/useDocumentsBeneficiaire, hooks/useFacturesAValider, lib/acces/releveMois | api/_lib/facturationMensuelle, supabase/functions/facturation-envoi/index, supabase/functions/facturation-pdf/index, supabase/functions/facture-lien/index |
 | `indisponibilites` | 1 | 1 | hooks/useIndispos, lib/acces/indisponibilites | — |
 | `lignes_facture` | 2 | 1 | hooks/useFacturesAValider | supabase/functions/facturation-pdf/index |
-| `limites_debit` | 0 | 0 | — | api/_lib/limitesDebit |
+| `limites_debit` | 0 | 0 | — | api/_lib/limiteDictee, api/_lib/limitesDebit |
 | `logos_factures` | 0 | 1 | — | supabase/functions/facturation-pdf/index |
 | `paiements` | 3 | 3 | — | — |
 | `participants` | 1 | 5 | hooks/useParticipants, lib/acces/demarrage, lib/acces/dossier, lib/acces/mesDonnees | api/_lib/participantsArchives, api/_lib/patientSession, api/_lib/renouvellementContrats, api/patient/activite, api/patient/me, api/patient/retour-seance, api/structure/data, supabase/functions/facturation-envoi/index |
@@ -122,6 +122,7 @@ Les tables d'une route incluent celles de ses helpers `api/_lib/` importés, com
 | --- | --- | --- | --- |
 | `/api/admin` | audit_logs, praticiens, user_roles | — | — |
 | `/api/cron/rappels` | audit_logs, contrats, evenements_agenda, factures, limites_debit, participants, praticiens, push_subscriptions, rappel_preferences, rappels_envoyes, seances | actualiser_statuts_contrats, actualiser_statuts_factures, consommer_limite_debit, generer_brouillon_facture | — |
+| `/api/dictee` | audit_logs, limites_debit | acces_participant_pour | — |
 | `/api/patient/activite` | activites_autonomes, activites_autonomes_resultats, audit_logs, participants, participations_cours_collectifs, push_subscriptions, seances | documents_du_beneficiaire | — |
 | `/api/patient/me` | activites_autonomes, activites_autonomes_resultats, audit_logs, bilans, documents_patient, exercices_realises, participants, participations_cours_collectifs, praticiens, programme_exercices, programme_planning, programme_seances, programmes, seances, seances_patient | documents_du_beneficiaire | — |
 | `/api/patient/push-subscribe` | audit_logs, push_subscriptions | — | — |
@@ -167,5 +168,5 @@ Ce sont les zones où une modification a le plus de chances d'avoir des effets d
 
 ## Couverture de tests
 
-- 186 fichiers de tests unitaires (Vitest), 43 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
-- Modules de `src/lib/` sans test unitaire à côté (32 sur 146) : `lib/acces/archivage`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/dossier`, `lib/acces/factureLien`, `lib/acces/fauxClientProgrammes`, `lib/acces/indisponibilites`, `lib/acces/mesDonnees`, `lib/acces/notesDictees`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/seancesPlanifiees`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/colonnesPartage`, `lib/evolutionBilans`, `lib/ficheBilan`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/notesBilan`, `lib/patientApi`, `lib/push`, `lib/raisonsPatient`, `lib/reglagesExercice`, `lib/reglagesFeries`, `lib/sentry`, `lib/settingsPraticien`, `lib/testsFonctionnels`.
+- 191 fichiers de tests unitaires (Vitest), 43 scénarios e2e (Playwright), plus le harnais RLS (`tests/security/`).
+- Modules de `src/lib/` sans test unitaire à côté (33 sur 148) : `lib/acces/archivage`, `lib/acces/contrats`, `lib/acces/demarrage`, `lib/acces/dictee`, `lib/acces/dossier`, `lib/acces/factureLien`, `lib/acces/fauxClientProgrammes`, `lib/acces/indisponibilites`, `lib/acces/mesDonnees`, `lib/acces/notesDictees`, `lib/acces/obligations`, `lib/acces/praticien`, `lib/acces/releveMois`, `lib/acces/seancesPlanifiees`, `lib/acces/structures`, `lib/analyse-tournee`, `lib/anamnese`, `lib/bibliothequeExercices`, `lib/colonnesPartage`, `lib/evolutionBilans`, `lib/ficheBilan`, `lib/installationPwa`, `lib/leafletInit`, `lib/libellesBibliotheque`, `lib/notesBilan`, `lib/patientApi`, `lib/push`, `lib/raisonsPatient`, `lib/reglagesExercice`, `lib/reglagesFeries`, `lib/sentry`, `lib/settingsPraticien`, `lib/testsFonctionnels`.

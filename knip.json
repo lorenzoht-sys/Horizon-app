@@ -5,6 +5,7 @@
     "!api/**/_*.ts",
     "clevercloud/serveur/serveur.mjs",
     "clevercloud/scripts/*.mjs",
+    "clevercloud/dictee/*.mjs",
     "scripts/**/*.{ts,mjs,js}",
     "e2e/**/*.ts",
     "tests/**/*.ts",
@@ -21,7 +22,8 @@
   ],
   "ignoreDependencies": [
     "buffer",
-    "pako"
+    "pako",
+    "sherpa-onnx-node"
   ],
   "ignoreBinaries": [
     "tsx"

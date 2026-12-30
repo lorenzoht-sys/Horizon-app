@@ -1,0 +1,9 @@
+{
+  "name": "horizon-dictee",
+  "private": true,
+  "type": "module",
+  "description": "Moteur de dictée d'Horizon : transcription sur notre serveur, sans prestataire.",
+  "dependencies": {
+    "sherpa-onnx-node": "2.0.4"
+  }
+}
