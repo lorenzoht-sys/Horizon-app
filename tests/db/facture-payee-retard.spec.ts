@@ -82,7 +82,7 @@ decrire('Facture émise : « Marquer payée » et « En retard »', () => {
     const p = await pro();
     const { id } = await factureValidee(p);
     // Une facture validée ne se modifie pas : on recule son échéance dans une transaction annulée ensuite.
-    const vu = await pg(async c => {
+    const essai = () => pg(async c => {
       await c.query('BEGIN');
       try {
         await c.query(`ALTER TABLE public.factures DISABLE TRIGGER factures_inalterables`);
@@ -98,6 +98,10 @@ decrire('Facture émise : « Marquer payée » et « En retard »', () => {
         await c.query('ROLLBACK');
       }
     });
+    // Ce verrou de table (propre au test) peut croiser les écritures des autres fichiers, joués en même temps : Postgres
+    // annule alors l'un des deux (40P01, vu sur main le 30/12/2026). Tout est annulé, on rejoue.
+    const siBlocage = (e: unknown) => { if ((e as { code?: string }).code !== '40P01') throw e; return essai(); };
+    const vu = await essai().catch(siBlocage).catch(siBlocage);
     expect(vu.premier).toBeGreaterThanOrEqual(1);
     expect(vu.statut1).toBe('en_retard');
     expect(vu.second).toBe(0);
