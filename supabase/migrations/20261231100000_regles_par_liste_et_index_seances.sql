@@ -69,12 +69,12 @@ BEGIN
   PERFORM set_config('search_path', 'pg_catalog, public', true);
 
   -- ---------- 1. garde-fou : l'ensemble exact des règles concernées ----------
+  -- Comparé dans les deux sens, sans tri : l'ordre alphabétique dépend du serveur (échec vu en CI le 30/12/2026).
   v_trouvees := ARRAY(
     SELECT p.tablename || '.' || p.policyname FROM pg_policies p
     WHERE p.schemaname = 'public'
-      AND regexp_replace(coalesce(p.qual, ''), '\s+', ' ', 'g') IN (v_avant, v_apres)
-    ORDER BY 1);
-  IF v_trouvees IS DISTINCT FROM ARRAY(SELECT unnest(v_attendues) ORDER BY 1) THEN
+      AND regexp_replace(coalesce(p.qual, ''), '\s+', ' ', 'g') IN (v_avant, v_apres));
+  IF NOT (v_trouvees @> v_attendues AND v_trouvees <@ v_attendues) THEN
     RAISE EXCEPTION 'Règles différentes de l''attendu, rien n''est modifié. Trouvées : %', v_trouvees;
   END IF;
 
@@ -89,9 +89,8 @@ BEGIN
   -- ---------- 3. contrôle final ----------
   v_trouvees := ARRAY(
     SELECT p.tablename || '.' || p.policyname FROM pg_policies p
-    WHERE p.schemaname = 'public' AND regexp_replace(coalesce(p.qual, ''), '\s+', ' ', 'g') = v_apres
-    ORDER BY 1);
-  IF v_trouvees IS DISTINCT FROM ARRAY(SELECT unnest(v_attendues) ORDER BY 1) THEN
+    WHERE p.schemaname = 'public' AND regexp_replace(coalesce(p.qual, ''), '\s+', ' ', 'g') = v_apres);
+  IF NOT (v_trouvees @> v_attendues AND v_trouvees <@ v_attendues) THEN
     RAISE EXCEPTION 'Contrôle final : règles inattendues : %', v_trouvees;
   END IF;
 
