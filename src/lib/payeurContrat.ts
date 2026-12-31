@@ -31,6 +31,28 @@ export interface FormulairePayeur {
   reglement: Reglement;
 }
 
+/**
+ * « Qui paie, et comment ? » en une seule question (31/12/2026). Il y en avait deux, dans le désordre : le règlement, puis
+ * « Qui reçoit la facture ? », visible seulement pour l'un des règlements.
+ */
+export type ModePaiement = TypePayeur | Exclude<Reglement, 'facture'>;
+
+export const MODES_PAIEMENT: readonly { valeur: ModePaiement; titre: string; detail: string }[] = [
+  { valeur: 'beneficiaire', titre: 'Le bénéficiaire', detail: 'Une facture par mois, à son nom.' },
+  { valeur: 'structure', titre: 'Une structure, sur facture', detail: 'Une facture par mois, adressée à la structure.' },
+  { valeur: 'proche', titre: 'Un proche', detail: 'Une facture par mois, adressée à cette personne.' },
+  { valeur: 'releve_structure', titre: 'Une structure, sans facture', detail: 'Elle paie d’après son relevé ou son pointage.' },
+  { valeur: 'cesu_declaratif', titre: 'Le bénéficiaire, en CESU', detail: 'Il vous déclare comme salarié : pas de facture.' },
+  { valeur: 'facture_externe', titre: 'Facturé avec un autre logiciel', detail: 'Par exemple pour l’avance immédiate : pas de facture Horizon.' },
+];
+
+export const modePaiement = (f: FormulairePayeur): ModePaiement => (f.reglement === 'facture' ? f.type : f.reglement);
+
+export function avecModePaiement(f: FormulairePayeur, mode: ModePaiement): FormulairePayeur {
+  return mode === 'beneficiaire' || mode === 'proche' || mode === 'structure'
+    ? { ...f, type: mode, reglement: 'facture' } : { ...f, reglement: mode };
+}
+
 export type ErreursPayeur = Partial<Record<'nom' | 'adresse' | 'email' | 'structureId', string>>;
 
 const texte = (v: unknown): string => (typeof v === 'string' ? v : '');

@@ -66,6 +66,10 @@ export const validerFactureHorizon = (factureId: string) => supabase.rpc('valide
 export const envoyerFactureHorizon = (factureId: string, envoiId: string) =>
   supabase.functions.invoke('facturation-envoi', { body: { facture_id: factureId, envoi_id: envoiId } });
 
+/** Destinataire figé des factures émises `ids` : celui qui l'a reçue, même si le payeur du contrat a changé depuis. */
+export const lireDestinatairesEmis = (ids: string[]) =>
+  supabase.from('factures').select('id, snapshot_destinataire').in('id', ids).neq('statut', 'brouillon');
+
 /** Rétablir un brouillon supprimé (20261205110000). */
 export const restaurerBrouillon = (factureId: string) => supabase.rpc('restaurer_brouillon_facture', { p_facture_id: factureId });
 

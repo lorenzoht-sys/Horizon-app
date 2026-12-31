@@ -157,11 +157,14 @@ describe('écran unique : geste principal et tout facturer', () => {
     const validee = ligne({ reglement: 'facture', facture: { id: 'f', numero: '1', statut: 'validee', totalHt: 200 } });
     // Retour de Pierre du 2026-12-05 : régler sans envoyer (factures déjà reçues par l'Urssaf).
     expect(actionPrincipale(validee, etatLigne(validee), true)).toBe('regler');
+    // Une structure ne reçoit rien par l'Urssaf : l'envoi d'abord (31/12/2026).
+    expect(actionPrincipale(validee, etatLigne(validee), true, true)).toBe('envoyer');
     expect(envoiPossible(validee)).toBe(true);
     expect(envoiPossible(brouillon)).toBe(false);
     expect(envoiPossible(ligne({ externe: externe() }))).toBe(false);
     const envoyee = ligne({ reglement: 'facture', facture: { id: 'f', numero: '1', statut: 'envoyee', totalHt: 200 } });
     expect(actionPrincipale(envoyee, etatLigne(envoyee), true)).toBe('regler');
+    expect(actionPrincipale(envoyee, etatLigne(envoyee), true, true)).toBe('regler');
     const ext = ligne({ externe: externe() });
     expect(actionPrincipale(ext, etatLigne(ext), true)).toBe('regler');
     expect(actionPrincipale(ligne({ montantCalcule: null }), 'bloque', true)).toBeNull();

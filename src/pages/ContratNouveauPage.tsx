@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useDossier, useParticipants } from '../hooks/useParticipants';
 import { useContrats } from '../hooks/useContrats';
 import { fermerEtCreerNouvelleVersion } from '../hooks/useTarifsContrat';
@@ -14,6 +14,8 @@ import { heuresParJour } from '../lib/rythmeContrat';
 import AvertissementsPlacement from '../components/contrat/AvertissementsPlacement';
 import ChoixRythme, { type JoursVariables } from '../components/contrat/ChoixRythme';
 import { frequenceContrat } from '../lib/frequenceContrat';
+import ChoixPayeurNouveauContrat from '../components/contrat/ChoixPayeurNouveauContrat';
+import { usePayeurNouveauContrat } from '../hooks/usePayeurNouveauContrat';
 import type { PeriodiciteContrat } from '../types';
 import { validerNouveauContrat } from '../utils/contratValidation';
 import { getOrganisation, trouverOptionFrequence } from '../lib/anamnese';
@@ -40,6 +42,10 @@ export default function ContratNouveauPage() {
   // une fois tout rempli, et Pierre recréait un contrat au lieu de prolonger (20/12 et 23/12/2026).
   const [autreContrat, setAutreContrat] = useState(false);
   const existant = id && contratsCharges ? contratAPoursuivre(contrats, id) : undefined;
+
+  // Qui paie (31/12/2026) : un nouveau contrat repartait toujours avec le bénéficiaire, même si une structure payait le précédent.
+  const [params] = useSearchParams();
+  const payeur = usePayeurNouveauContrat({ precedentId: existant?.id, structureDemandee: params.get('structure') ?? undefined, structureRattachee: participant?.structureId, pret: contratsCharges && Boolean(participant) });
 
   const { seances, seancesChargees, bulkCreerSeances } = useAgenda();
   const bilanInitial = participant?.bilans.find(b => b.type === 'initial');
@@ -159,6 +165,12 @@ export default function ContratNouveauPage() {
       return;
     }
 
+    if (!payeur.choix || (payeur.choix.type === 'structure' && payeur.choix.reglement === 'facture' && !payeur.choix.structureId)) {
+      payeur.signalerManque();
+      toast.error('Indiquez qui paie les séances');
+      return;
+    }
+
     setEnCours(true);
     try {
       const horaires = jours.map(horaireDe);
@@ -178,6 +190,7 @@ export default function ContratNouveauPage() {
         dureeIndeterminee: dureeIndeterminee || undefined,
       });
 
+      if (!(await payeur.enregistrer(contrat.id))) toast.warning('Contrat créé, mais le payeur n\'a pas été enregistré : choisissez-le dans l\'onglet Contrats.');
       const tarifEnregistre = await fermerEtCreerNouvelleVersion(contrat.id, null, tarif, frais, dateDebut);
       if (!tarifEnregistre) toast.warning('Contrat créé, mais le tarif n\'a pas été enregistré : ajoutez-le dans l\'onglet Contrats.');
       if (seancesAPlacer.length > 0) {
@@ -417,6 +430,8 @@ export default function ContratNouveauPage() {
             </div>
             <p className="text-xs text-gray-400 mt-1.5">Appliqué dès le début du contrat. Modifiable ensuite dans l'onglet Contrats.</p>
           </div>
+
+          <ChoixPayeurNouveauContrat payeur={payeur} structureRattachee={participant.structureId} />
 
           {/* Notes */}
           <div>

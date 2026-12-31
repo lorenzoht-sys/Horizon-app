@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, ChevronDown, Copy, Eye, Mail, Pencil, Undo2 } from 'lucide-react';
+import { Banknote, CheckCircle2, ChevronDown, Copy, Eye, Mail, Pencil, Undo2 } from 'lucide-react';
 import { Initiales } from './Elements';
 import { Pastille, type TonPastille } from '../../components/ui/Carte';
 import { formaterDate, formaterEuro } from '../../lib/facturesAValider';
@@ -9,6 +9,8 @@ import {
   LIBELLES_ACTION, LIBELLES_ETAT, LIBELLES_MOYEN, LIBELLES_REGLEMENT, dureeTexte, envoiPossible, montantLigne,
   type Action, type Etat, type LigneReleve,
 } from '../../lib/releveMois';
+
+import type { PayeurLigne } from '../../lib/payeurDuMois';
 
 // Une ligne de l'écran « Facturation » : un contrat, son mois. UN bouton principal, le geste suivant du
 // parcours (valider, marquer facturé, envoyer, marquer réglé) ; le reste (copier pour un autre logiciel,
@@ -20,13 +22,16 @@ const TON: Record<Etat, TonPastille> = {
   bloque: 'rouge', a_confirmer: 'orange', a_valider: 'neutre', a_facturer: 'neutre', facture: 'orange', regle: 'vert', supprime: 'neutre',
 };
 
-export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onApercu, onRestaurer, onEnvoyer, onCopier, onModifier, onAnnulerFacturation, onAnnulerReglement }: {
+export function LigneContrat({ ligne, etat, nom, payeur, action, enCours, onAgir, onRegler, onApercu, onRestaurer, onEnvoyer, onCopier, onModifier, onAnnulerFacturation, onAnnulerReglement }: {
   ligne: LigneReleve;
   etat: Etat;
   nom: string;
+  /** Qui reçoit la facture, quand ce n'est pas le bénéficiaire (31/12/2026). */
+  payeur?: PayeurLigne;
   action: Action | null;
   enCours: boolean;
   onAgir: () => void;
+  onRegler: () => void;
   /** Ouvre l'aperçu du brouillon Horizon du mois. */
   onApercu: () => void;
   /** Rétablit un brouillon supprimé (2026-12-05). */
@@ -62,6 +67,9 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onAper
         <button type="button" onClick={() => setOuvert(o => !o)} aria-expanded={ouvert} aria-controls={idDetail}
           className="min-w-0 text-left rounded-lg -mx-1 px-1 py-0.5 hover:bg-[#F5F9FB]">
           <span className="block text-sm font-bold text-[#1A2332] truncate">{nom}</span>
+          {payeur && payeur.type !== 'beneficiaire' && (
+            <span data-testid="payeur-ligne" className="block text-[13px] font-semibold text-[#147A64] truncate">Payé par {payeur.nom}{payeur.type === 'proche' ? ' (proche)' : ''}</span>
+          )}
           <span className="block text-xs text-[#5A6B7A] truncate">{sousTitre}</span>
         </button>
         <div className="text-right text-sm font-extrabold tabular-nums text-[#1A2332]">{etat === 'bloque' || etat === 'supprime' ? '—' : formaterEuro(montantLigne(ligne))}</div>
@@ -114,10 +122,13 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onAper
             <div className="text-[#8A5300]">Des séances ont changé depuis votre modification de la facture : relisez-la avant de la valider.</div>
           )}
           <div className="flex flex-wrap gap-1">
-            {envoiPossible(ligne) && (
+            {envoiPossible(ligne) && action !== 'envoyer' && (
               <button type="button" onClick={onEnvoyer} disabled={enCours} className={lien} data-testid="envoyer-facture">
                 <Mail size={14} aria-hidden="true" />{ligne.facture?.statut === 'validee' ? 'Envoyer par e-mail (facultatif)' : 'Renvoyer par e-mail'}
               </button>
+            )}
+            {action === 'envoyer' && (
+              <button type="button" onClick={onRegler} disabled={enCours} className={lien}><Banknote size={14} aria-hidden="true" />Marquer réglé</button>
             )}
             {brouillon && (
               <button type="button" onClick={onApercu} className={lien} data-testid="voir-facture"><Eye size={14} aria-hidden="true" />Voir et modifier la facture</button>
@@ -134,7 +145,8 @@ export function LigneContrat({ ligne, etat, nom, action, enCours, onAgir, onAper
               </>
             )}
             {ext?.regleLe && <button type="button" onClick={onAnnulerReglement} className={lien}><Undo2 size={14} aria-hidden="true" />Annuler le règlement</button>}
-            <Link to={`/participant/${ligne.participantId}?onglet=contrats`} className={lien}>Contrat et tarifs</Link>
+            <Link to={`/participant/${ligne.participantId}?onglet=contrats`} className={lien}>Contrat, tarif et payeur</Link>
+            {payeur?.structureId && <Link to={`/structures/${payeur.structureId}`} className={lien}>Coordonnées de la structure</Link>}
           </div>
           {edition && (
             <div className="flex flex-wrap items-end gap-2">

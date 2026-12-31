@@ -3,10 +3,12 @@ import { utilisateurCourant } from '../lib/session';
 import { ajouterMois } from '../lib/chiffreAffaires';
 import { chargerTarifsContrat } from './useTarifsContrat';
 import {
-  annulerHorsHorizon, annulerReglementHorsHorizon, chargerReleve, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, restaurerBrouillon, rattacherSeance, lireSuiviSeances, changerContratDesSeances,
+  annulerHorsHorizon, annulerReglementHorsHorizon, chargerReleve, confirmerSeance, enregistrerHorsHorizon, envoyerFactureHorizon, restaurerBrouillon, rattacherSeance, lireSuiviSeances, changerContratDesSeances, lireDestinatairesEmis,
   lireReglageBilans, lireSeancesRealisees, modifierHorsHorizon, payerFactureHorizon, reglerHorsHorizon,
   validerFactureHorizon,
 } from '../lib/acces/releveMois';
+import { listerStructuresPayeuses } from '../lib/acces/structures';
+import { payeursDuMois, type PayeurLigne } from '../lib/payeurDuMois';
 import { listerMesContrats, listerMesSeancesAConfirmer, listerNomsDeMesBeneficiaires } from '../lib/acces/mesDonnees';
 import { messageValidationLisible, validerEnSerie, type BilanValidation } from '../lib/facturesAValider';
 import { messageErreurSeance } from '../utils/horaires';
@@ -43,23 +45,38 @@ export function useReleveMois(mois: string) {
   const [version, setVersion] = useState(0);
   const [aConfirmer, setAConfirmer] = useState<SeanceAConfirmer[]>([]);
   const [horsFacture, setHorsFacture] = useState<SeanceHorsFacture[]>([]);
+  const [payeurs, setPayeurs] = useState<ReadonlyMap<string, PayeurLigne>>(new Map());
+  const [aDesStructures, setADesStructures] = useState(false);
+  const [enCoursIds, setEnCoursIds] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
     let annule = false;
     (async () => {
       setChargement(true);
       const avant = [ajouterMois(mois, 1), dateCivileParis()].sort()[0];
-      const [r, b, c, s, k] = await Promise.all([
+      const user = await utilisateurCourant();
+      const [r, b, c, s, k, st] = await Promise.all([
         chargerReleve(mois), listerNomsDeMesBeneficiaires(), listerMesSeancesAConfirmer(mois, avant), lireSuiviSeances(mois), listerMesContrats(),
+        listerStructuresPayeuses(user?.id ?? ''),
       ]);
+      const emises = r.lignes.flatMap(l => (l.facture && l.facture.statut !== 'brouillon' ? [l.facture.id] : []));
+      const d = emises.length > 0 ? await lireDestinatairesEmis(emises) : { data: [], error: null };
       if (annule) return;
-      const echec = r.error ?? b.error ?? c.error ?? s.error ?? k.error;
+      // Payeur illisible : mieux vaut une erreur qu'une ligne qui semble payée par le bénéficiaire.
+      const echec = r.error ?? b.error ?? c.error ?? s.error ?? k.error ?? st.error ?? d.error;
       if (echec) {
         console.error('[useReleveMois] lecture :', echec);
         setErreur(echec.message);
       } else {
         setErreur(null);
         setLignes(r.lignes);
+        const contrats = (k.data ?? []) as Record<string, unknown>[];
+        const structures = (st.data ?? []) as unknown as Record<string, unknown>[];
+        const figes = (d.data ?? []) as { id: string; snapshot_destinataire: Record<string, unknown> | null }[];
+        setPayeurs(payeursDuMois(r.lignes, contrats, structures, new Map(figes.flatMap(f => (f.snapshot_destinataire ? [[f.id, f.snapshot_destinataire] as const] : [])))));
+        setADesStructures(structures.length > 0);
+        const jour = dateCivileParis();
+        setEnCoursIds(new Set(contrats.filter(x => x.statut !== 'termine' && (x.duree_indeterminee === true || String(x.date_fin ?? '') >= jour)).map(x => String(x.id))));
         setHorsFacture(seancesHorsFacture(((s.data ?? []) as Record<string, unknown>[]).map(lireLigneSuivi), (k.data ?? []).map(dbToContrat)));
         setAConfirmer(((c.data ?? []) as { id: string; date: string; heure_debut: string | null; participant_id: string; type: string }[])
           .map(x => ({ id: x.id, date: x.date, heure: x.heure_debut, participantId: x.participant_id, bilan: x.type !== 'seance' })));
@@ -210,7 +227,7 @@ export function useReleveMois(mois: string) {
   const nomDe = useMemo(() => (id: string) => noms[id] ?? 'Bénéficiaire', [noms]);
 
   return {
-    lignes, aConfirmer, horsFacture, rattacher, preparerRegroupement, regrouper, nomDe, chargement, erreur, recharger, marquerFacture, modifier, annulerFacturation, regler, annulerReglement,
+    lignes, payeurs, aDesStructures, enCoursIds, aConfirmer, horsFacture, rattacher, preparerRegroupement, regrouper, nomDe, chargement, erreur, recharger, marquerFacture, modifier, annulerFacturation, regler, annulerReglement,
     texteAColler, confirmer, validerHorizon, envoyer, restaurer,
   };
 }

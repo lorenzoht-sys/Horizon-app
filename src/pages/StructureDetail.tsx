@@ -98,6 +98,9 @@ export default function StructureDetail() {
               </div>
             )}
           </div>
+
+          {/* Colonne principale (31/12/2026) : à droite, sous l'accès au portail, elle passait inaperçue. */}
+          <CarteFacturationStructure structureId={structure.id} beneficiaires={patientsStr} tous={participants} />
         </div>
 
         {/* Colonne droite */}
@@ -209,8 +212,6 @@ export default function StructureDetail() {
               <div className="text-xs text-gray-400">⚠️ Accès lecture seule</div>
             </div>
           </div>
-
-          <CarteFacturationStructure structureId={structure.id} />
 
           {/* Danger zone */}
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">

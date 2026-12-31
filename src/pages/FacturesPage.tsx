@@ -138,6 +138,7 @@ export default function FacturesPage() {
                     {f.numero}
                   </div>
                   <div className="text-gray-700">{`${f.beneficiaire.prenom} ${f.beneficiaire.nom}`.trim()}</div>
+                  {f.adresseeA && <div className="text-xs font-medium text-[#147A64]" data-testid="facture-adressee-a">Adressée à {f.adresseeA}</div>}
                   <div className="text-xs text-gray-400">{libellePeriode(f.periode)} · émise le {formaterDate(f.dateEmission)}</div>
                   {f.type === 'avoir' && (
                     <div className="text-xs text-gray-500" data-testid="avoir-origine">

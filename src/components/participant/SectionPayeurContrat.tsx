@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { lirePayeurContrat, majPayeurContrat } from '../../lib/acces/contrats';
 import {
-  lirePayeur, messagePayeurLisible, payeurVersMiseAJour, resumePayeur, validerPayeur,
-  type ErreursPayeur, type FormulairePayeur,
+  MODES_PAIEMENT, avecModePaiement, lirePayeur, messagePayeurLisible, modePaiement, payeurVersMiseAJour, resumePayeur, validerPayeur,
+  type ErreursPayeur, type FormulairePayeur, type ModePaiement,
 } from '../../lib/payeurContrat';
 import { useStructuresPayeuses } from '../../hooks/useStructuresPayeuses';
 import { adresseStructureComplete, destinataireStructure } from '../../lib/facturationStructure';
-import { REGLEMENTS, sansFacture } from '../../lib/reglementContrat';
+import { sansFacture } from '../../lib/reglementContrat';
 import FormulaireFacturationStructure from '../structures/FormulaireFacturationStructure';
 
 /**
@@ -16,28 +16,38 @@ import FormulaireFacturationStructure from '../structures/FormulaireFacturationS
  * structure sur relevé, ou CESU déclaratif ; pour une facture, le payeur (bénéficiaire, proche, ou structure depuis
  * le 2026-12-23).
  *
+ * Une seule question depuis le 31/12/2026, « Qui paie ? ». Pierre avait rempli la fiche d'une structure sans voir
+ * qu'il restait à la choisir ici : un bénéficiaire rattaché à une structure se voit maintenant proposer ce choix.
+ * La même section s'ouvre dans l'aperçu d'une facture (`enEdition`, `onFin`).
+ *
  * Lecture et écriture ciblées sous la RLS du praticien, jamais par contratToDb (qui réécrirait tout le
  * contrat). Payeur et mentions sont figés dans chaque facture à sa validation : un changement vaut pour les
  * prochaines. Un règlement sans facture retire tout de suite le brouillon du mois (trigger en base).
  */
-export default function SectionPayeurContrat({ contratId, structureRattachee }: {
+export default function SectionPayeurContrat({ contratId, structureRattachee, enEdition = false, onFin }: {
   contratId: string;
   /** Structure du bénéficiaire : proposée en premier quand le praticien choisit « Une structure », jamais imposée. */
   structureRattachee?: string;
+  /** Ouvre directement le choix. */
+  enEdition?: boolean;
+  /** Choix enregistré (vrai) ou abandonné (faux). */
+  onFin?: (enregistre: boolean) => void;
 }) {
   const [enBase, setEnBase] = useState<FormulairePayeur | null>(null);
   const [f, setF] = useState<FormulairePayeur | null>(null);
   const [erreurs, setErreurs] = useState<ErreursPayeur>({});
   const [enCours, setEnCours] = useState(false);
-  const { structures, enregistrer: enregistrerFiche } = useStructuresPayeuses(f !== null || enBase?.type === 'structure');
+  const { structures, enregistrer: enregistrerFiche } = useStructuresPayeuses(f !== null || enBase?.type === 'structure' || Boolean(structureRattachee));
 
   const charger = useCallback(async () => {
     const { data, error } = await lirePayeurContrat(contratId);
     if (error) { console.error('[SectionPayeurContrat] lecture :', error); return; }
-    setEnBase(lirePayeur(data as Record<string, unknown> | null));
+    const lu = lirePayeur(data as Record<string, unknown> | null);
+    setEnBase(lu);
+    return lu;
   }, [contratId]);
 
-  useEffect(() => { void charger(); }, [charger]);
+  useEffect(() => { void charger().then(lu => { if (enEdition && lu) setF(lu); }); }, [charger, enEdition]);
 
   if (!enBase) return null;
 
@@ -46,9 +56,10 @@ export default function SectionPayeurContrat({ contratId, structureRattachee }: 
     setErreurs(e => ({ ...e, [champ]: undefined }));
   }
 
-  function choisirPayeur(type: FormulairePayeur['type']) {
-    maj('type', type);
-    if (type !== 'structure' || f?.structureId) return;
+  function choisir(mode: ModePaiement) {
+    setF(prev => (prev ? avecModePaiement(prev, mode) : prev));
+    setErreurs({});
+    if (mode !== 'structure' || f?.structureId) return;
     const proposee = structures?.find(s => s.id === structureRattachee) ?? (structures?.length === 1 ? structures[0] : undefined);
     if (proposee) maj('structureId', proposee.id);
   }
@@ -57,7 +68,7 @@ export default function SectionPayeurContrat({ contratId, structureRattachee }: 
   const choisie = f ? structureDe(f) : undefined;
   const ficheACompleter = choisie !== undefined && !adresseStructureComplete(choisie);
 
-  const annuler = () => { setF(null); setErreurs({}); };
+  const annuler = () => { setF(null); setErreurs({}); onFin?.(false); };
 
   async function enregistrer() {
     if (!f) return;
@@ -71,69 +82,68 @@ export default function SectionPayeurContrat({ contratId, structureRattachee }: 
     setF(null);
     await charger();
     toast.success(sansFacture(f.reglement)
-      ? 'Règlement enregistré : plus de facture pour ce contrat'
-      : 'Règlement enregistré : il s\'applique aux prochaines factures validées');
+      ? 'Enregistré : plus de facture Horizon pour ce contrat'
+      : `Enregistré : les factures seront adressées à ${f.type === 'beneficiaire' ? 'ce bénéficiaire' : f.type === 'proche' ? f.nom.trim() : 'la structure'}`);
+    onFin?.(true);
   }
 
   const champ = (erreur?: string) =>
     `w-full border rounded-lg px-2 py-1.5 text-sm mt-0.5 focus:outline-none ${erreur ? 'border-red bg-red-light' : 'border-gray-200 focus:border-primary'}`;
   const structureEnBase = structureDe(enBase);
-  const titre = REGLEMENTS.find(r => r.valeur === enBase.reglement)?.titre;
+  const mode = MODES_PAIEMENT.find(m => m.valeur === modePaiement(enBase));
+  const rattachee = structures?.find(s => s.id === structureRattachee);
+  // Une question, pas une déduction : le rattachement ne dit pas qui paie.
+  const aProposer = enBase.type === 'beneficiaire' && enBase.reglement === 'facture' ? rattachee : undefined;
 
   return (
     <div className="border border-gray-200 rounded-xl p-3 mb-3 bg-white" data-testid="section-payeur">
-      <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Règlement</div>
+      <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Qui paie ?</div>
       {!f ? (
         <>
-          <div className="text-sm text-dark" data-testid="reglement-resume">
-            {titre}
+          <div className="text-sm font-semibold text-dark" data-testid="payeur-resume">
+            {sansFacture(enBase.reglement) ? mode?.titre : resumePayeur(enBase, structureEnBase && destinataireStructure(structureEnBase).nom)}
           </div>
+          <div className="text-xs text-gray-500 mt-0.5">{mode?.detail}</div>
           {!sansFacture(enBase.reglement) && (
             <>
-              <div className="text-sm text-dark mt-1" data-testid="payeur-resume">Payeur : {resumePayeur(enBase, structureEnBase && destinataireStructure(structureEnBase).nom)}</div>
               {enBase.type === 'proche' && <div className="text-xs text-gray-400 whitespace-pre-line mt-0.5">{enBase.adresse}</div>}
               {structureEnBase && !adresseStructureComplete(structureEnBase) && (
                 <div className="text-xs text-red mt-0.5">Adresse de facturation à compléter dans <Link to={`/structures/${structureEnBase.id}`} className="underline">sa fiche</Link>.</div>
               )}
             </>
           )}
-          {sansFacture(enBase.reglement) && (
-            <div className="text-xs text-gray-500 mt-1">Pas de facture : les séances restent suivies, le contrôle du mois les note « réglées sans facture ».</div>
+          {aProposer && (
+            <div className="mt-2 rounded-lg bg-primary/5 border border-primary/20 px-3 py-2 text-sm text-dark" data-testid="proposer-structure">
+              Rattaché à <strong>{aProposer.nom}</strong>. C’est elle qui paie ?{' '}
+              <button type="button" onClick={() => setF({ ...enBase, type: 'structure', structureId: aProposer.id })} className="font-semibold text-[#147A64] underline min-h-9">Oui, lui adresser les factures</button>
+            </div>
           )}
           <button
             type="button" data-testid="modifier-payeur" onClick={() => setF(enBase)}
             className="mt-2 text-xs border border-primary text-primary px-3 py-1.5 rounded-lg hover:bg-primary/5 transition-colors font-medium"
           >
-            Modifier le règlement
+            Changer qui paie
           </button>
         </>
       ) : (
         <div className="space-y-3">
           <fieldset>
-            <legend className="text-xs text-gray-500 mb-1">Comment ce contrat est-il réglé ?</legend>
-            <div className="space-y-1.5 text-sm" role="radiogroup" aria-label="Règlement du contrat">
-              {REGLEMENTS.map(r => (
-                <label key={r.valeur} className="flex items-start gap-1.5 cursor-pointer">
-                  <input type="radio" name={`reglement-${contratId}`} checked={f.reglement === r.valeur} onChange={() => maj('reglement', r.valeur)} className="accent-primary mt-1" data-testid={`reglement-${r.valeur}`} />
-                  <span>{r.titre}<span className="block text-xs text-gray-400">{r.detail}</span></span>
-                </label>
-              ))}
+            <legend className="sr-only">Qui paie ce contrat ?</legend>
+            <div className="grid gap-1.5 sm:grid-cols-2 text-sm">
+              {MODES_PAIEMENT.map(m => {
+                const actif = modePaiement(f) === m.valeur;
+                return (
+                  <label key={m.valeur} className={`flex items-start gap-2 cursor-pointer rounded-lg border px-3 py-2 ${actif ? 'border-primary bg-primary/5' : 'border-gray-200 hover:bg-gray-50'}`}>
+                    <input type="radio" name={`payeur-${contratId}`} checked={actif} onChange={() => choisir(m.valeur)} className="accent-primary mt-1" data-testid={`payeur-${m.valeur}`} />
+                    <span className="font-medium text-dark">{m.titre}<span className="block text-xs font-normal text-gray-500">{m.detail}</span></span>
+                  </label>
+                );
+              })}
             </div>
           </fieldset>
 
           {!sansFacture(f.reglement) && (
             <>
-              <fieldset>
-                <legend className="text-xs text-gray-500 mb-1">Qui reçoit la facture ?</legend>
-                <div className="flex flex-wrap gap-4 text-sm" role="radiogroup" aria-label="Qui paie">
-                  {(['beneficiaire', 'proche', 'structure'] as const).map(t => (
-                    <label key={t} className="flex items-center gap-1.5 cursor-pointer">
-                      <input type="radio" name={`payeur-${contratId}`} checked={f.type === t} onChange={() => choisirPayeur(t)} className="accent-primary" data-testid={`payeur-${t}`} />
-                      {t === 'beneficiaire' ? 'Le bénéficiaire' : t === 'proche' ? 'Un proche' : 'Une structure'}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
               {f.type === 'structure' && structures?.length === 0 && (
                 <p className="text-sm text-gray-500">Aucune structure enregistrée. <Link to="/structures" className="text-primary underline">Créez-la d'abord</Link>.</p>
               )}
@@ -185,7 +195,7 @@ export default function SectionPayeurContrat({ contratId, structureRattachee }: 
             </>
           )}
 
-          <p className="text-xs text-gray-400">S'applique aux prochaines factures validées, y compris le brouillon en cours ; les factures déjà émises ne changent pas.</p>
+          <p className="text-xs text-gray-400">Vaut dès la facture en préparation. Les factures déjà validées ne changent pas.</p>
           {(!ficheACompleter || sansFacture(f.reglement)) && (
             <div className="flex gap-2">
               <button type="button" disabled={enCours} onClick={() => void enregistrer()} data-testid="enregistrer-payeur"
