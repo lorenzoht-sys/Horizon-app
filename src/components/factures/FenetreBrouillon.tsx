@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, BadgePercent, Check, Info, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { DialogueConfirmation } from '../ui/DialogueConfirmation';
+import SectionPayeurContrat from '../participant/SectionPayeurContrat';
 import { PanneauRemise } from './PanneauRemise';
 import { remisesDeLignes } from '../../lib/remiseFacture';
 import { useBrouillonFacture } from '../../hooks/useBrouillonFacture';
@@ -55,6 +56,8 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
   const [tentative, setTentative] = useState(false);
   // « Appliquer une remise » (2026-12-05) : panneau ouvert dans la modification.
   const [remiseOuverte, setRemiseOuverte] = useState(false);
+  // « Changer qui paie » sans quitter la facture (31/12/2026).
+  const [payeurOuvert, setPayeurOuvert] = useState(false);
   const titre = useRef<HTMLHeadingElement>(null);
   useEffect(() => { titre.current?.focus(); }, []);
 
@@ -138,7 +141,7 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
     if (!f) return;
     setConfirmation({
       titre: `Valider la facture de ${nom} ?`,
-      message: `${formaterEuro(f.total)}. Elle reçoit un numéro définitif et ne pourra plus être modifiée, seulement corrigée par un avoir.`,
+      message: `${formaterEuro(f.total)}, adressée à ${destinataireApercu(f).nom}. Elle reçoit un numéro définitif et ne pourra plus être modifiée, seulement corrigée par un avoir.`,
       libelle: 'Valider',
       action: async () => {
         setEnCours(true);
@@ -222,7 +225,13 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
             </div>
           )}
 
-          {f && !edition && destinataire && (
+          {f && !edition && brouillon && payeurOuvert && f.contratId && (
+            <SectionPayeurContrat contratId={f.contratId} enEdition onFin={enregistre => {
+              setPayeurOuvert(false);
+              if (enregistre) { b.recharger(); onChangement(); }
+            }} />
+          )}
+          {f && !edition && !payeurOuvert && destinataire && (
             // Aperçu « papier » : ce que le PDF imprimera, sans numéro tant que la facture n'est pas validée.
             <article data-testid="apercu-facture" className="relative rounded-2xl border border-[#E2EEEE] bg-white p-4 sm:p-6 shadow-sm overflow-hidden">
               {brouillon && (
@@ -246,6 +255,9 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
                   <div className="font-bold text-dark">{destinataire.nom}</div>
                   {destinataire.adresse.map(x => <div key={x} className="text-[#3D4C5A]">{x}</div>)}
                   {destinataire.adresse.length === 0 && <div className="text-[#B42318]">Adresse manquante</div>}
+                  {brouillon && f.contratId && !payeurOuvert && (
+                    <button type="button" onClick={() => setPayeurOuvert(true)} data-testid="changer-payeur" className="mt-1 min-h-9 text-[13px] font-semibold text-[#147A64] underline">Changer qui paie</button>
+                  )}
                 </div>
               </div>
               <div className="relative mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-[#E2EEEE] pt-3">
@@ -287,7 +299,7 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
             </article>
           )}
 
-          {f && !edition && brouillon && (
+          {f && !edition && !payeurOuvert && brouillon && (
             // Présentation du PDF, pour CE contrat : ce que le bénéficiaire recevra.
             <div data-testid="presentation-pdf" className="rounded-xl bg-[#F5F9FB] border border-[#E2EEEE] p-3 flex flex-col gap-2 text-[13px] text-[#3D4C5A]">
               <div className="flex items-start gap-2">
@@ -391,7 +403,8 @@ export function FenetreBrouillon({ factureId, nom, onFermer, onChangement, valid
           )}
         </div>
 
-        {f && brouillon && (
+        {/* Payeur en cours de choix : pas de validation avant sa réponse, elle partirait à l'ancien destinataire. */}
+        {f && brouillon && !payeurOuvert && (
           <div className="sticky bottom-0 bg-white border-t border-[#E2EEEE] px-4 sm:px-5 py-3 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             {edition ? (
               <>

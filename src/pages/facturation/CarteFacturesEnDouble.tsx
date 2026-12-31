@@ -6,8 +6,10 @@ import { montantLigne } from '../../lib/releveMois';
 import type { FacturesEnDouble } from '../../lib/facturesEnDouble';
 
 // Deux contrats le même mois : un choix, pas un blocage (deux prestations différentes, c'est normal).
-export function CarteFacturesEnDouble({ doubles, nomDe, enCours, onRegrouper }: {
+export function CarteFacturesEnDouble({ doubles, ouvertLe, nomDe, enCours, onRegrouper }: {
   doubles: FacturesEnDouble[];
+  /** Mois pas encore fini : le jour où l'on pourra regrouper. Avant, une séance à venir recréerait la seconde facture. */
+  ouvertLe: string | null;
   nomDe: (participantId: string) => string;
   enCours: boolean;
   onRegrouper: (d: FacturesEnDouble) => void;
@@ -20,7 +22,9 @@ export function CarteFacturesEnDouble({ doubles, nomDe, enCours, onRegrouper }: 
         <Tuile icone={Files} ton="orange" />
         <div>
           <h2 id="doubles-titre" className="m-0 font-heading text-base font-extrabold text-[#8A5300]">Plusieurs factures pour la même personne</h2>
-          <p className="m-0 mt-0.5 text-[13px] text-[#5A4A2E]">Chaque contrat a sa facture. Si c’est voulu, ne changez rien. Sinon, regroupez, puis terminez le contrat en trop.</p>
+          <p className="m-0 mt-0.5 text-[13px] text-[#5A4A2E]">Deux contrats le même mois donnent deux factures. {ouvertLe
+            ? `Vous pourrez les réunir en une seule à partir du ${ouvertLe}, une fois le mois fini. Rien à faire d’ici là.`
+            : 'Réunissez-les en une seule : toutes les séances sont gardées. Si c’est voulu, ne changez rien.'}</p>
         </div>
       </div>
       <ul className="m-0 p-0 list-none flex flex-col gap-2">
@@ -32,8 +36,8 @@ export function CarteFacturesEnDouble({ doubles, nomDe, enCours, onRegrouper }: 
               <span className="block text-[13px] text-[#5A6B7A]">{d.lignes.length} factures : {d.lignes.map(l => formaterEuro(montantLigne(l))).join(' et ')}</span>
             </span>
             <span className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-              <button type="button" disabled={enCours} onClick={() => onRegrouper(d)} className={`${bouton} bg-[#147A64] text-white hover:bg-[#0F6E56]`}>
-                <Merge size={15} aria-hidden="true" />Regrouper en une facture</button>
+              {!ouvertLe && <button type="button" disabled={enCours} onClick={() => onRegrouper(d)} className={`${bouton} bg-[#147A64] text-white hover:bg-[#0F6E56]`}>
+                <Merge size={15} aria-hidden="true" />Regrouper en une facture</button>}
               <Link to={`/participant/${d.participantId}?onglet=contrats`} className={`${bouton} border border-[#7C8DA0] bg-white text-[#1A2332] hover:bg-[#F5F9FB]`}>Voir ses contrats</Link>
             </span>
           </li>

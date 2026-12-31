@@ -318,12 +318,15 @@ export const LIBELLES_ACTION: Record<Action, string> = {
  * Retour de Pierre du 2026-12-05 : l'envoi par e-mail n'est plus le geste principal d'une facture Horizon
  * validée. Beaucoup de bénéficiaires reçoivent déjà leur facture par l'Urssaf (avance immédiate) : un e-mail
  * d'Horizon ferait doublon. « Envoyer par e-mail » reste possible, en option, dans le détail de la ligne.
+ *
+ * Une structure fait exception (31/12/2026) : elle ne reçoit rien par l'Urssaf. Sans envoi, elle ne sait pas qu'elle doit
+ * payer ; sa facture validée se propose donc d'abord à l'envoi, puis au règlement.
  */
-export function actionPrincipale(_l: LigneReleve, etat: Etat, moisTermine: boolean): Action | null {
+export function actionPrincipale(l: LigneReleve, etat: Etat, moisTermine: boolean, payeParStructure = false): Action | null {
   if (etat === 'a_valider') return moisTermine ? 'valider' : null;
   if (etat === 'a_facturer') return moisTermine ? 'marquer_facture' : null;
   if (etat !== 'facture') return null;
-  return 'regler';
+  return payeParStructure && !l.externe && l.facture?.statut === 'validee' ? 'envoyer' : 'regler';
 }
 
 /** Une facture Horizon émise, pas encore réglée : elle peut être envoyée (ou renvoyée) par e-mail, en option. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lirePayeur, messagePayeurLisible, payeurVersMiseAJour, resumePayeur, validerPayeur, type FormulairePayeur } from './payeurContrat';
+import { MODES_PAIEMENT, avecModePaiement, modePaiement, lirePayeur, messagePayeurLisible, payeurVersMiseAJour, resumePayeur, validerPayeur, type FormulairePayeur } from './payeurContrat';
 
 // Données fictives.
 const proche: FormulairePayeur = { type: 'proche', nom: 'Dominique Test', adresse: '3 rue Fictive\n69000 Lyon-Test', email: 'proche@example.com', structureId: '', reglement: 'facture' };
@@ -60,5 +60,15 @@ describe('payeurVersMiseAJour', () => {
   it('résumé replié', () => {
     expect(resumePayeur(proche)).toBe('Dominique Test (proche) · proche@example.com');
     expect(resumePayeur({ ...proche, type: 'beneficiaire' })).toBe('Le bénéficiaire');
+  });
+});
+
+describe('modePaiement : une seule question', () => {
+  const base = lirePayeur(null);
+  it('chaque réponse se relit à l’identique', () => {
+    for (const m of MODES_PAIEMENT) expect(modePaiement(avecModePaiement(base, m.valeur))).toBe(m.valeur);
+  });
+  it('revenir d’un règlement sans facture à une structure rétablit la facture', () => {
+    expect(avecModePaiement(avecModePaiement(base, 'cesu_declaratif'), 'structure')).toMatchObject({ type: 'structure', reglement: 'facture' });
   });
 });

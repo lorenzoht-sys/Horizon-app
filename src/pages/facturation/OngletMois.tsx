@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Activity, Banknote, CalendarX2, CheckCircle2, FileText, Hourglass, Sparkles, Wallet, Zap } from 'lucide-react';
 import { DialogueConfirmation } from '../../components/ui/DialogueConfirmation';
@@ -16,6 +17,8 @@ import { AvantDeFacturer } from './AvantDeFacturer';
 import { CarteCoursCollectifs } from './CarteCoursCollectifs';
 import { CarteFacturesEnDouble } from './CarteFacturesEnDouble';
 import { facturesEnDouble, type FacturesEnDouble } from '../../lib/facturesEnDouble';
+import { correspondAuFiltre, cleStructure, filtresPayeur, structuresACompleter } from '../../lib/payeurDuMois';
+import { FiltresPayeur } from './FiltresPayeur';
 import { CarteBlocages } from './CarteBlocages';
 import { EtapesMois } from './EtapesMois';
 import { Bandeau, ChiffreCle, TitreSection, Tuile } from './Elements';
@@ -35,7 +38,10 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
   const r = useReleveMois(mois);
   const avant = useAvantDeFacturer(mois);
   const [refus, setRefus] = useState<{ mois: string; lignes: string[] } | null>(null);
-  const { lignes, aConfirmer, nomDe, chargement, erreur } = r;
+  const { lignes, payeurs, aConfirmer, nomDe, chargement, erreur } = r;
+  // ?structure=<id> : la fiche d'une structure mène droit à ses factures.
+  const [params] = useSearchParams();
+  const [filtre, setFiltre] = useState<string | null>(() => { const s = params.get('structure'); return s ? cleStructure(s) : null; });
   const [enCours, setEnCours] = useState(false);
   const [reglement, setReglement] = useState<string[] | null>(null);
   const [confirmation, setConfirmation] = useState<{ titre: string; message: string; libelle: string; action: () => Promise<void> } | null>(null);
@@ -49,8 +55,16 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
   const enAttente = lignes.filter(l => etatDe(l) === 'facture');
   const sansTarif = lignes.filter(l => etatDe(l) === 'bloque');
   const triees = [...lignes].sort((a, b) => nomDe(a.participantId).localeCompare(nomDe(b.participantId), 'fr'));
-  // Une fois le mois fini : avant, une séance à venir recréerait la seconde facture.
-  const doubles = termine ? facturesEnDouble(lignes) : [];
+  // Annoncées dès qu'elles existent (31/12/2026 : Pierre les voyait sans explication), regroupées une fois le mois fini.
+  const doubles = facturesEnDouble(lignes);
+  const filtres = useMemo(() => filtresPayeur(lignes, payeurs), [lignes, payeurs]);
+  // Un filtre qui n'existe pas ce mois-ci ne cache rien.
+  const filtreActif = filtres.some(f => f.cle === filtre) ? filtre : null;
+  const affichees = triees.filter(l => correspondAuFiltre(l, payeurs, filtreActif));
+  const structuresIncompletes = termine ? structuresACompleter(lignes, payeurs) : [];
+  const parStructure = (l: LigneReleve) => payeurs.get(l.contratId)?.type === 'structure';
+  const actionDe = (l: LigneReleve) => actionPrincipale(l, etatDe(l), termine, parStructure(l));
+  const nbAEnvoyer = lignes.filter(l => actionDe(l) === 'envoyer').length;
   const nbAFacturer = aFacturer.aValider.length + aFacturer.aMarquer.length;
   // Lignes que « Tout facturer » laisse de côté : sans tarif, ou dont les séances sont encore à confirmer.
   const nbBloques = lignes.filter(l => ['bloque', 'a_confirmer'].includes(etatDe(l))).length;
@@ -72,7 +86,9 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
     const total = d.lignes.reduce((s, l) => s + montantLigne(l), 0);
     setConfirmation({
       titre: `Une seule facture pour ${nomDe(d.participantId)} ?`,
-      message: `Les ${pluriel(plan.nbSeances, 'séance')} ${dePrenom(libelleMois(mois))} passent sur le même contrat : une facture de ${formaterEuro(total)}, le même total qu'aujourd'hui. Pensez ensuite à terminer le contrat en trop.`,
+      message: `Les ${pluriel(plan.nbSeances, 'séance')} ${dePrenom(libelleMois(mois))} sont gardées : une facture de ${formaterEuro(total)}, le même total qu'aujourd'hui. ${d.lignes.filter(l => r.enCoursIds.has(l.contratId)).length > 1
+        ? 'Ses deux contrats sont encore en cours : terminez ensuite celui qui ne sert plus, sinon il y aura de nouveau deux factures.'
+        : 'Rien d’autre à faire : ne terminez pas le contrat en cours.'}`,
       libelle: 'Regrouper',
       action: async () => {
         if (await avec(() => r.regrouper(plan), 'Une seule facture pour ce mois')) void avant.rafraichir();
@@ -115,7 +131,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
   }
 
   function agir(l: LigneReleve) {
-    const action = actionPrincipale(l, etatDe(l), termine);
+    const action = actionDe(l);
     if (action === 'valider') {
       // Relire avant de valider : l'aperçu porte le bouton « Valider la facture » et sa confirmation.
       if (l.facture) setApercu({ factureId: l.facture.id, nom: nomDe(l.participantId) });
@@ -131,9 +147,11 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
   // Envoi par e-mail, désormais en option et confirmé (retour de Pierre du 2026-12-05) : un bénéficiaire qui
   // reçoit déjà sa facture par l'Urssaf ne doit pas en recevoir une seconde par erreur.
   function envoyer(l: LigneReleve) {
+    const p = payeurs.get(l.contratId);
+    const autre = p && p.type !== 'beneficiaire' ? p : null;
     setConfirmation({
-      titre: `Envoyer la facture à ${nomDe(l.participantId)} ?`,
-      message: 'Un e-mail part avec un lien vers la facture (valable 30 jours). Inutile si le bénéficiaire la reçoit déjà par l\'Urssaf ou par votre autre logiciel.',
+      titre: `Envoyer la facture à ${autre?.nom ?? nomDe(l.participantId)} ?`,
+      message: `${autre ? `Séances de ${nomDe(l.participantId)}. ` : ''}Un e-mail part avec un lien vers la facture (valable 30 jours).${autre?.type === 'structure' ? '' : ' Inutile si elle arrive déjà par l\'Urssaf ou par votre autre logiciel.'}`,
       libelle: 'Envoyer',
       action: async () => {
         setEnCours(true);
@@ -179,7 +197,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
               </span></>
           ) : (
             <span className="inline-flex items-center gap-2"><CheckCircle2 size={20} className="text-[#147A64] shrink-0" aria-hidden="true" />
-              Tout {libelleMois(mois)} est facturé.{enAttente.length > 0 && <span className="font-normal text-[#3D4C5A]"> {enAttente.length} en attente de règlement.</span>}</span>
+              Tout {libelleMois(mois)} est facturé.{nbAEnvoyer > 0 && <span className="font-normal text-[#3D4C5A]"> {pluriel(nbAEnvoyer, 'facture')} à envoyer à une structure.</span>}{enAttente.length > 0 && <span className="font-normal text-[#3D4C5A]"> {enAttente.length} en attente de règlement.</span>}</span>
           )}
           action={termine && nbAFacturer > 0 ? (
             <button type="button" onClick={toutFacturer} disabled={enCours} data-testid="tout-facturer" className={`${BOUTON_PRINCIPAL} w-full lg:w-auto`}>
@@ -187,7 +205,7 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
             </button>
           ) : undefined}>
           {termine && lignes.length > 0 && (
-            <EtapesMois faites={[aConfirmer.length === 0 && r.horsFacture.length === 0 && sansTarif.length === 0 && avant.sansAdresse.length === 0, nbAFacturer === 0, nbAFacturer === 0 && enAttente.length === 0]} />
+            <EtapesMois faites={[aConfirmer.length === 0 && r.horsFacture.length === 0 && sansTarif.length === 0 && avant.sansAdresse.length === 0 && structuresIncompletes.length === 0, nbAFacturer === 0, nbAFacturer === 0 && enAttente.length === 0]} />
           )}
         </Bandeau>
       )}
@@ -201,10 +219,10 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
       )}
 
       <CarteBlocages seances={aConfirmer} horsFacture={r.horsFacture} onRattacher={(id, contratId) => void avec(() => r.rattacher(id, contratId), 'Séance rattachée : elle entre dans la facture du mois')}
-        sansTarif={sansTarif} sansAdresse={termine ? avant.sansAdresse : []} nomDe={nomDe} enCours={enCours}
+        sansTarif={sansTarif} sansAdresse={termine ? avant.sansAdresse : []} structuresIncompletes={structuresIncompletes} nomDe={nomDe} enCours={enCours}
         onConfirmer={(id, statut) => void avec(() => r.confirmer(id, statut), statut === 'realisee' ? 'Séance confirmée' : 'Séance annulée')} />
 
-      <CarteFacturesEnDouble doubles={doubles} nomDe={nomDe} enCours={enCours} onRegrouper={d => void regrouper(d)} />
+      <CarteFacturesEnDouble doubles={doubles} ouvertLe={termine ? null : `1er ${libelleMois(ajouterMois(mois, 1)).replace(/ \d+$/, '')}`} nomDe={nomDe} enCours={enCours} onRegrouper={d => void regrouper(d)} />
 
       <TitreSection detail={`${pluriel(t.nbSeances, 'séance')} réalisée${t.nbSeances > 1 ? 's' : ''}`}>En chiffres</TitreSection>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="totaux-mois">
@@ -226,6 +244,12 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
         ) : undefined}>
         Bénéficiaires du mois
       </TitreSection>
+      <FiltresPayeur filtres={filtres} total={lignes.length} actif={filtreActif} onChoisir={setFiltre} />
+      {!chargement && r.aDesStructures && lignes.length > 0 && ![...payeurs.values()].some(p => p.type === 'structure') && (
+        <p className="m-0 px-1 text-[13px] text-[#3D4C5A]" data-testid="aide-structure">
+          Une structure paie pour quelqu’un ? <Link to="/structures" className="font-bold text-[#147A64] underline">Ouvrez sa fiche</Link> et indiquez pour qui : ses factures arriveront ici.
+        </p>
+      )}
       <section aria-labelledby="beneficiaires-titre" className="bg-white rounded-[20px] border border-[#E2EEEE] shadow-sm px-3 sm:px-5 py-1">
         {chargement ? (
           <ul className="m-0 p-0 list-none" aria-label="Chargement">
@@ -244,11 +268,11 @@ export function OngletMois({ mois, moisCourant, aujourdhui, onMois }: { mois: st
           </div>
         ) : (
           <ul className="m-0 p-0 list-none">
-            {triees.map(l => {
+            {affichees.map(l => {
               const etat = etatDe(l);
               return (
-                <LigneContrat key={l.contratId} ligne={l} etat={etat} nom={nomDe(l.participantId)} action={actionPrincipale(l, etat, termine)} enCours={enCours}
-                  onAgir={() => agir(l)} onCopier={() => void copier(l)}
+                <LigneContrat key={l.contratId} ligne={l} etat={etat} nom={nomDe(l.participantId)} payeur={payeurs.get(l.contratId)} action={actionDe(l)} enCours={enCours}
+                  onAgir={() => agir(l)} onRegler={() => setReglement([l.contratId])} onCopier={() => void copier(l)}
                   onApercu={() => { if (l.facture) setApercu({ factureId: l.facture.id, nom: nomDe(l.participantId) }); }}
                   onRestaurer={() => void avec(() => r.restaurer(l), 'Facture rétablie')}
                   onEnvoyer={() => envoyer(l)}

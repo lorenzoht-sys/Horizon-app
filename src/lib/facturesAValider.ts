@@ -51,7 +51,7 @@ export interface FactureBrouillon {
   ecarteeLe?: string | null;
   /** Payeur du contrat (E1) : un proche ou une structure figure comme destinataire sur la facture. Nom et adresse
    *  de la structure : lus par la fenêtre d'aperçu seulement (SELECT_BROUILLON_EDITION). */
-  payeur?: { type: 'beneficiaire' | 'proche' | 'structure'; nom: string; adresse: string };
+  payeur?: { type: 'beneficiaire' | 'proche' | 'structure'; nom: string; adresse: string; structureId?: string };
 }
 
 export interface FactureValidee {
@@ -62,6 +62,8 @@ export interface FactureValidee {
   statut: string;
   total: number;
   beneficiaire: { prenom: string; nom: string };
+  /** Proche ou structure à qui la facture est adressée ; NULL : le bénéficiaire. */
+  adresseeA: string | null;
   /** Chemin du PDF dans le bucket privé `factures`, NULL tant qu'il n'est pas généré (étape 5). */
   pdfPath: string | null;
   type: 'facture' | 'avoir';
@@ -116,7 +118,7 @@ export const SELECT_BROUILLON =
  * SELECT_BROUILLON, lu sur tous les écrans (compteur de la navigation) : une base pas encore migrée ne
  * doit casser que la fenêtre, jamais la liste (e2e du 2026-12-05 sur staging).
  */
-export const SELECT_BROUILLON_EDITION = `${SELECT_BROUILLON.replace('payeur_adresse', 'payeur_adresse, structures(nom, raison_sociale, facturation_rue, facturation_code_postal, facturation_ville)')}, modifiee_le, seances_changees_le, ecartee_le`;
+export const SELECT_BROUILLON_EDITION = `${SELECT_BROUILLON.replace('payeur_adresse', 'payeur_adresse, structures(id, nom, raison_sociale, facturation_rue, facturation_code_postal, facturation_ville)')}, modifiee_le, seances_changees_le, ecartee_le`;
 
 export const SELECT_PROFIL =
   'nom, siret, regime_tva, taux_tva, adresse_rue, adresse_code_postal, adresse_ville, ' +
@@ -124,7 +126,7 @@ export const SELECT_PROFIL =
 
 export const SELECT_FACTURE_VALIDEE =
   'id, numero, type, periode, date_emission, echeance, statut, total, total_ht, montant_tva, taux_tva, pdf_path, ' +
-  'contrat_id, facture_origine_id, motif, participants(prenom, nom), paiements(date, montant), ' +
+  'contrat_id, facture_origine_id, motif, snapshot_destinataire, participants(prenom, nom), paiements(date, montant), ' +
   'envois_factures(created_at, destinataire, resultat)';
 
 /** Premier jour du mois suivant `periode` (AAAA-MM-01) : le jour où une facture de ce mois devient validable. */
@@ -325,7 +327,7 @@ export function lireBrouillon(row: Brut): FactureBrouillon {
       if (c?.payeur_type === 'structure') {
         const s = un<Brut>(c.structures) ?? {};
         const ville = [s.facturation_code_postal, s.facturation_ville].filter(Boolean).join(' ');
-        return { type: 'structure' as const, nom: String(s.raison_sociale || s.nom || ''), adresse: [s.facturation_rue, ville].filter(Boolean).join('\n') };
+        return { type: 'structure' as const, nom: String(s.raison_sociale || s.nom || ''), adresse: [s.facturation_rue, ville].filter(Boolean).join('\n'), structureId: s.id ? String(s.id) : undefined };
       }
       return c?.payeur_type === 'proche'
         ? { type: 'proche' as const, nom: String(c.payeur_nom ?? ''), adresse: String(c.payeur_adresse ?? '') }
@@ -336,6 +338,7 @@ export function lireBrouillon(row: Brut): FactureBrouillon {
 
 export function lireFactureValidee(row: Brut): FactureValidee {
   const p = un<Brut>(row.participants) ?? {};
+  const dest = (row.snapshot_destinataire ?? {}) as Brut;
   return {
     id: row.id,
     numero: row.numero,
@@ -344,6 +347,7 @@ export function lireFactureValidee(row: Brut): FactureValidee {
     statut: row.statut,
     total: nombre(row.total),
     beneficiaire: { prenom: p.prenom ?? '', nom: p.nom ?? '' },
+    adresseeA: (dest.role === 'structure' || dest.role === 'proche') && dest.nom ? String(dest.nom) : null,
     pdfPath: row.pdf_path ?? null,
     type: row.type === 'avoir' ? 'avoir' : 'facture',
     echeance: row.echeance ?? null,

@@ -50,7 +50,7 @@ decrire('Structure payeuse', () => {
     const id = await brouillonDe(ct.contratId);
     const lu = await p.client.from('factures').select(SELECT_BROUILLON_EDITION).eq('id', id).single();
     expect(lu.error).toBeNull();
-    expect(lireBrouillon(lu.data as never).payeur).toEqual({ type: 'structure', nom: 'Association Test', adresse: '1 rue Fictive\n00000 Villetest' });
+    expect(lireBrouillon(lu.data as never).payeur).toEqual({ type: 'structure', nom: 'Association Test', adresse: '1 rue Fictive\n00000 Villetest', structureId: s });
 
     expect((await p.client.rpc('valider_facture', { p_facture_id: id })).error).toBeNull();
     const f = await facture(id);
@@ -62,6 +62,23 @@ decrire('Structure payeuse', () => {
     });
     const vus = await serviceClient.rpc('documents_du_beneficiaire', { p_participant_id: ct.participantId });
     expect(vus.data).toEqual([]);
+  });
+
+  it('« Cette structure paie » depuis sa fiche : jamais à la place d\'un proche ou d\'un règlement sans facture', async () => {
+    const p = await pro();
+    const s = await creerStructure(p);
+    const ct = await creerContrat(p, moisDuTest(), { seances: [{ jour: 3 }] });
+    // Même requête que fairePayerParStructure (src/lib/acces/contrats.ts).
+    const clic = () => p.client.from('contrats').update({ payeur_type: 'structure', payeur_structure_id: s })
+      .eq('id', ct.contratId).eq('payeur_type', 'beneficiaire').eq('reglement', 'facture').select('id');
+    const poser = (f: Partial<Parameters<typeof payeurVersMiseAJour>[0]>) => p.client.from('contrats')
+      .update(payeurVersMiseAJour({ type: 'beneficiaire', nom: '', adresse: '', email: '', structureId: '', reglement: 'facture', ...f })).eq('id', ct.contratId).select('id');
+    expect((await poser({ type: 'proche', nom: 'Proche Test', adresse: '1 rue A', email: 'proche@example.com' })).error).toBeNull();
+    expect((await clic()).data).toEqual([]);
+    expect((await poser({ reglement: 'cesu_declaratif' })).error).toBeNull();
+    expect((await clic()).data).toEqual([]);
+    expect((await poser({})).error).toBeNull();
+    expect((await clic()).data).toHaveLength(1);
   });
 
   it('un avoir part chez celui qui a reçu la facture, même si le payeur a changé depuis', async () => {

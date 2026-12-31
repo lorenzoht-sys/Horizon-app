@@ -129,7 +129,7 @@ describe('lecture des réponses PostgREST', () => {
   });
   it('lit une facture validée et un profil', () => {
     expect(lireFactureValidee({ id: 'f', numero: '2026-0001', periode: '2026-09-01', date_emission: '2026-10-02', statut: 'validee', total: '99.00', participants: { prenom: 'A', nom: 'B' } }))
-      .toEqual({ id: 'f', numero: '2026-0001', periode: '2026-09-01', dateEmission: '2026-10-02', statut: 'validee', total: 99, beneficiaire: { prenom: 'A', nom: 'B' }, pdfPath: null, type: 'facture', echeance: null, datePaiement: null, dernierEnvoi: null,
+      .toEqual({ id: 'f', numero: '2026-0001', periode: '2026-09-01', dateEmission: '2026-10-02', statut: 'validee', total: 99, beneficiaire: { prenom: 'A', nom: 'B' }, adresseeA: null, pdfPath: null, type: 'facture', echeance: null, datePaiement: null, dernierEnvoi: null,
         factureOrigineId: null, motif: null, contratId: undefined, totalHt: 0, montantTva: 0, tauxTva: 0, paye: 0 });
     expect(lireFactureValidee({ id: 'f', type: 'facture', statut: 'envoyee', total: '1', envois_factures: [
       { created_at: '2026-10-22T09:00:00Z', destinataire: 'a@example.com', resultat: 'envoye' },
@@ -139,6 +139,8 @@ describe('lecture des réponses PostgREST', () => {
     expect(lireFactureValidee({ id: 'f', type: 'facture', statut: 'payee', echeance: '2026-11-01', total: '1', paiements: [{ date: '2026-10-20' }, { date: '2026-10-25' }, { date: '2026-10-05' }] }))
       .toMatchObject({ echeance: '2026-11-01', datePaiement: '2026-10-25' });
     expect(lireFactureValidee({ id: 'a', type: 'avoir', statut: 'validee', total: '1' }).type).toBe('avoir');
+    expect(lireFactureValidee({ id: 'f', total: '1', snapshot_destinataire: { role: 'structure', nom: 'Association A' } }).adresseeA).toBe('Association A');
+    expect(lireFactureValidee({ id: 'f', total: '1', snapshot_destinataire: { role: 'beneficiaire', nom: 'B' } }).adresseeA).toBeNull();
     expect(lireFactureValidee({ id: 'a', type: 'avoir', statut: 'validee', total: '11.00', total_ht: '10.00', montant_tva: '1.00', taux_tva: '10.00',
       contrat_id: 'c', facture_origine_id: 'f', motif: 'Séance annulée', paiements: [{ date: '2026-10-01', montant: '0.10' }, { date: '2026-10-02', montant: '0.20' }] }))
       .toMatchObject({ factureOrigineId: 'f', motif: 'Séance annulée', contratId: 'c', totalHt: 10, montantTva: 1, tauxTva: 10, paye: 0.3 });
@@ -359,7 +361,7 @@ describe('envoi par e-mail (PR 8)', () => {
 describe('avoirs dans la liste des factures validées (PR 9)', () => {
   const f = (o: Partial<FactureValidee>): FactureValidee => ({
     id: 'f', numero: '2026-0001', periode: '2026-09-01', dateEmission: '2026-10-02', statut: 'validee', total: 90,
-    beneficiaire: { prenom: '', nom: '' }, pdfPath: null, type: 'facture', echeance: null, datePaiement: null, dernierEnvoi: null,
+    beneficiaire: { prenom: '', nom: '' }, adresseeA: null, pdfPath: null, type: 'facture', echeance: null, datePaiement: null, dernierEnvoi: null,
     factureOrigineId: null, motif: null, contratId: 'c', totalHt: 90, montantTva: 0, tauxTva: 0, paye: 0, ...o,
   });
   it('« Créer un avoir » : facture émise non annulée, jamais un avoir', () => {
