@@ -9,7 +9,7 @@ import { ajouterMois } from './dates';
 import { lirePayeur, resumePayeur } from './payeurContrat';
 import { sansFacture, REGLEMENTS } from './reglementContrat';
 
-export interface LigneStructure {
+interface LigneStructure {
   participantId: string;
   contratId: string | null;
   /** « payee » : la structure reçoit la facture ; « a_choisir » : le bénéficiaire paie, un clic suffit ; « autre » : à changer dans le contrat. */
