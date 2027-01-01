@@ -40,7 +40,16 @@ export function relayer(req, res, url, { prefixe, base, nom, delai = DELAI_POSTG
       res.statusCode = rep.statusCode ?? 502;
       for (const [n, v] of Object.entries(rep.headers)) if (!SAUT.has(n) && v !== undefined) res.setHeader(n, v);
       rep.pipe(res);
-      rep.on('end', resolve);
+      // « close » suit toujours, réponse complète ou non. Service arrêté en pleine réponse : `pipe` ne ferme pas la
+      // sortie, et le navigateur attendrait sans fin une suite qui ne viendra pas (2027-01-01).
+      rep.on('error', () => {});
+      rep.on('close', () => {
+        if (!rep.complete && !res.destroyed) {
+          console.error(`[relais] ${nom} : réponse interrompue`);
+          res.destroy();
+        }
+        resolve();
+      });
     });
     amont.setTimeout(delai, () => amont.destroy(new Error('délai dépassé')));
     amont.on('error', err => {
