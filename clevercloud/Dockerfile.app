@@ -40,6 +40,13 @@ RUN npm run build \
  && npx tsc -p clevercloud/tsconfig.api-build.json \
  && npm prune --omit=dev
 
+# ── Connexion et données ──────────────────────────────────────────────────────
+# Les deux logiciels libres que fait tourner Supabase, pris dans leurs images officielles et lancés dans l'application
+# (clevercloud/serveur/moteurs.mjs). Sans MOTEURS_INTERNES=1, ils restent éteints. Versions figées : en changer, c'est
+# rejouer le job `connexion-cible` de la CI.
+FROM supabase/gotrue:v2.201.0 AS connexion
+FROM postgrest/postgrest:v12.2.3 AS donnees
+
 # ── Étape 2 : exécution ───────────────────────────────────────────────────────
 FROM node:22.18.0-alpine
 WORKDIR /app
@@ -50,6 +57,9 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-api ./dist-api
 COPY --from=build /app/clevercloud/serveur ./clevercloud/serveur
+COPY --from=build /app/clevercloud/courriels ./clevercloud/courriels
+COPY --from=connexion /usr/local/bin/auth /usr/local/bin/auth
+COPY --from=donnees /bin/postgrest /usr/local/bin/postgrest
 # Edge Functions : exécutées telles quelles par le serveur (/functions/v1/<nom>).
 COPY --from=build /app/supabase/functions ./supabase/functions
 # Aucune écriture disque à l'exécution (instances immuables) : utilisateur non root.

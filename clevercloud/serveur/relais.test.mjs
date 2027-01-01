@@ -145,3 +145,19 @@ test("une adresse illisible reçoit 400 et n'arrête pas le serveur", async () =
   for (const cible of ['//[', '//', '*', '//a:b:c']) assert.match(await requeteBrute(cible), /^HTTP\/1\.1 [45]/, cible);
   assert.equal((await fetch(`${base}/__sante`)).status, 200);
 });
+
+test("/auth/v1 : relayé au moteur de connexion, avec la seule adresse IP de l'infrastructure", async () => {
+  let recu;
+  const moteur = http.createServer((req, res) => { recu = { url: req.url, ip: req.headers['x-forwarded-for'] }; res.writeHead(303, { location: 'https://app.exemple.test/reset-password#x' }); res.end(); });
+  await new Promise(r => moteur.listen(0, '127.0.0.1', r));
+  const s = creerServeur({ dossierApi: '/inexistant', dossierStatique: '/inexistant', dossierFonctions: '/inexistant', servirFront: false, regles: [], connexion: `http://127.0.0.1:${moteur.address().port}` });
+  await new Promise(r => s.listen(0, '127.0.0.1', r));
+  const rep = await fetch(`http://127.0.0.1:${s.address().port}/auth/v1/verify?type=invite`, { redirect: 'manual', headers: { 'x-forwarded-for': '6.6.6.6, 203.0.113.9' } });
+  assert.deepEqual(recu, { url: '/verify?type=invite', ip: '203.0.113.9' });
+  assert.equal(rep.status, 303);
+  assert.equal(rep.headers.get('location'), 'https://app.exemple.test/reset-password#x');
+  assert.equal(rep.headers.get('cache-control'), 'no-store');
+  const modele = await fetch(`http://127.0.0.1:${s.address().port}/__courriels/invitation.html`);
+  assert.match(await modele.text(), /\{\{ \.ConfirmationURL \}\}/);
+  s.close(); moteur.close();
+});

@@ -18,8 +18,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { adapter, CorpsTropGros, normaliserIp } from './compatVercel.mjs';
 import { demarrerCronInterne } from './cron.mjs';
 import { demarrerRepriseFactures } from './repriseFactures.mjs';
+import { demarrerMoteurs, lireReglages, moteursActifs, variablesApplication } from './moteurs.mjs';
 import { installerCrochets, chargerFonctions, executerFonction } from './compatDeno.mjs';
-import { relayerVersPostgrest, servirFacture, servirLienSigne } from './relais.mjs';
+import { relayer, servirFacture, servirLienSigne } from './relais.mjs';
 import { PREFIXE_LIEN } from './chiffrementFichiers.mjs';
 import { configurationS3, creerStockageS3 } from './stockageS3.mjs';
 
@@ -138,6 +139,8 @@ export function creerServeur({
   servirFront = process.env.SERVIR_FRONT !== '0',
   dossierFonctions = process.env.DOSSIER_FONCTIONS ?? path.join(RACINE, 'supabase', 'functions'),
   postgrest = process.env.POSTGREST_URL,
+  connexion = process.env.CONNEXION_URL,
+  sante = null,
   delaiPostgrest,
   confStockage = configurationS3(),
   stockage = confStockage ? creerStockageS3(confStockage) : null,
@@ -160,9 +163,16 @@ export function creerServeur({
     const chemin = url.pathname;
     try {
       // Sonde de santé pour la plateforme : ne touche pas la base.
+      // Moteurs internes (moteurs.mjs) : l'application n'est saine que s'ils répondent.
       if (chemin === '/__sante') {
-        res.statusCode = 200;
-        return res.end('ok');
+        const saine = sante ? await sante() : true;
+        res.statusCode = saine ? 200 : 503;
+        return res.end(saine ? 'ok' : 'moteur arrêté');
+      }
+      // Modèles des e-mails de connexion, lus par le moteur de connexion au moment de l'envoi.
+      if (connexion && chemin.startsWith('/__courriels/')) {
+        const modele = fichierStatique(path.join(RACINE, 'clevercloud', 'courriels'), chemin.slice('/__courriels'.length));
+        if (modele) return servirFichier(res, modele, req.method);
       }
       appliquerEnTetes(regles, chemin, res);
 
@@ -184,11 +194,15 @@ export function creerServeur({
       // cache navigateur ni intermédiaire. vercel.json ne pose no-store que sur
       // /api/* ; ces chemins n'existaient pas sur Vercel (2026-11-16). Une
       // réponse qui fixe son propre Cache-Control garde la main.
-      if (/^\/(rest|functions|storage)\/v1(\/|$)/.test(chemin)) res.setHeader('Cache-Control', 'no-store');
+      if (/^\/(auth|rest|functions|storage)\/v1(\/|$)/.test(chemin)) res.setHeader('Cache-Control', 'no-store');
 
       // Chemins attendus par supabase-js côté front (voir relais.mjs).
       if (postgrest && (chemin === '/rest/v1' || chemin.startsWith('/rest/v1/'))) {
-        return await relayerVersPostgrest(req, res, url, postgrest, delaiPostgrest ? { delai: delaiPostgrest } : undefined);
+        return await relayer(req, res, url, { prefixe: '/rest/v1', base: postgrest, nom: 'PostgREST', delai: delaiPostgrest });
+      }
+      if (connexion && chemin.startsWith('/auth/v1/')) {
+        normaliserIp(req.headers); // la limite d'essais de mot de passe compte par adresse IP
+        return await relayer(req, res, url, { prefixe: '/auth/v1', base: connexion, nom: 'connexion' });
       }
       if (postgrest && stockage && chemin.startsWith('/storage/v1/object/factures/')) {
         return await servirFacture(req, res, url, { base: postgrest, stockage });
@@ -239,13 +253,30 @@ export function creerServeur({
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const appEnv = verifierEnvironnement();
   const port = Number(process.env.CC_DOCKER_EXPOSED_HTTP_PORT ?? process.env.PORT ?? 8080);
-  const serveur = creerServeur();
+  let moteurs = null;
+  let serveur = null;
+  const arreter = () => {
+    // Les requêtes en cours d'abord : elles ont encore besoin des moteurs.
+    if (!serveur) return process.exit(0);
+    serveur.close(() => { moteurs?.arreter(); process.exit(0); });
+  };
+  // Clever Cloud démarre la nouvelle instance avant d'arrêter l'ancienne :
+  // on termine proprement les requêtes en cours.
+  process.on('SIGTERM', arreter);
+  try {
+    if (moteursActifs()) {
+      // Avant la création du serveur, qui lit ces variables.
+      Object.assign(process.env, variablesApplication(lireReglages(), port));
+      moteurs = await demarrerMoteurs({ port });
+    }
+    serveur = creerServeur({ sante: moteurs?.sante ?? null });
+  } catch (e) {
+    console.error(`[serveur] démarrage impossible : ${e instanceof Error ? e.message : 'erreur'}`);
+    process.exit(1);
+  }
   serveur.listen(port, () => {
     console.log(`[serveur] Horizon (${appEnv}) en écoute sur le port ${port}`);
     demarrerCronInterne({ port });
     demarrerRepriseFactures({ port });
   });
-  // Clever Cloud démarre la nouvelle instance avant d'arrêter l'ancienne :
-  // on termine proprement les requêtes en cours.
-  process.on('SIGTERM', () => serveur.close(() => process.exit(0)));
 }

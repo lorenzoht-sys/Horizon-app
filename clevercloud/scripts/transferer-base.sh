@@ -13,9 +13,10 @@
 #     donc les trois sections de pg_dump dans l'ordre : structure, DONNÉES,
 #     puis index, contraintes, triggers et politiques RLS. Les triggers
 #     n'existent pas encore quand les lignes arrivent ;
-#   - auth.users n'est pas dans le schéma public : on n'en copie que
-#     l'identifiant, l'e-mail et la date de création. Aucun mot de passe ne
-#     quitte Supabase ;
+#   - auth.users n'est pas dans le schéma public. Avec le moteur de connexion
+#     interne (serveur/moteurs.mjs), les comptes sont copiés en entier : chacun
+#     garde son mot de passe. Sans lui, seuls l'identifiant, l'e-mail et la date
+#     de création le sont, et aucun mot de passe ne quitte Supabase ;
 #   - le nettoyeur (nettoyer-dump.mjs) ne doit lire que la structure, jamais
 #     les données : il découpe du SQL, pas des lignes COPY.
 #
@@ -101,6 +102,14 @@ if [ "$contourne" != "t" ]; then
   echo "    service_role n'a pas BYPASSRLS : clevercloud/sql/05_service_role_sans_bypassrls.sql sera joué après la restauration."
 fi
 
+# Moteur de connexion interne (clevercloud/serveur/moteurs.mjs, 2027-01-01) : l'application, démarrée une première fois,
+# a créé ses tables. Les comptes se copient alors en entier et chacun garde son mot de passe. Sinon, comme avant.
+moteur=$(cible_sql -At -c "select exists (select 1 from information_schema.columns where table_schema = 'auth' and table_name = 'users' and column_name = 'encrypted_password')")
+if [ "${MOTEURS_INTERNES:-}" = "1" ] && [ "$moteur" != "t" ]; then
+  echo "Refus : les tables de connexion n'existent pas encore. Démarrer l'application une première fois (MOTEURS_INTERNES=1), puis relancer." >&2
+  exit 1
+fi
+
 echo "1/7 Schéma auth de compatibilité"
 cible_sql -v cible="$CIBLE" -f "$RACINE/clevercloud/sql/01_compat_auth.sql" >/dev/null
 
@@ -114,9 +123,21 @@ appliquer_structure() {
 echo "2/7 Structure (tables, fonctions, droits)"
 appliquer_structure pre-data
 
-echo "3/7 Comptes des praticiens : identifiant, e-mail, date de création"
-source_sql -c "\copy (select id, email, created_at from auth.users order by id) to stdout" \
-  | cible_sql -c "\copy auth.users (id, email, created_at) from stdin"
+if [ "$moteur" = "t" ]; then
+  # Colonnes présentes des DEUX côtés (les versions de Supabase Auth peuvent différer), sans celles que la base calcule.
+  colonnes() { "$1" -At -c "select quote_ident(column_name) from information_schema.columns where table_schema = 'auth' and table_name = '$2' and is_generated = 'NEVER' order by 1" | LC_ALL=C sort; }
+  echo "3/7 Comptes des praticiens, mots de passe compris (empreintes ; elles passent par le tube, jamais par le disque)"
+  for table in users identities; do
+    liste=$(LC_ALL=C comm -12 <(colonnes source_sql "$table") <(colonnes cible_sql "$table") | paste -sd, -)
+    [ -n "$liste" ] || { echo "auth.$table : aucune colonne commune entre la source et la cible." >&2; exit 1; }
+    source_sql -c "\copy (select $liste from auth.$table order by id) to stdout" \
+      | cible_sql -c "\copy auth.$table ($liste) from stdin"
+  done
+else
+  echo "3/7 Comptes des praticiens : identifiant, e-mail, date de création"
+  source_sql -c "\copy (select id, email, coalesce(created_at, now()) from auth.users order by id) to stdout" \
+    | cible_sql -c "\copy auth.users (id, email, created_at) from stdin"
+fi
 
 echo "4/7 Données (aucun trigger n'existe encore sur la cible)"
 dump data | cible_sql >/dev/null
@@ -134,6 +155,9 @@ if [ -n "${RAPPORT:-}" ]; then
   cat "$TMP/pre-data.rapport.md" "$TMP/post-data.rapport.md" > "$RAPPORT"
   echo "    rapport du nettoyeur : $RAPPORT"
 fi
+
+# PostgREST garde la structure en mémoire : il doit relire celle qui vient d'arriver.
+cible_sql -c "notify pgrst, 'reload schema'"
 
 echo "7/7 Comparaison de la source et de la cible"
 "$RACINE/clevercloud/scripts/comparer-bases.sh"
