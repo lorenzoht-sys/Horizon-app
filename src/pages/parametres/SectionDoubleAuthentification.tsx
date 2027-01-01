@@ -16,7 +16,6 @@ export function SectionDoubleAuthentification() {
   const charger = useCallback(async () => {
     try { setAppareils(await lireAppareils()); setEchec(false); } catch { setEchec(true); }
   }, []);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- premier chargement
   useEffect(() => { if (SECOND_FACTEUR_DISPONIBLE) void charger(); }, [charger]);
 
   async function agir(action: () => Promise<void>, messageEchec: string) {
