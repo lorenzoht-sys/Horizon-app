@@ -14,3 +14,9 @@ export async function lireDossier(participantId: string) {
   if (resultat.error?.code === '22P02') return { data: null, error: null };
   return avecSignalement(resultat);
 }
+
+/** Note l'ouverture d'une fiche dans le journal des accès (20270101100000). Ne bloque jamais l'écran. */
+export async function noterConsultation(participantId: string): Promise<void> {
+  const { error } = await supabase.rpc('noter_consultation_dossier', { p_participant_id: participantId });
+  if (error) console.error('Consultation non journalisée :', error.code);
+}
