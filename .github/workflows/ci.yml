@@ -150,11 +150,14 @@ jobs:
           docker run -d --name horizon --network host --read-only --memory 1g \
             -e APP_ENV=staging -e APP_URL="$APP_URL" -e MOTEURS_INTERNES=1 -e SECRET_JETONS="$SECRET_JETONS" \
             -e POSTGRESQL_ADDON_URI="$CIBLE_URI" -e PG_SSLMODE=disable -e RESEND_API_KEY=cle-fictive \
-            -e SMTP_HOTE=127.0.0.1 -e SMTP_PORT=2525 -e PATIENT_SESSION_SECRET="$(openssl rand -hex 32)" horizon-app:connexion
+            -e SMTP_HOTE=127.0.0.1 -e SMTP_PORT=2525 -e PATIENT_SESSION_SECRET="$(openssl rand -hex 32)" \
+            -e CRON_SECRET="$(openssl rand -hex 32)" -e FACTURATION_WEBHOOK_SECRET="$(openssl rand -hex 32)" horizon-app:connexion
           for i in $(seq 1 60); do curl -fsS -o /dev/null "$APP_URL/__sante" && break; sleep 1; done
           docker logs horizon
           curl -fsS "$APP_URL/__sante"
           MOTEURS_INTERNES=1 clevercloud/scripts/transferer-base.sh
+      - name: Contrôle depuis l'extérieur, sans compte
+        run: node clevercloud/scripts/verifier-cible.mjs "$APP_URL"
       - name: Parcours complet de connexion
         run: node --test clevercloud/scripts/connexion-cible.test.mjs
       - name: Mémoire utilisée (l'instance prévue a 1 Go)
