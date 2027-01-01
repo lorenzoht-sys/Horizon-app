@@ -13,9 +13,10 @@ export function SectionDoubleAuthentification() {
   const [ajout, setAjout] = useState<{ id: string; adresse: string; cle: string } | null>(null);
   const [occupe, setOccupe] = useState(false);
 
-  const charger = useCallback(async () => {
-    try { setAppareils(await lireAppareils()); setEchec(false); } catch { setEchec(true); }
-  }, []);
+  const charger = useCallback(() => lireAppareils().then(
+    liste => { setAppareils(liste); setEchec(false); },
+    () => setEchec(true),
+  ), []);
   useEffect(() => { if (SECOND_FACTEUR_DISPONIBLE) void charger(); }, [charger]);
 
   async function agir(action: () => Promise<void>, messageEchec: string) {
