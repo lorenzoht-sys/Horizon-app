@@ -13,6 +13,7 @@ import { type SettingsPraticien, DEFAULTS_SETTINGS as DEFAULTS, rowToSettings, e
 import { validerSiret, normaliserSiret } from '../lib/siret';
 import { SectionAlertesPraticien } from './parametres/SectionAlertesPraticien';
 import { SectionDonnees } from './parametres/SectionDonnees';
+import { SectionDoubleAuthentification } from './parametres/SectionDoubleAuthentification';
 import { SectionExportPlanning } from './parametres/SectionExportPlanning';
 import { SectionJoursFeries } from './parametres/SectionJoursFeries';
 import { SectionIndisponibilites } from './parametres/SectionIndisponibilites';
@@ -248,6 +249,7 @@ export default function SettingsPage() {
 
         {onglet === 'application' && (
           <div className="space-y-5 pb-6">
+            <SectionDoubleAuthentification />
             <SectionInstallation />
             <SectionPriseEnMain />
             <SectionDonnees />

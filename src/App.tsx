@@ -3,6 +3,7 @@ import { Suspense, useState, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { supabase, typeLienAuth, erreurLienAuth } from './lib/supabase';
 import { lireSession, ecouterSession, deconnecter } from './lib/auth';
+import { codeAttendu } from './lib/auth/secondFacteur';
 import { hydraterSettingsPraticien } from './lib/settingsPraticien';
 import { setCurrentUserId, loadAllBrouillonsFromSupabase } from './hooks/useBrouillonBilan';
 import { ecranALaDemande } from './lib/ecranALaDemande';
@@ -11,6 +12,7 @@ import { useDeconnexionInactivite } from './hooks/useDeconnexionInactivite';
 import { Toaster, toast } from 'sonner';
 import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import CodeConnexionPage from './pages/CodeConnexionPage';
 import PageAccesPatient from './pages/PageAccesPatient';
 import ErrorBoundaryPatient from './components/patient/ErrorBoundaryPatient';
 import { BandeauHorsLigne, NotificationMiseAJour } from './components/pwa/PWAComponents';
@@ -53,6 +55,13 @@ export default function App() {
   const [isLoggedIn, setIsLoggedIn]       = useState(false);
   const [authLoading, setAuthLoading]     = useState(true);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  // Double authentification : mot de passe accepté, code encore attendu (2027-01-04). `isLoggedIn` reste faux.
+  const [codeRequis, setCodeRequis]       = useState(false);
+  const codeRequisRef = useRef(false);
+  function exigerCode(requis: boolean) {
+    codeRequisRef.current = requis;
+    setCodeRequis(requis);
+  }
 
   // Verrou de récupération / invitation.
   //
@@ -155,7 +164,10 @@ export default function App() {
         // arriverait à la connecter avant même que l'événement
         // PASSWORD_RECOVERY soit émis. Le relevé du fragment fait au
         // chargement (typeLienAuth) est la seule source fiable.
-        if (session && !enRecuperationRef.current) {
+        // Code encore attendu : vaut aussi pour un lien « mot de passe oublié », que Supabase refuserait d'appliquer.
+        if (session && codeAttendu(session)) {
+          exigerCode(true);
+        } else if (session && !enRecuperationRef.current) {
           setCurrentUserId(session.user.id);
           // Restaurer les brouillons cloud dans localStorage (cross-device / après expiration)
           void loadAllBrouillonsFromSupabase(session.user.id);
@@ -184,13 +196,27 @@ export default function App() {
         localStorage.setItem('horizon_recuperation', 'true');
         setEnRecuperation(true);
         setIsLoggedIn(false);
+        exigerCode(session !== null && codeAttendu(session));
         return;
       }
+      // Code accepté à la connexion : la session devient complète. Hors de cet écran (activation dans les Paramètres),
+      // le praticien est déjà connecté et cet événement ne change rien.
+      const codeAccepte = event === 'MFA_CHALLENGE_VERIFIED' && codeRequisRef.current;
+      if (codeAccepte) exigerCode(false);
+      if (event === 'SIGNED_OUT') exigerCode(false);
+      // Le mot de passe seul, quel que soit l'événement : connexion, retour sur l'onglet, ou renouvellement du jeton après
+      // le retrait d'un des deux téléphones. Testé avant le verrou de récupération, qui sort sans rien regarder.
+      if (session && codeAttendu(session)) {
+        exigerCode(true);
+        setIsLoggedIn(false);
+        return;
+      }
+
       // Pendant le verrou, une session qui s'ouvre ne doit pas connecter :
       // c'est la session de récupération elle-même.
       if (enRecuperationRef.current) return;
 
-      if (event === 'SIGNED_IN' && session) {
+      if ((event === 'SIGNED_IN' || codeAccepte) && session) {
         setCurrentUserId(session.user.id);
         // Restaurer les brouillons cloud dans localStorage (après logout ou changement d'appareil)
         void loadAllBrouillonsFromSupabase(session.user.id);
@@ -217,7 +243,18 @@ export default function App() {
 
   // Appelé par LoginPage après une connexion réussie.
   function handleLogin() {
-    setIsLoggedIn(true);
+    if (!codeRequisRef.current) setIsLoggedIn(true);
+  }
+
+  /**
+   * Abandon de l'écran du code : cet appareil seulement. Session fermée PUIS verrou de récupération levé, et page
+   * rechargée : le type du lien « mot de passe oublié » est lu une fois au chargement (supabase.ts).
+   */
+  async function abandonnerCode() {
+    try { await deconnecter({ scope: 'local' }); } finally {
+      localStorage.removeItem('horizon_recuperation');
+      window.location.assign('/login');
+    }
   }
 
   function handleLogout() {
@@ -267,7 +304,9 @@ export default function App() {
       <Routes>
         {/* Pages d'authentification */}
         <Route path="/login" element={
-          isLoggedIn ? <Navigate to="/" replace /> : <LoginPage onLogin={handleLogin} />
+          isLoggedIn ? <Navigate to="/" replace />
+            : codeRequis ? <CodeConnexionPage onDeconnexion={() => { void abandonnerCode(); }} />
+            : <LoginPage onLogin={handleLogin} />
         } />
         {/* Inscription autonome RETIRÉE le 2026-08-29 (étape 4).
             Cette route était publique : n'importe qui pouvait se créer un
@@ -307,6 +346,9 @@ export default function App() {
             // le succès — d'où l'impression d'un clic sans effet, puis un
             // second clic refusé en 422 (`same_password`).
             <Navigate to="/" replace />
+          ) : codeRequis ? (
+            // Mot de passe oublié sur un compte en double authentification : Supabase exige le code d'abord.
+            <CodeConnexionPage onDeconnexion={() => { void abandonnerCode(); }} />
           ) : (typeLienAuth !== null || erreurLienAuth !== null || enRecuperation) ? (
             <ResetPasswordPage
               typeLien={typeLienAuth}

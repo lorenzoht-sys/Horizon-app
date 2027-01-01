@@ -35,7 +35,8 @@ export type EvenementKeycloak = 'SIGNED_IN' | 'SIGNED_OUT';
 /** Forme minimale commune aux deux fournisseurs (une `Session` Supabase la respecte). */
 export interface SessionPraticien {
   access_token: string;
-  user: { id: string; email?: string };
+  /** `factors` : applications de codes, Supabase seulement (src/lib/auth/secondFacteur.ts). */
+  user: { id: string; email?: string; factors?: { status: string }[] };
 }
 
 /** Paramètres du client OIDC. Pure, testée dans keycloak.test.ts. */

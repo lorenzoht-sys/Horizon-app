@@ -20,7 +20,22 @@ type PraticienAuthentifie = { ok: true; userId: string; email: string | null };
 export async function praticienDuJeton(supabase: SupabaseClient, jeton: string): Promise<PraticienAuthentifie | Refus> {
   const { data, error } = await supabase.auth.getUser(jeton);
   if (error || !data?.user) return { ok: false, status: 401, error: 'Session invalide ou expirée' };
+  if (codeManquant(data.user.factors, jeton)) return { ok: false, status: 403, error: 'Code de double authentification requis' };
   return { ok: true, userId: data.user.id, email: data.user.email ?? null };
+}
+
+/**
+ * Double authentification activée, mais jeton obtenu avec le seul mot de passe (2027-01-04). La base applique la même
+ * règle (20270104100000_second_facteur.sql), que la clé service_role de ces routes ne rencontre pas.
+ * Appelée après getUser : le jeton est déjà vérifié, son contenu peut être lu. Illisible : refus.
+ */
+function codeManquant(facteurs: { status: string }[] | undefined, jeton: string): boolean {
+  if (!facteurs?.some(f => f.status === 'verified')) return false;
+  try {
+    return (JSON.parse(Buffer.from(jeton.split('.')[1], 'base64url').toString('utf8')) as { aal?: string }).aal !== 'aal2';
+  } catch {
+    return true;
+  }
 }
 
 /** Praticien connecté d'après l'en-tête Authorization. Le refus est une valeur, jamais une exception. */

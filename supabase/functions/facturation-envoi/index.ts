@@ -25,6 +25,7 @@
 // avec analyser-seance). Journaux : identifiants et numéros de facture seulement, jamais d'adresse ni de nom.
 import { createClient } from "@supabase/supabase-js";
 import { composerMessage, destinataire, empreinteJeton, erreurCourte, finDeValidite, genererJeton, urlLien, type FactureEnvoi } from "./envoi.ts";
+import { codeManquant } from "../_shared/secondFacteur.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -66,6 +67,7 @@ Deno.serve(async (req) => {
   const admin = createClient(url, cle, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: u, error: errU } = await admin.auth.getUser(jeton);
   if (errU || !u?.user) return json({ erreur: "Session invalide ou expirée" }, 401, cors);
+  if (codeManquant(u.user.factors, jeton)) return json({ erreur: "Code de double authentification requis" }, 403, cors);
   const praticienId = u.user.id;
 
   let corps: Record<string, unknown> = {};

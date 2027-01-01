@@ -26,6 +26,7 @@ import {
   validerChamps,
   validerDate,
 } from "./garde-prompt.ts";
+import { codeManquant } from "../_shared/secondFacteur.ts";
 
 /**
  * Origines autorisées, en dur dans un secret plutôt que dans le code.
@@ -127,6 +128,7 @@ serve(async (req) => {
     if (userErr || !userData?.user) {
       return json({ error: "Session invalide ou expirée" }, 401, cors);
     }
+    if (codeManquant(userData.user.factors, token)) return json({ error: "Code de double authentification requis" }, 403, cors);
     const praticienId = userData.user.id;
 
     // ── Verrou 3 : plafonds et injection ────────────────────────────────

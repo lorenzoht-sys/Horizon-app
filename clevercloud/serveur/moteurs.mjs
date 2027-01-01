@@ -84,6 +84,8 @@ export function variablesConnexion(reglages, env, port) {
     GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false',
     GOTRUE_MAILER_AUTOCONFIRM: 'false',
     GOTRUE_PASSWORD_MIN_LENGTH: '10', // même minimum que l'écran (ResetPasswordPage.tsx)
+    GOTRUE_MFA_TOTP_ENROLL_ENABLED: 'true',
+    GOTRUE_MFA_TOTP_VERIFY_ENABLED: 'true',
     GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: 'true',
     GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: '10',
     // Essais par adresse IP, mot de passe compris : 30 par 5 minutes. Le serveur ne laisse passer qu'UNE adresse dans cet
@@ -124,6 +126,8 @@ export function variablesDonnees(reglages, env) {
     PGRST_ADMIN_SERVER_PORT: String(PORT_DONNEES_SANTE),
     // « crit » : dès « error », PostgREST recopie l'adresse des requêtes ratées, filtres compris (noms, identifiants).
     PGRST_LOG_LEVEL: 'crit',
+    // Double authentification, contrôlée avant chaque requête (supabase/migrations/20270104100000_second_facteur.sql).
+    PGRST_DB_PRE_REQUEST: 'public.exiger_second_facteur',
   };
 }
 
