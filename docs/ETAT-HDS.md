@@ -37,7 +37,7 @@ base et stockage dans la même zone) :
   Keycloak, qui aurait demandé un service de plus. Décision à confirmer avec le
   prestataire.
 
-Hors de la zone HDS : Anthropic (assistant), Resend (e-mails), Sentry
+Hors de la zone HDS : Resend (e-mails), Sentry
 (erreurs, sans données de santé).
 
 ## 1. Ce qui est prêt, et vérifié automatiquement
@@ -51,7 +51,7 @@ jetable, remplie de données **fictives** :
 | Reconstruction de la base | toute la structure de la base d'Horizon se recrée sur un PostgreSQL 17 standard, comme celui de Clever Cloud | oui |
 | Cloisonnement des données | un praticien ne voit que ses bénéficiaires ; un visiteur non connecté ne voit rien | oui (8 contrôles) |
 | Transfert de la base | copie complète vers une base neuve, avec les droits limités qu'aura la base Clever Cloud, puis comparaison table par table | oui |
-| Serveur de l'application | un seul serveur fait tourner le site, les 12 routes de l'API et les 4 fonctions annexes (Edge Functions), sans changer leur code | oui |
+| Serveur de l'application | un seul serveur fait tourner le site, les 12 routes de l'API et les 3 fonctions annexes (Edge Functions), sans changer leur code | oui |
 | Chemin complet de lecture et d'écriture | site → serveur → base, avec les règles d'accès appliquées | oui |
 | Vérification des connexions des praticiens | les jetons de connexion sont vérifiés localement par le serveur. Ce contrôle convient à Better Auth comme à Keycloak | oui, avec des jetons fabriqués pour le test |
 | PDF des factures | générés par l'application elle-même, sans les outils propres à Supabase | oui (tests), recette à faire sur Clever Cloud |
@@ -101,7 +101,7 @@ pour la migration HDS est ainsi plus courte.
 | --- | --- | --- |
 | **Connexion des praticiens** | option Keycloak préparée derrière un interrupteur, éteinte. Option Better Auth cadrée dans `clevercloud/BETTER-AUTH.md`, rien de codé : serveur, écran de connexion (inchangé pour le praticien), administration des comptes, reprise des comptes | décision avec le prestataire, puis développement |
 | **Administration des comptes** (`api/admin.ts` : liste, invitation, désactivation des praticiens) | sur Clever Cloud, répond pour l'instant « non disponible » ; à brancher sur l'option retenue | développement |
-| **Anthropic** (assistant) | reçoit des données de santé et n'est pas HDS : le garder, le remplacer ou réduire ce qu'il reçoit | décision de Lorenzo |
+| **Anthropic** (assistant) | toute l'intelligence artificielle a été retirée de l'application | fait le 30/12/2026 ; supprimer la clé et les fonctions déployées |
 | **Resend** (e-mails des factures) | n'envoie plus le PDF (déploiement à confirmer) ; reçoit encore les éléments listés plus haut | décision de Lorenzo |
 
 ## 4. Ce qui reste côté exploitation (à faire par Lorenzo)
@@ -131,7 +131,7 @@ Liste de vérification (reprise de `clevercloud/README.md`) :
 6. Migrations en attente appliquées en production.
 7. Application en maintenance, puis transfert de la base : il doit se terminer sans aucun écart. Comparaison relancée juste avant la réouverture.
 8. Tâche planifiée de Supabase (job `rappels-patients-horaire`, créé à la main, absent des migrations : voir `docs/SCHEMA.md`) arrêtée **avant** d'activer celle de Clever Cloud, sinon les rappels partiraient en double.
-9. Décision prise pour Anthropic et Resend ; envoi par lien confirmé en production.
+9. Décision prise pour Resend (Anthropic retiré) ; envoi par lien confirmé en production.
 10. DNS basculé.
 11. Plan de retour arrière écrit.
 12. Toutes les écritures en production faites par Lorenzo seul.

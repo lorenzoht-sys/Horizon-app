@@ -62,7 +62,7 @@ export default function CGU() {
           </li>
           <li>
             <strong>« Contenus »</strong> : ensemble des données saisies ou générées via le
-            Service (bilans, programmes, comptes-rendus, échanges avec l'assistant IA, etc.).
+            Service (bilans, programmes, comptes-rendus, etc.).
           </li>
         </ul>
       </Section>
@@ -75,7 +75,6 @@ export default function CGU() {
           <li>construire et suivre des programmes d'exercices personnalisés ;</li>
           <li>générer des comptes-rendus de séances ;</li>
           <li>organiser un planning et des tournées de déplacement ;</li>
-          <li>recourir à un assistant IA d'aide à la rédaction et à l'analyse ;</li>
           <li>
             donner accès à un espace bénéficiaire permettant au bénéficiaire (ou à son entourage,
             le cas échéant) de consulter certains éléments de son suivi.
@@ -167,7 +166,7 @@ export default function CGU() {
             professionnel, à l'évaluation clinique ou aux décisions de l'enseignant APA, ni à
             l'avis d'un professionnel de santé.
           </strong>{' '}
-          Les bilans, recommandations, programmes générés ou suggestions de l'assistant IA sont
+          Les bilans, recommandations et programmes sont
           fournis à titre d'aide et doivent systématiquement être vérifiés, adaptés et validés par
           l'Utilisateur professionnel avant toute application au Bénéficiaire.
         </p>

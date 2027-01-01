@@ -1,9 +1,9 @@
-// Construction des données d'une création de programme (wizard et génération IA)
+// Construction des données d'une création de programme (wizard)
 // depuis la fiche bénéficiaire en mobile. Sorti de ParticipantProfile.tsx lors
 // de son découpage (lots Q-11 / Q-71, 2026-12). ProgrammePage.tsx en gardait une
 // copie, avec en plus l'identifiant des exercices existants ; fusionnées le
 // 2026-12-15, la création comme la modification passent par payloadCreationProgramme.
-import type { Bilan, TypeProgramme } from '../types';
+import type { TypeProgramme } from '../types';
 import type { PlanningSemaine } from './planningSemaine';
 
 // Forme structurelle du WizardData de src/lib/programmeWizard.ts (le wizard est un composant) :
@@ -72,29 +72,4 @@ export function payloadCreationProgramme(donnees: DonneesWizard) {
     })),
     planning: donnees.planning,
   };
-}
-
-/** Bilan le plus récent (par date), ou null. */
-export function dernierBilanDe<B extends Pick<Bilan, 'date'>>(bilans: readonly B[]): B | null {
-  return bilans.length
-    ? [...bilans].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0]
-    : null;
-}
-
-/** Libellé de l'objectif transmis à l'IA : texte libre si « personnalisé », sinon le libellé de la liste. */
-export function libelleObjectifIA(
-  config: { objectif: string; objectifPersonnalise: string },
-  objectifs: readonly { value: string; label: string }[],
-): string {
-  return config.objectif === 'personnalise'
-    ? (config.objectifPersonnalise || 'objectif personnalisé du patient')
-    : objectifs.find(o => o.value === config.objectif)?.label ?? config.objectif;
-}
-
-/** Questions de clarification ayant reçu une réponse, au format attendu par le prompt. */
-export function texteReponsesIA(questions: readonly string[], reponses: readonly string[]): string {
-  return questions
-    .map((q, i) => (reponses[i]?.trim() ? `- ${q}\n  Réponse : ${reponses[i].trim()}` : null))
-    .filter(Boolean)
-    .join('\n');
 }

@@ -15,7 +15,7 @@ import { testsAuDepart, testsRenseignes } from '../../lib/testsDuBilan';
 import Step2_Physical from './steps/Step2_Physical';
 import Step3_EnduranceMemory from './steps/Step3_EnduranceMemory';
 import Step4_Notes from './steps/Step4_Notes';
-import Step_ResultsIA from './steps/Step_ResultsIA';
+import Step_Resultats from './steps/Step_Resultats';
 import FormulaireBilanInitial, { type FormulaireFlat } from './FormulaireBilanInitial';
 import { ALL_TESTS } from '../../data/profiles';
 import { Check } from 'lucide-react';
@@ -64,9 +64,9 @@ function mergerBrouillon(empty: BilanForm, data: Partial<BilanForm>): BilanForm 
   };
 }
 
-const STEPS_INITIAL      = ['Bilan initial', 'Tests', 'Résultats & IA', 'Finalisation'];
+const STEPS_INITIAL      = ['Bilan initial', 'Tests', 'Résultats', 'Finalisation'];
 // Quatre étapes comme le premier bilan depuis le 22/12/2026 : les tests tenaient sur deux.
-const STEPS_SUIVI        = ['Identification', 'Tests', 'Résultats & IA', 'Finalisation'];
+const STEPS_SUIVI        = ['Identification', 'Tests', 'Résultats', 'Finalisation'];
 
 interface Props {
   participant: Participant;
@@ -303,7 +303,7 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
         </div>
       );
       case 1: return etapeTests();
-      case 2: return <Step_ResultsIA form={form} update={update} participant={participant} previous={previous} />;
+      case 2: return <Step_Resultats form={form} update={update} />;
       case 3: return <Step4_Notes form={form} update={update} onGenerateMessage={autoGenerateMessage} />;
     }
   }
@@ -312,7 +312,7 @@ export default function BilanStepper({ participant, onSave, onCancel, brouillon,
     switch (step) {
       case 0: return <Step1_Identity form={form} update={update} nextTrimestre={edition ? form.trimestre : nextTrimestre} />;
       case 1: return etapeTests();
-      case 2: return <Step_ResultsIA form={form} update={update} participant={participant} previous={previous} />;
+      case 2: return <Step_Resultats form={form} update={update} />;
       case 3: return <Step4_Notes form={form} update={update} onGenerateMessage={autoGenerateMessage} />;
     }
   }

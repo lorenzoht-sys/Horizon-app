@@ -5,7 +5,7 @@
 // tentative, discriminée par `portee`. Chaque limiteur garde ses propres seuil, fenêtre et clé de
 // comptage, dans son fichier :
 //   connexion_patient  api/_lib/patientAuth.ts        (ip)
-//   assistant          api/_lib/rateLimit.ts          (praticien_id)
+//   assistant          api/_lib/limiteDictee.ts       (praticien_id) : la dictée depuis le 2026-12-30
 //   activite_patient   api/_lib/activiteRateLimit.ts  (participant_id, type)
 // La base impose les colonnes de chaque portée (contrainte limites_debit_colonnes_par_portee).
 // Le nom de table reste écrit en clair dans chaque `.from('limites_debit')` : scripts/cartographie.mjs
@@ -18,7 +18,7 @@ export const PORTEES_LIMITES_DEBIT = ['connexion_patient', 'assistant', 'activit
 export type PorteeLimiteDebit = (typeof PORTEES_LIMITES_DEBIT)[number];
 
 // Les anciennes tables n'étaient jamais purgées. Un jour couvre très largement la plus longue fenêtre de
-// comptage (60 min, assistant) : une ligne purgée ne compte plus pour aucune limite.
+// comptage (60 min, dictée) : une ligne purgée ne compte plus pour aucune limite.
 export const RETENTION_LIMITES_DEBIT_HEURES = 24;
 
 /**

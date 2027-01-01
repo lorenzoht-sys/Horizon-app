@@ -9,7 +9,7 @@ espace patient (PWA) et portail de suivi pour les structures partenaires.
 - **Front** : React 19 + Vite + TypeScript + Tailwind CSS
 - **Données** : Supabase (Postgres + Auth + Row Level Security)
 - **Backend** : fonctions serverless Vercel (`api/*`) — proxy sécurisé vers
-  Supabase (clé `service_role`) et vers l'API Claude (assistant IA)
+  Supabase (clé `service_role`)
 - **Hébergement** : Vercel (déploiement automatique sur `main`)
 - **Tests** : Playwright (E2E) + GitHub Actions (CI)
 - **Supervision** : Sentry (optionnel, prod uniquement — voir `docs/SENTRY.md`)
@@ -30,7 +30,7 @@ Voir `.env.example` pour la liste complète et les commentaires. En résumé :
 
 - `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` : projet Supabase (front et
   fonctions `api/*`).
-- `SUPABASE_SERVICE_ROLE_KEY`, `PATIENT_SESSION_SECRET`, `ANTHROPIC_API_KEY` :
+- `SUPABASE_SERVICE_ROLE_KEY`, `PATIENT_SESSION_SECRET` :
   **variables serveur uniquement** (jamais préfixées par `VITE_`), utilisées
   par `api/*` et configurées dans Vercel.
 - `VITE_SENTRY_DSN` / `SENTRY_DSN` : optionnel, supervision des erreurs en
@@ -43,7 +43,7 @@ pas (mais l'app praticien fonctionne via le client Supabase `anon`).
 
 | Espace | Accès | Description |
 |---|---|---|
-| **Praticien** (`/`, `/participants/...`, `/agenda`, `/tournee`, `/exercices`, `/stats`, ...) | Compte Supabase Auth (email/mot de passe) | Tableau de bord, bilans fonctionnels, programmes d'exercices, agenda/tournée, statistiques, assistant IA. |
+| **Praticien** (`/`, `/participants/...`, `/agenda`, `/tournee`, `/exercices`, `/stats`, ...) | Compte Supabase Auth (email/mot de passe) | Tableau de bord, bilans fonctionnels, programmes d'exercices, agenda/tournée, statistiques. |
 | **Patient** (`/patient`) | Code d'accès personnel (prénom + année) | PWA mobile : programme du jour, séances réalisées, historique — données servies par `/api/patient/*`. |
 | **Structure** (`/structure/:token`) | Lien à token, sans compte | Portail de suivi en lecture pour une structure partenaire (participants, séances, factures, documents) — données servies par `/api/structure/data`. |
 
@@ -57,10 +57,9 @@ api/            Fonctions serverless Vercel ("1 fichier = 1 route")
   _lib/         Helpers partagés (auth patient/structure, Sentry)
   patient/      Routes de l'espace patient (login, me, seance)
   structure/    Route du portail structure (data)
-  claude.ts     Proxy sécurisé vers l'API Claude (assistant IA)
 supabase/
   migrations/   Historique versionné du schéma (règle d'or : voir migrations/README.md)
-  functions/    Edge Functions Supabase (analyser-seance, interpreter-bilan)
+  functions/    Edge Functions Supabase (facturation-envoi, facturation-pdf, facture-lien)
 e2e/            Tests Playwright (parcours praticien, patient, structure)
 docs/           Procédures, schéma, cartographie des données ; docs/archive/ : rapports datés
 scripts/        Scripts de build, de CI et de staging (index : scripts/README.md)

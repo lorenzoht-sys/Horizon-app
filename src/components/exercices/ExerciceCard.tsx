@@ -222,7 +222,7 @@ export default function ExerciceCard({
                     {LIBELLE_FAMILLE[f]}
                   </span>
                 ))}
-                {exercice.horsCatalogueIA && exercice.positionRequise && exercice.positionRequise !== 'fauteuil' && (
+                {exercice.ajoutMouvApa && exercice.positionRequise && exercice.positionRequise !== 'fauteuil' && (
                   <span style={{ fontSize: 10, padding: '2px 7px', borderRadius: 10, background: '#F3F4F6', color: '#374151' }}>
                     {LIBELLE_POSITION_EXERCICE[exercice.positionRequise]}
                   </span>

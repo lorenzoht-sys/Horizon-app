@@ -1,15 +1,12 @@
-import type { TypeProgramme, Participant } from '../../../types';
+import type { TypeProgramme } from '../../../types';
 import { TYPE_PROGRAMME_LABELS as TPL } from '../../../types';
-import BoutonReformulation from '../../ui/BoutonReformulation';
-import { identiteDe } from '../../../utils/pseudonymiserIA';
 import type { WizardData } from '../../../lib/programmeWizard';
 import { inputStyle, labelStyle } from './communs';
 
-export default function EtapeInfos({ data, onChange, estModele, participant }: {
+export default function EtapeInfos({ data, onChange, estModele }: {
   data: WizardData;
   onChange: (d: Partial<WizardData>) => void;
   estModele?: boolean;
-  participant?: Participant;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -64,13 +61,6 @@ export default function EtapeInfos({ data, onChange, estModele, participant }: {
           placeholder="ex: Un programme qui va vous mettre en confiance !"
           style={{ ...inputStyle, resize: 'none' }}
         />
-        <div style={{ marginTop: 8 }}>
-          <BoutonReformulation
-            texte={data.messageMotivation}
-            onReformule={nouveauTexte => onChange({ messageMotivation: nouveauTexte })}
-            identite={participant ? identiteDe(participant) : null}
-          />
-        </div>
       </div>
     </div>
   );

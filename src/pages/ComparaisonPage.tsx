@@ -6,19 +6,15 @@ import { differenceInMonths } from 'date-fns';
 import {
   LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
-import { ArrowLeft, FileDown, Sparkles, Loader, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { ArrowLeft, FileDown, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { useDossier } from '../hooks/useParticipants';
 import PageWrapper from '../components/layout/PageWrapper';
-import { getAuthHeader } from '../lib/supabase';
-import type { Bilan, Participant, TestKey } from '../types';
+import type { Bilan, TestKey } from '../types';
 import { toast } from 'sonner';
 import { axeEvalue, valeurAxe } from '../lib/radarBilan';
 import { exportRapportEvolutionPDF } from '../components/export/pdfALaDemande';
-import { calculerAge } from '../lib/age';
 import { ecartPrecedent, libellePeriode } from '../lib/evolutionBilans';
-import { MESURES, mesuresPresentes, precisionMesure, texteEcart, texteMesure } from '../lib/mesuresBilan';
-import { construirePromptResumeEvolution } from '../utils/promptComparaison';
-import { identiteDe, reinsererIdentite } from '../utils/pseudonymiserIA';
+import { mesuresPresentes, precisionMesure, texteMesure } from '../lib/mesuresBilan';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -27,10 +23,6 @@ function formatDateFR(date: string): string {
     day: '2-digit', month: '2-digit', year: '2-digit',
   });
 }
-
-/** Mesures envoyées au résumé rédigé par l'IA. Liste FERMÉE : un test ajouté aux tableaux (23/11 et 24/12/2026) ne part
- *  pas chez le sous-traitant avant la décision HDS (claude/migration-hds.md). */
-const MESURES_RESUME_IA = ['equilibreD', 'equilibreG', 'chairStand', 'handGripD', 'handGripG', 'tug', 'souplesse', 'tm6', 'memoireImm', 'memoireDif'];
 
 // ── TableauComparaison ────────────────────────────────────────────────────────
 
@@ -139,108 +131,6 @@ function GraphiqueEvolution({ bilans }: { bilans: Bilan[] }) {
   );
 }
 
-// ── ResumeIA ──────────────────────────────────────────────────────────────────
-
-interface ResumeIAResult { resumePro: string; messagePatient: string }
-
-function ResumeIA({ participant, bilans }: { participant: Participant; bilans: Bilan[] }) {
-  const [loading, setLoading] = useState(false);
-  const [resume, setResume] = useState<ResumeIAResult | null>(null);
-
-  async function generer() {
-    setLoading(true);
-    try {
-      const premier = bilans[0];
-      const dernier = bilans[bilans.length - 1];
-      const nbMois = differenceInMonths(new Date(dernier.date), new Date(premier.date));
-
-      const deltasTexte = MESURES
-        .filter(m => MESURES_RESUME_IA.includes(m.cle))
-        .map(m => {
-          const v0 = m.valeur(premier), vN = m.valeur(dernier);
-          return v0 === null || vN === null ? null : `${m.nom} : ${texteMesure(m, v0)} → ${texteMesure(m, vN)} (${texteEcart(m, vN - v0)})`;
-        })
-        .filter(Boolean)
-        .join('\n');
-
-      const age = calculerAge(participant.dateNaissance);
-
-      const prompt = construirePromptResumeEvolution({ age, nbMois, nbBilans: bilans.length, deltasTexte });
-
-      const res = await fetch('/api/claude', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
-        body: JSON.stringify({ prompt }),
-      });
-
-      if (!res.ok) throw new Error(`Erreur API Claude ${res.status}`);
-      const data = await res.json();
-      const texte: string = data.text ?? '';
-      const parsed = JSON.parse(texte.replace(/```json|```/g, '').trim());
-      const identite = identiteDe(participant);
-      setResume({
-        resumePro: reinsererIdentite(parsed.resumePro ?? '', identite),
-        messagePatient: reinsererIdentite(parsed.messagePatient ?? '', identite),
-      });
-    } catch {
-      toast.error("Erreur lors de la génération IA");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div>
-      <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-        <h2 className="font-heading font-semibold text-dark">✨ Résumé IA d'évolution</h2>
-        {!resume && (
-          <button
-            onClick={generer}
-            disabled={loading}
-            className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-dark transition-colors disabled:opacity-60"
-          >
-            {loading ? <Loader size={14} className="animate-spin" /> : <Sparkles size={14} />}
-            {loading ? 'Génération…' : 'Générer le résumé'}
-          </button>
-        )}
-      </div>
-
-      {!resume && !loading && (
-        <div className="text-center py-8 text-gray-400">
-          <Sparkles size={32} className="mx-auto mb-3 opacity-30" />
-          <p className="text-sm">Cliquez sur "Générer le résumé" pour obtenir une analyse IA de l'évolution du bénéficiaire.</p>
-        </div>
-      )}
-
-      {loading && (
-        <div className="flex items-center gap-3 text-gray-400 py-6">
-          <Loader size={16} className="animate-spin" />
-          <span className="text-sm">Analyse de l'évolution en cours…</span>
-        </div>
-      )}
-
-      {resume && (
-        <div className="space-y-4">
-          <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">
-            <div className="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-2">Analyse professionnelle</div>
-            <p className="text-sm text-dark leading-relaxed">{resume.resumePro}</p>
-          </div>
-          <div className="bg-green-50 border border-green-100 rounded-xl p-4">
-            <div className="text-xs font-semibold text-green-700 uppercase tracking-wide mb-2">Message pour le bénéficiaire</div>
-            <p className="text-sm text-dark leading-relaxed italic">{resume.messagePatient}</p>
-          </div>
-          <button
-            onClick={() => setResume(null)}
-            className="text-xs text-gray-400 hover:text-gray-600 underline transition-colors"
-          >
-            Regénérer
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ── Page principale ───────────────────────────────────────────────────────────
 
 export default function ComparaisonPage() {
@@ -327,11 +217,6 @@ export default function ComparaisonPage() {
         <h2 className="font-heading font-semibold text-dark mb-1">Courbes d'évolution</h2>
         <p className="text-xs text-gray-400 mb-4">Scores normalisés 0-100% par rapport aux normes de référence</p>
         <GraphiqueEvolution bilans={bilans} />
-      </div>
-
-      {/* Résumé IA */}
-      <div id="rapport-ia" className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm">
-        <ResumeIA participant={participant} bilans={bilans} />
       </div>
     </PageWrapper>
   );

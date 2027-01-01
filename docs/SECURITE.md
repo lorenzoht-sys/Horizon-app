@@ -50,9 +50,9 @@ pas un audit externe ni un test d'intrusion.
 - Aucun `dangerouslySetInnerHTML`, `eval` ni `innerHTML` dans `src/` et `api/`.
 - Cache de la PWA limité aux fichiers statiques et aux polices : aucune
   réponse d'API n'est mise en cache.
-- Assistant IA : données pseudonymisées avant envoi, taille du prompt
-  plafonnée, message système de cadrage contre l'injection, limite de
-  requêtes par praticien.
+- Aucun service d'intelligence artificielle extérieur depuis le 30/12/2026 : ni Anthropic,
+  ni reconnaissance vocale du navigateur. La dictée passe par notre propre moteur
+  (`clevercloud/dictee`), qui ne conserve et ne journalise ni le son ni le texte.
 - Sentry en production seulement, sans donnée personnelle
   (`sendDefaultPii: false`, nettoyage avant envoi).
 - Secrets serveur jamais préfixés `VITE_` ; recherche de secrets dans le
@@ -82,7 +82,7 @@ Relecture complète des routes qui contournent la RLS (`api/patient/*`, `api/str
 | # | Sujet | Constat | Piste |
 | --- | --- | --- | --- |
 | 1 | Hébergement | Supabase et Vercel ne sont pas certifiés HDS | migration Clever Cloud (`clevercloud/README.md`) |
-| 2 | Sous-traitants | Anthropic (assistant) et Resend (envoi des factures) reçoivent des données de santé | décision à prendre ; pour Resend, envoyer un lien plutôt que le PDF |
+| 2 | Sous-traitants | Resend (envoi des factures) reçoit des données personnelles ; Anthropic retiré le 30/12/2026 | pour Resend, envoyer un lien plutôt que le PDF |
 | 3 | CSP | traité le 11/11/2026 (#184) : la politique est appliquée, voir « Application » | rejouer `e2e/37` après tout changement de la politique |
 | 4 | Praticiens | pas de double authentification (la déconnexion après 60 minutes d'inactivité est en place, #188) | MFA (TOTP), à prévoir avec le fournisseur d'identité de la cible HDS |
 | 5 | Patients | le code d'accès est le seul facteur, n'expire pas, et la session dure 30 jours | durée de session plus courte ou renouvellement du code, à décider |

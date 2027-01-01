@@ -1,0 +1,34 @@
+name: Moteur de dictée
+
+# Construit la vraie image du moteur et lui fait transcrire une phrase. À part de ci.yml : le modèle pèse près d'1 Go,
+# inutile de le télécharger quand rien n'a changé ici. Voix de synthèse et phrase inventée, aucun secret.
+on:
+  pull_request:
+    paths: ['clevercloud/dictee/**', '.github/workflows/dictee.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  image-dictee:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -f clevercloud/dictee/Dockerfile -t horizon-dictee:ci .
+      - name: Le moteur transcrit une phrase
+        run: |
+          secret=$(openssl rand -hex 32)
+          docker run -d --name dictee --memory 4g -p 127.0.0.1:8091:8080 -e DICTEE_SECRET="$secret" horizon-dictee:ci
+          for _ in $(seq 60); do curl -sf http://127.0.0.1:8091/__sante && break; sleep 2; done
+          jq -n --arg a "$(base64 -w0 clevercloud/dictee/essai.webm)" '{audio:$a}' > corps.json
+          debut=$(date +%s)
+          curl -sf -H "Authorization: Bearer $secret" -d @corps.json http://127.0.0.1:8091/transcrire | tee texte.json
+          echo; echo "Durée : $(( $(date +%s) - debut )) s"
+          docker stats --no-stream --format 'Mémoire : {{.MemUsage}}' dictee
+          docker logs dictee
+          # On contrôle la chaîne (son, modèle, réponse), pas la finesse : sur cette voix de synthèse, le modèle entend
+          # parfois « dix levers de chaise » de travers. La qualité se juge avec la vraie voix, avant la mise en service.
+          grep -qi 'trois séries' texte.json
+          grep -qi 'genou droit' texte.json
+          grep -qi 'élastiques' texte.json

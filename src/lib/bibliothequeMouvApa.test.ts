@@ -28,7 +28,7 @@ export function cleNom(nom: string): string {
     .join(' ');
 }
 
-const historiques = EXERCICES_BASE.filter(ex => !ex.horsCatalogueIA);
+const historiques = EXERCICES_BASE.filter(ex => !ex.ajoutMouvApa);
 const parId = new Map(EXERCICES_BASE.map(ex => [ex.id, ex]));
 
 describe('détection des doublons de nom', () => {
@@ -52,7 +52,7 @@ describe('exercices Mouv\'APA', () => {
   it('les exercices historiques sont tous conservés, inchangés hors familles/matériel', () => {
     expect(historiques.length).toBe(82);
     for (const ex of historiques) {
-      expect(ex.horsCatalogueIA, ex.id).toBeUndefined();
+      expect(ex.ajoutMouvApa, ex.id).toBeUndefined();
       expect(ex.id.startsWith('ma-'), ex.id).toBe(false);
     }
   });
@@ -76,9 +76,9 @@ describe('exercices Mouv\'APA', () => {
     for (const id of Object.keys(ENRICHISSEMENT_EXISTANTS)) expect(parId.has(id), id).toBe(true);
   });
 
-  it('chaque nouvel exercice est complet et exclu de la génération IA', () => {
+  it('chaque nouvel exercice est complet et marqué comme ajout Mouv\'APA', () => {
     for (const ex of EXERCICES_MOUVAPA) {
-      expect(ex.horsCatalogueIA, ex.id).toBe(true);
+      expect(ex.ajoutMouvApa, ex.id).toBe(true);
       expect(ex.description.length, ex.id).toBeGreaterThan(20);
       expect(ex.consigneSecurite, ex.id).toBeTruthy();
       expect(ex.familles?.length, ex.id).toBeGreaterThan(0);

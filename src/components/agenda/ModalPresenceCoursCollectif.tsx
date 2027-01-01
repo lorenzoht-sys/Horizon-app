@@ -1,7 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
-import { X, Users, Check, Mic, MicOff, Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { X, Users, Check, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
-import { useSpeechRecognition } from '../../hooks/useSpeechRecognition';
 import { NIVEAUX_EFFORT, NIVEAUX_BIEN_ETRE } from '../../lib/ressentiCours';
 import { resumeAnnonces, libelleResumeAnnonces } from '../../lib/coursCollectifs';
 import PastilleAnnonce from './PastilleAnnonce';
@@ -41,30 +40,6 @@ function LigneParticipant({ participation, statutCours, participant, onSauvegard
   const [notes, setNotes] = useState(participation.notes ?? '');
   const [saving, setSaving] = useState(false);
 
-  // Dictée : le texte dicté s'ajoute à ce qui était déjà écrit au moment où on
-  // appuie sur « Dicter » (le hook repart de zéro à chaque enregistrement).
-  const { isRecording, finalTranscript, interimTranscript, isSupported, error: erreurDictee, startRecording, stopRecording, reset: resetDictee } = useSpeechRecognition();
-  const baseDictee = useRef('');
-  useEffect(() => {
-    const dicte = (finalTranscript + interimTranscript).trim();
-    if (!dicte) return;
-    const base = baseDictee.current.trimEnd();
-    setNotes(base ? `${base} ${dicte}` : dicte);
-  }, [finalTranscript, interimTranscript]);
-
-  // Micro refusé, navigateur non compatible, session coupée… : sans ce message,
-  // « Dicter » semblerait ne rien faire.
-  useEffect(() => {
-    if (erreurDictee) toast.error(erreurDictee);
-  }, [erreurDictee]);
-
-  function basculerDictee() {
-    if (isRecording) { stopRecording(); return; }
-    resetDictee();
-    baseDictee.current = notes;
-    startRecording();
-  }
-
   const notesModifiees = notes.trim() !== (participation.notes ?? '').trim();
   const modifie =
     statutPresence !== participation.statutPresence ||
@@ -73,7 +48,6 @@ function LigneParticipant({ participation, statutCours, participant, onSauvegard
     notesModifiees;
 
   async function sauvegarder() {
-    if (isRecording) stopRecording();
     setSaving(true);
     // `notes` n'est envoyée que si elle a changé : enregistrer une présence ne
     // doit pas dépendre de la colonne notes (migration 20260921_participations_
@@ -158,25 +132,12 @@ function LigneParticipant({ participation, statutCours, participant, onSauvegard
       <div className="mt-2">
         <div className="flex items-center justify-between">
           <span className="text-xs text-gray-400">Note (visible de vous seul)</span>
-          {isSupported && (
-            <button
-              type="button"
-              onClick={basculerDictee}
-              aria-label={isRecording ? 'Arrêter la dictée' : 'Dicter la note'}
-              className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-lg border transition-colors ${
-                isRecording ? 'bg-red-50 border-red-200 text-red-600' : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              {isRecording ? <><MicOff size={12} /> Arrêter</> : <><Mic size={12} /> Dicter</>}
-            </button>
-          )}
         </div>
         <textarea
           value={notes}
           onChange={e => setNotes(e.target.value)}
-          readOnly={isRecording}
           rows={2}
-          placeholder={isRecording ? 'Dictée en cours…' : 'Observations, douleur signalée, exercice adapté, raison de l\'absence…'}
+          placeholder="Observations, douleur signalée, exercice adapté, raison de l'absence…"
           aria-label={`Note sur ${participant ? participant.prenom : 'ce participant'}`}
           className="w-full mt-1 border border-gray-200 rounded-lg px-2.5 py-2 text-sm focus:outline-none focus:border-primary resize-none"
         />

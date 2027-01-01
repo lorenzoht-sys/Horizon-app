@@ -32,7 +32,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test clevercloud/serveur/*.test.mjs
+      - run: node --test clevercloud/serveur/*.test.mjs clevercloud/dictee/*.test.mjs
       # Scripts de migration (nettoyeur de dump, copie des PDF vers Cellar).
       # repetition-http et repetition-jwks ont besoin de PostgREST : job suivant.
       - run: node --test clevercloud/scripts/nettoyer-dump.test.mjs clevercloud/scripts/copier-factures.test.mjs

@@ -21,7 +21,7 @@ export function CarteProchainRendezVous({ seance, participant, contexte, douleur
   contexte: ContexteBeneficiaire;
   /** Écrite dans son espace depuis la dernière séance. */
   douleur: DouleurSignalee | null;
-  /** « Notes prochaine séance » du dernier compte rendu dicté (30/12/2026) : rappelées nulle part jusque-là. */
+  /** « Notes prochaine séance » du dernier compte rendu (30/12/2026) : rappelées nulle part jusque-là. */
   noteDictee: { date: string; texte: string } | null;
   dernierRessenti: { borgRpe: number; bienEtre: number } | null;
   /** « dans 2 h 10 », « demain »… */
@@ -55,7 +55,7 @@ export function CarteProchainRendezVous({ seance, participant, contexte, douleur
   if (douleur) lignes.push({ cle: 'douleur', titre: 'Douleur signalée', couleur: '#B42318', texte: `Le ${jjmm(douleur.date)}, ${douleur.texte}` });
   if (seance.objectif?.trim()) lignes.push({ cle: 'seance', titre: 'Objectif de la séance', couleur: '#147A64', texte: seance.objectif.trim() });
   if (seance.notes?.trim()) lignes.push({ cle: 'note', titre: 'Ma note', couleur: '#147A64', texte: seance.notes.trim() });
-  if (noteDictee) lignes.push({ cle: 'dictee', titre: `Dicté le ${jjmm(noteDictee.date)}`, couleur: '#147A64', texte: noteDictee.texte });
+  if (noteDictee) lignes.push({ cle: 'dictee', titre: `Noté le ${jjmm(noteDictee.date)}`, couleur: '#147A64', texte: noteDictee.texte });
   if (contexte.objectif) lignes.push({ cle: 'objectif', titre: 'Son objectif', couleur: '#147A64', texte: `« ${contexte.objectif} »` });
   if (contexte.vigilance) lignes.push({ cle: 'vigilance', titre: 'À garder en tête', couleur: '#8A5300', texte: contexte.vigilance });
   if (bienEtre || effort) {

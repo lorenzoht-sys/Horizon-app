@@ -36,8 +36,7 @@ export interface DonneesPortail {
   nomDe: (participantId: string) => string;
 }
 
-// Types écrits par l'assistant (« Partager avec la structure », AssistantPage.tsx : `type_document` =
-// l'action de l'assistant). Un type inconnu s'affiche « Document ».
+// Types écrits par l'ancien assistant (retiré le 2026-12-30) : les documents déjà partagés restent lisibles. Un type inconnu s'affiche « Document ».
 export const LIBELLES_DOCUMENTS: Record<string, string> = {
   compte_rendu: 'Compte rendu',
   compte_rendu_medecin: 'Compte rendu pour le médecin',

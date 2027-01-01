@@ -78,7 +78,7 @@ Sur un déploiement de Preview (ou en local avec les variables de staging) :
       consultation du programme, validation d'une séance.
 - [ ] **Portail structure** (`/structure/:token`) : ouverture du lien de
       test, données affichées correctement.
-- [ ] Si la modification touche l'export PDF, l'assistant IA, ou l'import
+- [ ] Si la modification touche l'export PDF ou l'import
       Excel : tester ce parcours spécifiquement (non couvert par tous les
       tests E2E).
 

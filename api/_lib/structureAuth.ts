@@ -74,7 +74,7 @@ export async function logStructureAccess(supabase: SupabaseClient, structureId: 
 export const STRUCTURE_RATE_LIMIT_MAX = 60;
 const STRUCTURE_RATE_LIMIT_WINDOW_SECONDS = 60;
 
-// Même convention que checkClaudeRateLimit : true = la requête peut passer.
+// Même convention que les autres limites : true = la requête peut passer.
 // Si le comptage échoue, la requête passe (une panne du journal ne doit pas
 // fermer le portail à un EHPAD).
 export async function checkStructureRateLimit(supabase: SupabaseClient, structureId: string): Promise<boolean> {

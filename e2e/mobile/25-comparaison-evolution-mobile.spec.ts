@@ -114,7 +114,6 @@ test.describe('Rapport d\'évolution sur mobile (route fusionnée /comparaison)'
       await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible();
       await expect(page.getByText('Tableau comparatif')).toBeVisible();
       await expect(page.getByText('Courbes d\'évolution')).toBeVisible();
-      await expect(page.getByText('Résumé IA d\'évolution')).toBeVisible();
 
       // Au moins 2 bilans effectivement comparés : la colonne « Test » +
       // une colonne par bilan.

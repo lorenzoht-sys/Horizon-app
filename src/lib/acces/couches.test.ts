@@ -118,11 +118,8 @@ function verifierListeBlanche(constatees: string[], listeBlanche: readonly strin
 const LISTE_BLANCHE_AUTH = [
 ] as const;
 
-// Pourquoi : la dictée post-séance invoque l'Edge Function `analyser-seance`
-// depuis le composant ; l'appel doit rejoindre src/lib/acces/.
-const LISTE_BLANCHE_FUNCTIONS = [
-  'components/DicteePostSeance.tsx : supabase.functions',
-] as const;
+// Vide depuis le 2026-12-30 (retrait de l'IA) : la dictée était la seule à appeler une Edge Function. Ne pas rouvrir.
+const LISTE_BLANCHE_FUNCTIONS = [] as const;
 
 // Aucune violation constatée : toute entrée serait une régression.
 const LISTE_BLANCHE_STORAGE = [] as const;
@@ -132,30 +129,20 @@ const LISTE_BLANCHE_CHANNEL = [] as const;
 // (l'équivalent de lib/patientApi.ts ou lib/structureApi.ts), donc pages et
 // composants font leur fetch eux-mêmes, en-tête d'auth compris.
 const LISTE_BLANCHE_FETCH_API = [
-  'components/structures/GenererCompteRenduModal.tsx : fetch /api/claude',
   'pages/AdminComptesPage.tsx : fetch /api/admin',
-  'pages/AssistantPage.tsx : fetch /api/claude',
-  'pages/ComparaisonPage.tsx : fetch /api/claude',
-  'pages/mobile/ecrans/EcranAssistant.tsx : fetch /api/claude',
 ] as const;
 
 // Pourquoi : symptôme des deux listes précédentes (client importé pour
 // `supabase.auth` / `supabase.functions`, ou `getAuthHeader` pour un fetch),
 // plus SectionAlertesPraticien qui passe le client en paramètre à lib/push.
 const LISTE_BLANCHE_IMPORT_CLIENT = [
-  'components/DicteePostSeance.tsx : import lib/supabase',
-  'components/structures/GenererCompteRenduModal.tsx : import lib/supabase',
   'pages/AdminComptesPage.tsx : import lib/supabase',
-  'pages/AssistantPage.tsx : import lib/supabase',
-  'pages/ComparaisonPage.tsx : import lib/supabase',
   'pages/ParticipantProfile.tsx : import lib/supabase',
   'pages/ResetPasswordPage.tsx : import lib/supabase',
-  'pages/mobile/ecrans/EcranAssistant.tsx : import lib/supabase',
   'pages/parametres/SectionAlertesPraticien.tsx : import lib/supabase',
 ] as const;
 
-// Vide depuis le 2026-12-14 : EMPTY_WIZARD est passé dans src/lib (#292) et la
-// configuration IA dans src/lib/configProgrammeIA.ts. Un hook ne dépend plus
+// Vide depuis le 2026-12-14 : EMPTY_WIZARD est passé dans src/lib (#292). Un hook ne dépend plus
 // d'aucun composant ; ne pas rouvrir la liste, déplacer le code partagé.
 const LISTE_BLANCHE_HOOKS_VERS_COMPOSANTS: readonly string[] = [];
 

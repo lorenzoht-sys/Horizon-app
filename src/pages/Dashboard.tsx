@@ -12,7 +12,7 @@ import { DialogueMemoSeance } from '../components/tableau-de-bord/DialogueMemoSe
 import ParticipantCard from '../components/participant/ParticipantCard';
 import { contratsDesBeneficiairesActifs, filtrerParNom, messageArchivage } from '../lib/archivage';
 import PageWrapper from '../components/layout/PageWrapper';
-import { Plus, Search, Users, FileSpreadsheet, Building2, ClipboardList, Mic, CalendarPlus } from 'lucide-react';
+import { Plus, Search, Users, FileSpreadsheet, Building2, ClipboardList, NotebookPen, CalendarPlus } from 'lucide-react';
 import { getAllBrouillons } from '../hooks/useBrouillonBilan';
 import { brouillonDejaEnregistre } from '../lib/brouillonBilan';
 import { toast } from 'sonner';
@@ -63,7 +63,7 @@ const MiniMap = lazy(() => import('../components/map/MiniMap'));
 const ImportExcelModal = lazy(() => import('../components/import/ImportExcelModal'));
 
 type DashTab = 'tous' | 'independants' | 'structures';
-type ActionRapide = 'bilan' | 'dictee';
+type ActionRapide = 'bilan' | 'compte-rendu';
 
 // Astuces écartées (« Plus tard ») : propres à ce navigateur, sans écriture en base avant la
 // migration HDS. Le stockage peut être indisponible (navigation privée) : on retombe sur rien.
@@ -193,8 +193,8 @@ export default function Dashboard() {
     const action = actionRapide;
     setActionRapide(null);
     if (action === 'bilan') navigate(`/participant/${p.id}/bilan/new`);
-    // La fiche ouvre la dictée d'elle-même (ParticipantProfile lit state.ouvrir).
-    if (action === 'dictee') navigate(`/participant/${p.id}`, { state: { ouvrir: 'dictee' } });
+    // La fiche ouvre le compte rendu d'elle-même (ParticipantProfile lit state.ouvrir).
+    if (action === 'compte-rendu') navigate(`/participant/${p.id}`, { state: { ouvrir: 'compte-rendu' } });
   }
 
   // ── Données de la page ────────────────────────────────────────────────────
@@ -295,8 +295,8 @@ export default function Dashboard() {
               <button type="button" onClick={() => setActionRapide('bilan')} className={BOUTON_SECONDAIRE} style={STYLE_SECONDAIRE}>
                 <ClipboardList size={16} style={{ color: '#1A9A7F' }} aria-hidden="true" /> Nouveau bilan
               </button>
-              <button type="button" onClick={() => setActionRapide('dictee')} className={BOUTON_SECONDAIRE} style={STYLE_SECONDAIRE}>
-                <Mic size={16} style={{ color: '#1A9A7F' }} aria-hidden="true" /> Dicter une séance
+              <button type="button" onClick={() => setActionRapide('compte-rendu')} className={BOUTON_SECONDAIRE} style={STYLE_SECONDAIRE}>
+                <NotebookPen size={16} style={{ color: '#1A9A7F' }} aria-hidden="true" /> Compte rendu
               </button>
               <Link to="/agenda-v2" className={BOUTON_SECONDAIRE} style={STYLE_SECONDAIRE}>
                 <CalendarPlus size={16} style={{ color: '#1A9A7F' }} aria-hidden="true" /> Planifier
@@ -353,7 +353,7 @@ export default function Dashboard() {
             </div>
             {astuce && (
               <div className="lg:col-span-4 flex flex-col [&>aside]:flex-1">
-                <CarteAstuce astuce={astuce} onEcarter={() => ecarterAstuce(astuce.cle)} onAction={a => { if (a === 'dictee') setActionRapide('dictee'); }} />
+                <CarteAstuce astuce={astuce} onEcarter={() => ecarterAstuce(astuce.cle)} onAction={a => { if (a === 'compte-rendu') setActionRapide('compte-rendu'); }} />
               </div>
             )}
           </div>
@@ -520,7 +520,7 @@ export default function Dashboard() {
 
       {actionRapide && (
         <ChoixBeneficiaire
-          titre={actionRapide === 'bilan' ? 'Nouveau bilan : pour qui ?' : 'Dicter une séance : pour qui ?'}
+          titre={actionRapide === 'bilan' ? 'Nouveau bilan : pour qui ?' : 'Compte rendu : pour qui ?'}
           participants={participantsActifs}
           suggeres={[...new Set(journee.map(s => s.participantId))]}
           onChoisir={choisirPour}

@@ -11,7 +11,7 @@
 // desktop, c'est LA MÊME : tourner le téléphone affiche la version desktop
 // du même écran, et revenir en portrait rouvre l'écran mobile.
 
-export type OngletMobile = 'accueil' | 'beneficiaires' | 'saisie' | 'agenda' | 'carte' | 'assistant' | 'plus';
+export type OngletMobile = 'accueil' | 'beneficiaires' | 'saisie' | 'agenda' | 'carte' | 'plus';
 
 /**
  * Vue de l'onglet Bénéficiaires (retour de Pierre du 02/12/2026, « comme sur ordinateur ») : actifs,
@@ -29,7 +29,6 @@ type EcranMobile =
   // création d'une séance ; `retour` : écran où revenir une fois la fenêtre fermée (2026-11-24,
   // retour de Pierre : gérer un rendez-vous et créer une séance depuis l'accueil et le « + »).
   | { ecran: 'agenda'; date: string | null; seanceId?: string | null; creation?: 'seance' | null; retour?: 'accueil' | 'saisie' | null }
-  | { ecran: 'assistant'; beneficiaireId: string | null }
   | { ecran: 'parametres' }
   | { ecran: 'nouveauBilan'; participantId: string | null }
   // Écran qui n'existe qu'en version desktop : on annonce qu'il n'a pas
@@ -60,7 +59,6 @@ export const URLS_MOBILE = {
   carte: '/map',
   facturation: '/factures/mois',
   statistiques: '/stats',
-  assistant: '/assistant',
   parametres: '/settings',
   archives: '/archives',
   nouveauBeneficiaire: '/participants/nouveau',
@@ -70,7 +68,6 @@ export const URLS_MOBILE = {
   nouveauBilan: (id: string) => `/participant/${encodeURIComponent(id)}/bilan/new`,
   // Bilan lancé depuis une séance de l'agenda : l'enregistrement du bilan valide cette séance.
   nouveauBilanDeSeance: (id: string, seance: { id: string; date: string }) => `/participant/${encodeURIComponent(id)}/bilan/new?seance=${encodeURIComponent(seance.id)}&date=${encodeURIComponent(seance.date)}`,
-  assistantAvec: (id: string) => `/assistant?beneficiaire=${encodeURIComponent(id)}`,
 } as const;
 
 // Écrans de l'espace pro sans version téléphone (le préfixe suffit).
@@ -186,7 +183,6 @@ export function ecranMobileDepuisUrl(pathname: string, search: string): EcranMob
       ...(retour === 'accueil' || retour === 'saisie' ? { retour } : {}),
     };
   }
-  if (chemin === '/assistant') return { ecran: 'assistant', beneficiaireId: params.get('beneficiaire') || null };
   if (chemin === '/settings') return { ecran: 'parametres' };
 
   let m = /^\/participant\/([^/]+)\/bilan\/new$/.exec(chemin);
@@ -219,7 +215,6 @@ export function ongletDepuisUrl(pathname: string, search: string): OngletMobile 
     case 'beneficiaires':
     case 'saisie':
     case 'plus':
-    case 'assistant':
       return e.ecran;
     case 'agenda':
       return 'agenda';

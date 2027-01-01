@@ -109,9 +109,8 @@ export const supabase = FOURNISSEUR_AUTH === 'keycloak'
   ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { accessToken: jetonKeycloak })
   : createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// En-tête Authorization à ajouter aux appels /api/claude (T6 — sécurisation
-// Horizon) : le proxy IA vérifie cette session praticien avant d'utiliser
-// la clé Anthropic. Objet vide si aucune session (le serveur renverra 401).
+// En-tête Authorization à ajouter aux routes api/ réservées aux praticiens (T6 —
+// sécurisation Horizon), qui vérifient cette session. Objet vide si aucune session (le serveur renverra 401).
 export async function getAuthHeader(): Promise<Record<string, string>> {
   const token = FOURNISSEUR_AUTH === 'keycloak'
     ? await jetonKeycloak()

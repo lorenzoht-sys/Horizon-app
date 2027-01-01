@@ -114,7 +114,6 @@ describe('ecranMobileDepuisUrl', () => {
     expect(ecran(URLS_MOBILE.saisie)).toEqual({ ecran: 'saisie' });
     expect(ecran(URLS_MOBILE.plus)).toEqual({ ecran: 'plus' });
     expect(ecran('/tournee')).toEqual({ ecran: 'agenda', date: null });
-    expect(ecran(URLS_MOBILE.assistant)).toEqual({ ecran: 'assistant', beneficiaireId: null });
   });
 
   it('/agenda : écran natif mobile (sous-chantier 1), distinct de /agenda-v2 (desktop seulement)', () => {
@@ -137,7 +136,6 @@ describe('ecranMobileDepuisUrl', () => {
   });
 
   it('les URL construites pointent vers le bon écran (aller-retour)', () => {
-    expect(ecran(URLS_MOBILE.assistantAvec('p1'))).toEqual({ ecran: 'assistant', beneficiaireId: 'p1' });
     expect(ecran(URLS_MOBILE.parametres)).toEqual({ ecran: 'parametres' });
     expect(ecran(URLS_MOBILE.nouveauBilan('p1'))).toEqual({ ecran: 'nouveauBilan', participantId: 'p1' });
     expect(ecran(URLS_MOBILE.choixBeneficiaireBilan)).toEqual({ ecran: 'nouveauBilan', participantId: null });

@@ -19,7 +19,6 @@ const AppMobile          = ecranALaDemande(() => import('./mobile/AppMobile'));
 const Dashboard          = ecranALaDemande(() => import('./Dashboard'));
 const ParticipantProfile = ecranALaDemande(() => import('./ParticipantProfile'));
 const SettingsPage       = ecranALaDemande(() => import('./SettingsPage'));
-const AssistantPage      = ecranALaDemande(() => import('./AssistantPage'));
 const EditBilan          = ecranALaDemande(() => import('./EditBilan'));
 const MapPage            = ecranALaDemande(() => import('./MapPage'));
 const ArchivesPage        = ecranALaDemande(() => import('./ArchivesPage'));
@@ -93,7 +92,6 @@ function DesktopContent({ onLogout }: { onLogout: () => void }) {
             <Route path="/participant/:id/programme" element={<PageTransition><Suspense fallback={<Chargement />}><ProgrammePage /></Suspense></PageTransition>} />
             <Route path="/participant/:id/contrat/nouveau" element={<PageTransition><Suspense fallback={<Chargement />}><ContratNouveauPage /></Suspense></PageTransition>} />
             <Route path="/participant/:id/comparaison" element={<PageTransition><Suspense fallback={<Chargement />}><ComparaisonPage /></Suspense></PageTransition>} />
-            <Route path="/assistant" element={<PageTransition><Suspense fallback={<Chargement />}><AssistantPage /></Suspense></PageTransition>} />
             <Route path="/bibliotheque" element={<PageTransition><Suspense fallback={<Chargement />}><BibliothequePage /></Suspense></PageTransition>} />
             <Route path="/stats" element={<PageTransition><Suspense fallback={<Chargement />}><StatsPage /></Suspense></PageTransition>} />
             {/* Facturation (étape 3) : brouillons générés le 1er du mois à valider, puis factures

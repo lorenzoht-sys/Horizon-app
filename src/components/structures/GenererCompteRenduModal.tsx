@@ -1,15 +1,13 @@
 import { useState, useMemo } from 'react';
-import { X, Upload, Download, RefreshCw, AlertTriangle, Loader2, FileSignature } from 'lucide-react';
+import { X, Upload, Download, AlertTriangle, FileSignature } from 'lucide-react';
 import { toast } from 'sonner';
 import { programmesEnCours } from '../../lib/ficheBeneficiaire';
 import type { Participant, Structure } from '../../types';
 import { useContrats } from '../../hooks/useContrats';
 import { useProgrammeV2 } from '../../hooks/useProgrammeV2';
 import { detecterTypeTemplate, type DetectionTemplate } from '../../utils/detecterTypeTemplate';
-import { analyserDonneesDisponibles, buildChampsAcroFormPrompt } from '../../utils/buildCompteRenduStructureContext';
-import { identiteDe, reinsererIdentiteDans } from '../../utils/pseudonymiserIA';
+import { resumeDossier, valeursDeDepart } from '../../utils/formulaireStructure';
 import { remplirEtTelechargerPdf } from '../../utils/remplirFormulairePdf';
-import { getAuthHeader } from '../../lib/supabase';
 import { useProgressionContrat } from '../../hooks/useProgressionContrat';
 import { aujourdhui } from '../../lib/dates';
 
@@ -19,7 +17,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Step = 1 | 2 | 3 | 4;
+type Step = 1 | 2;
 
 // Modèles sauvegardés (table templates_structure) retirés le 02/12/2026, lot 3 du nettoyage : la
 // base ne gardait que les noms de champs, jamais le PDF, si bien qu'un modèle sauvegardé ne pouvait
@@ -42,22 +40,21 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
   const [templateDetection, setTemplateDetection] = useState<DetectionTemplate | null>(null);
   const [extracting, setExtracting] = useState(false);
 
-  // Étape 3/4 — génération
-  const [generating, setGenerating] = useState(false);
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [resultatChamps, setResultatChamps] = useState<Record<string, string> | null>(null);
+  // Étape 2 — valeurs saisies, par nom de champ
+  const [valeurs, setValeurs] = useState<Record<string, string>>({});
+  const [exportEnCours, setExportEnCours] = useState(false);
 
-  const apercu = useMemo(
-    () => analyserDonneesDisponibles(patient, contratActif, programmes, progression),
+  const resume = useMemo(
+    () => resumeDossier(patient, contratActif, programmes, progression),
     [patient, contratActif, programmes, progression],
   );
 
   async function handleFileUpload(file: File) {
     setExtracting(true);
-    setErreur(null);
     try {
       const detection = await detecterTypeTemplate(file);
       setTemplateDetection(detection);
+      setValeurs(detection.type === 'acroform' ? valeursDeDepart(detection.champs, patient) : {});
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Erreur lors de la lecture du fichier');
     } finally {
@@ -70,45 +67,23 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
     setStep(2);
   }
 
-  async function lancerGeneration() {
-    if (templateDetection?.type !== 'acroform') return;
-    setStep(3);
-    setGenerating(true);
-    setErreur(null);
-    try {
-      const prompt = buildChampsAcroFormPrompt({ champs: templateDetection.champs, patient, structure, contratActif, programmes, progression });
-      const res = await fetch('/api/claude', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await getAuthHeader()) },
-        body: JSON.stringify({ prompt, model: 'claude-sonnet-4-6' }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erreur lors de la génération');
-      let valeurs: Record<string, string>;
-      try {
-        // L'IA a écrit {{NOM}}, {{PRENOM}}, {{DATE_NAISSANCE}}… dans les champs
-        // d'identité : l'identité réelle n'est inscrite qu'ici, dans le navigateur.
-        valeurs = reinsererIdentiteDans(JSON.parse(data.text ?? '{}') as Record<string, string>, identiteDe(patient));
-      } catch {
-        throw new Error('Réponse de l\'IA invalide — réessayez.');
-      }
-      setResultatChamps(valeurs);
-      setStep(4);
-    } catch (e) {
-      setErreur(e instanceof Error ? e.message : 'Erreur inconnue lors de la génération');
-    } finally {
-      setGenerating(false);
-    }
-  }
-
   function nomFichier(ext: string): string {
     const date = aujourdhui();
     return `CR-${structure.nom}_${patient.nom}-${patient.prenom}_${date}.${ext}`.replace(/\s+/g, '-');
   }
 
   async function telechargerPdfRempli() {
-    if (templateDetection?.type !== 'acroform' || !resultatChamps) return;
-    await remplirEtTelechargerPdf({ pdfBytes: templateDetection.pdfBytes, valeurs: resultatChamps, filename: nomFichier('pdf') });
+    if (templateDetection?.type !== 'acroform') return;
+    setExportEnCours(true);
+    try {
+      // Une liste laissée vide n'est pas « choisie » : on n'envoie que ce qui est rempli.
+      const remplies = Object.fromEntries(Object.entries(valeurs).filter(([, v]) => v.trim() !== ''));
+      await remplirEtTelechargerPdf({ pdfBytes: templateDetection.pdfBytes, valeurs: remplies, filename: nomFichier('pdf') });
+    } catch {
+      toast.error('Le PDF n’a pas pu être créé. Vérifiez le formulaire de la structure.');
+    } finally {
+      setExportEnCours(false);
+    }
   }
 
   return (
@@ -127,7 +102,7 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <div>
-            <div className="text-base font-bold text-dark">Générer un compte rendu structure</div>
+            <div className="text-base font-bold text-dark">Remplir le formulaire de la structure</div>
             <div className="text-xs text-gray-400 mt-0.5">{patient.prenom} {patient.nom} · {structure.nom}</div>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600" type="button">
@@ -139,7 +114,7 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
           {/* Étape 1 — Choix du template */}
           {step === 1 && (
             <div className="space-y-4">
-              <p className="text-sm font-semibold text-gray-700">1. Choisir le template de la structure</p>
+              <p className="text-sm font-semibold text-gray-700">1. Choisir le formulaire de la structure</p>
 
               <div>
                 <p className="text-xs text-gray-500 mb-1">Formulaire PDF de {structure.nom} :</p>
@@ -174,83 +149,33 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
             </div>
           )}
 
-          {/* Étape 2 — Aperçu des données */}
-          {step === 2 && (
+          {/* Étape 2 — Remplissage */}
+          {step === 2 && templateDetection?.type === 'acroform' && (
             <div className="space-y-4">
-              <p className="text-sm font-semibold text-gray-700">2. Données qui seront utilisées</p>
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="bg-gray-50 rounded-xl px-3 py-2.5">
-                  <div className="text-gray-400 text-xs">Bilans</div>
-                  <div className="font-semibold text-gray-800">{apercu.nbBilans} {apercu.dernierBilanDate ? `(dernier : ${apercu.dernierBilanDate})` : ''}</div>
-                </div>
-                <div className="bg-gray-50 rounded-xl px-3 py-2.5">
-                  <div className="text-gray-400 text-xs">Progression</div>
-                  <div className="font-semibold text-gray-800">{apercu.aProgression ? 'Disponible' : 'Non disponible'}</div>
-                </div>
-                <div className="bg-gray-50 rounded-xl px-3 py-2.5">
-                  <div className="text-gray-400 text-xs">Séances</div>
-                  <div className="font-semibold text-gray-800">
-                    {apercu.nbSeancesRealisees != null ? `${apercu.nbSeancesRealisees} réalisées` : 'Non renseigné'}
-                  </div>
-                </div>
-                <div className="bg-gray-50 rounded-xl px-3 py-2.5">
-                  <div className="text-gray-400 text-xs">Programme actif</div>
-                  <div className="font-semibold text-gray-800">{apercu.aProgrammeActif ? 'Oui' : 'Non'}</div>
-                </div>
-              </div>
-
-              {apercu.avertissements.length > 0 && (
-                <div className="space-y-1.5">
-                  {apercu.avertissements.map((a, i) => (
-                    <div key={i} className="flex items-start gap-2 bg-orange-50 border border-orange-100 rounded-lg px-3 py-2 text-xs text-orange-700">
-                      <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" />
-                      {a}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Étape 3 — Génération en cours */}
-          {step === 3 && (
-            <div className="flex flex-col items-center justify-center gap-3 py-10">
-              {generating ? (
-                <>
-                  <Loader2 size={28} className="animate-spin text-primary" />
-                  <p className="text-sm text-gray-500">Génération du compte rendu en cours...</p>
-                </>
-              ) : erreur && (
-                <>
-                  <div className="flex items-start gap-2 bg-red-light border border-red-100 rounded-lg px-3 py-2 text-xs text-red-700">
-                    <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" />
-                    {erreur}
-                  </div>
-                  <button type="button" onClick={lancerGeneration}
-                    className="text-sm font-semibold text-primary border border-primary/30 hover:bg-primary/5 rounded-lg px-4 py-2 transition-colors">
-                    Réessayer
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-
-          {/* Étape 4 — Résultat */}
-          {step === 4 && templateDetection?.type === 'acroform' && resultatChamps && (
-            <div className="space-y-3">
-              <p className="text-sm font-semibold text-gray-700">4. Champs du formulaire — modifiables avant export</p>
+              <p className="text-sm font-semibold text-gray-700">2. Remplir les champs</p>
+              <details className="rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5">
+                <summary className="cursor-pointer text-sm font-semibold text-primary">Voir le résumé du dossier</summary>
+                <p className="mt-2 text-[13px] leading-relaxed text-gray-700 whitespace-pre-line break-words select-text">{resume}</p>
+              </details>
               <div className="space-y-2.5">
-                {templateDetection.champs.map(champ => (
-                  <div key={champ.nom}>
-                    <label className="text-xs text-gray-500">{champ.nom}</label>
-                    <input
-                      type="text"
-                      value={resultatChamps[champ.nom] ?? ''}
-                      onChange={e => setResultatChamps(prev => ({ ...(prev ?? {}), [champ.nom]: e.target.value }))}
-                      className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary"
-                    />
-                  </div>
-                ))}
+                {/* « autre » : boutons et signatures, que l'on ne peut pas remplir ici. */}
+                {templateDetection.champs.filter(c => c.type !== 'autre').map((champ, i) => {
+                  const id = `champ-structure-${i}`;
+                  const choix = champ.type === 'checkbox' ? ['Oui', 'Non'] : champ.type === 'radio' || champ.type === 'dropdown' ? champ.options ?? [] : null;
+                  const props = {
+                    id, value: valeurs[champ.nom] ?? '',
+                    onChange: (e: { target: { value: string } }) => setValeurs(prev => ({ ...prev, [champ.nom]: e.target.value })),
+                    className: 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-primary',
+                  };
+                  return (
+                    <div key={champ.nom}>
+                      <label htmlFor={id} className="text-xs text-gray-500">{champ.nom}</label>
+                      {choix && choix.length > 0
+                        ? <select {...props}><option value="">Non renseigné</option>{choix.map(c => <option key={c} value={c}>{c}</option>)}</select>
+                        : <textarea {...props} rows={1} />}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -270,24 +195,9 @@ export default function GenererCompteRenduModal({ patient, structure, onClose }:
           {step === 2 && (
             <>
               <button type="button" onClick={() => setStep(1)} className="text-sm text-gray-500 hover:text-gray-700">Retour</button>
-              <button type="button" onClick={lancerGeneration}
-                className="bg-primary text-white text-sm font-semibold px-4 py-2 rounded-xl">
-                Générer le compte rendu
-              </button>
-            </>
-          )}
-          {step === 3 && (
-            <button type="button" onClick={onClose} className="text-sm text-gray-500 hover:text-gray-700">Fermer</button>
-          )}
-          {step === 4 && (
-            <>
-              <button type="button" onClick={lancerGeneration}
-                className="flex items-center gap-1.5 text-sm font-semibold text-gray-600 border border-gray-200 hover:bg-gray-50 rounded-xl px-3 py-2">
-                <RefreshCw size={14} /> Régénérer
-              </button>
-              <button type="button" onClick={() => void telechargerPdfRempli()}
-                className="flex items-center gap-1.5 text-sm font-semibold text-gray-700 border border-gray-200 hover:bg-gray-50 rounded-xl px-3 py-2">
-                <Download size={14} /> PDF rempli
+              <button type="button" onClick={() => void telechargerPdfRempli()} disabled={exportEnCours}
+                className="flex items-center gap-1.5 bg-primary text-white text-sm font-semibold px-4 py-2 rounded-xl disabled:opacity-40">
+                <Download size={14} /> Télécharger le PDF rempli
               </button>
             </>
           )}

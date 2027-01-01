@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { computeDefauts } from './testsParDefaut';
-import { construirePromptResumeEvolution } from '../utils/promptComparaison';
 
 // Bénéficiaire fictif né le 15/03/1956 : 70 ans le 15/03/2026.
 const NE = { dateNaissance: '1956-03-15' };
@@ -20,12 +19,6 @@ describe('computeDefauts — seuil des 70 ans (lot G, calcul de l\'âge)', () =>
 
   it('date de naissance invalide : tests de base seulement', () => {
     expect(computeDefauts({ dateNaissance: '' })).toEqual(['equilibre', 'chairStand', 'tug', 'tm6']);
-  });
-});
-
-describe('construirePromptResumeEvolution — âge inconnu', () => {
-  it('écrit « âge non renseigné » au lieu de « NaN ans »', () => {
-    expect(construirePromptResumeEvolution({ age: null, nbMois: 3, nbBilans: 2, deltasTexte: '' })).toContain('âge non renseigné');
   });
 });
 

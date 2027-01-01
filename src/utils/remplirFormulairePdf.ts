@@ -1,4 +1,4 @@
-// Remplissage d'un PDF AcroForm avec les valeurs proposées puis relues par le praticien,
+// Remplissage d'un PDF AcroForm avec les valeurs saisies par le praticien,
 // puis aplatissement (flatten) pour figer le résultat avant téléchargement.
 // pdf-lib est chargé en lazy, comme dans detecterTypeTemplate.ts.
 

@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 import type { Participant, Structure } from '../types';
 
 // Chargement différé : pdf-lib est lourd, à ne charger
-// que si Pierre clique réellement sur "Générer un compte rendu".
+// que si Pierre clique réellement sur "Remplir le formulaire de la structure".
 const GenererCompteRenduModal = lazy(() => import('../components/structures/GenererCompteRenduModal'));
 
 export default function StructureDetail() {
@@ -91,7 +91,7 @@ export default function StructureDetail() {
                     <ParticipantCard participant={p} />
                     <button type="button" onClick={() => setCrPatient(p)}
                       className="flex items-center justify-center gap-1.5 text-xs font-semibold text-primary border border-primary/30 hover:bg-primary/5 rounded-lg py-1.5 transition-colors">
-                      <FileText size={12} /> Générer un compte rendu
+                      <FileText size={12} /> Remplir le formulaire de la structure
                     </button>
                   </div>
                 ))}
