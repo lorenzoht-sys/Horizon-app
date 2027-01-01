@@ -15,8 +15,8 @@
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 
-export const PORT_CONNEXION = 9999;
-export const PORT_DONNEES = 3000;
+const PORT_CONNEXION = 9999;
+const PORT_DONNEES = 3000;
 const PORT_DONNEES_SANTE = 3001;
 const DELAI_DEMARRAGE_MS = 60_000;
 // Un moteur qui s'arrête est relancé. Au-delà de tant d'arrêts en dix minutes, l'application s'arrête aussi : la
