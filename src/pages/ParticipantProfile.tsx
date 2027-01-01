@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { noterConsultation } from '../lib/acces/dossier';
 import { chargerSettingsPraticien } from '../lib/settingsPraticien';
 import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
@@ -113,6 +114,10 @@ export default function ParticipantProfile() {
     // précédent resteraient affichées (2026-11-10).
     void chargerSeancesStats(id).then(setSeancesStats);
   }, [id]);
+
+  // Une fois la fiche trouvée : une adresse fausse n'est pas une consultation.
+  const dossierOuvert = participant?.id;
+  useEffect(() => { if (dossierOuvert) void noterConsultation(dossierOuvert); }, [dossierOuvert]);
 
   const alerteRessentis = useMemo(() => ressentisPreoccupants(retours), [retours]);
 
