@@ -14,6 +14,7 @@
 
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
+import readline from 'node:readline';
 
 const PORT_CONNEXION = 9999;
 const PORT_DONNEES = 3000;
@@ -103,7 +104,6 @@ export function variablesConnexion(reglages, env, port) {
     GOTRUE_MAILER_SUBJECTS_RECOVERY: 'Votre nouveau mot de passe Horizon',
     GOTRUE_MAILER_TEMPLATES_INVITE: courriel('invitation'),
     GOTRUE_MAILER_TEMPLATES_RECOVERY: courriel('mot-de-passe'),
-    // « warn » : au niveau « info », chaque connexion inscrirait l'e-mail du praticien dans les journaux.
     GOTRUE_LOG_LEVEL: 'warn',
   };
 }
@@ -142,6 +142,17 @@ export function variablesApplication(reglages, port) {
   };
 }
 
+// Supabase Auth écrit l'e-mail de la personne à chaque connexion, quel que soit le niveau demandé (constaté en CI le
+// 2027-01-01). Le journal complet reste en base (auth.audit_log_entries) ; celui de la plateforme n'en garde aucun.
+const ADRESSE = /[^\s"'<>:,;=\\]+(?:@|%40)[^\s"'<>:,;=\\&]+\.[a-z]{2,}/gi;
+export const masquerAdresses = ligne => ligne.replace(ADRESSE, '[e-mail]');
+
+function recopierJournal(processus) {
+  for (const flux of [processus.stdout, processus.stderr]) {
+    if (flux) readline.createInterface({ input: flux }).on('line', l => console.log(masquerAdresses(l)));
+  }
+}
+
 const attendre = ms => new Promise(r => { setTimeout(r, ms); });
 
 async function attendrePret(nom, url, processus, requeter, delai) {
@@ -159,7 +170,8 @@ async function attendrePret(nom, url, processus, requeter, delai) {
 /** Lance une commande et attend sa fin. */
 function executer(commande, args, variables, lancer) {
   return new Promise((resolve, reject) => {
-    const p = lancer(commande, args, { env: variables, stdio: ['ignore', 'inherit', 'inherit'] });
+    const p = lancer(commande, args, { env: variables, stdio: ['ignore', 'pipe', 'pipe'] });
+    recopierJournal(p);
     p.on('error', e => reject(new Error(`${commande} introuvable ou non exécutable (${e.code ?? 'erreur'})`)));
     p.on('exit', code => (code === 0 ? resolve() : reject(new Error(`${commande} ${args.join(' ')} a échoué (code ${code})`))));
   });
@@ -184,7 +196,8 @@ export async function demarrerMoteurs({
   let arrete = false;
   const enCours = new Map();
   function demarrer(m) {
-    const p = lancer(m.commande, m.args, { env: m.env, stdio: ['ignore', 'inherit', 'inherit'] });
+    const p = lancer(m.commande, m.args, { env: m.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    recopierJournal(p);
     enCours.set(m.nom, p);
     // Sans écouteur, un programme introuvable arrêterait le serveur sur une erreur illisible.
     p.on('error', e => { console.error(`[moteurs] ${m.nom} : lancement impossible (${e.code ?? 'erreur'})`); surArret(m); });

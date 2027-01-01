@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { configurationJeton, creerVerificateurJeton } from './jetonPraticien.mjs';
-import { creerJeton, demarrerMoteurs, lireReglages, variablesApplication, variablesConnexion, variablesDonnees } from './moteurs.mjs';
+import { creerJeton, demarrerMoteurs, lireReglages, masquerAdresses, variablesApplication, variablesConnexion, variablesDonnees } from './moteurs.mjs';
 
 const secret = crypto.randomBytes(32).toString('hex');
 const env = {
@@ -41,6 +41,9 @@ test('base en TLS, connexion rangée dans son schéma, écoute locale, inscripti
 });
 
 test('journaux : ni e-mail ni filtre de requête', () => {
+  assert.equal(masquerAdresses('{"actor_username":"jean.test+a@exemple.co.fr","id":"1"}'), '{"actor_username":"[e-mail]","id":"1"}');
+  assert.equal(masquerAdresses('GET /x?email=a%40b.fr&y=1'), 'GET /x?email=[e-mail]&y=1');
+  assert.equal(masquerAdresses('{"level":"warning","msg":"ok"}'), '{"level":"warning","msg":"ok"}');
   const r = lireReglages(env);
   assert.equal(variablesConnexion(r, env, 8080).GOTRUE_LOG_LEVEL, 'warn');
   assert.equal(variablesDonnees(r, env).PGRST_LOG_LEVEL, 'crit');
