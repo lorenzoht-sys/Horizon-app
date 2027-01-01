@@ -10,8 +10,9 @@
 --
 -- Sans double authentification activée, rien ne change pour personne. Anonyme et service_role : non concernés.
 --
--- Ordre de livraison : avant ou après le code, indifférent. Aucune table créée, aucune ligne touchée. Rejouable.
--- Sur la cible Clever Cloud, le réglage passe par PGRST_DB_PRE_REQUEST (clevercloud/serveur/moteurs.mjs).
+-- Ordre de livraison : avant le code. Aucune table créée, aucune ligne touchée. Rejouable.
+-- Sur la cible Clever Cloud, le réglage passe par PGRST_DB_PRE_REQUEST (clevercloud/serveur/moteurs.mjs) : sans cette
+-- migration, la cible refuse toute requête (fermée, pas ouverte).
 -- Retour arrière : ALTER ROLE authenticator RESET pgrst.db_pre_request; NOTIFY pgrst, 'reload config';
 
 CREATE OR REPLACE FUNCTION public.second_facteur_fourni()
@@ -77,8 +78,24 @@ END
 $reglage$;
 
 DO $controle$
-DECLARE r text;
+DECLARE
+  r text;
+  v_proprietaire oid := (SELECT proowner FROM pg_proc WHERE oid = 'public.second_facteur_fourni()'::regprocedure);
 BEGIN
+  -- La fonction doit pouvoir lire les appareils. Sans SELECT, chaque requête échouerait ; avec SELECT mais sous RLS,
+  -- elle ne verrait aucun appareil et laisserait passer tout le monde, en silence.
+  IF to_regclass('auth.mfa_factors') IS NOT NULL THEN
+    IF NOT has_table_privilege(v_proprietaire, 'auth.mfa_factors', 'SELECT') THEN
+      RAISE EXCEPTION 'Double authentification : auth.mfa_factors illisible par le propriétaire de la fonction';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_class t, pg_roles p
+       WHERE t.oid = 'auth.mfa_factors'::regclass AND p.oid = v_proprietaire
+         AND (NOT t.relrowsecurity OR p.rolbypassrls OR p.rolsuper OR (t.relowner = p.oid AND NOT t.relforcerowsecurity))
+    ) THEN
+      RAISE EXCEPTION 'Double authentification : la RLS de auth.mfa_factors cacherait les appareils à la fonction';
+    END IF;
+  END IF;
   FOREACH r IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
     -- Sans ce droit, TOUTES les requêtes de ce rôle seraient refusées.
     IF NOT has_function_privilege(r, 'public.exiger_second_facteur()', 'EXECUTE')

@@ -204,16 +204,18 @@ export default function App() {
       const codeAccepte = event === 'MFA_CHALLENGE_VERIFIED' && codeRequisRef.current;
       if (codeAccepte) exigerCode(false);
       if (event === 'SIGNED_OUT') exigerCode(false);
+      // Le mot de passe seul, quel que soit l'événement : connexion, retour sur l'onglet, ou renouvellement du jeton après
+      // le retrait d'un des deux téléphones. Testé avant le verrou de récupération, qui sort sans rien regarder.
+      if (session && codeAttendu(session)) {
+        exigerCode(true);
+        setIsLoggedIn(false);
+        return;
+      }
 
       // Pendant le verrou, une session qui s'ouvre ne doit pas connecter :
       // c'est la session de récupération elle-même.
       if (enRecuperationRef.current) return;
 
-      if (event === 'SIGNED_IN' && session && codeAttendu(session)) {
-        exigerCode(true);
-        setIsLoggedIn(false);
-        return;
-      }
       if ((event === 'SIGNED_IN' || codeAccepte) && session) {
         setCurrentUserId(session.user.id);
         // Restaurer les brouillons cloud dans localStorage (après logout ou changement d'appareil)
@@ -244,10 +246,15 @@ export default function App() {
     if (!codeRequisRef.current) setIsLoggedIn(true);
   }
 
-  /** Abandon de l'écran du code : cet appareil seulement, sans toucher aux autres sessions. */
-  function abandonnerCode() {
-    void deconnecter({ scope: 'local' });
-    exigerCode(false);
+  /**
+   * Abandon de l'écran du code : cet appareil seulement. Session fermée PUIS verrou de récupération levé, et page
+   * rechargée : le type du lien « mot de passe oublié » est lu une fois au chargement (supabase.ts).
+   */
+  async function abandonnerCode() {
+    try { await deconnecter({ scope: 'local' }); } finally {
+      localStorage.removeItem('horizon_recuperation');
+      window.location.assign('/login');
+    }
   }
 
   function handleLogout() {
@@ -298,7 +305,7 @@ export default function App() {
         {/* Pages d'authentification */}
         <Route path="/login" element={
           isLoggedIn ? <Navigate to="/" replace />
-            : codeRequis ? <CodeConnexionPage onDeconnexion={abandonnerCode} />
+            : codeRequis ? <CodeConnexionPage onDeconnexion={() => { void abandonnerCode(); }} />
             : <LoginPage onLogin={handleLogin} />
         } />
         {/* Inscription autonome RETIRÉE le 2026-08-29 (étape 4).
@@ -341,7 +348,7 @@ export default function App() {
             <Navigate to="/" replace />
           ) : codeRequis ? (
             // Mot de passe oublié sur un compte en double authentification : Supabase exige le code d'abord.
-            <CodeConnexionPage onDeconnexion={abandonnerCode} />
+            <CodeConnexionPage onDeconnexion={() => { void abandonnerCode(); }} />
           ) : (typeLienAuth !== null || erreurLienAuth !== null || enRecuperation) ? (
             <ResetPasswordPage
               typeLien={typeLienAuth}
