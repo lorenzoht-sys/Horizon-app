@@ -100,7 +100,7 @@ test("les tables de connexion ne sont pas lisibles par l'API de données", async
 });
 
 test("l'écran de connexion de l'application fonctionne sur la cible", async () => {
-  const navigateur = await chromium.launch();
+  const navigateur = await chromium.launch({ channel: 'chrome' }) /* celui de la machine de CI */;
   try {
     const page = await navigateur.newPage();
     const refus = [];

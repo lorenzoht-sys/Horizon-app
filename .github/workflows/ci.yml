@@ -91,8 +91,7 @@ jobs:
   # (clevercloud/serveur/moteurs.mjs) sur une base d'add-on sans superutilisateur, les comptes y sont transférés avec
   # leur mot de passe, puis le parcours entier est joué. Données fictives, secrets tirés au hasard à chaque job.
   connexion-cible:
-    # 24.04 : Playwright 1.60 ne connaît pas encore 26.04, devenue « latest ».
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: public.ecr.aws/docker/library/postgres:17
@@ -115,7 +114,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
       - name: Secrets de test
         run: |
           echo "SECRET_JETONS=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
