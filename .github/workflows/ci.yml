@@ -35,7 +35,7 @@ jobs:
       - run: node --test clevercloud/serveur/*.test.mjs
       # Scripts de migration (nettoyeur de dump, copie des PDF vers Cellar).
       # repetition-http et repetition-jwks ont besoin de PostgREST : job suivant.
-      - run: node --test clevercloud/scripts/nettoyer-dump.test.mjs clevercloud/scripts/copier-factures.test.mjs
+      - run: node --test clevercloud/scripts/nettoyer-dump.test.mjs clevercloud/scripts/copier-factures.test.mjs clevercloud/scripts/variables-application.test.mjs
       # Même élagage que clevercloud/Dockerfile.app : le serveur doit tourner
       # avec les seules `dependencies` (front en devDependencies depuis le
       # lot 2 du nettoyage). En dernier : après le prune, plus de devDependencies.
@@ -86,6 +86,87 @@ jobs:
           # Une route api/ s'exécute et refuse un appel sans jeton.
           code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/patient/me)
           echo "api/patient/me sans jeton : $code"; test "$code" = 401
+
+  # Connexion des praticiens sur la cible (2027-01-01) : l'image réelle lance Supabase Auth et PostgREST
+  # (clevercloud/serveur/moteurs.mjs) sur une base d'add-on sans superutilisateur, les comptes y sont transférés avec
+  # leur mot de passe, puis le parcours entier est joué. Données fictives, secrets tirés au hasard à chaque job.
+  connexion-cible:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17
+        env:
+          POSTGRES_PASSWORD: repetition
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      SOURCE_URI: postgresql://postgres:repetition@localhost:5432/source
+      CIBLE_URI: postgresql://addon:repetition@localhost:5432/cible
+      CIBLE: staging
+      APP_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Secrets de test
+        run: |
+          echo "SECRET_JETONS=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "MOT_DE_PASSE=$(openssl rand -hex 12)" >> "$GITHUB_ENV"
+      - name: Construction de l'image
+        run: |
+          docker build -f clevercloud/Dockerfile.app -t horizon-app:connexion \
+            --build-arg VITE_SUPABASE_URL="$APP_URL" --build-arg VITE_APP_URL="$APP_URL" \
+            --build-arg VITE_SUPABASE_ANON_KEY="$(node -e "import('./clevercloud/serveur/moteurs.mjs').then(m => console.log(m.creerJeton('anon', process.env.SECRET_JETONS, 86400)))")" .
+      # Base de départ semblable à celle de Supabase : tables de connexion créées par le même logiciel.
+      - name: Base de départ, avec des mots de passe
+        run: |
+          admin() { psql postgresql://postgres:repetition@localhost:5432/postgres -X -q -v ON_ERROR_STOP=1 "$@"; }
+          admin -c "CREATE DATABASE source" -c "CREATE ROLE addon LOGIN PASSWORD 'repetition' CREATEROLE" -c "CREATE DATABASE cible OWNER addon"
+          psql "$SOURCE_URI" -X -q -c "CREATE SCHEMA auth"
+          docker run --rm --network host -e GOTRUE_DB_DRIVER=postgres -e DATABASE_URL="$SOURCE_URI?sslmode=disable&search_path=auth" \
+            -e GOTRUE_JWT_SECRET="$SECRET_JETONS" -e API_EXTERNAL_URL="$APP_URL" -e GOTRUE_SITE_URL="$APP_URL" horizon-app:connexion auth migrate
+          PGURI="$SOURCE_URI" clevercloud/scripts/repetition.sh
+          psql "$SOURCE_URI" -X -q -v ON_ERROR_STOP=1 -v mdp="$MOT_DE_PASSE" <<'SQL'
+          UPDATE auth.users SET encrypted_password = extensions.crypt(:'mdp', extensions.gen_salt('bf', 10)), email_confirmed_at = now(),
+            instance_id = '00000000-0000-0000-0000-000000000000', aud = 'authenticated', role = 'authenticated', created_at = now(), updated_at = now(),
+            confirmation_token = '', recovery_token = '', email_change_token_new = '', email_change = '',
+            raw_app_meta_data = '{"provider":"email","providers":["email"]}', raw_user_meta_data = '{}';
+          INSERT INTO auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+            SELECT id::text, id, jsonb_build_object('sub', id::text, 'email', email), 'email', now(), now(), now() FROM auth.users;
+          UPDATE public.user_roles SET app_role = 'admin' WHERE user_id = 'aaaaaaaa-0000-4000-8000-000000000001';
+          SQL
+      # Même ordre que le guide (clevercloud/GUIDE.md) : rôles, premier démarrage, transfert.
+      - name: Préparation de la base, premier démarrage, transfert
+        run: |
+          # Les rôles existent déjà dans ce serveur de test (repetition.sh) : l'utilisateur de la cible doit les recevoir.
+          # Sans BYPASSRLS, comme sur un add-on : droit élevé que le contrat HDS met à notre charge (sql/05 le remplace).
+          psql postgresql://postgres:repetition@localhost:5432/postgres -X -q -c "GRANT anon, authenticated, service_role TO addon" \
+            -c "ALTER ROLE service_role NOBYPASSRLS"
+          clevercloud/scripts/preparer-base.sh
+          docker run -d --name horizon --network host --read-only --memory 1g \
+            -e APP_ENV=staging -e APP_URL="$APP_URL" -e MOTEURS_INTERNES=1 -e SECRET_JETONS="$SECRET_JETONS" \
+            -e POSTGRESQL_ADDON_URI="$CIBLE_URI" -e PG_SSLMODE=disable -e RESEND_API_KEY=cle-fictive \
+            -e SMTP_HOTE=127.0.0.1 -e SMTP_PORT=2525 -e PATIENT_SESSION_SECRET="$(openssl rand -hex 32)" \
+            -e CRON_SECRET="$(openssl rand -hex 32)" -e FACTURATION_WEBHOOK_SECRET="$(openssl rand -hex 32)" horizon-app:connexion
+          for i in $(seq 1 60); do curl -fsS -o /dev/null "$APP_URL/__sante" && break; sleep 1; done
+          docker logs horizon
+          curl -fsS "$APP_URL/__sante"
+          MOTEURS_INTERNES=1 clevercloud/scripts/transferer-base.sh
+      - name: Contrôle depuis l'extérieur, sans compte
+        run: node clevercloud/scripts/verifier-cible.mjs "$APP_URL"
+      - name: Parcours complet de connexion
+        run: node --test clevercloud/scripts/connexion-cible.test.mjs
+      - name: Mémoire utilisée (l'instance prévue a 1 Go)
+        if: always()
+        run: |
+          docker stats --no-stream --format 'Mémoire : {{.MemUsage}}' horizon | tee -a "$GITHUB_STEP_SUMMARY"
+          docker logs horizon 2>&1 | tail -40
 
   # Répétition à blanc de la cible HDS : le schéma du dépôt est reconstruit sur
   # un PostgreSQL 17 STANDARD (sans Supabase), puis lu et écrit par le chemin

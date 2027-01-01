@@ -11,6 +11,13 @@ Better Auth, dans le serveur, à la place d'un add-on Keycloak. Cadrage :
 [`BETTER-AUTH.md`](BETTER-AUTH.md). Les sections Keycloak ci-dessous restent
 valables tant que le choix n'est pas acté.
 
+**Cible retenue dans le code (1er janvier 2027)** : ni Better Auth ni Keycloak. L'application lance elle-même
+Supabase Auth et PostgREST, les deux logiciels libres (licence MIT) qui font déjà tourner Horizon chez Supabase
+(`serveur/moteurs.mjs`, `MOTEURS_INTERNES=1`, éteint par défaut). Le front, `api/admin.ts` et les mots de passe ne
+changent pas. Installation pas à pas : [`GUIDE.md`](GUIDE.md). Parcours complet rejoué par la CI (job
+`connexion-cible`) sur l'image réelle. Les sections Keycloak et « fournisseur d'identité » ci-dessous décrivent les
+options précédentes, à retirer une fois la recette validée.
+
 ## Contenu
 
 | Fichier | Rôle | État |
@@ -25,6 +32,8 @@ valables tant que le choix n'est pas acté.
 | `scripts/nettoyer-dump.mjs` | retire d'un dump Supabase ce qui ne se restaure pas ailleurs | testé |
 | `scripts/repetition.sh`, `sql/02_controle_repetition.sql`, `scripts/repetition-http.test.mjs` | répétition à blanc de la migration du schéma, avec contrôles de RLS | rejouée par la CI |
 | `serveur/compatDeno.mjs`, `stockageS3.mjs`, `relais.mjs` | Edge Functions, stockage Cellar, relais PostgREST | testés |
+| `serveur/moteurs.mjs`, `courriels/` | connexion des praticiens et PostgREST lancés dans l'application, relancés en cas d'arrêt ; e-mails d'invitation et de mot de passe oublié | vrais logiciels essayés en CI |
+| `scripts/preparer-base.sh`, `scripts/variables-application.mjs`, `scripts/verifier-cible.mjs` | rôles de la base neuve ; variables à coller dans la console ; contrôle d'une adresse déployée, sans compte | rejoués par la CI ; jamais lancés sur Clever Cloud |
 | `serveur/jetonPraticien.mjs` | vérification locale du jeton praticien (RS256 par JWKS ou HS256 par secret, jamais les deux), derrière `client.auth.getUser` | testé avec des jetons signés en local ; jamais confronté à un vrai Keycloak |
 | `serveur/repriseFactures.mjs`, `sql/03_facture_pdf_sans_pg_net.sql` | génération des PDF de factures sans `pg_net` ni Vault : l'application reprend les factures validées sans PDF et appelle la fonction `facturation-pdf` | testés ; le SQL est rejoué par la répétition à blanc |
 | `scripts/transferer-base.sh`, `scripts/comparer-bases.sh`, `sql/04_apres_restauration.sql` | transfert de la base (structure, comptes réduits à l'identifiant et à l'e-mail, données, puis index, triggers et RLS) et comparaison des deux bases, table par table, en nombre de lignes et en contenu | rejoués par la CI vers une base sans superutilisateur ; jamais lancés contre Supabase |

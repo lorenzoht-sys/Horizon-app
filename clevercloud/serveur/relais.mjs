@@ -6,6 +6,7 @@
 // il n'y a pas d'API de stockage Supabase. Le serveur reprend donc ces deux
 // chemins, pour que le front n'ait qu'une adresse à connaître et ne change pas :
 //   /rest/v1/*                      → POSTGREST_URL/* (préfixe retiré)
+//   /auth/v1/*                      → CONNEXION_URL/* (moteur de connexion interne, moteurs.mjs)
 //   /storage/v1/object/factures/*   → lecture dans Cellar, après contrôle RLS
 // Actif seulement si POSTGREST_URL est défini. S'y ajoute, avec Cellar :
 //   /storage/v1/signe/*             → lien signé à durée limitée (bénéficiaire, payeur), déchiffré ici
@@ -23,15 +24,15 @@ const SAUT = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-a
 const DELAI_POSTGREST_MS = 30_000;
 
 /**
- * Transmet la requête telle quelle à PostgREST, en flux, sans la lire.
- * PostgREST injoignable ou muet : 502, sans détail. Si le navigateur abandonne
- * (onglet fermé, navigation), la requête vers PostgREST est coupée aussi.
+ * Transmet la requête telle quelle à un service interne (PostgREST, connexion), en flux, sans la lire.
+ * Service injoignable ou muet : 502, sans détail. Si le navigateur abandonne
+ * (onglet fermé, navigation), la requête vers le service est coupée aussi.
  */
-export function relayerVersPostgrest(req, res, url, base, { delai = DELAI_POSTGREST_MS } = {}) {
+export function relayer(req, res, url, { prefixe, base, nom, delai = DELAI_POSTGREST_MS }) {
   // L'hôte vient TOUJOURS de `base`. `new URL(chemin, base)` prenait « /rest/v1//hote/… » pour une adresse complète :
   // un visiteur anonyme faisait appeler par le serveur l'hôte de son choix, réseau interne compris (audit du 2027-01-01).
   const cible = new URL(base);
-  cible.pathname = cible.pathname.replace(/\/+$/, '') + (url.pathname.slice('/rest/v1'.length) || '/');
+  cible.pathname = cible.pathname.replace(/\/+$/, '') + (url.pathname.slice(prefixe.length) || '/');
   cible.search = url.search;
   const entetes = Object.fromEntries(Object.entries(req.headers).filter(([n]) => !SAUT.has(n)));
   return new Promise(resolve => {
@@ -44,7 +45,7 @@ export function relayerVersPostgrest(req, res, url, base, { delai = DELAI_POSTGR
     amont.setTimeout(delai, () => amont.destroy(new Error('délai dépassé')));
     amont.on('error', err => {
       // Jamais de détail vers le client ; le nom de l'erreur suffit au journal.
-      if (!res.destroyed) console.error(`[relais] PostgREST : ${err?.code ?? err?.message ?? 'erreur'}`);
+      if (!res.destroyed) console.error(`[relais] ${nom} : ${err?.code ?? err?.message ?? 'erreur'}`);
       if (!res.headersSent) {
         res.statusCode = 502;
         res.setHeader('Content-Type', 'application/json; charset=utf-8');

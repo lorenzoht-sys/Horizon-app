@@ -17,7 +17,7 @@
     "test:unit:ci": "vitest run --exclude **/tests/security/** --exclude **/tests/db/**",
     "test:db": "vitest run tests/db",
     "test:security": "node scripts/run-harnais-local.mjs",
-    "test:clever": "node --test clevercloud/serveur/*.test.mjs clevercloud/scripts/*.test.mjs",
+    "test:clever": "node --test clevercloud/serveur/*.test.mjs clevercloud/scripts/nettoyer-dump.test.mjs clevercloud/scripts/copier-factures.test.mjs clevercloud/scripts/variables-application.test.mjs",
     "nettoyage:inventaire": "npx --yes knip@5.88.1",
     "poids": "node scripts/mesurer-poids.mjs"
   },

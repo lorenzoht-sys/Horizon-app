@@ -25,10 +25,10 @@ du choix d'un hébergement certifié HDS.
 L'architecture visée est la suivante :
 
 - une application Docker (front statique et API Node.js, port 8080) ;
-- PostgREST, qui expose la base en HTTP (application à part, ou dans la même image que l'application : voir question 16) ;
+- PostgREST, qui expose la base en HTTP, lancé dans la même image et en écoute locale seulement ;
 - un add-on PostgreSQL ;
 - un add-on Cellar (stockage des factures en PDF, bucket privé) ;
-- la connexion des professionnels gérée par l'application elle-même (Better Auth), comptes dans l'add-on PostgreSQL. C'est l'option que nous privilégions à la suite de notre rendez-vous de décembre 2026, à la place de l'add-on Keycloak envisagé au départ (choix à confirmer avec notre prestataire).
+- la connexion des professionnels gérée par l'application elle-même (Supabase Auth, logiciel libre lancé dans la même image Docker), comptes dans l'add-on PostgreSQL. L'add-on Keycloak envisagé au départ n'est plus nécessaire.
 
 Le tout en zone `parhds`, dans une seule organisation.
 
@@ -40,7 +40,7 @@ suivantes, que nous préférons vous poser avant de créer les ressources.
 
 1. Quelles versions de PostgreSQL proposez-vous dans la zone `parhds` ? Nous avons besoin de la version 17.
 2. Quelles extensions sont disponibles, et l'utilisateur de l'add-on peut-il les créer lui-même : `pgcrypto` et `uuid-ossp` (indispensables), `pg_cron` et `pg_net` (facultatives : nous avons prévu de nous en passer) ?
-3. L'utilisateur de l'add-on peut-il créer des schémas supplémentaires (`auth`, `extensions`, et `better_auth` pour les comptes des professionnels) ?
+3. L'utilisateur de l'add-on peut-il créer des schémas supplémentaires (`auth` et `extensions`) ?
 
 **2. Rôles et droits**
 
@@ -70,9 +70,12 @@ connexion : `anon`, `authenticated` et `service_role`.
 14. Peut-on servir une application sous un préfixe de chemin de notre domaine (par exemple `/rest/v1` vers l'application PostgREST) ? Le préfixe est-il retiré avant transmission ? Ce n'est pas bloquant : notre serveur sait relayer ces requêtes.
 15. Les variables d'environnement d'une application Docker sont-elles transmises au build sous forme d'`ARG` ? Notre front en a besoin au moment de la construction de l'image.
 
-**6. PostgREST**
+**6. Administration de la production (activité 5 du référentiel HDS)**
 
-16. Vous avez indiqué que PostgREST est déjà disponible chez Clever Cloud. S'agit-il d'un service géré en zone `parhds` ? Sinon, pouvons-nous lancer PostgREST dans la même application Docker que notre serveur Node.js, en écoute locale seulement, pour éviter une seconde instance ?
+16. Votre contrat type compte l'administration et l'exploitation parmi vos prestations. Pour une application que nous
+    déployons nous-mêmes, pouvez-vous confirmer **par écrit** que nous n'avons pas à être certifiés pour l'activité 5 ?
+    Comment nos interventions sur la production (déploiement, lecture des journaux, accès à la base pour un transfert)
+    sont-elles autorisées et tracées de votre côté ? Un prestataire indépendant peut-il intervenir à notre place ?
 
 **7. Journaux**
 

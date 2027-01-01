@@ -88,7 +88,8 @@ export function configurationS3(env = process.env) {
     cles: lireCles(env),
     // Adresse publique de l'application (elle vaut aussi SUPABASE_URL sur la cible), pour les liens de téléchargement.
     // Absente pour copier-factures.mjs, qui n'en crée pas.
-    adressePublique: (env.SUPABASE_URL ?? '').replace(/\/+$/, ''),
+    // Moteurs internes : SUPABASE_URL vaut alors 127.0.0.1, le lien doit porter l'adresse publique.
+    adressePublique: ((env.MOTEURS_INTERNES === '1' ? env.APP_URL : env.SUPABASE_URL) ?? '').replace(/\/+$/, ''),
   };
 }
 
