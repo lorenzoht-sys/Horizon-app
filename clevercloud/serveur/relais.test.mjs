@@ -91,6 +91,16 @@ test('/rest/v1 : PostgREST injoignable ou muet donne un 502 sans détail', async
   muet.close();
 });
 
+test('/rest/v1 : réponse coupée en route, le navigateur est prévenu au lieu d\'attendre', async t => {
+  const amont = http.createServer((req, res) => { res.write('[{"id":1},'); setTimeout(() => req.socket.destroy(), 20); });
+  await new Promise(r => amont.listen(0, '127.0.0.1', r));
+  const s2 = creerServeur({ dossierApi: '/inexistant', dossierStatique: '/inexistant', dossierFonctions: '/inexistant', servirFront: false, regles: [], postgrest: `http://127.0.0.1:${amont.address().port}` });
+  await new Promise(r => s2.listen(0, '127.0.0.1', r));
+  t.after(() => { s2.closeAllConnections(); s2.close(); amont.close(); });
+  const lecture = fetch(`http://127.0.0.1:${s2.address().port}/rest/v1/participants`).then(r => r.text()).then(() => 'complète', () => 'coupée');
+  assert.equal(await Promise.race([lecture, new Promise(r => { setTimeout(r, 3000, 'en attente'); })]), 'coupée');
+});
+
 test('/rest/v1/rpc : les appels de fonctions SQL passent aussi', async () => {
   await fetch(`${base}/rest/v1/rpc/valider_facture`, { method: 'POST', body: '{}' });
   assert.equal(vus.at(-1).url, '/rpc/valider_facture');
