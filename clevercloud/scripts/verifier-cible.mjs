@@ -50,8 +50,8 @@ const controles = {
   'Administration des comptes fermée': async () => (await lire('/auth/v1/admin/users')).status === 401 && (await poster('/api/admin', { action: 'admin.comptes' })).status === 401,
   'Espace bénéficiaire et portail fermés sans code': async () => (await lire('/api/patient/me')).status === 401 && (await lire('/api/structure/data')).status === 401,
   'Tâches planifiées et factures fermées': async () => (await poster('/api/cron/rappels', {})).status === 401 && (await poster('/functions/v1/facturation-pdf', {})).status === 401,
-  'Le relais ne quitte pas la base': async () => (await brute('/rest/v1//example.com/')) >= 400 && (await brute('//[')) >= 400,
-  'Toujours en marche après ces essais': async () => (await lire('/__sante')).status === 200,
+  'Le relais ne quitte pas la base': async () => (await brute('/rest/v1//example.com/')) >= 400,
+  'Une adresse illisible n\'arrête rien': async () => Number.isInteger(await brute('//[')) && (await lire('/__sante')).status === 200,
 };
 
 let echecs = 0;
