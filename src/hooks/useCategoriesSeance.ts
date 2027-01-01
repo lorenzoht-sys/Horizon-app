@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import type { CategorieSeance } from '../types';
 import { supabase } from '../lib/supabase';
 import { dbToCategorieSeance } from '../lib/mappers';
+import { listeChargee } from '../lib/listeChargee';
 
 // Catégories de séance du praticien (nom + couleur), partagées entre mobile et PC par la base
 // (table categories_seance, RLS par praticien). Aucune catégorie n'est imposée : la liste est vide
@@ -24,7 +25,7 @@ export function useCategoriesSeance() {
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) { console.error('Erreur chargement catégories de séance:', error); return; }
-        setCategories((data ?? []).map(dbToCategorieSeance));
+        setCategories(prev => listeChargee((data ?? []).map(dbToCategorieSeance), prev));
       });
     return () => { cancelled = true; };
   }, []);
