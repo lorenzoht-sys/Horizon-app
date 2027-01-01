@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Première étape sur la base neuve de Clever Cloud (2027-01-01) : les trois rôles qu'attend Horizon.
+# Première étape sur la base neuve de Clever Cloud (2027-01-01) : les trois rôles qu'attend Horizon,
+# et le schéma vide des comptes.
 #
 # Essaie de les créer avec l'utilisateur de l'add-on. Si la base le refuse, le script le dit et donne le message à
 # envoyer au support : rien n'est abîmé, on relance après leur réponse. Ne touche à aucune table. Rejouable.
@@ -26,7 +27,12 @@ for role in anon authenticated service_role; do
     echo "  $role : manquant"; manque=1
   fi
 done
-if [ "$manque" = "0" ]; then echo "La base est prête pour la suite."; exit 0; fi
+if [ "$manque" = "0" ]; then
+  # Le moteur de connexion y crée ses tables au premier démarrage ; il ne crée pas le schéma lui-même.
+  sql -c "set client_min_messages = warning" -c "create schema if not exists auth"
+  echo "La base est prête pour la suite."
+  exit 0
+fi
 
 cat >&2 <<'TEXTE'
 
