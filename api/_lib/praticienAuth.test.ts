@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { aAccesAuxDossiers, exigerPraticien } from './praticienAuth.js';
 
-function faux(options: { utilisateur?: { id: string; email?: string } | null; erreur?: unknown; rpc?: (id: string) => { data: unknown; error: unknown } } = {}) {
+function faux(options: { utilisateur?: { id: string; email?: string; factors?: { status: string }[] } | null; erreur?: unknown; rpc?: (id: string) => { data: unknown; error: unknown } } = {}) {
   const getUser = vi.fn(async (_jeton: string) => ({ data: { user: options.utilisateur ?? null }, error: options.erreur ?? null }));
   const rpc = vi.fn(async (_nom: string, a: { p_participant_id: string }) => (options.rpc ?? (() => ({ data: true, error: null })))(a.p_participant_id));
   return { client: { auth: { getUser }, rpc } as unknown as SupabaseClient, getUser, rpc };
@@ -22,6 +22,26 @@ describe('exigerPraticien', () => {
     const f = faux({ utilisateur: { id: 'p1', email: 'a@exemple.fr' } });
     expect(await exigerPraticien({ headers: { authorization: 'Bearer j' } }, f.client)).toEqual({ ok: true, userId: 'p1', email: 'a@exemple.fr' });
     expect(f.getUser).toHaveBeenCalledWith('j');
+  });
+});
+
+describe('double authentification', () => {
+  const jeton = (aal?: string) => `x.${Buffer.from(JSON.stringify({ aal })).toString('base64url')}.y`;
+  const appeler = (j: string, statut?: string) => exigerPraticien({ headers: { authorization: `Bearer ${j}` } },
+    faux({ utilisateur: { id: 'p1', ...(statut ? { factors: [{ status: statut }] } : {}) } }).client);
+  const refus = { ok: false, status: 403, error: 'Code de double authentification requis' };
+
+  it('activée : le mot de passe seul ne suffit pas, le code ouvre', async () => {
+    expect(await appeler(jeton('aal1'), 'verified')).toEqual(refus);
+    expect((await appeler(jeton('aal2'), 'verified')).ok).toBe(true);
+  });
+  it('activée et jeton sans niveau lisible : refus', async () => {
+    expect(await appeler(jeton(), 'verified')).toEqual(refus);
+    expect(await appeler('illisible', 'verified')).toEqual(refus);
+  });
+  it('non activée, ou activation abandonnée : rien ne change', async () => {
+    expect((await appeler(jeton('aal1'))).ok).toBe(true);
+    expect((await appeler(jeton('aal1'), 'unverified')).ok).toBe(true);
   });
 });
 

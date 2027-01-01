@@ -4,6 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { createClient } from '@supabase/supabase-js';
 import { chromium } from '@playwright/test';
@@ -160,6 +161,68 @@ test('compte désactivé : connexion refusée, session non renouvelée ; réacti
   assert.ok((await c.auth.refreshSession({ refresh_token: session.refresh_token })).error);
   assert.equal((await administrer(admin, { action: 'admin.reactiver', praticienId: B.id })).statut, 200);
   assert.equal((await connecter(B.email)).error, null);
+});
+
+// Code à six chiffres d'une application de codes (RFC 6238).
+function codeTotp(cle, t = Date.now()) {
+  let bits = '';
+  for (const c of cle.replace(/=+$/, '')) bits += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0');
+  const secret = Buffer.from(bits.match(/.{8}/g).map(o => parseInt(o, 2)));
+  const compteur = Buffer.alloc(8);
+  compteur.writeBigUInt64BE(BigInt(Math.floor(t / 30_000)));
+  const h = crypto.createHmac('sha1', secret).update(compteur).digest();
+  return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
+test('double authentification : le mot de passe seul ne lit plus rien, ni en base ni par les routes', async t => {
+  const ancienne = (await connecter(A.email)).c;
+  const { c, session } = await connecter(A.email);
+  const lire = async cl => cl.from('participants').select('id');
+  assert.ok((await lire(c)).data.length > 0, 'avant activation : rien ne change');
+  const ajout = await c.auth.mfa.enroll({ factorType: 'totp', issuer: 'Horizon', friendlyName: 'Essai' });
+  assert.equal(ajout.error, null);
+  assert.ok((await lire(c)).data.length > 0, 'activation commencée mais non confirmée : rien ne change');
+  assert.ok((await c.auth.mfa.challengeAndVerify({ factorId: ajout.data.id, code: '000000' })).error, 'mauvais code refusé');
+  const cle = ajout.data.totp.secret;
+  assert.equal((await c.auth.mfa.challengeAndVerify({ factorId: ajout.data.id, code: codeTotp(cle) })).error, null);
+  t.after(async () => { assert.equal((await c.auth.mfa.unenroll({ factorId: ajout.data.id })).error, null); });
+  assert.ok((await lire(c)).data.length > 0, 'avec le code : accès complet');
+
+  const vole = await connecter(A.email);
+  assert.equal(vole.error, null);
+  for (const [nom, r] of [
+    ['table', await lire(vole.c)],
+    ['fonction', await vole.c.rpc('mes_participants')],
+    ['écriture', await vole.c.from('categories_seance').insert({ praticien_id: A.id, nom: 'vol' })],
+    ['session ouverte avant', await lire(ancienne)],
+  ]) assert.equal(r.status, 403, `${nom} : refusé`);
+  assert.equal((await administrer(vole.session, { action: 'admin.comptes' })).statut, 403);
+  assert.notEqual((await administrer(session, { action: 'admin.comptes' })).statut, 200, "jeton d'avant l'activation");
+  assert.ok((await vole.c.auth.updateUser({ password: 'mot-de-passe-vole' })).error, 'changement de mot de passe refusé');
+  assert.ok((await vole.c.auth.mfa.unenroll({ factorId: ajout.data.id })).error, 'retrait refusé sans le code');
+  const autre = (await connecter(B.email)).c;
+  assert.equal((await lire(autre)).error, null, 'un praticien sans double authentification : rien ne change');
+
+  // L'écran : mot de passe, puis code, puis application.
+  const navigateur = await chromium.launch({ channel: 'chrome' });
+  try {
+    const page = await navigateur.newPage();
+    await page.goto(`${APP_URL}/login`);
+    await page.getByLabel('Email professionnel', { exact: true }).fill(A.email);
+    await page.getByLabel('Mot de passe', { exact: true }).fill(MOT_DE_PASSE);
+    await page.getByRole('button', { name: 'Se connecter' }).click();
+    await page.getByRole('heading', { name: 'Votre code de connexion' }).waitFor();
+    await page.reload();
+    await page.getByRole('heading', { name: 'Votre code de connexion' }).waitFor();
+    await page.getByLabel('Code à 6 chiffres').fill('000000');
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await page.getByRole('alert').waitFor();
+    // Un code ne sert qu'une fois : attendre le suivant.
+    await attendre(30_000 - (Date.now() % 30_000) + 500);
+    await page.getByLabel('Code à 6 chiffres').fill(codeTotp(cle));
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await page.waitForURL(u => u.pathname !== '/login');
+  } finally { await navigateur.close(); }
 });
 
 test("un moteur qui s'arrête est relancé", async () => {
