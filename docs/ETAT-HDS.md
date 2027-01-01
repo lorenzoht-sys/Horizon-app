@@ -1,4 +1,11 @@
-# Migration HDS : où en est-on ? (état au 16/12/2026)
+# Migration HDS : où en est-on ? (état au 16/12/2026, tête de page mise à jour le 01/01/2027)
+
+> **1er janvier 2027.** Le dernier gros morceau à coder, la connexion des praticiens, n'est plus à écrire : l'application
+> lance elle-même les deux logiciels libres qui font tourner Horizon chez Supabase (connexion et accès aux données).
+> Le parcours complet (mot de passe actuel, invitation, mot de passe oublié, désactivation, reprise après panne) est
+> rejoué par la CI sur l'image réelle. Installation pas à pas : [`clevercloud/GUIDE.md`](../clevercloud/GUIDE.md).
+> Ce qui suit sur Better Auth, Keycloak et l'administration des comptes décrit l'état d'avant.
+> **Jamais encore lancé chez Clever Cloud.**
 
 Page de synthèse pour Lorenzo et pour le prestataire. Le détail technique est
 dans [`clevercloud/README.md`](../clevercloud/README.md) ; la connexion des

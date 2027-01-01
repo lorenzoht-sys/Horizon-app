@@ -1,5 +1,9 @@
 # Connexion des praticiens par Better Auth (note de cadrage)
 
+> **Remplacée le 1er janvier 2027.** Cette note comparait Keycloak et Better Auth sans envisager de garder le logiciel
+> actuel : Supabase Auth est libre, et se lance dans l'application comme PostgREST. Aucun écran ni aucune route à
+> réécrire, mots de passe conservés. Voir [`GUIDE.md`](GUIDE.md) et `serveur/moteurs.mjs`. Gardée pour mémoire.
+
 Note du 15/12/2026, à relire et compléter par le prestataire. **Rien n'est
 codé** : cette page dit ce que le dépôt fournit déjà, ce qui reste à faire et
 les décisions à prendre. L'option Keycloak, préparée derrière un interrupteur
