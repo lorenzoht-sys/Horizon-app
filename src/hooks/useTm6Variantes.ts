@@ -40,7 +40,8 @@ export function useTm6Variantes() {
   }
 
   async function supprimer(id: string) {
-    await supabase.from('tm6_variantes').delete().eq('id', id);
+    const { error } = await supabase.from('tm6_variantes').delete().eq('id', id);
+    if (error) { console.error('Erreur suppression variante TM6:', error); return; }
     setVariantes(prev => prev.filter(v => v.id !== id));
   }
 

@@ -8,14 +8,15 @@ import { clientAdminTest } from './nettoyageTest.js';
 // en cours ne l'est pas.
 const PORTRAIT = { width: 390, height: 844 };
 const PAYSAGE = { width: 844, height: 390 };
-const CLE_BROUILLON_CREATION = 'participant_brouillon_nouveau';
+// La clé porte l'identifiant du praticien (01/01/2027) : participant_brouillon_<praticien>_nouveau.
+const FIN_CLE_BROUILLON_CREATION = '_nouveau';
 
 test.describe('Rotation portrait ↔ paysage', () => {
   test.beforeEach(() => skipUnlessPraticien());
 
   test.afterEach(async ({ page }) => {
     // Ne pas laisser de brouillon pour les tests suivants (02-creation-patient).
-    await page.evaluate(cle => localStorage.removeItem(cle), CLE_BROUILLON_CREATION).catch(() => {});
+    await page.evaluate(fin => Object.keys(localStorage).filter(c => c.startsWith('participant_brouillon_') && c.endsWith(fin)).forEach(c => localStorage.removeItem(c)), FIN_CLE_BROUILLON_CREATION).catch(() => {});
   });
 
   test('la saisie d’un nouveau bénéficiaire survit à la rotation, dans les deux sens', async ({ page }) => {

@@ -140,5 +140,8 @@ export async function logAuditEvent(
   success: boolean,
   metadata?: Record<string, unknown>,
 ): Promise<void> {
-  await supabase.from('audit_logs').insert({ event_type: eventType, participant_id: participantId, ip, success, metadata: metadata ?? null });
+  // Un trou dans le journal des accès ne doit pas passer inaperçu (2027-01-01, même règle que logStructureAccess) : il
+  // ne bloque pas l'action, mais il se voit dans les journaux du serveur. Code et événement seuls.
+  const { error } = await supabase.from('audit_logs').insert({ event_type: eventType, participant_id: participantId, ip, success, metadata: metadata ?? null });
+  if (error) console.error(`[audit] ${eventType} non écrit (code ${error.code ?? 'inconnu'})`);
 }

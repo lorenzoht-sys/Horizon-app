@@ -13,6 +13,7 @@ import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import { COLONNES_SEANCE_PORTAIL } from '../_lib/colonnesSeancesExposees.js';
 import { COLONNES_BILAN_PROFIL, bilanPourPortail, type BilanBrut } from '../../src/lib/profilPortail.js';
 import { resumeErreur } from '../_lib/journal.js';
+import { lireToutesLesPages } from '../../src/lib/acces/pagination.js';
 
 export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
   if (req.method !== 'GET') {
@@ -149,13 +150,20 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     //     données de suivi individuel.
     // Seuls les cours rattachés à CETTE structure sont lus : un bénéficiaire peut suivre ailleurs
     // un autre cours, qui ne regarde pas cette structure.
-    const coursRes = await supabase.from('cours_collectifs')
+    //
+    // Lectures par pages (2027-01-01) : au-delà de 1000 lignes, la base coupait sans erreur. Un établissement de
+    // trente personnes suivies deux fois par semaine dépasse ce nombre en quatre mois : ses chiffres devenaient faux.
+    // L'ordre se termine par une colonne unique, sinon une ligne peut manquer ou revenir d'une page à l'autre.
+    const coursRes = await lireToutesLesPages((de, a) => supabase.from('cours_collectifs')
       .select('id, date, heure_debut, duree_minutes, statut, titre')
       // praticien_id est NOT NULL sur cette table : le filtre « même praticien » s'applique sans exception.
-      .eq('structure_id', structure.id).eq('praticien_id', structure.praticienId).order('date', { ascending: false });
+      .eq('structure_id', structure.id).eq('praticien_id', structure.praticienId)
+      .order('date', { ascending: false }).order('id').range(de, a));
     if (coursRes.error) return echec('cours_collectifs', coursRes.error);
     cours = coursRes.data ?? [];
     const coursIds = cours.map(c => c.id);
+    // Par lots : des centaines d'identifiants dans une seule adresse la rendraient trop longue, donc refusée.
+    const lotsDeCours = Array.from({ length: Math.ceil(coursIds.length / 100) }, (_, i) => coursIds.slice(i * 100, (i + 1) * 100));
 
     // Bilans planifiés : la « catégorie Bilan » du praticien (categories_seance.est_bilan) marque aussi
     // un bilan, comme dans tout Horizon (estSeanceBilan, src/lib/tableauDeBord.ts). On ne renvoie que
@@ -166,38 +174,40 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       // Liste FERMÉE propre au portail (pas select('*')) : ni `notes` ni
       // motif_annulation*, internes au praticien, ni l'adresse, les
       // coordonnées ou le contrat — voir api/_lib/colonnesSeancesExposees.ts.
-      supabase.from('seances')
+      lireToutesLesPages((de, a) => supabase.from('seances')
         .select(COLONNES_SEANCE_PORTAIL)
-        .in('participant_id', ids).or(memePraticien).order('date', { ascending: false }),
+        .in('participant_id', ids).or(memePraticien)
+        .order('date', { ascending: false }).order('id').range(de, a)),
       // Liste fermée depuis le 2026-12-18 (select('*') jusque-là) : une colonne ajoutée plus tard à la
       // table ne partira vers la structure que par une décision explicite, ici. Ce sont les champs
       // que lit PortailStructure.tsx (structure_id est le filtre, inutile de le renvoyer).
       supabase.from('documents_partages')
         .select('id, participant_id, type_document, contenu, date_document, partage_le')
         .eq('structure_id', structure.id).order('partage_le', { ascending: false }),
-      coursIds.length > 0
-        ? supabase.from('participations_cours_collectifs')
-          .select('cours_id, participant_id, statut_presence')
-          .in('cours_id', coursIds).in('participant_id', ids)
-        : Promise.resolve({ data: [] as unknown[] }),
+      Promise.all(lotsDeCours.map(lot => lireToutesLesPages((de, a) => supabase.from('participations_cours_collectifs')
+        .select('cours_id, participant_id, statut_presence')
+        .in('cours_id', lot).in('participant_id', ids).order('id').range(de, a)))),
       // Suivi des bilans réglé sur la fiche (réguliers et leur fréquence, ponctuel et sa date, aucun) :
       // c'est ce qui fixe l'échéance du prochain bilan. Le portail appliquait 90 jours à tout le monde.
       supabase.from('bilans_auto').select('participant_id, suivi, frequence_mois, date_ponctuel').in('participant_id', ids),
-      supabase.from('seances').select('participant_id, date, type, categorie_id')
-        .in('participant_id', ids).or(memePraticien).eq('statut', 'planifiee').gte('date', aujourdhui),
+      lireToutesLesPages((de, a) => supabase.from('seances').select('participant_id, date, type, categorie_id')
+        .in('participant_id', ids).or(memePraticien).eq('statut', 'planifiee').gte('date', aujourdhui)
+        .order('date').order('id').range(de, a)),
       supabase.from('categories_seance').select('id').eq('praticien_id', structure.praticienId).eq('est_bilan', true).maybeSingle(),
     ]);
-    const lectures = { seances: seancesRes, documents_partages: documentsRes, participations_cours_collectifs: presencesRes, bilans_auto: suiviRes, 'seances planifiées': planifiesRes };
+    const lectures = { seances: seancesRes, documents_partages: documentsRes, participations_cours_collectifs: presencesRes.find(r => r.error) ?? { error: null }, bilans_auto: suiviRes, 'seances planifiées': planifiesRes };
     for (const [table, r] of Object.entries(lectures)) {
-      const error = 'error' in r ? r.error : null;
-      if (error) return echec(table, error);
+      if (r.error) return echec(table, r.error);
     }
     // La catégorie Bilan reste tolérante : maybeSingle échoue si le praticien en a plusieurs, et le
     // portail ne doit pas tomber pour ça. Sans elle, seuls les types bilan/bilan_initial comptent.
     if (categorieRes.error) console.error(`[structure/data] catégorie Bilan illisible (code ${categorieRes.error.code ?? 'inconnu'})`);
     seances = seancesRes.data ?? [];
-    documents = documentsRes.data ?? [];
-    presences = presencesRes.data ?? [];
+    // Document d'une personne qui a quitté la structure : il ne part plus avec les autres (2027-01-01). Le filtre de la
+    // requête ne portait que sur la structure, et l'écran le recevait sans pouvoir le rattacher à quelqu'un.
+    const suivis = new Set(ids);
+    documents = (documentsRes.data ?? []).filter(d => d.participant_id === null || suivis.has(d.participant_id));
+    presences = presencesRes.flatMap(r => r.data ?? []);
     suiviBilans = suiviRes.data ?? [];
     const categorieBilanId = (categorieRes.data as { id: string } | null)?.id ?? null;
     bilansPlanifies = ((planifiesRes.data ?? []) as { participant_id: string; date: string; type: string; categorie_id: string | null }[])

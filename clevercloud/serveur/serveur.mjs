@@ -59,6 +59,19 @@ export function verifierEnvironnement(env = process.env) {
   return appEnv;
 }
 
+/**
+ * Adresse demandée, ou null si elle est illisible. `new URL(req.url, base)` lisait « //hote/… » comme un autre hôte et
+ * levait une erreur sur « //[ », hors de tout try : une seule requête anonyme arrêtait le processus (audit du 2027-01-01).
+ */
+export function lireAdresse(brute) {
+  if (typeof brute !== 'string' || !brute.startsWith('/')) return null;
+  try {
+    return new URL(`http://local${brute}`);
+  } catch {
+    return null;
+  }
+}
+
 /** Règles d'en-têtes de vercel.json, compilées en expressions régulières. */
 export function chargerEnTetes(fichier = path.join(RACINE, 'vercel.json')) {
   const conf = JSON.parse(fs.readFileSync(fichier, 'utf8'));
@@ -115,7 +128,8 @@ function servirFichier(res, fichier, methode) {
     ? 'public, max-age=31536000, immutable'
     : 'no-cache');
   if (methode === 'HEAD') return res.end();
-  fs.createReadStream(fichier).pipe(res);
+  // Sans écouteur, une erreur de lecture (fichier retiré, disque) arrêterait le processus.
+  fs.createReadStream(fichier).on('error', () => res.destroy()).pipe(res);
 }
 
 export function creerServeur({
@@ -138,7 +152,11 @@ export function creerServeur({
   const statique = path.resolve(dossierStatique);
 
   return http.createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://local');
+    const url = lireAdresse(req.url);
+    if (!url) {
+      res.statusCode = 400;
+      return res.end();
+    }
     const chemin = url.pathname;
     try {
       // Sonde de santé pour la plateforme : ne touche pas la base.

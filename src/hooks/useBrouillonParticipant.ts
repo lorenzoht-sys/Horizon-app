@@ -1,13 +1,14 @@
 // Saisie en cours du formulaire bénéficiaire, gardée sur l'appareil pendant 24 h : rotation du téléphone, page fermée
 // par erreur. Ce qui est gardé et ce qui est repris : src/lib/brouillonFiche.ts.
 import { changementsFiche, reprendreFiche, type ContenuBrouillonFiche, type RepriseFiche } from '../lib/brouillonFiche';
+import { DUREE_BROUILLON_FICHE_MS, PREFIXE_BROUILLON_FICHE } from '../lib/anciennesCopies';
+import { utilisateurDesBrouillons } from './useBrouillonBilan';
 import type { Participant } from '../types';
 
-const PREFIX = 'participant_brouillon_';
-const DUREE_MS = 86_400_000;
-
+// Rangée par praticien (2027-01-01), comme les brouillons de bilan : la clé d'une création valait « nouveau » pour tout
+// le monde, et la fiche commencée par l'un s'ouvrait chez le suivant à se connecter sur le même ordinateur.
 function cle(draftKey: string): string {
-  return `${PREFIX}${draftKey}`;
+  return `${PREFIXE_BROUILLON_FICHE}${utilisateurDesBrouillons()}_${draftKey}`;
 }
 
 /** Saisie à reprendre sur cette fiche ({} pour une création), ou null. */
@@ -16,7 +17,7 @@ export function lireRepriseFiche(draftKey: string, fiche: Partial<Participant>):
     const brut = localStorage.getItem(cle(draftKey));
     if (!brut) return null;
     const b = JSON.parse(brut) as ContenuBrouillonFiche & { timestamp: number };
-    const reprise = Date.now() - b.timestamp > DUREE_MS ? null : reprendreFiche({ data: b.data, base: b.base ?? {} }, { ...fiche });
+    const reprise = Date.now() - b.timestamp > DUREE_BROUILLON_FICHE_MS ? null : reprendreFiche({ data: b.data, base: b.base ?? {} }, { ...fiche });
     // Périmée ou dépassée : des données de santé n'ont rien à faire là.
     if (!reprise) localStorage.removeItem(cle(draftKey));
     return reprise;

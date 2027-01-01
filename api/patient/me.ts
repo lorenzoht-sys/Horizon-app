@@ -159,6 +159,18 @@ export function filtrerBilan(bilan: any, sedentariteVisible: boolean, fatigueVis
 
 type LigneBrute = { id: string } & Record<string, unknown>;
 
+/**
+ * Lecture ratée : 503, jamais une liste vide (2027-01-01). L'erreur était ignorée ici : pendant une panne de la base, le
+ * bénéficiaire lisait « aucun programme, aucun rendez-vous ». Codes seuls, jamais le message (il peut citer des valeurs).
+ */
+function lectureRatee(lectures: Record<string, { error: { code?: string } | null }>, res: ReponseApi): boolean {
+  const ratees = Object.entries(lectures).filter(([, l]) => l.error);
+  if (ratees.length === 0) return false;
+  console.error(`[patient/me] lecture en échec : ${ratees.map(([nom, l]) => `${nom} (${l.error?.code ?? 'inconnu'})`).join(', ')}`);
+  res.status(503).json({ error: 'Service momentanément indisponible. Réessayez dans un instant.' });
+  return true;
+}
+
 export default withSentry(async function handler(req: RequeteApi, res: ReponseApi) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -226,6 +238,11 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       await captureMessage('[api/patient/me] colonne presence_annoncee absente : migration non appliquée', { level: 'error' });
     }),
   ]);
+
+  if (lectureRatee({
+    bilans: bilansRes, seances: seancesRes, programmes: programmesRes, documents: docsRes, tests: testsActifsRes,
+    resultats: testsResultatsRes, exercices: exLibresActifsRes, validations: exLibresValidationsRes,
+  }, res)) return;
 
   if (participantRes.error || !participantRes.data) {
     await logAuditEvent(supabase, 'patient_data_access', participantId, getClientIp(req), false, { via_praticien: viaPraticien });
@@ -297,6 +314,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
       supabase.from('programme_seances').select('*').in('programme_id', programmeIds).is('retire_le', null).order('ordre'),
       supabase.from('programme_planning').select('*').in('programme_id', programmeIds).order('ordre'),
     ]);
+    if (lectureRatee({ programme_seances: seancesV2Res, programme_planning: planningRes }, res)) return;
     programmeSeances = seancesV2Res.data ?? [];
     programmePlanning = planningRes.data ?? [];
 
@@ -308,6 +326,7 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
         .in('seance_id', seanceIds)
         .is('retire_le', null)
         .order('ordre');
+      if (lectureRatee({ programme_exercices: exRes }, res)) return;
       programmeExercices = exRes.data ?? [];
     }
   }

@@ -85,9 +85,10 @@ function useFiches(cle: string, lire: () => Promise<Lecture>) {
   function runGeocode(id: string, rue: string, cp: string, ville: string) {
     void geocodeAdresse(rue, cp, ville).then(async coords => {
       if (coords) {
-        await supabase.from('participants')
+        const { error } = await supabase.from('participants')
           .update({ coordonnees_lat: coords.lat, coordonnees_lng: coords.lng })
           .eq('id', id);
+        if (error) console.error('Erreur enregistrement de la position:', error); // la carte la recalculera
       }
       setParticipants(prev =>
         prev.map(p =>

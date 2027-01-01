@@ -20,6 +20,7 @@
 // planningIcs.ts n'est PAS simulé : seul getServiceClient l'est.
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import ical, { type VEvent } from 'node-ical';
+import { chargerSeancesPourIcs } from '../_lib/planningIcs.js';
 
 // ── Faux client Supabase ────────────────────────────────────────────────────
 type Op = [string, unknown[]];
@@ -33,7 +34,7 @@ function fauxClient(repondre: (a: Appel) => Resultat) {
       const appel: Appel = { table, ops: [] };
       appels.push(appel);
       const b: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'neq', 'in', 'gte', 'lte', 'order', 'single', 'maybeSingle', 'delete', 'insert', 'update']) {
+      for (const m of ['select', 'eq', 'neq', 'in', 'gte', 'lte', 'order', 'range', 'single', 'maybeSingle', 'delete', 'insert', 'update']) {
         b[m] = (...args: unknown[]) => { appel.ops.push([m, args]); return b; };
       }
       b.then = (ok: (v: Resultat) => unknown, ko: (e: unknown) => unknown) =>
@@ -306,7 +307,7 @@ describe('/api/planning/ics : lectures bornées au praticien du jeton', () => {
     expect(op(s, 'neq')).toEqual([['statut', 'annulee']]);
     expect(op(s, 'gte')).toEqual([['date', '2024-12-18']]);
     expect(op(s, 'lte')).toEqual([['date', '2027-12-18']]);
-    expect(op(s, 'order')).toEqual([['date', { ascending: true }]]);
+    expect(op(s, 'order')).toEqual([['date', { ascending: true }], ['id']]);
   });
 
   it('cours collectifs : colonnes explicites, praticien du jeton, annulés exclus, même fenêtre', async () => {
@@ -412,5 +413,16 @@ describe('/api/planning/ics : erreurs Supabase', () => {
     const { res } = await appeler(scenario({ praticiens: () => { throw new Error('détail interne praticiens'); } }));
     expect(res.statut).toBe(500);
     expect(res.corps).toEqual({ error: 'Erreur serveur' });
+  });
+});
+
+describe('plus de 1000 séances dans la fenêtre (2027-01-01)', () => {
+  it('les séances à venir restent dans le flux', async () => {
+    const lignes = Array.from({ length: 1500 }, (_, i) => ({ ...LIGNE_SEANCE_HIVER, id: `s-${i}` }));
+    const { client } = fauxClient(scenario({
+      seances: a => { const [de, fin] = op(a, 'range')[0] as [number, number]; return { data: lignes.slice(de, fin + 1), error: null }; },
+    }));
+    const lecture = await chargerSeancesPourIcs(client as never, PRATICIEN);
+    expect(lecture.ok && lecture.seances.length).toBe(1500);
   });
 });

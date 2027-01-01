@@ -33,7 +33,7 @@ function fauxClient(repondre: (a: Appel) => Resultat) {
       const appel: Appel = { table, ops: [] };
       appels.push(appel);
       const b: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'in', 'or', 'gte', 'order', 'single', 'maybeSingle', 'insert']) {
+      for (const m of ['select', 'eq', 'in', 'or', 'gte', 'order', 'range', 'single', 'maybeSingle', 'insert']) {
         b[m] = (...args: unknown[]) => { appel.ops.push([m, args]); return b; };
       }
       b.then = (ok: (v: Resultat) => unknown, ko: (e: unknown) => unknown) =>
@@ -447,5 +447,33 @@ describe('/api/structure/data : erreurs Supabase', () => {
     const { res } = await appeler(scenario({ praticiens: () => { throw new Error('détail interne praticiens'); } }));
     expect(res.statut).toBe(500);
     expect(res.corps).toEqual({ error: 'Erreur serveur' });
+  });
+});
+
+describe('grande structure (2027-01-01)', () => {
+  it('au-delà de 1000 séances, rien ne manque', async () => {
+    const lignes = Array.from({ length: 2300 }, (_, i) => ({ id: `s${i}`, participant_id: 'p1', date: '2026-11-01', statut: 'realisee' }));
+    const { corps } = await appeler(scenario({
+      seances: a => {
+        if (estPlanifiees(a)) return { data: [] };
+        const [de, fin] = op(a, 'range')[0] as [number, number];
+        return { data: lignes.slice(de, fin + 1) };
+      },
+    }));
+    expect((corps as { seances: unknown[] }).seances).toHaveLength(2300);
+  });
+
+  it('beaucoup de cours : présences lues par lots de 100 cours au plus', async () => {
+    const cours = Array.from({ length: 250 }, (_, i) => ({ id: `c${i}`, date: '2026-12-01' }));
+    const { appels } = await appeler(scenario({ cours_collectifs: { data: cours } }));
+    const lots = appels.filter(a => a.table === 'participations_cours_collectifs').map(a => (op(a, 'in')[0][1] as string[]).length);
+    expect(lots).toEqual([100, 100, 50]);
+  });
+
+  it('un document d’une personne qui a quitté la structure ne part plus', async () => {
+    const { corps } = await appeler(scenario({
+      documents_partages: { data: [{ id: 'd1', participant_id: 'p1' }, { id: 'd2', participant_id: 'parti' }, { id: 'd3', participant_id: null }] },
+    }));
+    expect((corps as { documents: { id: string }[] }).documents.map(d => d.id)).toEqual(['d1', 'd3']);
   });
 });

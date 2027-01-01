@@ -91,11 +91,12 @@ import {
   dateHeureParisVersUTC,
   seanceDansLaFenetreDeRappel,
   doitEnvoyerRappelVeilleSeance,
-  MESSAGE_RAPPEL_SEANCE,
+  messageRappelSeance,
   MESSAGE_RAPPEL_VEILLE_SEANCE,
   type RowPrefs,
 } from '../_lib/rappels.js';
 import { resumeErreur } from '../_lib/journal.js';
+import { lireToutesLesPages } from '../../src/lib/acces/pagination.js';
 
 export default withSentry(async function handler(req: any, res: any) {
   if (req.method !== 'POST' && req.method !== 'GET') {
@@ -229,6 +230,17 @@ function lu<T>({ data, error }: { data: T; error: { message: string } | null }, 
   return data;
 }
 
+/**
+ * Note le rappel AVANT de l'envoyer et dit s'il reste à envoyer (2027-01-01). Noté après, sans contrôle, un échec
+ * d'écriture faisait repartir le même rappel toutes les heures. Déjà noté par un autre passage (23505) : rien à envoyer.
+ */
+async function reserverRappel(supabase: SupabaseClient, ligne: { participant_id: string; type: string; reference_id?: string }): Promise<boolean> {
+  const { error } = await supabase.from('rappels_envoyes').insert(ligne);
+  if (!error) return true;
+  if (error.code === '23505') return false;
+  throw new Error(`Rappel non noté, donc non envoyé (code ${error.code ?? 'inconnu'})`);
+}
+
 async function chargerPrefsGlobales(supabase: SupabaseClient, praticienIds: string[]): Promise<Map<string, RowPrefs>> {
   if (praticienIds.length === 0) return new Map();
   const data = lu(await supabase
@@ -262,18 +274,19 @@ export async function traiterRappelsSeance(
   supabase: SupabaseClient,
 ): Promise<{ examinees: number; envoyes: number; ignoreesArchivees: number }> {
   const maintenant = new Date();
-  const aujourdhui = maintenant.toISOString().slice(0, 10);
-  const demain = new Date(maintenant.getTime() + 86_400_000).toISOString().slice(0, 10);
 
   // Les séances "lointaines" sont écartées avant même de calculer la fenêtre
-  // précise (qui dépend des préférences) : aujourd'hui ou demain (UTC)
-  // couvre toujours la fenêtre de rappel (max 48h) avec la marge du
-  // décalage horaire Europe/Paris.
-  const seances = lu(await supabase
+  // précise (qui dépend des préférences). Le délai va jusqu'à 48 h : il faut
+  // aussi après-demain (2027-01-01). Sans lui, un rappel réglé au-delà de 24 h
+  // partait dès que la séance entrait dans « demain », vers une heure du matin.
+  // Le jour suivant couvre la marge du décalage horaire Europe/Paris.
+  const jours = [0, 1, 2, 3].map(n => new Date(maintenant.getTime() + n * 86_400_000).toISOString().slice(0, 10));
+  const seances = lu(await lireToutesLesPages((de, a) => supabase
     .from('seances')
     .select('id, participant_id, praticien_id, date, heure_debut')
     .eq('statut', 'planifiee')
-    .in('date', [aujourdhui, demain]), 'séances à rappeler');
+    .in('date', jours)
+    .order('id').range(de, a)), 'séances à rappeler');
 
   if (!seances || seances.length === 0) return { examinees: 0, envoyes: 0, ignoreesArchivees: 0 };
 
@@ -307,12 +320,8 @@ export async function traiterRappelsSeance(
       .maybeSingle(), 'rappels déjà envoyés');
     if (dejaEnvoye) continue;
 
-    await envoyerRappel(supabase, seance.participant_id, MESSAGE_RAPPEL_SEANCE);
-    await supabase.from('rappels_envoyes').insert({
-      participant_id: seance.participant_id,
-      type: 'rappel_seance',
-      reference_id: seance.id,
-    });
+    if (!(await reserverRappel(supabase, { participant_id: seance.participant_id, type: 'rappel_seance', reference_id: seance.id }))) continue;
+    await envoyerRappel(supabase, seance.participant_id, messageRappelSeance(maintenant, seance.date));
     envoyes++;
   }
 
@@ -333,11 +342,12 @@ export async function traiterRappelsVeilleSeance(
   // seul rappel par jour, quel que soit le nombre de séances le lendemain —
   // pas de fenêtre horaire à calculer par séance ici, contrairement à
   // rappel_seance.
-  const seances = lu(await supabase
+  const seances = lu(await lireToutesLesPages((de, a) => supabase
     .from('seances')
     .select('participant_id, praticien_id')
     .eq('statut', 'planifiee')
-    .eq('date', demain), 'séances de demain');
+    .eq('date', demain)
+    .order('id').range(de, a)), 'séances de demain');
 
   if (!seances || seances.length === 0) return { examines: 0, envoyes: 0, ignoreesArchivees: 0 };
 
@@ -388,8 +398,8 @@ export async function traiterRappelsVeilleSeance(
 
     if (!doitEnvoyerRappelVeilleSeance(maintenant, prefs, dejaEnvoyeAujourdhui)) continue;
 
+    if (!(await reserverRappel(supabase, { participant_id: participantId, type: 'rappel_jour_seance' }))) continue;
     await envoyerRappel(supabase, participantId, MESSAGE_RAPPEL_VEILLE_SEANCE);
-    await supabase.from('rappels_envoyes').insert({ participant_id: participantId, type: 'rappel_jour_seance' });
     envoyes++;
   }
 
