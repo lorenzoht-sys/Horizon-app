@@ -8,7 +8,7 @@
 // contourner RLS (les abonnements ne sont pas accessibles en écriture aux
 // utilisateurs authentifiés Supabase, voir 20260615_rappels_patients.sql).
 
-import { getServiceClient, lireJetonPatient, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken } from '../_lib/patientAuth.js';
+import { getServiceClient, lireJetonPatient, refusSession, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken } from '../_lib/patientAuth.js';
 import { withSentry } from '../_lib/sentry.js';
 import { endpointPushAutorise } from '../_lib/pushEndpoint.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
@@ -40,6 +40,9 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     console.error(`[patient/push-subscribe] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
+
+  const refus = await refusSession(supabase, jeton);
+  if (refus) return res.status(refus.statut).json({ error: refus.error });
 
   if (req.method === 'POST') {
     // Forme attendue d'un PushSubscription sérialisé. Rien n'est garanti : le

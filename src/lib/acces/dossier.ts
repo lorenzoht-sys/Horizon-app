@@ -14,3 +14,10 @@ export async function lireDossier(participantId: string) {
   if (resultat.error?.code === '22P02') return { data: null, error: null };
   return avecSignalement(resultat);
 }
+
+/** Nouveau code d'accès, tiré par la base (20270102100000) ; l'ancien et les sessions ouvertes cessent de marcher. */
+export async function renouvelerCodeAcces(participantId: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('renouveler_code_acces', { p_participant_id: participantId });
+  if (error) console.error('Renouvellement du code refusé :', error.code);
+  return error || typeof data !== 'string' ? null : data;
+}

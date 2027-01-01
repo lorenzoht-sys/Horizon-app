@@ -3,7 +3,7 @@
 // participant_id et praticien_id proviennent du JWT + BD, jamais du body.
 
 import {
-  getServiceClient, lireJetonPatient, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken,
+  getServiceClient, lireJetonPatient, refusSession, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken,
   getClientIp, logAuditEvent,
 } from '../_lib/patientAuth.js';
 import { dateParisCivile } from '../_lib/rappels.js';
@@ -50,6 +50,9 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     console.error(`[retour-seance] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
+
+  const refus = await refusSession(supabase, jeton);
+  if (refus) return res.status(refus.statut).json({ error: refus.error });
 
   // Récupérer praticien_id depuis participants — jamais depuis le body
   const { data: participant, error: pErr } = await supabase

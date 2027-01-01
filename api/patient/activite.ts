@@ -19,7 +19,7 @@
 // Fusionne les anciens /api/patient/test-etalon et /api/patient/exercice-libre.
 // participant_id provient exclusivement du JWT, jamais du body.
 
-import { getServiceClient, lireJetonPatient, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken, getClientIp, logAuditEvent, type AuditEventType } from '../_lib/patientAuth.js';
+import { getServiceClient, lireJetonPatient, refusSession, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken, getClientIp, logAuditEvent, type AuditEventType } from '../_lib/patientAuth.js';
 import { enregistrerValidationExercice } from '../_lib/activitesAutonomes.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
@@ -92,6 +92,9 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     console.error(`[activite] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
+
+  const refus = await refusSession(supabase, jeton);
+  if (refus) return res.status(refus.statut).json({ error: refus.error });
 
   // Rate limit générique (api/_lib/activiteRateLimit.ts), un budget par
   // participant ET par type — un jeton compromis reste limité même utilisé
