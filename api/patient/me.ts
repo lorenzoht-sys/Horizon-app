@@ -7,7 +7,7 @@
 // GET /api/patient/me?partie=entete : ce que le praticien imprime en tête de SES documents, demandé
 // au moment de composer un PDF (24/12/2026). À part, parce que le logo pèse jusqu'à 600 Ko.
 
-import { getServiceClient, lireJetonPatient, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
+import { getServiceClient, lireJetonPatient, refusSession, type JetonPatient, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
 import { COLONNES_SEANCE_EXPOSEE } from '../_lib/colonnesSeancesExposees.js';
@@ -77,7 +77,7 @@ export const VISIBILITE_DEFAULT = {
 // `profil_handicap` n'y figure PAS : le PDF du programme s'en sert.
 export const COLONNES_PARTICIPANT_INTERNES = [
   'iban', 'bic', 'rgpd', 'droit_image', 'tags', 'contexte_clinic', 'tests_actifs',
-  'code_portail', 'personne_contact', 'coordonnees_lat', 'coordonnees_lng', 'beneficiaire_sap',
+  'code_portail', 'personne_contact', 'code_acces_change_le', 'coordonnees_lat', 'coordonnees_lng', 'beneficiaire_sap',
 ] as const;
 
 // Depuis le 21/12/2026, les résultats des tests (mémoire, MoCA, Berg, ADL…) ne sont plus
@@ -180,10 +180,9 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
   if (!token) return res.status(401).json({ error: 'Token manquant' });
 
   // Lecture : un jeton de consultation (praticien, F202) est accepté, mais l'audit le distingue.
-  let participantId: string;
-  let viaPraticien: boolean;
+  let jeton: JetonPatient;
   try {
-    ({ participantId, consultation: viaPraticien } = await lireJetonPatient(token));
+    jeton = await lireJetonPatient(token);
   } catch {
     return res.status(401).json({ error: 'Session invalide ou expirée' });
   }
@@ -195,6 +194,10 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     console.error(`[patient/me] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
+
+  const refus = await refusSession(supabase, jeton);
+  if (refus) return res.status(refus.statut).json({ error: refus.error });
+  const { participantId, consultation: viaPraticien } = jeton;
 
   if (req.query?.partie === 'entete') return envoyerEntete(supabase, participantId, res);
 

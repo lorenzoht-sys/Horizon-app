@@ -1,5 +1,6 @@
 import { dePrenom } from '../../lib/elision';
 import { useState } from 'react';
+import { renouvelerCodeAcces } from '../../lib/acces/dossier';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { ExternalLink } from 'lucide-react';
@@ -22,12 +23,26 @@ interface Props {
 const VUES = [{ id: 'partage', libelle: 'Ce qui est partagé' }, { id: 'code', libelle: 'Code d’accès' }] as const;
 
 export default function ModalEspacePatient({ participant, vue, onVue, onClose, onUpdate, onUpdateBilan, onVoirEspace }: Props) {
-  const code = participant.codeAcces ?? '';
+  // Code renouvelé pendant que la fenêtre est ouverte : la fiche, elle, ne se relit qu'au prochain chargement.
+  const [codeRenouvele, setCodeRenouvele] = useState<string | null>(null);
+  const [renouvellement, setRenouvellement] = useState<'non' | 'a-confirmer' | 'en-cours'>('non');
+  const code = codeRenouvele ?? participant.codeAcces ?? '';
   const hasCode = code.length > 0;
   // Domaine canonique, jamais dérivé de window.location.origin : ce lien (et le QR code
   // qui l'encode) est imprimé/scanné des semaines plus tard — voir getAppOrigin().
   const patientUrl = `${getAppOrigin()}/patient/${participant.id}?code=${code}`;
   const [copiedLink, setCopiedLink] = useState(false);
+
+  async function renouveler() {
+    setRenouvellement('en-cours');
+    const nouveau = await renouvelerCodeAcces(participant.id);
+    setRenouvellement('non');
+    if (!nouveau) { toast.error('Le code n’a pas pu être changé. L’ancien reste valable.'); return; }
+    setCodeRenouvele(nouveau);
+    // Met la fiche à jour à l'écran ; en base, c'est déjà cette valeur. Un échec ici ne change rien au nouveau code.
+    await onUpdate({ codeAcces: nouveau }).catch(() => {});
+    toast.success('Nouveau code prêt. Pensez à le transmettre.');
+  }
 
   function copier() {
     navigator.clipboard.writeText(code);
@@ -215,6 +230,28 @@ export default function ModalEspacePatient({ participant, vue, onVue, onClose, o
           )}
         </div>
         )}
+        {/* Code perdu ou vu par quelqu'un d'autre (2027-01-02) */}
+        {hasCode && (renouvellement === 'non' ? (
+          <button type="button" onClick={() => setRenouvellement('a-confirmer')}
+            className="w-full min-h-[44px] rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50">
+            Changer le code
+          </button>
+        ) : (
+          <div role="group" aria-label="Changer le code" className="rounded-xl border border-gray-200 p-3">
+            <p className="text-sm text-dark mb-3">
+              L’ancien code, le lien et le QR code ne marcheront plus, et {participant.prenom} sera déconnecté de tous ses appareils.
+              Il faudra lui donner le nouveau code et réactiver ses rappels.
+            </p>
+            <div className="flex gap-2">
+              <button type="button" disabled={renouvellement === 'en-cours'} onClick={() => setRenouvellement('non')}
+                className="flex-1 min-h-[44px] rounded-xl border border-gray-200 text-sm font-semibold text-dark">Annuler</button>
+              <button type="button" disabled={renouvellement === 'en-cours'} onClick={() => void renouveler()}
+                className="flex-1 min-h-[44px] rounded-xl bg-red-600 text-sm font-semibold text-white disabled:opacity-60">
+                {renouvellement === 'en-cours' ? 'Changement…' : 'Changer le code'}
+              </button>
+            </div>
+          </div>
+        ))}
         </>}
 
       </div>

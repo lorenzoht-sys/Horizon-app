@@ -37,6 +37,8 @@ export const MESSAGE_CONSULTATION_SEULE = 'Consultation seule : cette action est
 export interface JetonPatient {
   participantId: string;
   consultation: boolean;
+  /** Émission du jeton, en secondes ; 0 si absente (jeton traité comme le plus ancien possible). */
+  emisLe: number;
 }
 
 export async function signPatientToken(participantId: string, options: { consultation?: boolean } = {}): Promise<string> {
@@ -58,7 +60,28 @@ export async function lireJetonPatient(token: string): Promise<JetonPatient> {
   }
   // Toute valeur autre que `false`/absente vaut consultation : en cas de doute, on refuse l'écriture.
   const consultation = payload.consultation !== undefined && payload.consultation !== false;
-  return { participantId, consultation };
+  return { participantId, consultation, emisLe: typeof payload.iat === 'number' ? payload.iat : 0 };
+}
+
+export const MESSAGE_SESSION_REVOQUEE = 'Votre code d’accès a changé. Demandez le nouveau à votre enseignant.';
+
+/**
+ * Le code a-t-il été renouvelé depuis l'émission de ce jeton ? (2027-01-02, migration 20270102100000). Sans ce contrôle,
+ * renouveler un code qui a fuité laissait 30 jours d'accès à qui l'avait déjà utilisé.
+ * 42703 : colonne absente, donc aucun code n'a encore pu être renouvelé sur cette base.
+ */
+export async function refusSession(
+  supabase: SupabaseClient,
+  jeton: JetonPatient,
+): Promise<{ statut: 401 | 503; error: string } | null> {
+  const { data, error } = await supabase.from('participants').select('code_acces_change_le').eq('id', jeton.participantId).maybeSingle();
+  if (error) {
+    if (error.code === '42703') return null;
+    console.error(`[session patient] contrôle impossible (code ${error.code ?? 'inconnu'})`);
+    return { statut: 503, error: 'Service momentanément indisponible. Réessayez dans un instant.' };
+  }
+  const change = data?.code_acces_change_le ? Math.floor(Date.parse(data.code_acces_change_le) / 1000) : 0;
+  return jeton.emisLe < change ? { statut: 401, error: MESSAGE_SESSION_REVOQUEE } : null;
 }
 
 export function extractBearerToken(req: { headers: Record<string, string | string[] | undefined> }): string | null {

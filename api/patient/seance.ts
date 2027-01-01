@@ -3,7 +3,7 @@
 // exercices_realises). Le participant_id provient exclusivement du JWT,
 // jamais du corps de la requête.
 
-import { getServiceClient, lireJetonPatient, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
+import { getServiceClient, lireJetonPatient, refusSession, MESSAGE_CONSULTATION_SEULE, type JetonPatient, extractBearerToken, getClientIp, logAuditEvent } from '../_lib/patientAuth.js';
 import { enregistrerSeanceFaite, identifiantSeance } from '../_lib/seanceFaite.js';
 import { withSentry } from '../_lib/sentry.js';
 import type { RequeteApi, ReponseApi } from '../_lib/http.js';
@@ -77,6 +77,9 @@ export default withSentry(async function handler(req: RequeteApi, res: ReponseAp
     console.error(`[seance] client service indisponible : ${resumeErreur(err)}`);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
+
+  const refus = await refusSession(supabase, jeton);
+  if (refus) return res.status(refus.statut).json({ error: refus.error });
 
   // ── Anti-IDOR ─────────────────────────────────────────────────────────
   // Cette route utilise service_role, qui contourne RLS. Les trois

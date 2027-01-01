@@ -39,12 +39,12 @@ function requete(jeton: string, corps: unknown, method = 'POST') {
 describe('jeton patient : marque consultation', () => {
   it('le jeton du bénéficiaire ne porte pas la marque', async () => {
     const jeton = await signPatientToken('participant-1');
-    expect(await lireJetonPatient(jeton)).toEqual({ participantId: 'participant-1', consultation: false });
+    expect(await lireJetonPatient(jeton)).toMatchObject({ participantId: 'participant-1', consultation: false });
   });
 
   it('le jeton délégué au praticien porte la marque', async () => {
     const jeton = await signPatientToken('participant-1', { consultation: true });
-    expect(await lireJetonPatient(jeton)).toEqual({ participantId: 'participant-1', consultation: true });
+    expect(await lireJetonPatient(jeton)).toMatchObject({ participantId: 'participant-1', consultation: true });
   });
 
   it('le jeton de consultation expire en 8 h, celui du bénéficiaire en 30 jours', async () => {
