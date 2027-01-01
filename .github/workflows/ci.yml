@@ -91,7 +91,8 @@ jobs:
   # (clevercloud/serveur/moteurs.mjs) sur une base d'add-on sans superutilisateur, les comptes y sont transférés avec
   # leur mot de passe, puis le parcours entier est joué. Données fictives, secrets tirés au hasard à chaque job.
   connexion-cible:
-    runs-on: ubuntu-latest
+    # 24.04 : Playwright 1.60 ne connaît pas encore 26.04, devenue « latest ».
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: public.ecr.aws/docker/library/postgres:17
