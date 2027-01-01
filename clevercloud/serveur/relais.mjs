@@ -28,7 +28,10 @@ const DELAI_POSTGREST_MS = 30_000;
  * (onglet fermé, navigation), la requête vers PostgREST est coupée aussi.
  */
 export function relayerVersPostgrest(req, res, url, base, { delai = DELAI_POSTGREST_MS } = {}) {
-  const cible = new URL(url.pathname.slice('/rest/v1'.length) || '/', base);
+  // L'hôte vient TOUJOURS de `base`. `new URL(chemin, base)` prenait « /rest/v1//hote/… » pour une adresse complète :
+  // un visiteur anonyme faisait appeler par le serveur l'hôte de son choix, réseau interne compris (audit du 2027-01-01).
+  const cible = new URL(base);
+  cible.pathname = cible.pathname.replace(/\/+$/, '') + (url.pathname.slice('/rest/v1'.length) || '/');
   cible.search = url.search;
   const entetes = Object.fromEntries(Object.entries(req.headers).filter(([n]) => !SAUT.has(n)));
   return new Promise(resolve => {

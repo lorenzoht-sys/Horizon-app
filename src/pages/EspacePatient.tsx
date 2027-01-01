@@ -118,11 +118,16 @@ export default function EspacePatient() {
         // status === 0 : patientFetchMe a catché une erreur réseau (fetch qui
         // rejette), pas une réponse du serveur. Rien à voir avec le code du
         // bénéficiaire — le renvoyer le ressaisir sur /patient serait
-        // trompeur (voir docs/archive/PLAN-BETA.md, lot EspacePatient). Toute autre
-        // valeur (401, 403, 500…) est une vraie réponse serveur, traitée
-        // comme avant.
+        // trompeur (voir docs/archive/PLAN-BETA.md, lot EspacePatient). Un refus
+        // (401, 403, 404) est une vraie réponse sur l'accès.
         if (result.status === 0) {
           setErreurChargement({ source: 'reseau' });
+          setLoading(false);
+          return;
+        }
+        // Panne du serveur (2027-01-01) : rien à voir avec le code non plus. L'écran renvoyait la personne le ressaisir.
+        if (result.status >= 500) {
+          setErreurChargement({ source: 'mapping', detail: `Réponse ${result.status} du serveur` });
           setLoading(false);
           return;
         }

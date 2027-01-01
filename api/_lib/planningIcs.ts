@@ -17,6 +17,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import ical from 'ical-generator';
 import { addMonths, subMonths, format } from 'date-fns';
 import { dateHeureParisVersUTC, dateParisCivile } from './rappels.js';
+import { lireToutesLesPages } from '../../src/lib/acces/pagination.js';
 import { resumeErreur } from './journal.js';
 
 // Fenêtre glissante du flux : large côté passé pour que le praticien
@@ -97,14 +98,18 @@ export type LectureSeancesIcs =
 export async function chargerSeancesPourIcs(supabase: SupabaseClient, praticienId: string): Promise<LectureSeancesIcs> {
   const { debut, fin } = calculerBornesFenetreIcs(new Date());
 
-  const { data, error } = await supabase
+  // Par pages (2027-01-01) : la fenêtre couvre trois ans et la base coupe à 1000 lignes, des plus anciennes aux plus
+  // récentes. Un praticien à plein temps voyait donc disparaître de son agenda ses séances À VENIR, sans erreur.
+  const { data, error } = await lireToutesLesPages((de, a) => supabase
     .from('seances')
     .select('id, date, heure_debut, heure_fin, type, adresse, statut, participants(prenom, nom, code_portail, personne_contact)')
     .eq('praticien_id', praticienId)
     .neq('statut', 'annulee')
     .gte('date', debut)
     .lte('date', fin)
-    .order('date', { ascending: true });
+    .order('date', { ascending: true })
+    .order('id')
+    .range(de, a));
 
   if (error) {
     const code = (error as { code?: unknown }).code;
@@ -273,13 +278,14 @@ export async function chargerAutresEvenementsPourIcs(supabase: SupabaseClient, p
   const resultat: EvenementPourIcs[] = [];
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await lireToutesLesPages((de, a) => supabase
       .from('cours_collectifs')
       .select('id, titre, date, heure_debut, duree_minutes')
       .eq('praticien_id', praticienId)
       .neq('statut', 'annule')
       .gte('date', debut)
-      .lte('date', fin);
+      .lte('date', fin)
+      .order('date').order('id').range(de, a));
     if (error) console.error('[planning ics] cours collectifs non chargés :', resumeErreur(error));
     else resultat.push(...coursVersIcs((data ?? []) as RowCoursIcs[]));
   } catch (e) {
@@ -287,12 +293,13 @@ export async function chargerAutresEvenementsPourIcs(supabase: SupabaseClient, p
   }
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await lireToutesLesPages((de, a) => supabase
       .from('evenements_agenda')
       .select('id, type, titre, date, heure_debut, heure_fin, nom, prenom, adresse')
       .eq('praticien_id', praticienId)
       .gte('date', debut)
-      .lte('date', fin);
+      .lte('date', fin)
+      .order('date').order('id').range(de, a));
     if (error) console.error('[planning ics] événements non chargés :', resumeErreur(error));
     else resultat.push(...evenementsVersIcs((data ?? []) as RowEvenementIcs[]));
   } catch (e) {

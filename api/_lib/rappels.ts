@@ -138,4 +138,14 @@ export function doitEnvoyerRappelVeilleSeance(
 
 // Messages neutres (RGPD/confidentialité santé) — voir docs/archive/RAPPORT_RAPPELS.md.
 export const MESSAGE_RAPPEL_SEANCE = { titre: 'Horizon', corps: 'Vous avez une séance aujourd’hui.' };
+
+/**
+ * Texte du rappel selon le jour de la séance (2027-01-01). Le délai se règle jusqu'à 48 h, mais le message disait
+ * toujours « aujourd'hui » : avec 24 h, le bénéficiaire se préparait un jour trop tôt.
+ */
+export function messageRappelSeance(maintenant: Date, dateSeance: string): { titre: string; corps: string } {
+  const jours = Math.round((Date.parse(dateSeance) - Date.parse(dateParisCivile(maintenant))) / 86_400_000);
+  if (jours <= 0) return MESSAGE_RAPPEL_SEANCE;
+  return { titre: 'Horizon', corps: jours === 1 ? 'Vous avez une séance demain.' : 'Vous avez une séance après-demain.' };
+}
 export const MESSAGE_RAPPEL_VEILLE_SEANCE = { titre: 'Horizon', corps: 'Vous avez une séance d’exercices demain.' };

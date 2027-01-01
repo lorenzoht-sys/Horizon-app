@@ -20,12 +20,15 @@ export interface BrouillonBilan {
 // ── Isolation par utilisateur ─────────────────────────────────────────────────
 let _currentUserId: string | null = null;
 
+/** Praticien connecté, pour ranger sous son nom ce qui reste sur l'appareil. */
+export const utilisateurDesBrouillons = () => _currentUserId ?? 'anon';
+
 export function setCurrentUserId(id: string | null): void {
   _currentUserId = id;
 }
 
 const cle = (participantId: string) =>
-  `brouillon_bilan_${_currentUserId ?? 'anon'}_${participantId}`;
+  `brouillon_bilan_${utilisateurDesBrouillons()}_${participantId}`;
 
 function calculerCompletion(data: Partial<BilanForm>): number {
   const vals = [

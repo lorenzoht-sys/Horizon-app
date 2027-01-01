@@ -3,6 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import net from 'node:net';
 import { creerServeur } from './serveur.mjs';
 
 let base, serveur, fauxPostgrest;
@@ -117,4 +118,30 @@ test('facture : 404 identique pour un autre praticien, un fichier absent ou hors
 test("facture : un pdf_path réécrit sur sa propre facture n'ouvre pas le dossier d'un autre praticien", async () => {
   const rep = await fetch(`${base}/storage/v1/object/factures/p1/F-1.pdf`, { headers: { authorization: 'Bearer praticien-c' } });
   assert.equal(rep.status, 404);
+});
+
+/** Requête écrite octet par octet : fetch corrigerait ces adresses avant de les envoyer. */
+function requeteBrute(cible) {
+  return new Promise((resolve, reject) => {
+    const s = net.connect(serveur.address().port, '127.0.0.1', () => s.write(`GET ${cible} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`));
+    let recu = '';
+    s.on('data', d => { recu += d; }).on('end', () => resolve(recu)).on('error', reject);
+  });
+}
+
+test("/rest/v1 : le visiteur ne choisit jamais l'hôte appelé par le serveur", async () => {
+  let atteint = 0;
+  const interne = http.createServer((_req, res) => { atteint++; res.end('interne'); });
+  await new Promise(r => interne.listen(0, '127.0.0.1', r));
+  const hote = `127.0.0.1:${interne.address().port}`;
+  for (const cible of [`/rest/v1//${hote}/meta`, `/rest/v1/\\${hote}/meta`, `/rest/v1/\\\\${hote}/meta`, `/rest/v1//x@${hote}/`, `//${hote}/rest/v1/x`, `http://${hote}/rest/v1/x`]) {
+    assert.doesNotMatch(await requeteBrute(cible), /interne/, cible);
+  }
+  interne.close();
+  assert.equal(atteint, 0);
+});
+
+test("une adresse illisible reçoit 400 et n'arrête pas le serveur", async () => {
+  for (const cible of ['//[', '//', '*', '//a:b:c']) assert.match(await requeteBrute(cible), /^HTTP\/1\.1 [45]/, cible);
+  assert.equal((await fetch(`${base}/__sante`)).status, 200);
 });
